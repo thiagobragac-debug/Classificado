@@ -1,9 +1,12 @@
-import { createClient } from '@supabase/supabase-js';
 import { SimilarAdsCarousel } from './SimilarAdsCarousel';
-import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase';
+import { createAnonClient } from '@/lib/supabase-server';
 
-// Fallback to anonymous client for server component fetching
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
+// Cliente anônimo COM cache de resposta (5 min). Antes era um createClient
+// puro do supabase-js, fora do cache do Next: cada visualização de anúncio
+// (a página mais visitada por robôs) custava até 4 consultas ao banco, que
+// fica em outro continente. "Similares" não precisa ser ao segundo.
+const SIMILARES_REVALIDATE_S = 300;
+const supabase = createAnonClient(SIMILARES_REVALIDATE_S);
 
 interface SimilarAdsProps {
   currentAdId: string;

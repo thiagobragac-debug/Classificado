@@ -3,7 +3,7 @@ import { getSupabase, getSession } from './supabase';
 
 // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
 // 2026-09-24): 7 das 9 funções que existiam aqui (getMyAds, pauseAd,
-// updateProfile, getMyBilling, getMySubscription, getUserAdStats,
+// updateProfile, getMyBilling, getMySubscription, 
 // deleteConversation) nunca eram importadas em lugar nenhum do app — cada
 // uma tinha uma versão homônima E DIVERGENTE de verdade em lib/supabase.ts
 // (a que os componentes reais importam), então correções feitas aqui

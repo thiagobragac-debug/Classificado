@@ -43,8 +43,10 @@ const TRANSLATIONS = {
   },
 } as const;
 
-export function CommandPalette() {
-  const [open, setOpen] = useState(false);
+// `defaultOpen`: o componente é carregado sob demanda no primeiro Ctrl+K
+// (components/CommandPaletteLazy.tsx), então já nasce aberto.
+export function CommandPalette({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
+  const [open, setOpen] = useState(defaultOpen);
   const [search, setSearch] = useState('');
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);

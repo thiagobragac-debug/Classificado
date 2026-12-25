@@ -31,7 +31,10 @@ export async function GET() {
           return new NextResponse(binary, {
             headers: {
               'Content-Type': contentType,
-              'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+              // 1h no navegador (era 60s: cada visitante voltava ao Node a
+              // cada minuto só pelo ícone). Troca de logo no admin aparece em
+              // até 1h para quem já visitou.
+              'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
             },
           });
         }

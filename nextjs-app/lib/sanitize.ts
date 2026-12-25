@@ -114,12 +114,6 @@ export function sanitizeText(dirty: string | null | undefined): string {
 // sanitizeLogoUrl e components/AdBanner.tsx, centralizado aqui pra não
 // reimplementar blocklist bypassável (`startsWith('javascript')`) em cada
 // novo campo de link que aparecer.
-export function isSafeExternalUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url);
-    return ['http:', 'https:'].includes(parsed.protocol);
-  } catch {
-    return false;
-  }
-}
+// A implementação mora em lib/safe-url.ts (sem dependência de sanitize-html)
+// para componentes de cliente importarem sem levar a biblioteca junto.
+export { isSafeExternalUrl } from './safe-url';

@@ -40,6 +40,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Recusa pelo tamanho declarado antes de ler o corpo inteiro para a memória.
+  const declarado = Number(request.headers.get('content-length') ?? 0);
+  if (declarado > MAX_BYTES) {
+    return NextResponse.json({ success: false, error: 'Payload muito grande' }, { status: 413 });
+  }
+
   const raw = await request.text();
 
   if (raw.length > MAX_BYTES) {

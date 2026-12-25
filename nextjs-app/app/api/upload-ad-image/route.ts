@@ -88,7 +88,9 @@ export async function POST(request: NextRequest) {
     contentType: 'image/webp',
   });
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    // A mensagem do Storage (nome de bucket, caminho, policy) fica só no log.
+    console.error('[upload-ad-image] falha ao gravar no Storage:', error.message);
+    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 
   const { data: { publicUrl } } = supabase.storage.from('ad-images').getPublicUrl(fileName);

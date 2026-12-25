@@ -11,7 +11,7 @@ import { useDebouncedCallback } from 'use-debounce';
 import { useLang } from '@/lib/lang-context';
 import { showToast } from '@/lib/toast';
 import { imageUrl } from '@/lib/storage';
-import { isSafeExternalUrl } from '@/lib/sanitize';
+import { isSafeExternalUrl } from '@/lib/safe-url';
 import Countdown from './Countdown';
 import styles from '@/app/(public)/leiloes/leiloes.module.css';
 

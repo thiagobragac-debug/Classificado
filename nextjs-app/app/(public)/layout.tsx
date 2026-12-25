@@ -11,7 +11,7 @@ import { AuthProvider } from '@/components/AuthProvider';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { PwaPrompt } from '@/components/PwaPrompt';
 import { CapacitorAuthBridge } from '@/components/CapacitorAuthBridge';
-import { CommandPalette } from '@/components/CommandPalette';
+import { CommandPaletteLazy } from '@/components/CommandPaletteLazy';
 import { NavigationProgress } from '@/components/NavigationProgress';
 import { createClient, getServerCategories, getServerAdsenseClientId } from '@/lib/supabase-server';
 import { CategoriesProvider } from '@/lib/categories-context';
@@ -229,7 +229,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {lt.skipToContent}
                 </a>
                 <NavigationProgress />
-                <CommandPalette />
+                <CommandPaletteLazy />
                 <Header initialIsLoggedIn={isLogged} initialUserInitials={userInitials} />
                 <main id="main-content">{children}</main>
                 <Footer />

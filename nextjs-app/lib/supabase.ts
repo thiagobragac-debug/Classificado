@@ -989,10 +989,6 @@ export async function getMyBilling(): Promise<any[]> {
   return data || [];
 }
 
-export async function getUserAdStats(userId: string) {
-  const { data } = await getSupabase().rpc('get_user_ads_stats', { p_user_id: userId });
-  return data;
-}
 
 export const PLAN_META: Record<string, { label: string; ads: number; featured: number; desc: string }> = {
   free:    { label: 'Grátis',  ads: 3,   featured: 0,  desc: 'Até 3 anúncios ativos' },

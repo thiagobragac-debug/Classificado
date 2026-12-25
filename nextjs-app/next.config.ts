@@ -47,6 +47,15 @@ const nextConfig: NextConfig = {
     // otimização sair do processo Node (Supabase Image Transformations, já
     // preparado em AppImage.tsx, pendente de upgrade de plano do Storage).
     formats: ['image/webp'],
+    // Menos variantes de largura (o padrão são 8 + 8): cada largura nova de
+    // uma mesma foto é uma conversão a mais no sharp, dentro do processo de
+    // 512 MB. 1920 é o teto — nenhuma tela do site mostra foto maior, e o
+    // upload já limita o original a 1600 px.
+    deviceSizes: [640, 828, 1200, 1920],
+    imageSizes: [64, 128, 256, 384],
+    // Cache das imagens já convertidas por 1 dia (o padrão segue o da
+    // origem, que pode ser curto): reconversão é o que estoura a memória.
+    minimumCacheTTL: 86400,
     remotePatterns: [
       {
         protocol: 'https',

@@ -161,9 +161,33 @@ export async function POST(request: NextRequest) {
 
   // Sanitize and build payload — only allow safe fields via API
   // Images and tags: sanitize each item to string to prevent object injection
-  const safeImages = Array.isArray(body.images)
-    ? body.images.slice(0, 10).map((img: unknown) => String(img))
-    : []
+  // Só URLs https do Storage do próprio projeto: um host fora da lista de
+  // imagens do Next quebra a página do anúncio, e video_url vai direto para
+  // <video src>.
+  const urlDoStorage = (v: unknown): string | null => {
+    try {
+      const u = new URL(String(v))
+      const base = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
+      if (u.protocol !== 'https:' || u.host !== base.host) return null
+      if (!u.pathname.startsWith('/storage/v1/object/public/')) return null
+      return u.toString().slice(0, 500)
+    } catch {
+      return null
+    }
+  }
+  const safeImages: string[] = []
+  if (Array.isArray(body.images)) {
+    for (const img of body.images.slice(0, 10)) {
+      const url = urlDoStorage(img)
+      if (!url) return apiError('Invalid image URL: images must be https URLs from the platform storage', 400)
+      safeImages.push(url)
+    }
+  }
+  let safeVideoUrl: string | null = null
+  if (body.video_url) {
+    safeVideoUrl = urlDoStorage(body.video_url)
+    if (!safeVideoUrl) return apiError('Invalid video_url: must be an https URL from the platform storage', 400)
+  }
   const safeTags = Array.isArray(body.tags_pt)
     ? body.tags_pt.slice(0, 20).map((t: unknown) => String(t))
     : []
@@ -174,7 +198,7 @@ export async function POST(request: NextRequest) {
     // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): DOMPurify.sanitize()
     // sem config (allowlist default, permite <img>/style/etc.) trocado pela
     // mesma allowlist restrita usada no resto do projeto (lib/sanitize.ts).
-    description:   body.description ? sanitizeHtml(String(body.description)).slice(0, 5000) : null,
+    description:   body.description ? sanitizeHtml(String(body.description).slice(0, 5000)) : null,
     price:         Number(body.price),
     currency:      String(body.currency || 'BRL').toUpperCase().slice(0, 3),
     price_unit_pt: body.price_unit_pt ? String(body.price_unit_pt).slice(0, 50) : null,
@@ -187,7 +211,7 @@ export async function POST(request: NextRequest) {
     location_text: body.location_text ? String(body.location_text).slice(0, 200) : null,
     images:        safeImages,
     tags_pt:       safeTags,
-    video_url:     body.video_url ? String(body.video_url).slice(0, 500) : null,
+    video_url:     safeVideoUrl,
     user_id:       String(body.user_id),
     // BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25): nascia
     // 'active' direto, pulando a moderação que todo outro caminho de

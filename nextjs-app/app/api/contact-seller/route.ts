@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
-import { isForbiddenOrigin } from '@/lib/csrf-origin';
+import { isForbiddenOrigin, resolveTrustedOrigin } from '@/lib/csrf-origin';
 
 // ─── Rate Limiting ──────────────────────────────────────────────
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
@@ -75,7 +75,9 @@ export async function GET(request: NextRequest) {
     supabase = await createClient();
     const { data: { user: cookieUser } } = await supabase.auth.getUser();
     if (!cookieUser) {
-      const loginUrl = new URL('/login', request.url);
+      // request.url atrás do proxy da Render é o host interno
+      // (http://0.0.0.0:10000) — mesmo erro já corrigido em auth/callback.
+      const loginUrl = new URL('/login', resolveTrustedOrigin(request));
       if (adId && UUID_REGEX.test(adId)) {
         loginUrl.searchParams.set('next', `/anuncio/${adId}`);
       }
@@ -105,7 +107,7 @@ export async function GET(request: NextRequest) {
     if (isNativeBearer) {
       return NextResponse.json({ error: 'Email not confirmed' }, { status: 403 });
     }
-    return NextResponse.redirect(new URL('/painel', request.url), {
+    return NextResponse.redirect(new URL('/painel', resolveTrustedOrigin(request)), {
       status: 302,
       headers: {
         'Cache-Control': 'no-store, no-cache, private',

@@ -169,6 +169,16 @@ export default function Header({
   // ─── syncPlatformSettings — busca do Supabase e salva no localStorage ────
   const syncPlatformSettings = async () => {
     try {
+      // No máximo 1 sincronização a cada 5 min por aba: a resposta traz todas
+      // as configurações públicas (inclusive o logo embutido em base64) e
+      // era baixada de novo a cada carregamento de página.
+      try {
+        const ultima = Number(sessionStorage.getItem('tc_settings_sync_em') || 0);
+        if (Date.now() - ultima < 5 * 60 * 1000) return;
+        sessionStorage.setItem('tc_settings_sync_em', String(Date.now()));
+      } catch {
+        // sessionStorage indisponível (modo restrito): sincroniza sempre.
+      }
       const sb = getSupabase();
       // GAP DE SEGURANÇA CORRIGIDO (auditoria completa, 2026-08-25):
       // select('*') aqui devolvia TODAS as colunas de platform_settings pra

@@ -121,7 +121,33 @@ export type GeoResult = {
  * (cobrança, IP via resolverIpAutoritativo — só cf-connecting-ip/
  * x-vercel-forwarded-for, sem fallback).
  */
+// Cache em memória por IP+idioma, com teto de entradas. Sem ele cada GET
+// anônimo em /api/geoip custava até 2 chamadas externas (5,5 s no pior caso):
+// uma enxurrada prendia conexões e esgotava a cota gratuita dos provedores
+// para o IP do servidor — e, com eles fora, o checkout cai no país do
+// perfil, que o próprio usuário edita. Só respostas com sucesso entram.
+const GEO_CACHE_TTL_MS = 60 * 60 * 1000;
+const GEO_CACHE_MAX = 500;
+const geoCache = new Map<string, { em: number; valor: GeoResult }>();
+
 async function lookupByIp(ip: string, local: boolean, lang: 'pt' | 'es'): Promise<GeoResult | null> {
+  const chave = `${local ? 'local' : ip}|${lang}`;
+  const guardado = geoCache.get(chave);
+  if (guardado && Date.now() - guardado.em < GEO_CACHE_TTL_MS) return guardado.valor;
+
+  const valor = await lookupByIpSemCache(ip, local, lang);
+  if (valor) {
+    if (geoCache.size >= GEO_CACHE_MAX) {
+      // Map preserva a ordem de inserção: a primeira chave é a mais antiga.
+      const maisAntiga = geoCache.keys().next().value;
+      if (maisAntiga !== undefined) geoCache.delete(maisAntiga);
+    }
+    geoCache.set(chave, { em: Date.now(), valor });
+  }
+  return valor;
+}
+
+async function lookupByIpSemCache(ip: string, local: boolean, lang: 'pt' | 'es'): Promise<GeoResult | null> {
   try {
     const url = local ? 'https://ipwho.is/' : `https://ipwho.is/${ip}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(2500) });

@@ -185,6 +185,9 @@ export default function AdminConfiguracoes() {
       })
       const payload = await res.json()
       if (!res.ok) throw new Error(payload.error || 'Falha ao salvar')
+      // O Header do site só re-sincroniza as configurações a cada 5 min por
+      // aba; depois de salvar, força a próxima visita a buscar de novo.
+      try { sessionStorage.removeItem('tc_settings_sync_em') } catch { /* indisponível */ }
       showToast('Configurações salvas com sucesso!', 'success')
       // Recarrega para refletir quais segredos passaram a estar preenchidos.
       await loadSettings()
