@@ -17,7 +17,9 @@ const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_SITE_URL,
   'https://www.tauzeclass.com.br',
   'https://tauzeclass.com.br',
-  'http://localhost:3000',
+  // Só fora de produção: em produção nenhuma página legítima roda em
+  // localhost, e aceitar essa origem só ampliava a allowlist à toa.
+  process.env.NODE_ENV !== 'production' ? 'http://localhost:3000' : undefined,
 ].filter(Boolean) as string[];
 
 /**

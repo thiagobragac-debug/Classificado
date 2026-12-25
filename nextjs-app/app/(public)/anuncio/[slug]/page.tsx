@@ -20,6 +20,7 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { getGeoParams } from '@/lib/listagem-utils';
 import { t as _t, type Lang } from '@/lib/constants';
 import { escapeJsonLd } from '@/lib/json-ld';
+import { resolverIpConfiavel } from '@/lib/ip-utils';
 import { getCurrencySymbol, formatCurrencyAmount } from '@/lib/currency';
 import '../../anuncio.css';
 
@@ -362,10 +363,10 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   // HTML até o Postgres confirmar a view — resultado que a página nem usa.
   // Agora roda em after(), depois da resposta já enviada ao visitante.
   const headersList = await headers();
-  const rawIp =
-    headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headersList.get('x-real-ip') ||
-    '127.0.0.1';
+  // O primeiro item do X-Forwarded-For é a parte que o cliente controla:
+  // um laço com valores aleatórios gerava um ipHash novo a cada visita e
+  // inflava views_count sem limite. Mesma resolução usada no rate limit.
+  const rawIp = resolverIpConfiavel(headersList) || '127.0.0.1';
   // Hash SHA-256 truncado do IP + adId para deduplicação real por visitante
   const ipHash = createHash('sha256').update(rawIp + id).digest('hex').slice(0, 16);
   after(async () => {

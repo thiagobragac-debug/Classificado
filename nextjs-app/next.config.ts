@@ -1,7 +1,19 @@
 import type { NextConfig } from 'next';
 import { SECURITY_HEADERS } from './lib/security-headers';
 
+function supabaseHostDoAmbiente() {
+  try {
+    const hostname = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').hostname;
+    if (!hostname || hostname === 'rfzuzuobwuanmbrcthqe.supabase.co') return [];
+    return [{ protocol: 'https' as const, hostname, pathname: '/storage/v1/object/public/**' }];
+  } catch {
+    return [];
+  }
+}
+
 const nextConfig: NextConfig = {
+  // Não anuncia a tecnologia do servidor (cabeçalho x-powered-by).
+  poweredByHeader: false,
   // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24): sem
   // isso, `next start` no Render depende da árvore completa de
   // node_modules pra subir — no self-hosted (diferente da Vercel, que já
@@ -41,11 +53,11 @@ const nextConfig: NextConfig = {
         hostname: 'rfzuzuobwuanmbrcthqe.supabase.co',
         pathname: '/storage/v1/object/public/**',
       },
-      {
-        protocol: 'https',
-        hostname: '*.supabase.co',
-        pathname: '/storage/v1/object/public/**',
-      },
+      // O curinga '*.supabase.co' saiu: deixava qualquer pessoa apontar o
+      // otimizador (/_next/image, sem rate limit) para imagens enormes de um
+      // projeto Supabase próprio e derrubar o processo por memória. Além da
+      // produção (acima), só o projeto configurado no ambiente (staging).
+      ...supabaseHostDoAmbiente(),
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
       { protocol: 'https', hostname: 'images.unsplash.com' },
       // BUG CORRIGIDO: via.placeholder.com nunca foi usado em lugar nenhum do

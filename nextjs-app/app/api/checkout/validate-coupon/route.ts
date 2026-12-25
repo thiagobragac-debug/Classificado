@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
 import { getRequestLang } from '@/lib/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
+import { isForbiddenOrigin } from '@/lib/csrf-origin'
 
 // BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem desta rota
 // voltava em português regardless do idioma ativo (tc_lang) — o
@@ -61,6 +62,9 @@ const ERRORS = {
 // 401), então usa-se o client de cookies (createClient(), o mesmo padrão
 // de app/api/contact-seller/route.ts) para pegar o usuário da sessão.
 export async function POST(req: Request) {
+  if (isForbiddenOrigin(req)) {
+    return NextResponse.json({ valid: false, error: 'Forbidden' }, { status: 403 })
+  }
   const lang = await getRequestLang()
   const tx = ERRORS[lang]
   try {

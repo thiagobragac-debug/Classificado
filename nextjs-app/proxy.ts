@@ -199,7 +199,6 @@ export function buildCsp(nonce: string, pathname: string): string {
     directive('script-src', [
       `'self'`,
       ...(isCheckoutRoute ? [`'unsafe-inline'`] : [`'nonce-${nonce}'`]),
-      'https://cdn.jsdelivr.net',
       ...STRIPE_SCRIPT,
       ...MP_SCRIPT,
       ...GOOGLE_IDENTITY,

@@ -2,11 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { createClient } from '@/lib/supabase-server';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
+import { isForbiddenOrigin } from '@/lib/csrf-origin';
 
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024; // 10 MB, mesmo limite de StepPhotos.tsx e do bucket ad-images
 const MAX_DIMENSION = 1600;
 const WEBP_QUALITY = 78;
+// Teto de pixels da imagem de ENTRADA. O limite de 10 MB é do arquivo
+// comprimido: uma imagem pequena em bytes pode ter centenas de megapixels e
+// estourar a memória do processo ao ser decodificada (o padrão do sharp é
+// ~268 MP). 50 MP cobre foto de celular de alta resolução com folga.
+const MAX_INPUT_PIXELS = 50_000_000;
 
 // Comprime toda foto que entra em ad-images no servidor (sharp), em vez de
 // confiar só na compressão client-side (StepPhotos.tsx usa canvas.toBlob,
@@ -17,6 +23,9 @@ const WEBP_QUALITY = 78;
 // perda visível de qualidade. Resolve o estouro do limite de Storage do
 // Supabase Free (1GB) sem trocar de provedor nem pagar nada.
 export async function POST(request: NextRequest) {
+  if (isForbiddenOrigin(request)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
@@ -62,7 +71,7 @@ export async function POST(request: NextRequest) {
   let compressed: Buffer;
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
-    compressed = await sharp(bytes)
+    compressed = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
       .rotate() // aplica orientação EXIF (fotos de celular via upload direto, sem passar por canvas) antes de descartar os metadados
       .resize(MAX_DIMENSION, MAX_DIMENSION, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: WEBP_QUALITY })

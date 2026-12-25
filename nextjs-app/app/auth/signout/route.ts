@@ -1,8 +1,11 @@
 import { createClient } from '@/lib/supabase-server';
 import { NextResponse } from 'next/server';
-import { resolveTrustedOrigin } from '@/lib/csrf-origin';
+import { isForbiddenOrigin, resolveTrustedOrigin } from '@/lib/csrf-origin';
 
 export async function POST(request: Request) {
+  if (isForbiddenOrigin(request)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const supabase = await createClient();
 
   // Efetua o signout no servidor, que limpará os cookies de sessão

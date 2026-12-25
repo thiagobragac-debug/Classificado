@@ -14,4 +14,6 @@ export const SECRET_SETTING_KEYS = [
   'asaas_webhook_token',
   'resend_api_key',
   'smtp_password',
+  's3_access_key',
+  's3_secret_key',
 ] as const;
