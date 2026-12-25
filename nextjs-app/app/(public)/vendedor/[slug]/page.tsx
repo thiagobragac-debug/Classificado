@@ -5,7 +5,7 @@ import AdsBrowser from '@/components/ads/AdsBrowser';
 import SellerProfileHeader from '@/components/seller/SellerProfileHeader';
 import { getAdsListagem, adsSearchParamsSchema } from '@/lib/services/ads.service';
 import { getAllCategories } from '@/lib/listagem-utils';
-import { createAnonClient } from '@/lib/supabase-server';
+import { createAnonClient, ANUNCIO_REVALIDATE_S } from '@/lib/supabase-server';
 import { escapeJsonLd } from '@/lib/json-ld';
 import { getLocale } from '@/lib/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
@@ -30,7 +30,10 @@ const PROFILE_COLS = 'id, slug, name, display_name, created_at, verified, avatar
 // (preserva o locale ativo). Como generateMetadata sempre roda antes do
 // corpo da página, o redirect disparado ali já resolve a requisição inteira.
 const resolveProfileBySlug = cache(async (slugParam: string, lang: Lang) => {
-  const sb = createAnonClient();
+  // 60s em vez do padrão de 1h: nome, foto e banner editados pelo vendedor (e
+  // um perfil bloqueado/removido) precisam refletir logo na página pública —
+  // mesmo motivo de resolveAdBySlug em anuncio/[slug]/page.tsx.
+  const sb = createAnonClient(ANUNCIO_REVALIDATE_S);
   // BUG CORRIGIDO (reteste do site, 2026-08-25): faltava avatar_url/
   // banner_url — o header do vendedor sempre mostrava a inicial genérica
   // e o banner padrão, mesmo quando o vendedor tinha foto real cadastrada.

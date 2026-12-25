@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAdsFilters } from '@/lib/useAdsFilters';
+import type { InitialGeo } from '@/lib/useAdsFilters';
 import { useAutoGeo } from '@/lib/useAutoGeo';
 import { clearGeoCache } from '@/lib/useGeoLocation';
 import { Category } from '@/components/ads/AdCard';
@@ -37,7 +38,7 @@ const TRANSLATIONS = {
   }
 };
 
-export default function ActiveFiltersList({ categories, initialGeo, disableAutoGeo, geoFallback, effectiveCategoria }: { categories: Category[], initialGeo?: { pais: string | null; estado: string | null; cidade: string | null }, disableAutoGeo?: boolean, geoFallback?: GeoFallbackInfo | null, effectiveCategoria?: string }) {
+export default function ActiveFiltersList({ categories, initialGeo, disableAutoGeo, geoFallback, effectiveCategoria }: { categories: Category[], initialGeo?: InitialGeo, disableAutoGeo?: boolean, geoFallback?: GeoFallbackInfo | null, effectiveCategoria?: string }) {
   const { lang, t } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const searchParams = useSearchParams();

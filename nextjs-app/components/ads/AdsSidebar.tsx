@@ -146,7 +146,7 @@ export default function AdsSidebar() {
           escolhido ainda, "Todas as Categorias"). */}
       <FilterGroup key={`cat-group-${categoria}`} title={t.category} defaultOpen={categoria === ''}>
         <label className="filter-option category-option">
-          <input type="radio" name="category" value="" checked={categoria === ''} onChange={() => { setCategoria(''); applyFilters({ categoria: '', subcategoria: '', finalidade: '' }); }} />
+          <input type="radio" name="category" value="" checked={categoria === ''} onChange={() => { applyFilters({ categoria: '', subcategoria: '', finalidade: '' }); }} />
           <span className="cat-icon-wrap" style={{ color: 'var(--clr-text-muted)', fontSize: '14px' }}>🗂️</span>
           <span>{t.allCats}</span>
         </label>
@@ -163,11 +163,11 @@ export default function AdsSidebar() {
           <Link
             key={cat.id}
             href={`${pathname}?categoria=${cat.id}`}
-            onClick={(e) => { e.preventDefault(); setCategoria(cat.id); applyFilters({ categoria: cat.id, subcategoria: '', finalidade: '' }); }}
+            onClick={(e) => { e.preventDefault(); applyFilters({ categoria: cat.id, subcategoria: '', finalidade: '' }); }}
             style={{ display: 'contents' }}
           >
             <label className="filter-option category-option">
-              <input type="radio" name="category" value={cat.id} checked={categoria === cat.id} onChange={() => { setCategoria(cat.id); applyFilters({ categoria: cat.id, subcategoria: '', finalidade: '' }); }} />
+              <input type="radio" name="category" value={cat.id} checked={categoria === cat.id} onChange={() => { applyFilters({ categoria: cat.id, subcategoria: '', finalidade: '' }); }} />
               {/* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): cat.icon é
                   um emoji de texto (admin limita a 2 caracteres) — nunca precisou
                   de dangerouslySetInnerHTML. Um admin comprometido gravando HTML
@@ -185,7 +185,7 @@ export default function AdsSidebar() {
         // e o usuário precisava notar e clicar pra descobrir que existia.
         <FilterGroup key={`sub-${categoria}`} title={lang === 'es' ? subcategoryLabels.label_es : subcategoryLabels.label_pt} defaultOpen={true}>
           {selectedSubcategorias.length > 0 && (
-            <button type="button" className="filter-clear" style={{ marginBottom: '8px' }} onClick={() => { setSubcategoria(''); applyFilters({ subcategoria: '' }); }}>
+            <button type="button" className="filter-clear" style={{ marginBottom: '8px' }} onClick={() => { applyFilters({ subcategoria: '' }); }}>
               {t.clearSelection}
             </button>
           )}
@@ -201,12 +201,12 @@ export default function AdsSidebar() {
       {categoria && purposeOptions.length > 0 && (
         <FilterGroup key={`purpose-${categoria}`} title={t.purpose} defaultOpen={true}>
           <label className="filter-option category-option">
-            <input type="radio" name="purpose" value="" checked={finalidade === ''} onChange={() => { setFinalidade(''); applyFilters({ finalidade: '' }); }} />
+            <input type="radio" name="purpose" value="" checked={finalidade === ''} onChange={() => { applyFilters({ finalidade: '' }); }} />
             <span>{t.allPurposes}</span>
           </label>
           {purposeOptions.map(p => (
             <label key={p.value} className="filter-option category-option">
-              <input type="radio" name="purpose" value={p.value} checked={finalidade === p.value} onChange={() => { setFinalidade(p.value); applyFilters({ finalidade: p.value }); }} />
+              <input type="radio" name="purpose" value={p.value} checked={finalidade === p.value} onChange={() => { applyFilters({ finalidade: p.value }); }} />
               <span>{lang === 'es' ? p.label_es : p.label_pt}</span>
             </label>
           ))}
@@ -227,7 +227,9 @@ export default function AdsSidebar() {
             <select className="filter-select-clean" aria-label={t.allCountries}
               value={pais} onChange={e => { 
                 const val = e.target.value;
-                setPais(val); setEstado(''); setCidade('');
+                // Sem setPais/setEstado/setCidade aqui: cada setter já é um
+                // router.push; o applyFilters abaixo leva tudo de uma vez
+                // (antes eram 4 navegações por troca de país).
                 if (val) {
                   // BUG CORRIGIDO (plano cascata+raio): escolher manualmente
                   // desliga o modo raio — lat/lng/raio só fazem sentido junto da
@@ -249,7 +251,7 @@ export default function AdsSidebar() {
           <div className="location-divider"></div>
           <div className="location-select-wrapper">
             <select className="filter-select-clean" aria-label={t.allStates} disabled={!pais}
-              value={estado} onChange={e => { setEstado(e.target.value); setCidade(''); applyFilters({ estado: e.target.value, cidade: '', lat: '', lng: '', raio: '' }); }}>
+              value={estado} onChange={e => { applyFilters({ estado: e.target.value, cidade: '', lat: '', lng: '', raio: '' }); }}>
               <option value="">{t.allStates}</option>
               {states.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
@@ -257,7 +259,7 @@ export default function AdsSidebar() {
           <div className="location-divider"></div>
           <div className="location-select-wrapper">
             <select className="filter-select-clean" aria-label={t.allCities} disabled={!estado}
-              value={cidade} onChange={e => { setCidade(e.target.value); applyFilters({ cidade: e.target.value, lat: '', lng: '', raio: '' }); }}>
+              value={cidade} onChange={e => { applyFilters({ cidade: e.target.value, lat: '', lng: '', raio: '' }); }}>
               <option value="">{t.allCities}</option>
               {cities.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -340,21 +342,21 @@ export default function AdsSidebar() {
             value={precoMaxInput} onChange={e => { setPrecoMaxInput(e.target.value); debouncedPriceApply(precoMinInput, e.target.value); }} />
         </div>
         <div className="price-shortcuts" role="group" aria-label={t.priceShortcutsAria}>
-          <button className="price-shortcut" onClick={() => { setPrice('', '5000'); applyFilters({ precoMin: '', precoMax: '5000' }); }}>{t.upTo} 5k</button>
-          <button className="price-shortcut" onClick={() => { setPrice('5000', '20000'); applyFilters({ precoMin: '5000', precoMax: '20000' }); }}>5k–20k</button>
-          <button className="price-shortcut" onClick={() => { setPrice('20000', '100000'); applyFilters({ precoMin: '20000', precoMax: '100000' }); }}>20k–100k</button>
-          <button className="price-shortcut" onClick={() => { setPrice('100000', ''); applyFilters({ precoMin: '100000', precoMax: '' }); }}>+100k</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '', precoMax: '5000' }); }}>{t.upTo} 5k</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '5000', precoMax: '20000' }); }}>5k–20k</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '20000', precoMax: '100000' }); }}>20k–100k</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '100000', precoMax: '' }); }}>+100k</button>
         </div>
       </FilterGroup>
 
       <FilterGroup title={t.offerType}>
         <label className="filter-option" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <input type="checkbox" checked={destaque} onChange={e => { setDestaque(e.target.checked); applyFilters({ destaque: e.target.checked }); }} />
+          <input type="checkbox" checked={destaque} onChange={e => { applyFilters({ destaque: e.target.checked }); }} />
           <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--clr-accent-pale)" stroke="var(--clr-accent)" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           {t.onlyFeatured}
         </label>
         <label className="filter-option" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <input type="checkbox" checked={negociavel} onChange={e => { setNegociavel(e.target.checked); applyFilters({ negociavel: e.target.checked }); }} />
+          <input type="checkbox" checked={negociavel} onChange={e => { applyFilters({ negociavel: e.target.checked }); }} />
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--clr-primary-mid)" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
           {t.negotiable}
         </label>

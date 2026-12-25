@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useGeoLocation, normalizeStr, clearGeoCache } from './useGeoLocation';
-import { getSupabase } from './supabase';
+import { useGeoLocation, normalizeStr, clearGeoCache, geoToFilter, writeGeoCookie, type GeoLoc } from './useGeoLocation';
 
 const TRANSLATIONS = {
   pt: {
@@ -25,7 +24,7 @@ export function useAutoGeo(
   pais: string, setPais: (v: string) => void,
   estado: string, setEstado: (v: string) => void,
   cidade: string, setCidade: (v: string) => void,
-  applyFilters: (overrides: any) => void,
+  applyFilters: (overrides: any, opts?: { replace?: boolean }) => void,
   initialGeo: any,
   searchParams: URLSearchParams,
   disabled?: boolean,
@@ -66,6 +65,10 @@ export function useAutoGeo(
   // ref marca que o usuário limpou intencionalmente, suprimindo a
   // reaplicação pro resto do ciclo de vida deste componente.
   const suppressedRef = useRef(false);
+  // O que veio do cookie (initialGeo) no momento em que foi pintado — usado
+  // só pra conferir, quando a detecção do navegador terminar, se o cookie
+  // estava desatualizado (ver efeito "região do cookie desatualizada").
+  const initialSnapshotRef = useRef<{ pais: string; estado: string; cidade: string } | null>(null);
 
   const [geoLabel, setGeoLabel] = useState<string | null>(null);
   const [geoLevel, setGeoLevel] = useState<'radius'|'city'|'state'|'country'|null>(null);
@@ -79,6 +82,56 @@ export function useAutoGeo(
   // silenciosamente lat/lng/raio do link pela localização de quem clicou,
   // sem o visitante perceber que a busca já tinha mudado de lugar.
   const hasSpecificManualLoc = !!(searchParams.get('pais') || searchParams.get('estado') || searchParams.get('cidade') || searchParams.get('lat') || searchParams.get('lng') || searchParams.get('raio'));
+
+  // Aplica a região detectada no navegador (IP/GPS) como filtro automático:
+  // ajusta o chip, espelha no cookie (pra a próxima renderização do servidor
+  // já vir filtrada) e troca a URL uma única vez, sem criar histórico.
+  const applyDetectedGeo = useCallback((detected: GeoLoc) => {
+    const f = geoToFilter(detected);
+    const newPais = f.pais;
+    const newEstado = f.estado;
+    const newCidade = f.cidade;
+    // BUG CORRIGIDO (plano cascata+raio): geo.lat/lng (GPS ou IP-geo, ver
+    // lib/useGeoLocation.ts/geoip.ts) nunca eram repassados pro filtro —
+    // sem eles, a busca por raio em KM (lib/services/ads.service.ts) não
+    // tem como saber onde o visitante está, mesmo quando a fonte de
+    // localização tinha coordenada disponível.
+    const newLat = coordToParam(f.lat);
+    const newLng = coordToParam(f.lng);
+    const temCoordenadas = !!newLat && !!newLng;
+
+    autoAppliedRef.current = { pais: newPais, estado: newEstado, cidade: newCidade };
+    autoApplyPendingRef.current = true;
+
+    if (temCoordenadas && newCidade) {
+      setGeoLabel(T.nearYou(newCidade));
+      setGeoLevel('radius');
+    } else if (newCidade) {
+      setGeoLabel(T.nearYou(newCidade));
+      setGeoLevel('city');
+    } else if (newEstado) {
+      setGeoLabel(T.yourState(newEstado));
+      setGeoLevel('state');
+    } else {
+      setGeoLabel(T.yourCountry(newPais));
+      setGeoLevel('country');
+    }
+
+    // `force`: reaplicar a região de propósito reativa o cookie mesmo que o
+    // usuário o tenha limpado antes nesta sessão (ver writeGeoCookie).
+    writeGeoCookie(detected, { force: true });
+
+    // LENTIDÃO CORRIGIDA (medido ao vivo em produção, 2026-12-24): aqui
+    // havia setPais()/setEstado()/setCidade() antes deste applyFilters().
+    // Cada um desses setters JÁ É um applyFilters → router.push (ver
+    // lib/useAdsFilters.ts), então todo clique em "Anúncios" gerava 5 renders
+    // completos da listagem no servidor (1 inicial + ?pais → +estado →
+    // +cidade → +lat/lng), 4 deles jogados fora, e 4 entradas a mais no
+    // histórico (era preciso apertar Voltar 5 vezes). Agora é uma troca só,
+    // com replace (região automática não deve criar entrada no histórico).
+    applyFilters({ pais: newPais, estado: newEstado, cidade: newCidade, lat: newLat, lng: newLng }, { replace: true });
+    setGeoReady(true);
+  }, [applyFilters, T]);
 
   useEffect(() => {
     // Ex: página de um vendedor específico — a listagem já é escopada por
@@ -100,14 +153,24 @@ export function useAutoGeo(
       setGeoReady(true);
       return;
     }
-    if (geoAppliedRef.current) return;
-
+    // initialGeo só chega quando o SERVIDOR aplicou a região do cookie nesta
+    // renderização (URL sem localização nenhuma). Por isso este ramo vem antes
+    // do "já apliquei" abaixo: ao apertar Voltar pra uma listagem sem
+    // parâmetros, a etiqueta "Perto de você" tinha sido limpa pelo efeito de
+    // sincronização (a URL muda um instante antes de initialGeo voltar) e
+    // precisa ser reposta — a lista já está filtrada pela região de novo.
     if (initialGeo && (initialGeo.cidade || initialGeo.estado || initialGeo.pais)) {
       geoAppliedRef.current = true;
+      if (autoAppliedRef.current) { setGeoReady(true); return; }
       autoAppliedRef.current = { pais: initialGeo.pais || '', estado: initialGeo.estado || '', cidade: initialGeo.cidade || '' };
+      initialSnapshotRef.current = { ...autoAppliedRef.current };
+      // Com coordenadas no cookie o servidor já buscou por raio (mesma regra
+      // do applyDetectedGeo abaixo) — o nível tem que refletir isso pra o
+      // "x" do chip subir direto pra estado, como no fluxo sem cookie.
+      const cookieTemCoordenadas = typeof initialGeo.lat === 'number' && typeof initialGeo.lng === 'number';
       if (initialGeo.cidade) {
         setGeoLabel(T.nearYou(initialGeo.cidade));
-        setGeoLevel('city');
+        setGeoLevel(cookieTemCoordenadas ? 'radius' : 'city');
       } else if (initialGeo.estado) {
         setGeoLabel(T.yourState(initialGeo.estado));
         setGeoLevel('state');
@@ -119,55 +182,37 @@ export function useAutoGeo(
       return;
     }
 
+    if (geoAppliedRef.current) return;
     if (!geo) return;
 
-    // We have client-side geo, but no initialGeo and no manual loc
-    const doGeoFill = async () => {
-      geoAppliedRef.current = true;
-      const sb = getSupabase();
-      
-      // Simplify logic: just set the state and let the cascading take over later
-      // The original code queried the DB to match exact strings, we will try to set it directly
-      // If it doesn't match perfectly, it might be an issue, but we can assume normal names
-      let newPais = geo.country || 'Brasil';
-      let newEstado = geo.state || '';
-      let newCidade = geo.city || '';
-      // BUG CORRIGIDO (plano cascata+raio): geo.lat/lng (GPS ou IP-geo, ver
-      // lib/useGeoLocation.ts/geoip.ts) nunca eram repassados pro filtro —
-      // sem eles, a busca por raio em KM (lib/services/ads.service.ts) não
-      // tem como saber onde o visitante está, mesmo quando a fonte de
-      // localização tinha coordenada disponível.
-      const newLat = coordToParam(geo.lat);
-      const newLng = coordToParam(geo.lng);
-      const temCoordenadas = !!newLat && !!newLng;
+    // Região detectada no navegador, sem cookie ainda (primeira visita) e
+    // sem localização manual na URL.
+    geoAppliedRef.current = true;
+    applyDetectedGeo(geo);
 
-      autoAppliedRef.current = { pais: newPais, estado: newEstado, cidade: newCidade };
-      autoApplyPendingRef.current = true;
-      if (newPais) setPais(newPais);
-      if (newEstado) setEstado(newEstado);
-      if (newCidade) setCidade(newCidade);
+  }, [geo, geoLoading, hasSpecificManualLoc, initialGeo, applyDetectedGeo, disabled, T]);
 
-      if (temCoordenadas && newCidade) {
-        setGeoLabel(T.nearYou(newCidade));
-        setGeoLevel('radius');
-      } else if (newCidade) {
-        setGeoLabel(T.nearYou(newCidade));
-        setGeoLevel('city');
-      } else if (newEstado) {
-        setGeoLabel(T.yourState(newEstado));
-        setGeoLevel('state');
-      } else {
-        setGeoLabel(T.yourCountry(newPais));
-        setGeoLevel('country');
-      }
-
-      applyFilters({ pais: newPais, estado: newEstado, cidade: newCidade, lat: newLat, lng: newLng });
-      setGeoReady(true);
-    };
-
-    doGeoFill();
-
-  }, [geo, geoLoading, hasSpecificManualLoc, initialGeo, setPais, setEstado, setCidade, applyFilters, disabled, T]);
+  // Região do cookie desatualizada (viajou, trocou de rede, trocou de idioma
+  // e os nomes mudaram): o servidor pintou a lista com o cookie, mas a
+  // detecção do navegador terminou com outra região. Corrige UMA vez, e só
+  // enquanto o que está aplicado ainda é exatamente o que veio do cookie —
+  // se o usuário já mexeu no chip ou nos filtros de localização, a escolha
+  // dele vale.
+  useEffect(() => {
+    if (disabled || suppressedRef.current || hasSpecificManualLoc) return;
+    if (geoLoading || !geo) return;
+    const snap = initialSnapshotRef.current;
+    const auto = autoAppliedRef.current;
+    if (!snap || !auto) return;
+    if (auto.pais !== snap.pais || auto.estado !== snap.estado || auto.cidade !== snap.cidade) return;
+    const fresh = geoToFilter(geo);
+    const igual = normalizeStr(fresh.pais) === normalizeStr(snap.pais)
+      && normalizeStr(fresh.estado) === normalizeStr(snap.estado)
+      && normalizeStr(fresh.cidade) === normalizeStr(snap.cidade);
+    if (igual) return;
+    initialSnapshotRef.current = null;
+    applyDetectedGeo(geo);
+  }, [geo, geoLoading, hasSpecificManualLoc, disabled, applyDetectedGeo]);
 
   // BUG CORRIGIDO (reteste do site, 2026-08-25): o chip "Perto de você — X"
   // ficava preso no valor autodetectado mesmo depois do usuário trocar
@@ -205,14 +250,14 @@ export function useAutoGeo(
       // já representa 2 tentativas internas (100km/300km, ver
       // getAdsListagemComFallbackGeografico); pedir 2 cliques pra sair dele
       // pareceria quebrado pro usuário.
-      setCidade(''); setGeoLevel('state');
+      setGeoLevel('state');
       setGeoLabel(estado ? T.yourState(estado) : null);
       autoAppliedRef.current = { pais, estado, cidade: '' };
       autoApplyPendingRef.current = true;
       applyFilters({ cidade: '', lat: '', lng: '', raio: '' });
     }
     else if (geoLevel === 'city') {
-      setCidade(''); setGeoLevel('state');
+      setGeoLevel('state');
       setGeoLabel(estado ? T.yourState(estado) : null);
       // Mantém a ref em sincronia com o novo nível — senão o efeito de
       // sincronização acima ia achar que isto também foi uma mudança
@@ -222,14 +267,13 @@ export function useAutoGeo(
       applyFilters({ cidade: '' });
     }
     else if (geoLevel === 'state') {
-      setEstado(''); setCidade(''); setGeoLevel('country');
+      setGeoLevel('country');
       setGeoLabel(pais ? T.yourCountry(pais) : null);
       autoAppliedRef.current = { pais, estado: '', cidade: '' };
       autoApplyPendingRef.current = true;
       applyFilters({ estado: '', cidade: '', lat: '', lng: '', raio: '' });
     }
     else if (geoLevel === 'country') {
-      setPais(''); setEstado(''); setCidade('');
       setGeoLevel(null); setGeoLabel(null);
       autoAppliedRef.current = null;
       suppressedRef.current = true;
@@ -243,7 +287,7 @@ export function useAutoGeo(
       } catch { /* ignore */ }
       applyFilters({ pais: '', estado: '', cidade: '', lat: '', lng: '', raio: '' });
     }
-  }, [geoLevel, pais, estado, setPais, setEstado, setCidade, applyFilters, T]);
+  }, [geoLevel, pais, estado, applyFilters, T]);
 
   const suppressAutoGeo = useCallback(() => { suppressedRef.current = true; }, []);
 

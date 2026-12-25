@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import { useLang } from '@/lib/lang-context';
-import { switchLocalePath, switchLocaleQuery, stripLocale } from '@/lib/locale';
+import { switchLocalePath, switchLocaleQuery, stripLocale, localizedPath } from '@/lib/locale';
 import { getSupabase, getSession } from '@/lib/supabase';
 import { SECRET_SETTING_KEYS } from '@/lib/secret-settings';
 
@@ -97,6 +97,12 @@ export default function Header({
   const searchParamsForLang = useSearchParams();
   const { lang, t } = useLang();
   const tt = TRANSLATIONS[lang];
+  // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): os links do menu eram sempre
+  // sem prefixo ('/listagem', '/eventos'...). Pra quem navega em espanhol o
+  // proxy.ts respondia 307 → /es/... a CADA clique (duas idas ao servidor por
+  // navegação). Com o prefixo já no href a navegação vai direto. /painel fica
+  // de fora de propósito: o proxy não prefixa /painel, /admin nem /auth.
+  const L = (path: string) => localizedPath(path, lang);
   // BUG CORRIGIDO (migração de SEO): usePathname() nunca inclui querystring
   // — preserva ela via useSearchParams() (hidrata igual no server/client,
   // diferente de window.location), senão trocar de idioma no meio de uma
@@ -225,17 +231,26 @@ export default function Header({
     return () => window.removeEventListener('scroll', onScroll);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ─── Atualiza favicon quando logo muda ──────────────────────────────────
-  useEffect(() => {
-    if (!logoUrl) return;
-    // Remove todos os favicons existentes e cria um novo com o logo do admin
-    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"]')
-      .forEach(el => el.remove());
-    const link = document.createElement('link');
-    link.rel = 'icon';
-    link.href = logoUrl;
-    document.head.appendChild(link);
-  }, [logoUrl]);
+  // BUG CRÍTICO CORRIGIDO (reproduzido ao vivo em produção, 2026-12-24 —
+  // "clico em Anúncios, demora e a página só aparece ao recarregar"): aqui
+  // havia um efeito que, quando o logo do admin carregava, apagava do <head>
+  // todos os <link rel="icon"> / <link rel="shortcut icon"> e criava um novo
+  // na mão. Só que esses <link> são do React (vêm de `metadata.icons` em
+  // app/(public)/layout.tsx; no React 19 são "hoistables" com dono). Na
+  // navegação seguinte o React ia remover os <link> da página anterior,
+  // chamava `link.parentNode.removeChild(link)` com parentNode já nulo e
+  // estourava "Cannot read properties of null (reading 'removeChild')" no
+  // meio do commit: a URL mudava, a tela ficava presa na página antiga, e
+  // dali em diante todo clique virava recarga completa. Acontecia sempre que
+  // o logo chegava DEPOIS da hidratação — ou seja, na primeira visita de todo
+  // navegador (localStorage vazio → espera o Supabase responder), em aba
+  // anônima e em aparelho novo. Era a mesma classe de erro atribuída ao
+  // Service Worker em 2026-09-02 (ver public/sw.js).
+  //
+  // O efeito também era redundante: /api/favicon (já declarado em
+  // metadata.icons) lê o mesmo platform_settings.tc_logo_url e devolve o
+  // logo do admin. NÃO recriar manipulação manual de <link>/<meta>/<title>
+  // no <head> — o que vem de `metadata` pertence ao React.
 
   // Fecha o menu mobile ao navegar
   useEffect(() => { setMobileOpen(false); }, [pathname]);
@@ -261,7 +276,7 @@ export default function Header({
       <header className={`site-header${scrolled ? ' scrolled' : ''}`} role="banner">
         <div className="container header-inner">
 
-          <Link href="/" className="logo" aria-label={tt.homeAria}>
+          <Link href={L('/')} className="logo" aria-label={tt.homeAria}>
             <div className="logo-mark" ref={logoMarkRef} style={logoMarkStyle}>
               {!logoUrl && 'TC'}
             </div>
@@ -272,15 +287,15 @@ export default function Header({
           </Link>
 
           <nav className="header-nav" role="navigation" aria-label={tt.navAria}>
-            <Link href="/"          className={isActive('/') && effectivePathname === '/' ? 'active' : ''}>{t('nav_home')}</Link>
-            <Link href="/listagem"  className={isActive('/listagem') ? 'active' : ''}>{t('nav_ads')}</Link>
-            <Link href="/eventos"   className={isActive('/eventos') ? 'active' : ''}>{t('nav_events')}</Link>
-            <Link href="/leiloes"   className={`nav-live${isActive('/leiloes') ? ' active' : ''}`}>
+            <Link href={L('/')}          className={isActive('/') && effectivePathname === '/' ? 'active' : ''}>{t('nav_home')}</Link>
+            <Link href={L('/listagem')}  className={isActive('/listagem') ? 'active' : ''}>{t('nav_ads')}</Link>
+            <Link href={L('/eventos')}   className={isActive('/eventos') ? 'active' : ''}>{t('nav_events')}</Link>
+            <Link href={L('/leiloes')}   className={`nav-live${isActive('/leiloes') ? ' active' : ''}`}>
               <span className="live-indicator"></span>
               <span>{t('nav_auctions')}</span>
             </Link>
             {!isLoggedIn && (
-              <Link href="/planos" className={isActive('/planos') ? 'active' : ''}>{t('nav_plans')}</Link>
+              <Link href={L('/planos')} className={isActive('/planos') ? 'active' : ''}>{t('nav_plans')}</Link>
             )}
             <div className="auth-wrapper">
               {isLoggedIn ? (
@@ -368,7 +383,7 @@ export default function Header({
                   </div>
                 </div>
               ) : (
-                <Link href="/login">{t('nav_login')}</Link>
+                <Link href={L('/login')}>{t('nav_login')}</Link>
               )}
             </div>
           </nav>
@@ -391,7 +406,7 @@ export default function Header({
             <a data-lang="es" href={esHref} className={lang === 'es' ? 'active' : ''} aria-label="Español">ES</a>
           </div>
 
-          <Link href="/anunciar" className="btn-anunciar-header" id="btn-post-header">
+          <Link href={L('/anunciar')} className="btn-anunciar-header" id="btn-post-header">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
@@ -417,15 +432,15 @@ export default function Header({
 
       {/* ─── MOBILE MENU ─────────────────────────── */}
       <nav className={`mobile-menu${mobileOpen ? ' open' : ''}`} id="mobile-menu" aria-label={tt.mobileNavAria}>
-        <Link href="/"         className={effectivePathname === '/' ? 'active' : ''}>{t('nav_home')}</Link>
-        <Link href="/listagem" className={isActive('/listagem') ? 'active' : ''}>{t('nav_ads')}</Link>
-        <Link href="/eventos"  className={isActive('/eventos') ? 'active' : ''}>{t('nav_events')}</Link>
-        <Link href="/leiloes"  className={`nav-live${isActive('/leiloes') ? ' active' : ''}`}>
+        <Link href={L('/')}         className={effectivePathname === '/' ? 'active' : ''}>{t('nav_home')}</Link>
+        <Link href={L('/listagem')} className={isActive('/listagem') ? 'active' : ''}>{t('nav_ads')}</Link>
+        <Link href={L('/eventos')}  className={isActive('/eventos') ? 'active' : ''}>{t('nav_events')}</Link>
+        <Link href={L('/leiloes')}  className={`nav-live${isActive('/leiloes') ? ' active' : ''}`}>
           <span className="live-indicator"></span>
           <span>{t('nav_auctions')}</span>
         </Link>
         {!isLoggedIn && (
-          <Link href="/planos" className={isActive('/planos') ? 'active' : ''}>{t('nav_plans')}</Link>
+          <Link href={L('/planos')} className={isActive('/planos') ? 'active' : ''}>{t('nav_plans')}</Link>
         )}
         {/* BUG CORRIGIDO (validação do zero, rodada 6): o toggle de idioma do
             header (.lang-toggle logo acima) some no mobile via CSS, sem
@@ -440,7 +455,7 @@ export default function Header({
           <a data-lang="es" href={esHref} className={lang === 'es' ? 'active' : ''} aria-label="Español">ES</a>
         </div>
         <div className="auth-wrapper" style={{ width: '100%' }}>
-          <Link href={isLoggedIn ? '/painel' : '/login'} className="btn-login-mobile">
+          <Link href={isLoggedIn ? '/painel' : L('/login')} className="btn-login-mobile">
             {isLoggedIn ? tt.myAccountMobile : `${t('nav_login')} / ${tt.registerSuffix}`}
           </Link>
         </div>

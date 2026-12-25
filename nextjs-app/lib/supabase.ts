@@ -564,14 +564,39 @@ export async function getMyMessages() {
   return data || [];
 }
 
+// Erro de envio de mensagem com o motivo já classificado pelo servidor
+// (app/api/messages/route.ts), pra a tela escolher o texto certo sem
+// depender de mensagem crua do banco.
+export class SendMessageError extends Error {
+  constructor(public reason: 'unauthorized' | 'rate_limited' | 'not_allowed' | 'not_found' | 'invalid_payload' | 'internal', public status: number) {
+    super(`sendMessage: ${reason}`);
+    this.name = 'SendMessageError';
+  }
+}
+
+// Passa pela rota do servidor em vez de gravar direto na tabela: é o que
+// permite avisar o destinatário por e-mail (lib/message-emails.ts). A rota
+// grava com a sessão do próprio usuário (cookie), então as regras do banco
+// (policy de INSERT + limite de envio) continuam valendo iguais.
 export async function sendMessage(adId: string, receiverId: string, content: string) {
-  const session = await getSession();
-  if (!session) throw new Error('Não autenticado');
-  const { data, error } = await getSupabase().from('messages').insert({
-    ad_id: adId, sender_id: session.user.id, receiver_id: receiverId, content
-  }).select().maybeSingle();
-  if (error) throw error;
-  return data;
+  let res: Response;
+  try {
+    res = await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ adId, receiverId, content }),
+    });
+  } catch {
+    throw new SendMessageError('internal', 0);
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const reason = typeof body?.error === 'string' ? body.error : 'internal';
+    const known = ['unauthorized', 'rate_limited', 'not_allowed', 'not_found', 'invalid_payload'] as const;
+    throw new SendMessageError((known as readonly string[]).includes(reason) ? (reason as (typeof known)[number]) : 'internal', res.status);
+  }
+  return body?.message ?? null;
 }
 
 export function subscribeToMessages(userId: string, callback: (payload: any) => void) {

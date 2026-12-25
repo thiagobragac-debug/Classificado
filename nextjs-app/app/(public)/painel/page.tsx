@@ -34,12 +34,48 @@ export default async function PainelPage() {
   // e negou acesso a não autenticados. Aqui buscamos os dados do usuário
   // para montar o painel sem chamada duplicada de auth.
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const adminSupabase = createAdminClient();
+
+  // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): o painel fazia 4 ondas de rede
+  // em fila antes de mostrar qualquer coisa — getUser() → RPC de expiração →
+  // perfil+secrets → stats+planos — cada uma cruzando Render(Virginia) ↔
+  // Supabase(São Paulo). getClaims() valida o JWT localmente (assinatura +
+  // expiração, sem rede — mesmo mecanismo do proxy.ts e do layout público) e
+  // já dá o id do usuário, então tudo que só depende do id (getUser,
+  // expiração de plano, contagem de anúncios, tabela de planos) parte junto.
+  // Ficam 2 ondas: essa e a de perfil+secrets, que PRECISA vir depois da
+  // checagem de expiração (ela pode rebaixar o plano que o perfil exibe).
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claimedId = typeof claimsData?.claims?.sub === 'string' ? claimsData.claims.sub : null;
+
+  const runExpirationCheck = (userId: string) => adminSupabase.rpc('enforce_plan_expiration', { p_user_id: userId });
+  const runStats = (userId: string) => supabase.rpc('get_user_ad_stats', { p_user_id: userId });
+
+  const [userResult, earlyExpiration, earlyStats, plansResult] = await Promise.all([
+    supabase.auth.getUser(),
+    claimedId ? runExpirationCheck(claimedId) : null,
+    claimedId ? runStats(claimedId) : null,
+    // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): o painel usava
+    // PLAN_META, um objeto hardcoded em lib/supabase.ts desconectado da
+    // tabela `plans` — se o admin mudasse max_ads/highlight_count em
+    // /admin/planos, o contador do painel continuava com o valor antigo.
+    // Busca a mesma tabela que o trigger enforce_ad_quota usa como fonte de
+    // verdade, resolvendo a linha pelo mesmo critério já usado alhures no
+    // código (webhook de pagamento usa nome pra pro/premium; o trigger usa
+    // price=0 como fallback do plano grátis).
+    supabase.from('plans').select('name, description, max_ads, highlight_count').eq('is_active', true),
+  ]);
+  const user = userResult.data.user;
 
   // Defesa em profundidade: fallback caso o proxy seja bypassado
   if (!user) {
     redirect('/login?error=no_user');
   }
+
+  // getUser() (validação no servidor de auth) é a fonte de verdade do id. Se
+  // as claims não trouxeram id, ou trouxeram um diferente (não deveria
+  // acontecer), refaz as duas chamadas dependentes com o id confirmado.
+  const idsBatem = claimedId === user.id;
 
   // --- Dynamic Expiration Check ---
   // Ensure that if a plan has passed its plan_expires_at date, the user is downgraded.
@@ -63,8 +99,8 @@ export default async function PainelPage() {
   // que só assim os 3 campos de profiles realmente mudam. `p_user_id` segue
   // vindo do server (user.id já resolvido acima via getUser()), nunca de
   // entrada do cliente, então não abre brecha nenhuma.
-  const adminSupabase = createAdminClient();
-  const { error: expirationCheckError } = await adminSupabase.rpc('enforce_plan_expiration', { p_user_id: user.id });
+  const expirationResult = idsBatem && earlyExpiration ? earlyExpiration : await runExpirationCheck(user.id);
+  const expirationCheckError = expirationResult.error;
   if (expirationCheckError) {
     console.error('[Painel] enforce_plan_expiration falhou — verificação de expiração de plano pode não ter rodado:', expirationCheckError.message);
   }
@@ -159,24 +195,8 @@ export default async function PainelPage() {
     profile,
   };
 
-  // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): stats (RPC) e plans (select estático) não dependem uma da
-  // outra — rodavam em awaits sequenciais, um round-trip de rede evitável a
-  // mais em toda carga do painel. Mesmo padrão de Promise.all já usado
-  // acima pra profile+user_secrets.
-  const [statsResult, plansResult] = await Promise.all([
-    // Buscar stats via RPC consolidador
-    supabase.rpc('get_user_ad_stats', { p_user_id: user.id }),
-    // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): o painel usava
-    // PLAN_META, um objeto hardcoded em lib/supabase.ts desconectado da
-    // tabela `plans` — se o admin mudasse max_ads/highlight_count em
-    // /admin/planos, o contador do painel continuava com o valor antigo.
-    // Busca a mesma tabela que o trigger enforce_ad_quota usa como fonte de
-    // verdade, resolvendo a linha pelo mesmo critério já usado alhures no
-    // código (webhook de pagamento usa nome pra pro/premium; o trigger usa
-    // price=0 como fallback do plano grátis).
-    supabase.from('plans').select('name, description, max_ads, highlight_count').eq('is_active', true),
-  ]);
+  // stats (RPC) e plans já partiram na primeira onda, lá em cima.
+  const statsResult = idsBatem && earlyStats ? earlyStats : await runStats(user.id);
   const { data: statsData, error: statsError } = statsResult;
   const { data: plansData } = plansResult;
 

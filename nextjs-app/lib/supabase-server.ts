@@ -6,14 +6,24 @@ import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
 import { parseEventDate } from './event-date';
 import { createAdminClient, getSettings } from './supabase-admin';
 
-export function createAnonClient() {
+// Tempo de cache curto pra dado que o dono/admin muda e precisa aparecer
+// logo: o próprio anúncio e o perfil do vendedor (ver ANUNCIO_REVALIDATE_S).
+export const ANUNCIO_REVALIDATE_S = 60;
+
+// `revalidateSeconds`: por quanto tempo o Next guarda a RESPOSTA de cada
+// consulta feita por este cliente (Data Cache, por URL da consulta — vale
+// entre visitantes e entre requisições). O padrão de 1h serve pra catálogo
+// que quase não muda (categorias, páginas institucionais, eventos). NÃO serve
+// pro anúncio em si — ver o comentário em resolveAdBySlug
+// (app/(public)/anuncio/[slug]/page.tsx).
+export function createAnonClient(revalidateSeconds: number = 3600) {
   return createServerClient(SUPABASE_URL, SUPABASE_ANON, { 
     cookies: {
       getAll() { return []; },
       setAll() {}
     },
     global: {
-      fetch: (url, options) => fetch(url, { ...options, next: { revalidate: 3600 } })
+      fetch: (url, options) => fetch(url, { ...options, next: { revalidate: revalidateSeconds } })
     }
   });
 }

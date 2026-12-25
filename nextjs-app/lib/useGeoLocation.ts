@@ -46,7 +46,64 @@ const REVALIDATE_INTERVAL = 15 * 60 * 1000; // 15min
 // 'user_loc_v8' — o cache real nunca era apagado, reabrindo o bug de
 // auto-geo reaplicar sozinho a localização após o usuário limpá-la.
 // Centralizado aqui pra não divergir de novo na próxima mudança de versão.
+// ─── Cookie user_geo_v1 ─────────────────────────────────────────────────
+// LENTIDÃO CORRIGIDA (2026-12-24): o servidor (lib/listagem-utils.ts →
+// getGeoParams) sempre soube ler este cookie pra já renderizar /listagem e
+// /categoria filtradas pela região do visitante, mas NENHUM ponto do app o
+// gravava (só lia/apagava). Sem ele, todo clique em "Anúncios" renderizava a
+// lista sem região, o navegador detectava a região e navegava de novo — duas
+// renderizações completas por clique, com a lista trocando debaixo do
+// usuário. Agora a região detectada (IP/GPS) é espelhada aqui sempre que é
+// (re)detectada, em qualquer página, e a primeira resposta do servidor já
+// vem certa. Mesmo formato dos parâmetros de URL (pais/estado/cidade/lat/
+// lng). É apagado junto do cache quando o usuário limpa a localização.
+export const GEO_COOKIE = 'user_geo_v1';
+const GEO_COOKIE_MAX_AGE = 30 * 24 * 60 * 60; // 30 dias; regravado a cada detecção
+
+/** Converte a localização detectada no formato usado pelos filtros/URL. */
+export function geoToFilter(loc: GeoLoc) {
+  const finite = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? n : null);
+  const lat = finite(loc.lat);
+  const lng = finite(loc.lng);
+  return {
+    pais: loc.country || 'Brasil',
+    estado: loc.state || '',
+    cidade: loc.city || '',
+    lat: lat !== null && lng !== null ? lat : null,
+    lng: lat !== null && lng !== null ? lng : null,
+  };
+}
+
+// Quando o usuário limpa a localização (clearGeoCookie/clearGeoCache), uma
+// revalidação em segundo plano que termine logo depois não pode regravar o
+// cookie por baixo dos panos — o próximo filtro clicado voltaria com a região
+// que ele acabou de remover. Fica suprimido até a próxima carga completa da
+// página ou até a região automática ser aplicada de novo de propósito
+// (lib/useAutoGeo.ts, `force`), que é o mesmo momento em que ela voltava a
+// valer antes de o cookie existir.
+let geoCookieSuppressed = false;
+
+export function writeGeoCookie(loc: GeoLoc, opts?: { force?: boolean }) {
+  try {
+    if (opts?.force) geoCookieSuppressed = false;
+    if (geoCookieSuppressed) return;
+    if (!(loc.city || loc.state || loc.country)) return;
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    const value = encodeURIComponent(JSON.stringify(geoToFilter(loc)));
+    document.cookie = `${GEO_COOKIE}=${value}; path=/; max-age=${GEO_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+  } catch { /* ignore */ }
+}
+
+export function clearGeoCookie() {
+  geoCookieSuppressed = true;
+  try {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${GEO_COOKIE}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax${secure}`;
+  } catch { /* ignore */ }
+}
+
 export function clearGeoCache() {
+  clearGeoCookie();
   try {
     localStorage.removeItem(CACHE_KEY('pt'));
     localStorage.removeItem(CACHE_KEY('es'));
@@ -123,7 +180,25 @@ async function detectIp(lang: string = 'pt'): Promise<GeoLoc | null> {
   return null;
 }
 
-export async function detectLocation(lang: string = 'pt', force: boolean = false): Promise<GeoLoc | null> {
+// LENTIDÃO CORRIGIDA (medido ao vivo, 2026-12-24): a Home monta 4
+// componentes que usam useGeoLocation ao mesmo tempo; na primeira visita
+// (sem cache) cada um disparava a sua própria detecção — 4 chamadas
+// simultâneas a /api/geoip (cada uma passa pelo proxy + provedor de IP), 4
+// pedidos de GPS e até 4 consultas ao Nominatim, tudo pra mesma resposta.
+// Chamadas concorrentes com os mesmos argumentos agora compartilham uma
+// única detecção em andamento.
+const inFlight = new Map<string, Promise<GeoLoc | null>>();
+
+export function detectLocation(lang: string = 'pt', force: boolean = false): Promise<GeoLoc | null> {
+  const key = `${lang}|${force ? 1 : 0}`;
+  const running = inFlight.get(key);
+  if (running) return running;
+  const p = detectLocationUncached(lang, force).finally(() => { inFlight.delete(key); });
+  inFlight.set(key, p);
+  return p;
+}
+
+async function detectLocationUncached(lang: string, force: boolean): Promise<GeoLoc | null> {
   // 1. Cache localStorage — pulado quando force=true (revalidação em
   // segundo plano da useGeoLocation abaixo, que precisa de uma checagem
   // de verdade por IP, não do valor já cacheado).
@@ -147,6 +222,7 @@ export async function detectLocation(lang: string = 'pt', force: boolean = false
 
   const save = (loc: GeoLoc): GeoLoc => {
     try { localStorage.setItem(CACHE_KEY(lang), JSON.stringify({ ts: Date.now(), loc })); } catch { /* ignore */ }
+    writeGeoCookie(loc);
     return loc;
   };
 
@@ -200,6 +276,9 @@ export function useGeoLocation(lang: string = 'pt') {
           setGeo(loc as GeoLoc);
           setLoading(false);
           paintedFromCache = true;
+          // Visitante que já tinha a região em cache antes deste cookie
+          // existir (ou cujo cookie expirou): repõe a partir do cache.
+          if (!document.cookie.includes(`${GEO_COOKIE}=`)) writeGeoCookie(loc as GeoLoc);
         }
       }
     } catch { /* ignore */ }

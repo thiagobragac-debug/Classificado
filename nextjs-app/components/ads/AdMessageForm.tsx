@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getSupabase } from '@/lib/supabase';
+import { getSupabase, sendMessage as enviarMensagem, SendMessageError } from '@/lib/supabase';
 import { useLang } from '@/lib/lang-context';
 
 // Mesmo padrão de components/seller/ReviewModal.tsx (textarea com
@@ -77,50 +77,22 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
     setMsgSending(true);
     setMsgStatus(null);
 
-    const sb = getSupabase();
-    const { data: { session } } = await sb.auth.getSession();
-
-    if (!session) {
-      setMsgStatus({ type: 'error', text: tr.needLogin });
-      setMsgSending(false);
-      return;
-    }
-
-    // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): insert
-    // direto sem nenhum limite de taxa.
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance,
-    // 2026-09-24): chamava check_rate_limit() direto, mas o EXECUTE dessa
-    // função foi revogado de authenticated em 20260830200000 (fecha bypass
-    // de bucket livre) — a chamada sempre retornava erro de permissão, que
-    // nunca era tratado (só `data` era lido), então este guard nunca
-    // disparava de verdade. rpc_check_message_rate_limit() (RPC nova, sem
-    // parâmetro de bucket livre — amarra ao auth.uid() do próprio chamador
-    // internamente) restaura o pré-check sem reabrir o bypass original.
-    // Nome com prefixo rpc_ pra não colidir com a função de TRIGGER
-    // homônima já existente em produção (check_message_rate_limit(),
-    // returns trigger, BEFORE INSERT em messages — achado ao vivo tentando
-    // aplicar a 1ª versão desta migration).
-    const { data: dentroDoLimite, error: rateLimitError } = await sb.rpc('rpc_check_message_rate_limit')
-    if (rateLimitError) {
-      console.warn('[AdMessageForm] rpc_check_message_rate_limit falhou, seguindo sem pré-check client-side (trigger no banco continua protegendo):', rateLimitError.message);
-    } else if (dentroDoLimite === false) {
-      setMsgStatus({ type: 'error', text: tr.rateLimited });
-      setMsgSending(false);
-      return;
-    }
-
-    const { error } = await sb.from('messages').insert({
-      ad_id: adId,
-      sender_id: session.user.id,
-      receiver_id: receiverId,
-      content: msgText.trim(),
-    });
-
-    if (error) {
-      setMsgStatus({ type: 'error', text: tr.genericError });
-    } else {
+    // O envio passa por POST /api/messages (lib/supabase.ts → sendMessage):
+    // o servidor grava com a sessão do próprio usuário — as regras do banco
+    // (quem pode escrever pra quem + limite de envio por hora) continuam
+    // sendo a autoridade — e, depois, avisa o vendedor por e-mail. A rota já
+    // devolve o motivo classificado (sem sessão, limite, etc.), então o
+    // pré-check de limite que existia aqui (rpc_check_message_rate_limit,
+    // uma ida extra ao banco a cada envio) deixou de ser necessário.
+    try {
+      await enviarMensagem(adId, receiverId, msgText.trim());
       setMsgStatus({ type: 'success', text: tr.success });
       setMsgText('');
+    } catch (err) {
+      const reason = err instanceof SendMessageError ? err.reason : 'internal';
+      if (reason === 'unauthorized') setMsgStatus({ type: 'error', text: tr.needLogin });
+      else if (reason === 'rate_limited') setMsgStatus({ type: 'error', text: tr.rateLimited });
+      else setMsgStatus({ type: 'error', text: tr.genericError });
     }
 
     setMsgSending(false);

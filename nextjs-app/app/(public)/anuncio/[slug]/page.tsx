@@ -15,7 +15,7 @@ import { StickyMobileCta } from '@/components/ads/StickyMobileCta';
 import { SimilarAds } from '@/components/ads/SimilarAds';
 import { ShareButton } from '@/components/ads/ShareButton';
 import { RecentViewTracker } from '@/components/ads/RecentViewTracker';
-import { createAnonClient } from '@/lib/supabase-server';
+import { createAnonClient, ANUNCIO_REVALIDATE_S } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getGeoParams } from '@/lib/listagem-utils';
 import { t as _t, type Lang } from '@/lib/constants';
@@ -137,8 +137,18 @@ function stripHtmlForMeta(html: string, maxLen: number): string {
 // restringe createAnonClient() (sempre role anon, nunca a sessão de um
 // dono logado) a status='active' e não-bloqueado, mesmo comportamento que
 // o corpo da página já dependia implicitamente antes desta unificação.
+//
+// BUG CORRIGIDO (achado ao vivo, 2026-12-24): esta consulta usava o cache
+// padrão de 1 HORA do createAnonClient() e nada no app invalida esse cache.
+// Consequências reais, todas por até 1h depois da mudança:
+//  - anúncio recém-aprovado pelo admin continuava dando 404 se alguém tinha
+//    aberto o link enquanto estava pendente (o "não existe" fica guardado) —
+//    reproduzido ao vivo, com o anúncio já aparecendo na listagem;
+//  - preço, descrição e fotos editados pelo vendedor não apareciam na página;
+//  - anúncio pausado, removido ou de vendedor bloqueado continuava no ar.
+// Com 60s o custo é no máximo uma consulta por anúncio por minuto.
 const resolveAdBySlug = cache(async (slugParam: string) => {
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(ANUNCIO_REVALIDATE_S);
   const { data } = await supabase
     .from('ads')
     .select('id, slug, title_pt, title_es, description, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified, kyc_status), categories!inner(name_pt, name_es, icon)')

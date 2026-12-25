@@ -97,7 +97,14 @@ function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: 
           alt={title} 
           fill
           style={{ objectFit: 'cover' }}
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): o valor antigo
+          // ("...50vw, 33vw") dizia ao navegador que o card ocupa 1/3 da tela
+          // — num monitor de 1920px ele pedia a variante de 640px (1920px em
+          // tela retina) pra um card que, pela grade de AdsGrid (colunas de
+          // no mínimo 240px ao lado da barra de filtros), nunca passa de
+          // ~360px. São 24 fotos por página, todas redimensionadas pelo sharp
+          // dentro do mesmo processo pequeno que atende o site.
+          sizes="(max-width: 540px) 100vw, (max-width: 900px) 50vw, 360px"
           priority={priority}
           unoptimized={imgSrc.includes('hero_farm.webp')}
         />

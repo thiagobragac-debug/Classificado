@@ -96,6 +96,14 @@ export default async function AnunciarPage({
   let initialData = null;
   let isEditMode = false;
 
+  // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): pra usuário logado o perfil
+  // era buscado só DEPOIS do anúncio/rascunho — duas idas ao banco em fila
+  // que não dependem uma da outra. Agora partem juntas.
+  type ProfileLoc = { country?: string | null; state?: string | null; city?: string | null };
+  let userProfile: ProfileLoc | null = null;
+  const fetchProfile = (userId: string) =>
+    supabase.from('profiles').select('country, state, city').eq('id', userId).maybeSingle();
+
   if (id) {
     // ─── Validar formato UUID antes de qualquer query ──────────
     if (!UUID_REGEX.test(id)) {
@@ -109,12 +117,16 @@ export default async function AnunciarPage({
 
     // ─── Buscar anúncio garantindo que pertence ao usuário ──────
     // .eq('user_id', user.id) previne Information Disclosure entre usuários
-    const { data } = await supabase
-      .from('ads')
-      .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, condition, negotiable, currency, price_unit_pt, status')
-      .eq('id', id)
-      .eq('user_id', user.id) // ← CRÍTICO: garante que só o dono acessa
-      .maybeSingle();
+    const [{ data }, profileResult] = await Promise.all([
+      supabase
+        .from('ads')
+        .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, condition, negotiable, currency, price_unit_pt, status')
+        .eq('id', id)
+        .eq('user_id', user.id) // ← CRÍTICO: garante que só o dono acessa
+        .maybeSingle(),
+      fetchProfile(user.id),
+    ]);
+    userProfile = profileResult.data;
 
     if (data) {
       initialData = data;
@@ -125,30 +137,24 @@ export default async function AnunciarPage({
     }
   } else if (user) {
     // Resume draft do usuário logado
-    const { data: draftData } = await supabase
-      .from('ads')
-      .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, condition, negotiable, currency, price_unit_pt, status')
-      .eq('user_id', user.id)
-      .eq('status', 'draft')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const [{ data: draftData }, profileResult] = await Promise.all([
+      supabase
+        .from('ads')
+        .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, condition, negotiable, currency, price_unit_pt, status')
+        .eq('user_id', user.id)
+        .eq('status', 'draft')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      fetchProfile(user.id),
+    ]);
+    userProfile = profileResult.data;
 
     if (draftData) {
       initialData = draftData;
     }
   }
   // Progressive Profiling: usuários não logados sem ?id podem preencher o formulário
-
-  let userProfile = null;
-  if (user) {
-    const { data } = await supabase
-      .from('profiles')
-      .select('country, state, city')
-      .eq('id', user.id)
-      .maybeSingle();
-    userProfile = data;
-  }
 
   if (userProfile?.country) {
     userProfile.country = normalizeCountry(userProfile.country);

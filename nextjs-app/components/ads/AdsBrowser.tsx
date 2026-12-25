@@ -5,6 +5,7 @@ import { Ad, Category } from '@/components/ads/AdCard';
 import AdsSidebar from '@/components/ads/AdsSidebar';
 import { AdsFilterContext } from '@/components/ads/AdsFilterContext';
 import { useAdsFilters } from '@/lib/useAdsFilters';
+import type { InitialGeo } from '@/lib/useAdsFilters';
 import { useGeoCascading } from '@/lib/useGeoCascading';
 import { clearGeoCache } from '@/lib/useGeoLocation';
 import { buildGeoFallbackMessage, type GeoFallbackInfo } from '@/lib/geo-cascade';
@@ -75,7 +76,7 @@ export default function AdsBrowser({
 }: {
   initialAds?: Ad[],
   initialTotal?: number,
-  initialGeo?: { pais: string | null; estado: string | null; cidade: string | null },
+  initialGeo?: InitialGeo,
   // BUG CORRIGIDO (achado ao vivo pelo usuário): cidade sem anúncio nenhum
   // caía direto no estado vazio, sem explicar nada — ver
   // getAdsListagemComFallbackGeografico em lib/services/ads.service.ts.

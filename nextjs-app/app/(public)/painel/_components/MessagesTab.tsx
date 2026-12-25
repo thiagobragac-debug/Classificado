@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import useSWR from 'swr';
-import { getMyMessages, sendMessage, getSupabase } from '@/lib/supabase';
+import { getMyMessages, sendMessage, getSupabase, SendMessageError } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/lang-context';
 import styles from '../painel.module.css';
@@ -14,6 +14,7 @@ const TRANSLATIONS = {
     user: 'Usuário', ad: 'Anúncio',
     typeMessage: 'Digite sua mensagem…',
     sendError: 'Erro ao enviar mensagem.',
+    rateLimited: 'Muitas mensagens em pouco tempo. Aguarde um momento.',
     noMessages: 'Nenhuma mensagem', noConversations: 'Você ainda não tem conversas.',
     back: 'Voltar',
     loadError: 'Erro ao carregar suas mensagens.',
@@ -26,6 +27,7 @@ const TRANSLATIONS = {
     user: 'Usuario', ad: 'Anuncio',
     typeMessage: 'Escribe tu mensaje…',
     sendError: 'Error al enviar el mensaje.',
+    rateLimited: 'Demasiados mensajes en poco tiempo. Espera un momento.',
     noMessages: 'Ningún mensaje', noConversations: 'Todavía no tienes conversaciones.',
     back: 'Volver',
     loadError: 'Error al cargar tus mensajes.',
@@ -138,8 +140,8 @@ export function MessagesTab({ userId }: { userId: string }) {
       await sendMessage(conv.adId, conv.otherId, txt);
       mutate(); // Trigger a refetch
       setInputMsg('');
-    } catch {
-      showToast(t.sendError, 'error');
+    } catch (err) {
+      showToast(err instanceof SendMessageError && err.reason === 'rate_limited' ? t.rateLimited : t.sendError, 'error');
     } finally {
       setSending(false);
     }

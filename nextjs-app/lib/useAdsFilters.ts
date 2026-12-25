@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useTransition } from 'react';
+import { clearGeoCookie } from './useGeoLocation';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 
@@ -30,7 +31,11 @@ export interface AdsFilters {
   page: number;
 }
 
-export function useAdsFilters(initialGeo?: { pais: string | null; estado: string | null; cidade: string | null }) {
+export type InitialGeo = { pais: string | null; estado: string | null; cidade: string | null; lat?: number | null; lng?: number | null };
+
+const coordStr = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? String(n) : '');
+
+export function useAdsFilters(initialGeo?: InitialGeo) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -45,8 +50,13 @@ export function useAdsFilters(initialGeo?: { pais: string | null; estado: string
   const pais = searchParams.get('pais') || initialGeo?.pais || '';
   const estado = searchParams.get('estado') || initialGeo?.estado || '';
   const cidade = searchParams.get('cidade') || initialGeo?.cidade || '';
-  const lat = searchParams.get('lat') || '';
-  const lng = searchParams.get('lng') || '';
+  // initialGeo só chega quando a URL não tem localização nenhuma (região
+  // automática vinda do cookie, ver lib/listagem-utils.ts). As coordenadas
+  // acompanham pais/estado/cidade pra que o próximo filtro aplicado (que
+  // monta a URL a partir daqui) mantenha a mesma busca por raio que o
+  // servidor já está mostrando.
+  const lat = searchParams.get('lat') || coordStr(initialGeo?.lat);
+  const lng = searchParams.get('lng') || coordStr(initialGeo?.lng);
   const raio = searchParams.get('raio') || '';
   const precoMin = searchParams.get('preco_min') || '';
   const precoMax = searchParams.get('preco_max') || '';
@@ -142,13 +152,23 @@ export function useAdsFilters(initialGeo?: { pais: string | null; estado: string
     return `${basePath}${params.toString() ? '?' + params.toString() : ''}`;
   }, [pathname, buscaRaw]);
 
-  const applyFilters = useCallback((overrides: Partial<AdsFilters> = {}) => {
+  // `replace`: usado só pela geolocalização automática (lib/useAutoGeo.ts).
+  // Uma troca de URL que o visitante não pediu não deve criar entrada no
+  // histórico — com push, "Voltar" a partir da listagem caía na mesma
+  // listagem sem o filtro de região em vez de voltar pra página anterior.
+  const applyFilters = useCallback((overrides: Partial<AdsFilters> = {}, opts?: { replace?: boolean }) => {
     startTransition(() => {
-      router.push(getPageUrl(1, overrides), { scroll: false });
+      const url = getPageUrl(1, overrides);
+      if (opts?.replace) router.replace(url, { scroll: false });
+      else router.push(url, { scroll: false });
     });
   }, [router, getPageUrl]);
 
   const clearFilters = useCallback(() => {
+    // "Limpar" inclui a localização: sem apagar o cookie de região, o
+    // servidor reaplicaria a região automática na URL limpa (ver
+    // lib/listagem-utils.ts → getGeoParams).
+    clearGeoCookie();
     startTransition(() => {
       router.push(pathname, { scroll: false });
     });
