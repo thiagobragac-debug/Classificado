@@ -1,14 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
-import {
-  stripeAdapter,
-  mercadoPagoAdapter,
-  pagarmeAdapter,
-  asaasAdapter,
-  GatewayAdapter,
-  GatewayName,
-} from '@/lib/gateways'
+import { GatewayName } from '@/lib/gateways'
+import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 
@@ -93,19 +87,9 @@ export async function GET(req: Request) {
 
   const results: Array<{ id: string; gatewayCancelled: boolean; ativada?: boolean; error?: string }> = []
 
-  const montarAdapter = (nome: GatewayName): GatewayAdapter | null => {
-    switch (nome) {
-      case 'stripe': return settings['stripe_secret_key'] ? stripeAdapter(settings['stripe_secret_key']) : null
-      case 'mercadopago': return settings['mp_access_token'] ? mercadoPagoAdapter(settings['mp_access_token']) : null
-      case 'pagarme': return settings['pagarme_api_key'] ? pagarmeAdapter(settings['pagarme_api_key']) : null
-      case 'asaas': return settings['asaas_api_key'] ? asaasAdapter(settings['asaas_api_key'], (settings['asaas_environment'] as 'sandbox' | 'production') || 'sandbox') : null
-      default: return null
-    }
-  }
-
   for (const sub of staleRows) {
     const gatewayName = sub.gateway as GatewayName
-    const adapter = sub.gateway_subscription_id ? montarAdapter(gatewayName) : null
+    const adapter = sub.gateway_subscription_id ? montarAdapter(settings, gatewayName) : null
 
     // Antes de cancelar qualquer coisa: o cliente pagou?
     if (sub.gateway_subscription_id) {

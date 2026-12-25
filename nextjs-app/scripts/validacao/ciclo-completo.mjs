@@ -1,0 +1,227 @@
+// Ciclo de vida completo da assinatura (Pagar.me e Stripe) contra STAGING + contas de teste dos gateways:
+// compra, renovação, falha, troca de plano e de ciclo, cancelamento, expiração, estorno e pagamento sem aviso.
+// Uso: ENV_FILE=.env.staging.local APP_URL=http://localhost:3022 node scripts/validacao/ciclo-completo.mjs
+// Dados 100% descartáveis, limpeza garantida em finally. Nenhuma chamada a produção.
+import { readFileSync, writeFileSync } from 'node:fs';
+import crypto from 'node:crypto';
+
+const ENV_FILE = process.env.ENV_FILE;
+const env = Object.fromEntries(readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).filter(l => /^[A-Z0-9_]+=/.test(l)).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).trim()]; }));
+const U = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY, SVC = env.SUPABASE_SERVICE_ROLE_KEY, CRON = env.CRON_SECRET_STAGING;
+if (!U || !U.includes('aksbtlhjabffmmnancms')) { console.error('ABORTADO: URL não é a do staging.'); process.exit(2); }
+const APP = process.env.APP_URL || 'http://localhost:3000';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = () => crypto.randomBytes(4).toString('hex');
+const RUN = 'ciclo' + rnd();
+
+// -------------------------------------------------------------- helpers REST
+async function sb(path, { method = 'GET', body, prefer } = {}) {
+  const r = await fetch(`${U}/rest/v1/${path}`, { method, headers: { apikey: SVC, authorization: `Bearer ${SVC}`, 'content-type': 'application/json', ...(prefer ? { prefer } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { j = t; }
+  return { status: r.status, json: j };
+}
+const settingsRows = (await sb('platform_settings?select=key,value')).json;
+const S = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));
+if (!String(S.stripe_secret_key).startsWith('sk_test_') || !String(S.pagarme_api_key).startsWith('sk_test_')) { console.error('ABORTADO: chave de gateway não é de teste.'); process.exit(2); }
+const PG_AUTH = 'Basic ' + Buffer.from(S.pagarme_api_key + ':').toString('base64');
+async function pg(path, { method = 'GET', body } = {}) {
+  const r = await fetch('https://api.pagar.me/core/v5' + path, { method, headers: { authorization: PG_AUTH, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { j = t; }
+  return { status: r.status, json: j };
+}
+async function app(path, { method = 'GET', token, body, headers = {} } = {}) {
+  const r = await fetch(APP + path, { method, headers: { 'content-type': 'application/json', origin: APP, ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { j = t.slice(0, 200); }
+  return { status: r.status, json: j };
+}
+
+// -------------------------------------------------------------- coleta de resultados
+const R = [];
+const eq = (e, a) => (typeof e === 'number' && typeof a === 'number') ? Math.abs(e - a) < 0.005 : JSON.stringify(e) === JSON.stringify(a);
+function check(id, desc, exp, act, ok = eq) {
+  const pass = ok(exp, act); R.push({ id, desc, exp, act, pass });
+  console.log(`${pass ? 'PASS' : 'FAIL'}  ${id}  ${desc}  | esperado=${JSON.stringify(exp)}  obtido=${JSON.stringify(act)}`);
+}
+function note(id, desc, info) { R.push({ id, desc, info, pass: null }); console.log(`NOTE  ${id}  ${desc}  | ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
+
+// -------------------------------------------------------------- rastreio para limpeza
+const T = { users: [], pgSubs: new Set(), coupons: [], planSnap: {}, flagOriginal: S.promo_primeiro_ciclo_ativo };
+
+async function newUser(tag, country = 'BR') {
+  const email = `${RUN}-${tag}@teste.tauzeclass.invalid`, password = 'Tz!' + crypto.randomBytes(9).toString('base64url');
+  const r = await fetch(`${U}/auth/v1/admin/users`, { method: 'POST', headers: { apikey: SVC, authorization: `Bearer ${SVC}`, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { name: 'Suite ' + tag } }) });
+  const j = await r.json(); if (!j.id) throw new Error('falha criando usuário: ' + JSON.stringify(j).slice(0, 200));
+  T.users.push(j.id);
+  for (let i = 0; i < 10; i++) { const p = await sb(`profiles?id=eq.${j.id}&select=id`); if (p.json?.length) break; await sleep(300); }
+  await sb(`profiles?id=eq.${j.id}`, { method: 'PATCH', body: { country, name: 'Suite ' + tag } });
+  const tk = await fetch(`${U}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, gotrue_meta_security: { captcha_token: 'XXXX.DUMMY.TOKEN.XXXX' } }) });
+  const tj = await tk.json(); if (!tj.access_token) throw new Error('falha no token: ' + JSON.stringify(tj).slice(0, 200));
+  return { id: j.id, email, token: tj.access_token, cookie: 'sb-' + new URL(U).hostname.split('.')[0] + '-auth-token=base64-' + Buffer.from(JSON.stringify(tj)).toString('base64url') };
+}
+
+let PLANS = {};
+async function loadPlans() {
+  const p = (await sb('plans?select=id,name,price,promotional_price,price_usd,promotional_price_usd&is_active=eq.true')).json;
+  PLANS = Object.fromEntries(p.map(x => [x.name, x]));
+  T.planSnap = Object.fromEntries(p.map(x => [x.id, { promotional_price: x.promotional_price, promotional_price_usd: x.promotional_price_usd }]));
+}
+async function pgToken(cvv = '123') {
+  const r = await fetch(`https://api.pagar.me/core/v5/tokens?appId=${S.pagarme_pub_key}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'card', card: { number: '4000000000000010', holder_name: 'TESTE SUITE', exp_month: 12, exp_year: 2031, cvv } }) });
+  const j = await r.json(); if (!j.id) throw new Error('tokenização falhou: ' + JSON.stringify(j).slice(0, 200)); return j.id;
+}
+async function buy(user, planName, { cycle = 'monthly', coupon = null, cvv = '123', extra = {}, checkoutId = crypto.randomUUID() } = {}) {
+  const gatewayToken = await pgToken(cvv);
+  const res = await app('/api/checkout', {
+    method: 'POST', token: user.token,
+    body: { checkoutId, planId: PLANS[planName].id, billingCycle: cycle, paymentMethod: 'card', couponCode: coupon, billingData: { name: 'Suite Teste', doc: '52998224725', phone: '11999999999' }, billingAddress: { cep: '01310100', street: 'Av Paulista', number: '1000', neighborhood: 'Bela Vista', city: 'Sao Paulo', state: 'SP' }, gatewayToken, ...extra },
+  });
+  const row = (await sb(`subscriptions?id=eq.${checkoutId}&select=*`)).json?.[0] || null;
+  if (row?.gateway_subscription_id) T.pgSubs.add(row.gateway_subscription_id);
+  return { res, row, checkoutId };
+}
+const subRow = async id => (await sb(`subscriptions?id=eq.${id}&select=*`)).json?.[0] || null;
+const secrets = async uid => (await sb(`user_secrets?id=eq.${uid}&select=plan,plan_id`)).json?.[0] || null;
+async function pgItemPrice(gwId) { const r = await pg('/subscriptions/' + gwId); return { status: r.status, price: r.json?.items?.[0]?.pricing_scheme?.price, interval: r.json?.interval, subStatus: r.json?.status }; }
+async function pgFirstInvoiceAmount(gwId) { const r = await pg('/invoices?subscription_id=' + gwId); const d = r.json?.data || []; return { n: d.length, amount: d[0]?.amount, status: d[0]?.status, invoice: d[0] }; }
+async function webhookPaid(row, { eventSuffix = 'a', novaFatura = false } = {}) {
+  const inv0 = (await pgFirstInvoiceAmount(row.gateway_subscription_id)).invoice;
+  if (!inv0) return { status: 0, json: 'sem fatura' };
+  const inv = novaFatura ? { ...inv0, id: 'in_' + rnd() + rnd() } : inv0;
+  const ev = { id: `hook_${RUN}_${eventSuffix}_${rnd()}`, type: 'invoice.paid', created_at: new Date().toISOString(), data: inv };
+  const r = await fetch(`${APP}/api/webhooks/payments/pagarme`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(S.pagarme_webhook_secret, 'utf8').toString('base64') }, body: JSON.stringify(ev) });
+  const t = await r.text(); return { status: r.status, json: t.slice(0, 160) };
+}
+const cron = async (path, auth = `Bearer ${CRON}`, qs = '') => app(path + qs, { headers: auth === null ? {} : { authorization: auth } });
+async function setFlag(v) { await sb('platform_settings?key=eq.promo_primeiro_ciclo_ativo', { method: 'PATCH', body: { value: v } }); }
+async function mkCoupon(tag, type, value, extra = {}) {
+  const code = `SUITE_${RUN.toUpperCase()}_${tag}`.slice(0, 40);
+  const r = await sb('coupons', { method: 'POST', prefer: 'return=representation', body: { code, discount_type: type, discount_value: value, is_active: true, usage_count: 0, max_uses: 50, ...extra } });
+  if (!r.json?.[0]?.id) throw new Error('falha criando cupom: ' + JSON.stringify(r.json).slice(0, 200));
+  T.coupons.push(r.json[0].id); return { code, id: r.json[0].id };
+}
+const couponUses = async id => (await sb(`coupons?id=eq.${id}&select=usage_count`)).json?.[0]?.usage_count;
+
+// ============================================================== STRIPE
+const stCusts = new Set(), stSubs = new Set(), INI = Math.floor(Date.now() / 1000) - 5;
+async function st(path, { method = 'GET', form } = {}) {
+  const r = await fetch('https://api.stripe.com/v1' + path, { method, headers: { authorization: 'Bearer ' + S.stripe_secret_key, ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}) }, body: form ? new URLSearchParams(form).toString() : undefined });
+  return r.json();
+}
+async function postStripe(ev) {
+  const body = JSON.stringify(ev), t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac('sha256', S.stripe_webhook_secret).update(t + '.' + body).digest('hex');
+  const r = await fetch(APP + '/api/webhooks/payments?gateway=stripe', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': 't=' + t + ',v1=' + sig }, body });
+  return { status: r.status, text: (await r.text()).slice(0, 200) };
+}
+// Repassa ao app os eventos REAIS que a Stripe gerou para o cliente, na ordem.
+const vistos = new Set();
+async function repassarStripe(customer, { tipos = ['invoice.payment_succeeded', 'customer.subscription.updated', 'customer.subscription.deleted', 'charge.refunded'] } = {}) {
+  await sleep(2500); const evs = [];
+  for (const t of tipos) for (const e of (await st('/events?limit=60&type=' + t + '&created[gte]=' + INI)).data || []) if (e.data.object.customer === customer && !vistos.has(e.id)) evs.push(e);
+  const out = []; for (const e of evs.sort((a, b) => a.created - b.created)) { vistos.add(e.id); out.push([e.type, (await postStripe(e)).status]); } return out;
+}
+async function postPagarme(type, data, id = 'hook_' + RUN + rnd()) {
+  const r = await fetch(APP + '/api/webhooks/payments/pagarme', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(S.pagarme_webhook_secret, 'utf8').toString('base64') }, body: JSON.stringify({ id, type, data }) });
+  return { status: r.status, text: (await r.text()).slice(0, 200) };
+}
+// ============================================================== os dois gateways com a mesma interface
+const GW = {
+  pagarme: {
+    pais: 'BR', preco: { 'Produtor PRO': 79, Premium: 149 },
+    comprar: (u, p, o = {}) => buy(u, p, o),
+    ativar: row => webhookPaid(row, { eventSuffix: 'at' }), renovar: row => webhookPaid(row, { eventSuffix: 'rn', novaFatura: true }),
+    falhar: async row => { const f = (await pgFirstInvoiceAmount(row.gateway_subscription_id)).invoice; return postPagarme('invoice.payment_failed', { ...f, id: 'in_' + rnd(), status: 'failed' }); },
+    situacao: async id => { const g = await pgItemPrice(id); return { viva: g.subStatus === 'active', valor: g.price / 100, ciclo: g.interval }; },
+    estornar: async row => { const f = (await pgFirstInvoiceAmount(row.gateway_subscription_id)).invoice; let c;
+      for (let i = 0; i < 6; i++) { await pg('/charges/' + f.charge.id, { method: 'DELETE', body: {} }); await sleep(3000); c = (await pg('/charges/' + f.charge.id)).json; if (c.status === 'canceled') break; await sleep(7000); }
+      return { feito: c.status === 'canceled', avisos: [await postPagarme('charge.refunded', c), await postPagarme('invoice.canceled', (await pg('/invoices/' + f.id)).json)].map(x => x.status), repetir: () => postPagarme('charge.refunded', c), objeto: c }; },
+    aposTroca: async row => webhookPaid(row, { eventSuffix: 'tr' }),
+  },
+  stripe: {
+    pais: 'US', preco: { 'Produtor PRO': 15, Premium: 29 },
+    comprar: async (u, p, { cycle = 'monthly', ruim = false, pm } = {}) => { const checkoutId = crypto.randomUUID();
+      const res = await app('/api/checkout', { method: 'POST', token: u.token, body: { checkoutId, planId: PLANS[p].id, billingCycle: cycle, paymentMethod: 'card', billingData: { name: 'Suite' }, gatewayToken: pm || (ruim ? 'pm_card_chargeCustomerFail' : 'pm_card_visa') } });
+      const row = await subRow(checkoutId); if (row?.gateway_subscription_id) stSubs.add(row.gateway_subscription_id); if (row?.gateway_customer_id) stCusts.add(row.gateway_customer_id); return { res, row, checkoutId }; },
+    ativar: async row => { const r = await repassarStripe(row.gateway_customer_id); return { status: r.length && r.every(x => x[1] === 200) ? 200 : 0, r }; },
+    renovar: async row => { const s = await st('/subscriptions/' + row.gateway_subscription_id + '?expand[]=latest_invoice'); return postStripe({ id: 'evt_' + rnd() + rnd(), type: 'invoice.payment_succeeded', created: Math.floor(Date.now() / 1000), data: { object: { ...s.latest_invoice, id: 'in_' + rnd() + rnd(), billing_reason: 'subscription_cycle' } } }); },
+    falhar: async row => { const s = await st('/subscriptions/' + row.gateway_subscription_id + '?expand[]=latest_invoice'); return postStripe({ id: 'evt_' + rnd() + rnd(), type: 'invoice.payment_failed', created: Math.floor(Date.now() / 1000), data: { object: { ...s.latest_invoice, id: 'in_' + rnd(), status: 'open', billing_reason: 'subscription_cycle' } } }); },
+    situacao: async id => { const s = await st('/subscriptions/' + id); const p = s.items?.data?.[0]?.price; return { viva: s.status === 'active', valor: p?.unit_amount / 100, ciclo: p?.recurring?.interval }; },
+    estornar: async row => { const s = await st('/subscriptions/' + row.gateway_subscription_id + '?expand[]=latest_invoice.payments'); const pi = s.latest_invoice.payments.data[0].payment.payment_intent;
+      const r = await st('/refunds', { method: 'POST', form: { payment_intent: pi } }); const avisos = await repassarStripe(row.gateway_customer_id, { tipos: ['charge.refunded'] }); const c = await st('/charges/' + r.charge);
+      const env = x => postStripe({ id: 'evt_' + rnd() + rnd(), type: 'charge.refunded', created: Math.floor(Date.now() / 1000), data: { object: x } });
+      return { feito: r.status === 'succeeded', avisos: avisos.map(x => x[1]), repetir: () => env(c), objeto: c }; },
+    aposTroca: async row => ({ r: await repassarStripe(row.gateway_customer_id) }),
+  },
+};
+const plano = async u => (await secrets(u.id))?.plan;
+const perfil = async u => (await sb('profiles?id=eq.' + u.id + '&select=subscription_status,plan_expires_at')).json?.[0];
+const ativaDe = async u => (await sb('subscriptions?user_id=eq.' + u.id + '&status=eq.active&order=created_at.desc&select=*')).json || [];
+const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const recuar = (id, body) => sb('subscriptions?id=eq.' + id, { method: 'PATCH', body });
+
+async function ciclo(nome) {
+  const G = GW[nome], P = nome === 'pagarme' ? 'PG' : 'ST';
+  const pronto = async (tag, plan = 'Produtor PRO', o = {}) => { const u = await newUser(P.toLowerCase() + tag, G.pais); const c = await G.comprar(u, plan, o); if (!c.row?.gateway_subscription_id) throw new Error(P + ' compra ' + tag + ' falhou: ' + JSON.stringify(c.res).slice(0, 250)); await G.ativar(c.row); await sleep(500); return { u, c, row: await subRow(c.checkoutId) }; };
+  const cen = {
+    renovacao: async () => { const { u, row } = await pronto('ren'); const s = await G.situacao(row.gateway_subscription_id);
+      check(P + '.1', 'compra ativa o plano e cobra o valor certo', ['active', 'pro', G.preco['Produtor PRO'], true], [row.status, await plano(u), s.valor, s.viva]);
+      check(P + '.1b', 'primeiro período é de 1 mês', true, dias(new Date(), row.current_period_end) >= 27 && dias(new Date(), row.current_period_end) <= 31);
+      await G.renovar(row); await sleep(500); const r2 = await subRow(row.id); const d = dias(row.current_period_end, r2.current_period_end); check(P + '.2', 'renovação paga soma exatamente 1 mês', true, d >= 28 && d <= 31);
+      await G.falhar(row); await sleep(500); const r3 = await subRow(row.id); check(P + '.3', 'cobrança da renovação recusada: fica em atraso e mantém o que já foi pago', ['past_due', 'pro', r2.current_period_end], [r3.status, await plano(u), r3.current_period_end]);
+      await G.renovar(row); await sleep(500); check(P + '.4', 'pagou depois do atraso: volta a ativo', ['active', 'pro'], [(await subRow(row.id)).status, await plano(u)]); },
+    troca: async () => { const { u, row } = await pronto('tro'); await sleep(16000);
+      const up = await G.comprar(u, 'Premium'); const alvo = async () => (await ativaDe(u))[0] || up.row; await G.aposTroca(up.row?.gateway_subscription_id ? up.row : await alvo()); await sleep(800);
+      let a = await ativaDe(u); let s = a[0] && await G.situacao(a[0].gateway_subscription_id); check(P + '.5', 'subir PRO -> Premium', [200, 1, 'Premium', 'premium', G.preco.Premium], [up.res.status, a.length, a[0]?.plan, await plano(u), s?.valor]);
+      const antiga = row.gateway_subscription_id !== a[0]?.gateway_subscription_id ? (await G.situacao(row.gateway_subscription_id)).viva : false; check(P + '.6', 'subir não deixa duas cobranças vivas', false, antiga);
+      await sleep(16000); const antes = a[0]; const dn = await G.comprar(u, 'Produtor PRO'); if (dn.row?.gateway_subscription_id && dn.row.gateway_subscription_id !== antes?.gateway_subscription_id) await G.aposTroca(dn.row); else if (nome === 'stripe') await repassarStripe(antes.gateway_customer_id); await sleep(800);
+      a = await ativaDe(u); s = a[0] && await G.situacao(a[0].gateway_subscription_id); check(P + '.7', 'descer Premium -> PRO: próxima cobrança no valor do PRO', [200, 1, G.preco['Produtor PRO']], [dn.res.status, a.length, s?.valor]); note(P + '.7n', 'plano logo após descer', { plano: await plano(u), linha: a[0]?.plan, vence: a[0]?.current_period_end, resposta: dn.res.json });
+      await sleep(16000); const an = await G.comprar(u, 'Produtor PRO', { cycle: 'annual' }); const r = await subRow(an.checkoutId); await G.aposTroca(r?.gateway_subscription_id ? r : a[0]); await sleep(800);
+      a = await ativaDe(u); s = a[0] && await G.situacao(a[0].gateway_subscription_id); check(P + '.8', 'mensal -> anual', [200, 1, 'annual', 'year', 'pro'], [an.res.status, a.length, a[0]?.billing_cycle, s?.ciclo, await plano(u)]); const d = a[0] ? dias(new Date(), a[0].current_period_end) : 0; check(P + '.9', 'anual dá 1 ano de acesso', true, d >= 360 && d <= 400); note(P + '.9n', 'dias/valor', [d, s?.valor]); },
+    cancelamento: async () => { const { u, row } = await pronto('can'); const c = await app('/api/subscriptions/cancel', { method: 'POST', token: u.token, body: {} }); if (nome === 'stripe') await repassarStripe(row.gateway_customer_id); else await postPagarme('subscription.canceled', (await pg('/subscriptions/' + row.gateway_subscription_id)).json); await sleep(500); const r = await subRow(row.id);
+      check(P + '.10', 'cancelar para a cobrança e mantém o plano até o fim do período', [200, 'cancelled', false, 'pro', row.current_period_end], [c.status, r.status, (await G.situacao(row.gateway_subscription_id)).viva, await plano(u), r.current_period_end]);
+      const d = new Date(Date.now() - 48 * 36e5).toISOString(); await recuar(row.id, { current_period_end: d }); await sb('profiles?id=eq.' + u.id, { method: 'PATCH', body: { plan_expires_at: d } }); await cron('/api/internal/enforce-plan-expiration'); check(P + '.11', 'fim do período: volta para o grátis', 'free', await plano(u));
+      await sleep(16000); // sai da trava de clique duplo (15 s)
+      const de = await G.comprar(u, 'Produtor PRO'); await G.ativar(de.row); await sleep(500); check(P + '.12', 'quem cancelou consegue assinar de novo', [200, 'pro'], [de.res.status, await plano(u)]); },
+    estorno: async () => { const { u, row } = await pronto('est'); const e = await G.estornar(row); await sleep(800); const r = await subRow(row.id);
+      check(P + '.13', 'estorno total feito no gateway e avisos aceitos', [true, true], [e.feito, e.avisos.length > 0 && e.avisos.every(x => x === 200)]);
+      check(P + '.14', 'estorno encerra plano e cobrança na hora', ['cancelled', 'free', false], [r.status, await plano(u), (await G.situacao(row.gateway_subscription_id)).viva]); await e.repetir(); check(P + '.15', 'aviso repetido de estorno não muda nada', ['cancelled', 'free'], [(await subRow(row.id)).status, await plano(u)]);
+      // Já renovou 2 vezes: estornar a 1ª fatura (real) não pode tirar o ciclo atual.
+      const v = await pronto('esa'); const fim = new Date(Date.now() + 90 * 864e5).toISOString(); await recuar(v.row.id, { current_period_end: fim }); const e2 = await G.estornar(v.row); await sleep(800);
+      check(P + '.16', 'estorno de um ciclo antigo não tira o plano atual', [true, 'active', 'pro', true], [e2.feito, (await subRow(v.row.id)).status, await plano(v.u), (await G.situacao(v.row.gateway_subscription_id)).viva]); },
+    contestacao: async () => { const { u, row } = await pronto('con', 'Produtor PRO', nome === 'stripe' ? { pm: 'pm_card_createDispute' } : {}); let http;
+      if (nome === 'stripe') { for (let i = 0; i < 6 && !http; i++) { await sleep(2500); const e = ((await st('/events?limit=60&type=charge.dispute.created&created[gte]=' + INI)).data || []); for (const x of e) { const c = await st('/charges/' + x.data.object.charge); if (c.customer === row.gateway_customer_id) http = (await postStripe(x)).status; } } }
+      else { const inv = (await pgFirstInvoiceAmount(row.gateway_subscription_id)).invoice; http = (await postPagarme('charge.chargedback', { ...(await pg('/charges/' + inv.charge.id)).json, status: 'chargedback' })).status; }
+      await sleep(800); check(P + '.26', 'contestação do cartão encerra plano e cobrança', [200, 'cancelled', 'free', false], [http, (await subRow(row.id)).status, await plano(u), (await G.situacao(row.gateway_subscription_id)).viva]); },
+    semAviso: async () => { const u = await newUser(P.toLowerCase() + 'sem', G.pais); const c = await G.comprar(u, 'Produtor PRO'); await recuar(c.checkoutId, { created_at: new Date(Date.now() - 40 * 6e4).toISOString() }); check(P + '.17', 'pago e sem aviso: ainda pendente e grátis', ['pending', 'free'], [c.row.status, await plano(u)]);
+      const v = await newUser(P.toLowerCase() + 'exp', G.pais); const d = await G.comprar(v, 'Produtor PRO'); await recuar(d.checkoutId, { status: 'expired', created_at: new Date(Date.now() - 3 * 864e5).toISOString() });
+      const w = await newUser(P.toLowerCase() + 'npg', G.pais); const n = await G.comprar(w, 'Produtor PRO'); if (nome === 'stripe') await st('/subscriptions/' + n.row.gateway_subscription_id, { method: 'DELETE' }); else await pg('/subscriptions/' + n.row.gateway_subscription_id, { method: 'DELETE', body: { cancel_pending_invoices: true } }); await recuar(n.checkoutId, { created_at: new Date(Date.now() - 40 * 6e4).toISOString() });
+      await trava(async () => { await cron('/api/internal/expire-stale-subscriptions'); }); const r = await subRow(c.checkoutId);
+      check(P + '.18', 'rotina diária ativa quem pagou sem aviso', ['active', 'pro', true], [r.status, await plano(u), (await G.situacao(c.row.gateway_subscription_id)).viva]); check(P + '.19', 'rotina resgata paga que o banco já tinha expirado', ['active', 'pro'], [(await subRow(d.checkoutId)).status, await plano(v)]); check(P + '.20', 'não paga continua sem plano', ['expired', 'free'], [(await subRow(n.checkoutId)).status, await plano(w)]);
+      await G.ativar(c.row); await sleep(500); check(P + '.21', 'aviso atrasado do mesmo pagamento não soma outro mês', r.current_period_end, (await subRow(c.checkoutId)).current_period_end); },
+    recusa: async () => { const u = await newUser(P.toLowerCase() + 'rec', G.pais); const c = nome === 'stripe' ? await G.comprar(u, 'Produtor PRO', { ruim: true }) : await G.comprar(u, 'Produtor PRO', { cvv: '600' }); check(P + '.22', 'cartão recusado: avisa e não libera nada', [402, 'free', 0], [c.res.status, await plano(u), (await ativaDe(u)).length]);
+      const k = await G.comprar(u, 'Produtor PRO'); await G.ativar(k.row); await sleep(500); check(P + '.23', 'tentar de novo com cartão bom funciona', [200, 'pro'], [k.res.status, await plano(u)]);
+      const falso = nome === 'stripe' ? await fetch(APP + '/api/webhooks/payments?gateway=stripe', { method: 'POST', headers: { 'stripe-signature': 't=1,v1=00' }, body: '{}' }) : await fetch(APP + '/api/webhooks/payments/pagarme', { method: 'POST', headers: { authorization: 'Basic errado' }, body: '{}' }); check(P + '.24', 'aviso com assinatura falsa é recusado', true, falso.status >= 400 && falso.status < 500); },
+    reativar: async () => { const { u, row } = await pronto('rea'); await app('/api/subscriptions/cancel', { method: 'POST', token: u.token, body: {} }); const adm = await newUser(P.toLowerCase() + 'adm', G.pais); await sb('user_secrets?id=eq.' + adm.id, { method: 'PATCH', body: { is_admin: true } });
+      const r = await app('/api/admin/subscriptions/reactivate', { method: 'POST', headers: { cookie: adm.cookie }, body: { subscriptionId: row.id } }); check(P + '.25', 'Reativar no admin responde', 200, r.status); note(P + '.25n', 'situação depois de Reativar', { plano: await plano(u), http: r.status, corpo: r.json, linha: (await subRow(row.id)).status, cobrancaViva: (await G.situacao(row.gateway_subscription_id)).viva }); },
+  };
+  const so = process.env.SO?.split(',');
+  await Promise.all(Object.entries(cen).filter(([k]) => !so || so.includes(k)).map(async ([k, f]) => { try { await f(); } catch (e) { check(P + '.' + k, 'cenário executou', 'ok', e.message.slice(0, 300)); } }));
+}
+let fila = Promise.resolve(); const trava = f => (fila = fila.then(f, f));
+
+try {
+  await loadPlans(); await setFlag('0');
+  check('S0', 'app saudável', 200, (await app('/api/health')).status);
+  await Promise.all((process.env.GATEWAYS || 'pagarme,stripe').split(',').map(ciclo));
+} catch (e) { check('FATAL', e.message, 'ok', 'erro'); }
+finally {
+  await setFlag(T.flagOriginal ?? '1');
+  for (const uid of T.users) for (const s of (await sb('subscriptions?user_id=eq.' + uid + '&select=gateway,gateway_subscription_id')).json || []) if (s.gateway_subscription_id) (s.gateway === 'stripe' ? stSubs : T.pgSubs).add(s.gateway_subscription_id);
+  await Promise.all([...T.pgSubs].map(g => pg('/subscriptions/' + g, { method: 'DELETE', body: { cancel_pending_invoices: true } })));
+  await Promise.all([...stSubs].map(g => st('/subscriptions/' + g, { method: 'DELETE' }))); await Promise.all([...stCusts].map(c => st('/customers/' + c, { method: 'DELETE' })));
+  await Promise.all(T.users.map(async uid => { await sb('subscriptions?user_id=eq.' + uid, { method: 'DELETE' }); await sb('admin_audit_log?admin_id=eq.' + uid, { method: 'DELETE' }); await fetch(U + '/auth/v1/admin/users/' + uid, { method: 'DELETE', headers: { apikey: SVC, authorization: 'Bearer ' + SVC } }); }));
+  let vivas = 0; for (const g of T.pgSubs) if ((await pgItemPrice(g)).subStatus === 'active') vivas++; for (const g of stSubs) if ((await st('/subscriptions/' + g)).status === 'active') vivas++;
+  const resta = T.users.length ? (await sb('profiles?id=in.(' + T.users.join(',') + ')&select=id')).json?.length : 0;
+  check('LIMPEZA', 'nenhum usuário nem cobrança de teste sobrando', [0, 0], [resta, vivas]);
+  const f = R.filter(r => r.pass === false); console.log('\n== RESUMO: ' + R.filter(r => r.pass).length + ' PASS | ' + f.length + ' FAIL =='); for (const x of f) console.log('  FAIL', x.id, x.desc, JSON.stringify(x.exp), JSON.stringify(x.act));
+}

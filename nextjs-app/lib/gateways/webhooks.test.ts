@@ -185,6 +185,25 @@ describe('pagarmeAdapter.validateWebhook', () => {
     expect(evt.type).toBe('payment.refunded');
   });
 
+  // Formatos copiados de um estorno real na loja de teste (25/12/2026).
+  it('estorno no formato real: a cobrança traz invoice.subscriptionId', async () => {
+    const body = JSON.stringify({ id: 'evt_7', type: 'charge.refunded', data: { id: 'ch_1', status: 'canceled', paid_at: '2026-12-25T11:48:08Z', invoice: { id: 'in_1', subscriptionId: 'sub_1' } } });
+    const evt = await adapter.validateWebhook(body, { authorization: autenticar(PAGARME_SECRET) }, PAGARME_SECRET);
+    expect(evt).toMatchObject({ type: 'payment.refunded', gatewaySubscriptionId: 'sub_1', paidAt: '2026-12-25T11:48:08Z' });
+  });
+
+  it('fatura cancelada depois de paga é estorno, não falha de pagamento', async () => {
+    const body = JSON.stringify({ id: 'evt_8', type: 'invoice.canceled', data: { id: 'in_1', subscription: { id: 'sub_1' }, charge: { status: 'canceled', paid_at: '2026-12-25T11:48:08Z' } } });
+    const evt = await adapter.validateWebhook(body, { authorization: autenticar(PAGARME_SECRET) }, PAGARME_SECRET);
+    expect(evt).toMatchObject({ type: 'payment.refunded', gatewaySubscriptionId: 'sub_1', paidAt: '2026-12-25T11:48:08Z' });
+  });
+
+  it('estorno parcial não encerra o plano', async () => {
+    const body = JSON.stringify({ id: 'evt_9', type: 'charge.partial_canceled', data: { id: 'ch_1', status: 'paid', invoice: { id: 'in_1', subscriptionId: 'sub_1' } } });
+    const evt = await adapter.validateWebhook(body, { authorization: autenticar(PAGARME_SECRET) }, PAGARME_SECRET);
+    expect(evt.type).toBe('unknown');
+  });
+
   it('invoice.canceled com subscription -> payment.failed', async () => {
     const body = JSON.stringify({ id: 'evt_6', type: 'invoice.canceled', data: { subscription: { id: 'sub_1' } } });
     const evt = await adapter.validateWebhook(body, { authorization: autenticar(PAGARME_SECRET) }, PAGARME_SECRET);

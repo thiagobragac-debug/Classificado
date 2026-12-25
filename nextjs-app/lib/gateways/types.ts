@@ -97,7 +97,9 @@ export interface WebhookEvent {
 // Resposta de consultarPagamento. 'desconhecido' = não deu para afirmar (rede,
 // credencial, cobrança em análise): quem consulta NUNCA deve cancelar nesse caso.
 export type SituacaoPagamento =
-  | { situacao: 'pago'; paymentId: string }
+  // pagamentos: os pagos com a data de cada um (ISO), para saber se há um DESTE
+  // ciclo (ver resgate-renovacao.ts). Sem data confiável, o pagamento fica fora.
+  | { situacao: 'pago'; paymentId: string; pagamentos?: { id: string; em: string }[] }
   | { situacao: 'nao_pago' }
   | { situacao: 'desconhecido'; motivo: string }
 

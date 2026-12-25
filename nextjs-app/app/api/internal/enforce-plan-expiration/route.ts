@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createAdminClient } from '@/lib/supabase-admin'
+import { createAdminClient, getSettings } from '@/lib/supabase-admin'
+import { resgatarRenovacoes } from '@/lib/gateways/resgate-renovacao'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 
 // Varredura de planos com período pago vencido.
@@ -36,6 +37,21 @@ export async function GET(req: Request) {
   }
 
   const supabase = createAdminClient()
+  const soSimular = new URL(req.url).searchParams.get('dry') === '1'
+
+  // Antes de rebaixar, confere no gateway se a renovação foi paga sem o aviso
+  // chegar (ver resgate-renovacao.ts). Se a própria conferência falhar, ninguém é
+  // rebaixado nesta rodada: a de amanhã tenta de novo.
+  let resgate = { resgatadas: 0, emDuvida: 0, poupar: new Set<string>() }
+  if (!soSimular) {
+    try {
+      resgate = await resgatarRenovacoes(supabase, await getSettings(supabase))
+    } catch (err) {
+      console.error('[EnforcePlanExpiration] Falha ao conferir renovações no gateway:', err instanceof Error ? err.message : err)
+      return NextResponse.json({ error: 'Falha ao conferir renovações no gateway.' }, { status: 500 })
+    }
+  }
+
   // inner join em user_secrets: só quem ainda tem plano pago interessa (a
   // função ignora 'free'; sem o filtro, perfis free com plan_expires_at
   // residual ocupariam o lote de 500 e esconderiam os que precisam rebaixar).
@@ -57,7 +73,7 @@ export async function GET(req: Request) {
   // F74 (auditoria 12/out/2026): a PRIMEIRA execução rebaixa em lote tudo o que se
   // acumulou desde que o plano vencia sem ninguém olhar. `?dry=1` só LISTA quem seria
   // rebaixado (sem chamar a função), para conferir antes de ligar o cron de verdade.
-  if (new URL(req.url).searchParams.get('dry') === '1') {
+  if (soSimular) {
     return NextResponse.json({
       dryRun: true,
       candidatos: vencidos?.length ?? 0,
@@ -69,6 +85,7 @@ export async function GET(req: Request) {
   let processados = 0
   let falhas = 0
   for (const p of vencidos || []) {
+    if (resgate.poupar.has(p.id)) continue
     try {
       const { error } = await supabase.rpc('enforce_plan_expiration', { p_user_id: p.id })
       if (error) {
@@ -89,5 +106,5 @@ export async function GET(req: Request) {
   if (falhas > 0 && processados === 0) {
     return NextResponse.json({ candidatos, processados, falhas, error: 'Todas as execuções falharam.' }, { status: 500 })
   }
-  return NextResponse.json({ candidatos, processados, falhas, truncado: candidatos === LOTE_MAX })
+  return NextResponse.json({ candidatos, processados, falhas, truncado: candidatos === LOTE_MAX, resgatadas: resgate.resgatadas, emDuvida: resgate.emDuvida })
 }

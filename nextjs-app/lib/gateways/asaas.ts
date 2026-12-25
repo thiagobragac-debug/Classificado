@@ -436,8 +436,11 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       const s = await ler(`subscriptions/${gatewaySubscriptionId}`)
       if (!s || s.deleted === true || s.status !== 'ACTIVE') return { situacao: 'nao_pago' }
       const pagamentos: any[] = (await ler(`payments?subscription=${gatewaySubscriptionId}&limit=100`))?.data || []
-      const paga = pagamentos.find(p => p.subscription === gatewaySubscriptionId && ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status))
-      if (paga) return { situacao: 'pago', paymentId: String(paga.id) }
+      const pagas = pagamentos.filter(p => p.subscription === gatewaySubscriptionId && ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status))
+      if (pagas.length) {
+        const comData = pagas.filter(p => p.confirmedDate || p.paymentDate).map(p => ({ id: String(p.id), em: String(p.confirmedDate || p.paymentDate) }))
+        return { situacao: 'pago', paymentId: String(pagas[0].id), ...(comData.length ? { pagamentos: comData } : {}) }
+      }
       if (pagamentos.some(p => p.status === 'AWAITING_RISK_ANALYSIS')) return { situacao: 'desconhecido', motivo: 'cobrança em análise de risco' }
       return { situacao: 'nao_pago' }
     },

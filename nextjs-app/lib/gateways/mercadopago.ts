@@ -220,8 +220,11 @@ export function mercadoPagoAdapter(accessToken: string): GatewayAdapter {
       const s = await ler(`preapproval/${gatewaySubscriptionId}`)
       if (!s || s.status !== 'authorized') return { situacao: 'nao_pago' }
       const cobrancas: any[] = (await ler(`authorized_payments/search?preapproval_id=${gatewaySubscriptionId}`))?.results || []
-      const paga = cobrancas.find(c => c.preapproval_id === gatewaySubscriptionId && c.payment?.status === 'approved' && c.payment?.id)
-      if (paga) return { situacao: 'pago', paymentId: String(paga.payment.id) }
+      const pagas = cobrancas.filter(c => c.preapproval_id === gatewaySubscriptionId && c.payment?.status === 'approved' && c.payment?.id)
+      if (pagas.length) {
+        const comData = pagas.filter(c => c.debit_date || c.date_created).map(c => ({ id: String(c.payment.id), em: String(c.debit_date || c.date_created) }))
+        return { situacao: 'pago', paymentId: String(pagas[0].payment.id), ...(comData.length ? { pagamentos: comData } : {}) }
+      }
       // 'authorized' sem cobrança visível: pode estar prestes a cobrar. Não cancela.
       return { situacao: 'desconhecido', motivo: 'assinatura autorizada sem cobrança aprovada visível' }
     },

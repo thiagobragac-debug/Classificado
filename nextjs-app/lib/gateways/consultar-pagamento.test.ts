@@ -96,3 +96,19 @@ describe('estorno na Stripe', () => {
     await expect(enviar({ id: 'e', type: 'charge.refunded', data: { object: cobranca } })).rejects.toThrow(/falha ao ler/);
   });
 });
+
+describe('consultarPagamento: data de cada pagamento', () => {
+  it('Stripe: data da fatura do ciclo; fatura de troca de plano fica sem data', async () => {
+    const f = { id: 'in_2', status: 'paid', billing_reason: 'subscription_cycle', status_transitions: { paid_at: 1700000000 } };
+    responder([['subscriptions/s', 200, { status: 'active', latest_invoice: f }]]);
+    expect(await stripeAdapter('k').consultarPagamento('s')).toMatchObject({ pagamentos: [{ id: 'in_2', em: '2023-11-14T22:13:20.000Z' }] });
+    responder([['subscriptions/s', 200, { status: 'active', latest_invoice: { ...f, billing_reason: 'subscription_update' } }]]);
+    expect(await stripeAdapter('k').consultarPagamento('s')).toEqual({ situacao: 'pago', paymentId: 'in_2' });
+  });
+  it('Pagar.me: usa a data da cobrança e só as faturas pagas', async () => {
+    responder([['/subscriptions/s', 200, { status: 'active' }], ['/invoices?', 200, { data: [
+      { id: 'i2', status: 'paid', subscription: { id: 's' }, charge: { paid_at: '2026-12-25T10:00:00Z' } },
+      { id: 'i3', status: 'pending', subscription: { id: 's' }, charge: {} }] }]]);
+    expect(await pagarmeAdapter('k').consultarPagamento('s')).toMatchObject({ pagamentos: [{ id: 'i2', em: '2026-12-25T10:00:00Z' }] });
+  });
+});

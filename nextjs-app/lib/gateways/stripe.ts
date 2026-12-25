@@ -423,7 +423,11 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}?expand[]=latest_invoice`)
       if (!s || s.status !== 'active') return { situacao: 'nao_pago' }
       const f = s.latest_invoice
-      if (f?.status === 'paid' && f.id) return { situacao: 'pago', paymentId: String(f.id) }
+      if (f?.status === 'paid' && f.id) {
+        // Fatura de troca de plano (proração) é paga, mas não renova o ciclo.
+        const em = f.billing_reason === 'subscription_update' ? null : (f.status_transitions?.paid_at || f.created)
+        return { situacao: 'pago', paymentId: String(f.id), ...(em ? { pagamentos: [{ id: String(f.id), em: new Date(em * 1000).toISOString() }] } : {}) }
+      }
       return { situacao: 'desconhecido', motivo: `assinatura ativa com fatura '${f?.status}'` }
     },
 

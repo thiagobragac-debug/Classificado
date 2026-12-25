@@ -127,7 +127,7 @@ try {
   const u2 = await newUser('N2'); const r2 = await buy(u2,'Produtor PRO');
   await sb('subscriptions?id=eq.'+r2.checkoutId,{method:'PATCH',body:{created_at:new Date(Date.now()-3*3600e3).toISOString()}});
   await cron('/api/internal/expire-stale-subscriptions'); await sleep(1200);
-  const rr = await subRow(r2.checkoutId); check('N2.1','pendente travada vira expired (por desenho)','expired',rr?.status); note('N2.2','estado promocional que sobra na linha expired (inerte: o cron só lê active/past_due)',{pending:rr?.promo_first_cycle_pending,full:rr?.promo_full_price});
+  const rr = await subRow(r2.checkoutId); check('N2.1','pendente PAGA sem aviso é ativada pela rotina, não expirada (desde 25/12/2026)','active',rr?.status); note('N2.2','estado promocional que fica na linha resgatada (inerte: o cron só lê active/past_due)',{pending:rr?.promo_first_cycle_pending,full:rr?.promo_full_price});
   // N3: reativação pelo admin de linha 'expired' com promo pendente voltaria a ser lida pelo cron de reajuste? (simulação de dado)
   await sb('subscriptions?id=eq.'+r2.checkoutId,{method:'PATCH',body:{status:'active'}});
   const rc = await cron('/api/internal/reconcile-promo-pricing'); const hit=(rc.json?.results||[]).find(x=>x.id===r2.checkoutId); note('N3.1','se uma linha expired com promo pendente for reativada, o cron de reajuste a pega',hit||'não pegou');

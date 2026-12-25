@@ -267,7 +267,18 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       // Estorno total e contestação encerram o plano (2026-12-25): até aqui o
       // estorno era tratado como cobrança recusada e o acesso seguia até o fim do
       // período já devolvido. Estorno parcial é 'charge.partial_canceled'.
-      if ((event.type === 'charge.refunded' || event.type === 'charge.chargedback') && subscriptionRef) type = 'payment.refunded'
+      //
+      // Formato REAL (estorno feito na loja de teste em 25/12/2026): na cobrança,
+      // a fatura vem resumida e o vínculo é o texto `invoice.subscriptionId`, não
+      // o objeto `invoice.subscription`. Sem ler esse campo o estorno era
+      // ignorado e só `invoice.canceled` chegava, como "pagamento falhou".
+      // Usado só no estorno: a ativação segue vindo de invoice.paid.
+      const idAssinatura = subscriptionRef?.id || dataObj.invoice?.subscriptionId || dataObj.invoice?.subscription_id
+      const cobrancaEstornada = event.type === 'charge.refunded' || event.type === 'charge.chargedback'
+      // Fatura cancelada DEPOIS de paga é o mesmo estorno visto pela fatura.
+      const faturaEstornada = event.type === 'invoice.canceled' && !!dataObj.charge?.paid_at && dataObj.charge?.status === 'canceled'
+      if ((cobrancaEstornada || faturaEstornada) && idAssinatura) type = 'payment.refunded'
+      const pagoEm = faturaEstornada ? dataObj.charge.paid_at : (dataObj.paid_at || dataObj.created_at)
       // ACHADO DE VERIFICAÇÃO CONTRA A DOC (2026-08-24): 'charge.refunded' e
       // 'invoice.canceled' existem na lista oficial de eventos e antes
       // caíam em 'unknown' — uma assinatura estornada ou com a fatura
@@ -278,7 +289,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       if (
         event.type === 'charge.payment_failed' ||
         event.type === 'invoice.payment_failed' ||
-        event.type === 'invoice.canceled'
+        (event.type === 'invoice.canceled' && !faturaEstornada)
       ) {
         if (subscriptionRef) type = 'payment.failed'
       }
@@ -295,8 +306,8 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         type,
         eventId: event.id,
         ...(paymentId ? { paymentId: String(paymentId) } : {}),
-        ...(type === 'payment.refunded' && (dataObj.paid_at || dataObj.created_at) ? { paidAt: String(dataObj.paid_at || dataObj.created_at) } : {}),
-        gatewaySubscriptionId: subscriptionRef?.id || dataObj.id,
+        ...(type === 'payment.refunded' && pagoEm ? { paidAt: String(pagoEm) } : {}),
+        gatewaySubscriptionId: (type === 'payment.refunded' ? idAssinatura : subscriptionRef?.id) || dataObj.id,
         gatewayCustomerId: dataObj.customer?.id || subscriptionRef?.customer?.id,
         userEmail: dataObj.customer?.email || subscriptionRef?.customer?.email,
         // Pagar.me v5: metadata is on the charge/invoice object, not on the subscription directly
@@ -319,7 +330,10 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       // OUTRO cliente (a conta é compartilhada com o ERP) ativaria este plano.
       const minhas = faturas.filter(f => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId)
       const paga = minhas.find(f => f.status === 'paid')
-      if (paga) return { situacao: 'pago', paymentId: String(paga.id) }
+      if (paga) {
+        const pagamentos = minhas.filter(f => f.status === 'paid' && f.charge?.paid_at).map(f => ({ id: String(f.id), em: String(f.charge.paid_at) }))
+        return { situacao: 'pago', paymentId: String(paga.id), ...(pagamentos.length ? { pagamentos } : {}) }
+      }
       if (minhas.length === 0) return { situacao: 'desconhecido', motivo: 'nenhuma fatura desta assinatura na resposta' }
       return { situacao: 'nao_pago' }
     },
