@@ -179,10 +179,10 @@ describe('pagarmeAdapter.validateWebhook', () => {
   // e invoice.canceled existem na lista real de eventos e antes caíam em
   // 'unknown' — uma assinatura estornada ou com fatura cancelada ficava
   // presa em 'active' para sempre.
-  it('charge.refunded com subscription -> payment.failed', async () => {
+  it('charge.refunded com subscription -> payment.refunded (encerra o plano)', async () => {
     const body = JSON.stringify({ id: 'evt_5', type: 'charge.refunded', data: { invoice: { subscription: { id: 'sub_1' } } } });
     const evt = await adapter.validateWebhook(body, { authorization: autenticar(PAGARME_SECRET) }, PAGARME_SECRET);
-    expect(evt.type).toBe('payment.failed');
+    expect(evt.type).toBe('payment.refunded');
   });
 
   it('invoice.canceled com subscription -> payment.failed', async () => {

@@ -121,6 +121,51 @@ describe('assinatura que nunca foi ativada não derruba o plano vigente', () => 
   });
 });
 
+describe('estorno e contestação', () => {
+  const futuro = new Date(Date.now() + 20 * 86400000).toISOString();
+  const estornar = (pagoEm?: string, type = 'charge.refunded') => processPaymentWebhook(new Request('http://localhost/x', {
+    method: 'POST', headers: { authorization: 'Basic ' + Buffer.from('u:s').toString('base64') },
+    body: JSON.stringify({ id: 'est1', type, data: { id: 'ch_1', paid_at: pagoEm, invoice: { id: 'in_1', subscription } } }),
+  }), 'pagarme');
+  beforeEach(() => { Object.assign(e.sub, { status: 'active', current_period_end: futuro }); });
+
+  it.each(['charge.refunded', 'charge.chargedback'])('%s encerra o plano na hora e para a cobrança', async (tipo) => {
+    expect((await estornar(new Date().toISOString(), tipo)).status).toBe(200);
+    expect(e.sub).toMatchObject({ status: 'cancelled', cancel_at_period_end: false });
+    expect(new Date(e.sub.current_period_end).getTime()).toBeLessThanOrEqual(Date.now());
+    expect(tocou('user_secrets')[0].dados).toEqual({ plan: 'free', plan_id: null });
+    expect(e.cancelados).toEqual(['sub_gw']);
+  });
+
+  it('já cancelada com acesso até o fim do período: o estorno também encerra', async () => {
+    Object.assign(e.sub, { status: 'cancelled', cancel_at_period_end: true });
+    await estornar(new Date().toISOString());
+    expect(tocou('user_secrets')[0].dados.plan).toBe('free');
+  });
+
+  it('estorno de um mês antigo preserva o ciclo atual, que está pago', async () => {
+    const r = await (await estornar(new Date(Date.now() - 60 * 86400000).toISOString())).json();
+    expect(r.ignored).toBe('refund_of_past_cycle');
+    expect(e.sub.status).toBe('active');
+    expect(e.cancelados).toEqual([]);
+  });
+
+  it('não derruba o plano que veio de outra assinatura mais nova', async () => {
+    e.substituta = { id: 'nova', current_period_end: futuro };
+    await estornar(new Date().toISOString());
+    expect(e.sub.status).toBe('cancelled');
+    expect(tocou('user_secrets')).toEqual([]);
+  });
+
+  it('banco falha => 500 sem marca, e o reenvio encerra', async () => {
+    e.falharUpdate.subscriptions = 1;
+    expect((await estornar()).status).toBe(500);
+    expect([...e.eventos]).toEqual([]);
+    expect((await estornar()).status).toBe(200);
+    expect(e.sub.status).toBe('cancelled');
+  });
+});
+
 describe('pagamento de assinatura já substituída', () => {
   it('cancela a antiga no gateway quando a nova já está valendo (evita cobrança dupla)', async () => {
     e.sub.status = 'expired'; e.substituta = { id: 'nova', current_period_end: '2027-01-20T00:00:00Z' };

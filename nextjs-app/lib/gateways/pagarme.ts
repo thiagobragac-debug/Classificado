@@ -264,6 +264,10 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       }
       // Note: webhook handler converts 'activated' to 'renewed' for already-active subscriptions
       if (event.type === 'subscription.canceled') type = 'subscription.cancelled'
+      // Estorno total e contestação encerram o plano (2026-12-25): até aqui o
+      // estorno era tratado como cobrança recusada e o acesso seguia até o fim do
+      // período já devolvido. Estorno parcial é 'charge.partial_canceled'.
+      if ((event.type === 'charge.refunded' || event.type === 'charge.chargedback') && subscriptionRef) type = 'payment.refunded'
       // ACHADO DE VERIFICAÇÃO CONTRA A DOC (2026-08-24): 'charge.refunded' e
       // 'invoice.canceled' existem na lista oficial de eventos e antes
       // caíam em 'unknown' — uma assinatura estornada ou com a fatura
@@ -274,7 +278,6 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       if (
         event.type === 'charge.payment_failed' ||
         event.type === 'invoice.payment_failed' ||
-        event.type === 'charge.refunded' ||
         event.type === 'invoice.canceled'
       ) {
         if (subscriptionRef) type = 'payment.failed'
@@ -292,6 +295,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         type,
         eventId: event.id,
         ...(paymentId ? { paymentId: String(paymentId) } : {}),
+        ...(type === 'payment.refunded' && (dataObj.paid_at || dataObj.created_at) ? { paidAt: String(dataObj.paid_at || dataObj.created_at) } : {}),
         gatewaySubscriptionId: subscriptionRef?.id || dataObj.id,
         gatewayCustomerId: dataObj.customer?.id || subscriptionRef?.customer?.id,
         userEmail: dataObj.customer?.email || subscriptionRef?.customer?.email,
@@ -299,6 +303,25 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         externalReference: dataObj.metadata?.subscription_id || subscriptionRef?.metadata?.subscription_id,
         raw: event
       }
+    },
+
+    async consultarPagamento(gatewaySubscriptionId) {
+      const ler = async (caminho: string) => {
+        const r = await fetch(`https://api.pagar.me/core/v5/${caminho}`, { headers: { 'Authorization': basicAuth } })
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error(`Pagar.me: falha ao ler ${caminho.split('?')[0]} (HTTP ${r.status})`)
+        return r.json()
+      }
+      const s = await ler(`subscriptions/${gatewaySubscriptionId}`)
+      if (!s || s.status === 'canceled') return { situacao: 'nao_pago' }
+      const faturas: any[] = (await ler(`invoices?subscription_id=${gatewaySubscriptionId}&size=30`))?.data || []
+      // Confere o dono de cada fatura: se o filtro fosse ignorado, a fatura paga de
+      // OUTRO cliente (a conta é compartilhada com o ERP) ativaria este plano.
+      const minhas = faturas.filter(f => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId)
+      const paga = minhas.find(f => f.status === 'paid')
+      if (paga) return { situacao: 'pago', paymentId: String(paga.id) }
+      if (minhas.length === 0) return { situacao: 'desconhecido', motivo: 'nenhuma fatura desta assinatura na resposta' }
+      return { situacao: 'nao_pago' }
     },
 
     async cancelSubscription(gatewaySubscriptionId) {

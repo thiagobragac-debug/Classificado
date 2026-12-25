@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { logout, getSupabase } from '@/lib/supabase';
+import { logout, getSupabase, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { useLang } from '@/lib/lang-context';
 import styles from './painel.module.css';
 
@@ -182,6 +182,12 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
     if (typeof window !== 'undefined') window.history.replaceState(null, '', '#' + tab);
   };
 
+  // Mesma chave do Header: uma consulta só, os dois contadores andam juntos.
+  const { data: naoLidas = 0 } = useSWR(
+    user?.id ? [CHAVE_NAO_LIDAS, user.id] : null,
+    () => contarNaoLidas(user.id),
+    { refreshInterval: 60000, shouldRetryOnError: false },
+  );
   const profile = user?.profile || {};
   const planMeta = initialPlanMeta;
   const name = profile.display_name || profile.name || user?.email?.split('@')[0] || 'Usuário';
@@ -282,6 +288,11 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
                 >
                   {btn.icon}
                   <span>{btn.label}</span>
+                  {btn.id === 'messages' && naoLidas > 0 && (
+                    <span data-testid="nao-lidas-aba" style={{ marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      {naoLidas > 9 ? '9+' : naoLidas}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -315,7 +326,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
             style={{ minWidth: 0 }}
           >
             {btn.id === 'ads'       && <MyAdsTab userId={user?.id} adStats={adStats} planMeta={planMeta} />}
-            {btn.id === 'messages'  && <MessagesTab userId={user?.id} />}
+            {btn.id === 'messages'  && <MessagesTab userId={user?.id} visivel={activeTab === 'messages'} />}
             {btn.id === 'favorites' && <FavoritesTab userId={user?.id} />}
             {btn.id === 'profile'   && <ProfileTab user={user} />}
             {btn.id === 'billing'   && <BillingTab user={user} planMeta={planMeta} />}

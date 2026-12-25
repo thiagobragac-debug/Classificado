@@ -174,6 +174,8 @@ export function mercadoPagoAdapter(accessToken: string): GatewayAdapter {
           const payment = await paymentRes.json()
           if (payment.status === 'approved') type = 'subscription.renewed'
           else if (payment.status === 'rejected') type = 'payment.failed'
+          // Estorno total ou contestação (2026-12-25): encerram o plano.
+          else if (payment.status === 'refunded' || payment.status === 'charged_back') type = 'payment.refunded'
           else type = 'unknown'
 
           return {
@@ -182,6 +184,7 @@ export function mercadoPagoAdapter(accessToken: string): GatewayAdapter {
             // F03: payment.created e payment.updated do MESMO pagamento aprovado
             // chegam com event ids distintos -- sem isto cada um somava um ciclo.
             ...(type === 'subscription.renewed' ? { paymentId: String(dataId) } : {}),
+            ...(type === 'payment.refunded' && payment.date_approved ? { paidAt: String(payment.date_approved) } : {}),
             gatewaySubscriptionId: '', // Handled by fallback to externalReference in route.ts
             userEmail: payment.payer?.email,
             externalReference: payment.external_reference,
@@ -207,6 +210,22 @@ export function mercadoPagoAdapter(accessToken: string): GatewayAdapter {
       }
     },
     
+    async consultarPagamento(gatewaySubscriptionId) {
+      const ler = async (caminho: string) => {
+        const r = await fetch(`https://api.mercadopago.com/${caminho}`, { headers: { 'Authorization': `Bearer ${accessToken}` } })
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error(`MP: falha ao ler ${caminho.split('?')[0]} (HTTP ${r.status})`)
+        return r.json()
+      }
+      const s = await ler(`preapproval/${gatewaySubscriptionId}`)
+      if (!s || s.status !== 'authorized') return { situacao: 'nao_pago' }
+      const cobrancas: any[] = (await ler(`authorized_payments/search?preapproval_id=${gatewaySubscriptionId}`))?.results || []
+      const paga = cobrancas.find(c => c.preapproval_id === gatewaySubscriptionId && c.payment?.status === 'approved' && c.payment?.id)
+      if (paga) return { situacao: 'pago', paymentId: String(paga.payment.id) }
+      // 'authorized' sem cobrança visível: pode estar prestes a cobrar. Não cancela.
+      return { situacao: 'desconhecido', motivo: 'assinatura autorizada sem cobrança aprovada visível' }
+    },
+
     async cancelSubscription(gatewaySubscriptionId) {
       // F15 (auditoria 12/out/2026): a grafia do status de cancelamento é
       // ambígua entre a doc/SDK ('cancelled') e o que este adapter assumia

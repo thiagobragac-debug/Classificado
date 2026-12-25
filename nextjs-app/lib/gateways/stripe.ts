@@ -3,6 +3,25 @@ import { GatewayAdapter, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway
 import { assinaturaConfere, timestampRecente } from './signature'
 
 export function stripeAdapter(secretKey: string): GatewayAdapter {
+  // Desde a API 'basil' a cobrança não aponta mais para a fatura: o caminho é
+  // payment_intent -> invoice_payments -> invoice. Falha de rede/5xx lança, para a
+  // Stripe reenviar o evento em vez de perdê-lo.
+  const lerStripe = async (caminho: string) => {
+    const r = await fetch(`https://api.stripe.com/v1/${caminho}`, { headers: { 'Authorization': `Bearer ${secretKey}` } })
+    if (r.status === 404) return null
+    if (!r.ok) throw new Error(`Stripe: falha ao ler ${caminho.split('?')[0]} (HTTP ${r.status})`)
+    return r.json()
+  }
+  const faturaDoPagamento = async (paymentIntent: unknown): Promise<any> => {
+    const pi = typeof paymentIntent === 'string' ? paymentIntent : (paymentIntent as any)?.id
+    if (!pi) return null
+    const q = new URLSearchParams({ 'payment[type]': 'payment_intent', 'payment[payment_intent]': pi, limit: '1' })
+    const lista = await lerStripe(`invoice_payments?${q}`)
+    const inv = lista?.data?.[0]?.invoice
+    const id = typeof inv === 'string' ? inv : inv?.id
+    return id ? lerStripe(`invoices/${id}`) : null
+  }
+
   return {
     name: 'stripe',
     async createSubscription(plan, user, paymentData, subscriptionId) {
@@ -293,6 +312,30 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       const obj = event.data?.object || {}
       let type: WebhookEvent['type'] = 'unknown'
 
+      // Estorno TOTAL ou contestação (2026-12-25): antes eram ignorados e o cliente
+      // recebia o dinheiro de volta mantendo o plano. Estorno parcial
+      // (refunded=false) e consulta prévia do banco (warning_*, sem retirada de
+      // valor) não encerram nada.
+      if (
+        (event.type === 'charge.refunded' && obj.refunded === true) ||
+        (event.type === 'charge.dispute.created' && !String(obj.status || '').startsWith('warning_'))
+      ) {
+        const fatura = await faturaDoPagamento(obj.payment_intent)
+        const subId = fatura?.parent?.subscription_details?.subscription || fatura?.subscription
+        // Sem fatura de assinatura, ou só a diferença de uma troca de plano: não é
+        // o pagamento do ciclo.
+        const doCiclo = !!subId && fatura.billing_reason !== 'subscription_update'
+        const pagoEm = fatura?.status_transitions?.paid_at || fatura?.created
+        return {
+          type: doCiclo ? 'payment.refunded' : 'unknown',
+          eventId: event.id,
+          gatewaySubscriptionId: subId || '',
+          externalReference: fatura?.parent?.subscription_details?.metadata?.subscription_id,
+          ...(pagoEm ? { paidAt: new Date(pagoEm * 1000).toISOString() } : {}),
+          raw: event,
+        }
+      }
+
       // checkout.session.completed nunca é disparado por este código: em
       // lugar nenhum é criada uma Checkout Session (o fluxo é Setup Intent +
       // Subscription direto). Mantido por segurança caso um fluxo futuro
@@ -376,6 +419,14 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       }
     },
     
+    async consultarPagamento(gatewaySubscriptionId) {
+      const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}?expand[]=latest_invoice`)
+      if (!s || s.status !== 'active') return { situacao: 'nao_pago' }
+      const f = s.latest_invoice
+      if (f?.status === 'paid' && f.id) return { situacao: 'pago', paymentId: String(f.id) }
+      return { situacao: 'desconhecido', motivo: `assinatura ativa com fatura '${f?.status}'` }
+    },
+
     async cancelSubscription(gatewaySubscriptionId) {
       // BUG CORRIGIDO (validação adversarial final): cancel_at_period_end=true
       // mantinha a assinatura ATIVA na Stripe até o fim do período — os

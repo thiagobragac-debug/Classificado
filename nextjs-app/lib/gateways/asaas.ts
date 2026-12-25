@@ -319,10 +319,16 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       ) {
         if (event.payment?.subscription) type = 'payment.failed'
       }
+      // Estorno total ou contestação (2026-12-25): encerram o plano. Antes caíam em
+      // 'unknown' e o cliente recebia o dinheiro de volta mantendo o acesso.
+      if ((event.event === 'PAYMENT_REFUNDED' || event.event === 'PAYMENT_CHARGEBACK_REQUESTED') && event.payment?.subscription) {
+        type = 'payment.refunded'
+      }
       // Cancellation events
       if (event.event === 'SUBSCRIPTION_DELETED' || event.event === 'PAYMENT_DELETED') type = 'subscription.cancelled'
 
       const gatewaySubscriptionId = event.payment?.subscription || event.subscription?.id
+      const dataPagamento = event.payment?.confirmedDate || event.payment?.clientPaymentDate || event.payment?.dueDate
 
       // MITIGAÇÃO (achado ao vivo, teste de estresse completo, 2026-09-01):
       // a Asaas só oferece um token estático pra autenticar webhook —
@@ -410,6 +416,7 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
         // F02: PAYMENT_CONFIRMED (captura) e PAYMENT_RECEIVED (~32 dias depois, no
         // cartão) descrevem a MESMA cobrança com event ids diferentes.
         ...(type === 'subscription.activated' && event.payment?.id ? { paymentId: String(event.payment.id) } : {}),
+        ...(type === 'payment.refunded' && dataPagamento ? { paidAt: new Date(`${String(dataPagamento).slice(0, 10)}T12:00:00-03:00`).toISOString() } : {}),
         gatewaySubscriptionId,
         gatewayCustomerId: event.payment?.customer || event.subscription?.customer,
         // Asaas: externalReference is set on subscription, not always on payment object
@@ -417,6 +424,22 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
         externalReference: event.payment?.externalReference || event.subscription?.externalReference,
         raw: event
       }
+    },
+
+    async consultarPagamento(gatewaySubscriptionId) {
+      const ler = async (caminho: string) => {
+        const r = await fetch(`${baseUrl}/${caminho}`, { headers })
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error(`Asaas: falha ao ler ${caminho.split('?')[0]} (HTTP ${r.status})`)
+        return r.json()
+      }
+      const s = await ler(`subscriptions/${gatewaySubscriptionId}`)
+      if (!s || s.deleted === true || s.status !== 'ACTIVE') return { situacao: 'nao_pago' }
+      const pagamentos: any[] = (await ler(`payments?subscription=${gatewaySubscriptionId}&limit=100`))?.data || []
+      const paga = pagamentos.find(p => p.subscription === gatewaySubscriptionId && ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status))
+      if (paga) return { situacao: 'pago', paymentId: String(paga.id) }
+      if (pagamentos.some(p => p.status === 'AWAITING_RISK_ANALYSIS')) return { situacao: 'desconhecido', motivo: 'cobrança em análise de risco' }
+      return { situacao: 'nao_pago' }
     },
 
     async cancelSubscription(gatewaySubscriptionId) {

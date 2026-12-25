@@ -7,6 +7,7 @@ import {
   asaasAdapter,
   GatewayName,
   GatewayAdapter,
+  WebhookEvent,
 } from '@/lib/gateways'
 import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils'
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
@@ -40,10 +41,6 @@ async function comNovaTentativa<T extends { error: any }>(op: () => PromiseLike<
  * On successful event, updates subscriptions + profiles tables.
  */
 export async function processPaymentWebhook(req: Request, forcedGateway?: GatewayName): Promise<NextResponse> {
-  const marcas: string[] = []
-  let assinaturaAlterada = false
-  let desfazerMarcas: () => Promise<void> = async () => {}
-
   try {
     const url = new URL(req.url)
 
@@ -142,6 +139,70 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
       return NextResponse.json({ received: true, handled: false })
     }
 
+    return await aplicarEventoPagamento({ supabase, gateway, adapter, event })
+
+  } catch (err: any) {
+    console.error('[Webhook] Error:', err.message)
+    // `gateway`/`supabase` são const dentro do try acima, fora de escopo
+    // aqui -- cliente novo só pra este log best-effort.
+    await logWebhookFailure(createAdminClient(), 'unknown', undefined, 'unhandled_exception', { message: err.message })
+    // Return 400 on auth/signature/token/config errors so gateway will retry
+    // Return 200 on logic errors to stop infinite retries
+    //
+    // BUG CORRIGIDO (validação do zero, 4ª rodada): "webhook secret not
+    // configured" e "timestamp outside tolerance" não batiam em nenhum
+    // padrão daqui — caíam no ramo 200 "sucesso", a Stripe nunca reenviava,
+    // e o evento se perdia em silêncio pra sempre. Isso já era grave antes;
+    // ficou crítico na 3ª/4ª rodada porque o entitlement de troca nativa
+    // de plano passou a depender 100% deste webhook chegar de verdade.
+    const isAuthError = err.message?.includes('Invalid signature') ||
+      err.message?.includes('Invalid Stripe') ||
+      err.message?.includes('Invalid MP') ||
+      err.message?.includes('Invalid Asaas') ||
+      err.message?.includes('Invalid Pagar') ||
+      err.message?.includes('not configured') ||
+      err.message?.includes('outside tolerance') ||
+      // BUG CORRIGIDO (achado ao vivo, varredura de segurança, 2026-09-24):
+      // cobria só "Missing ... signature" (Stripe/MP) — pagarme.ts lança
+      // 'Missing Pagar.me Authorization header' (sem a palavra "signature"),
+      // caindo no branch de 500 igual um bug de código real, mesmo sendo uma
+      // rejeição de auth esperada (webhook malformado/sem credencial).
+      (err.message?.includes('Missing') && (err.message?.includes('signature') || err.message?.includes('Authorization')))
+    // BUG CORRIGIDO (validação do zero, rodada 6): o default anterior pra
+    // erro NÃO reconhecido era 200 — que diz pro gateway "processei com
+    // sucesso, não reenvie". Qualquer erro inesperado (bug de código, timeout
+    // de banco, um getSettings() falhando) caía aqui e perdia o evento de
+    // billing PRA SEMPRE em silêncio, já que a Stripe nunca reenvia um evento
+    // que recebeu 200. Erros reconhecidos de auth/assinatura/config continuam
+    // 400 (retry); qualquer outro erro agora também pede retry (500) — só um
+    // evento explicitamente "não suportado" (tratado mais acima, antes deste
+    // catch) deve retornar 200 de propósito.
+    const status = isAuthError ? 400 : 500
+    // BUG CORRIGIDO: rota pública e sem autenticação (o gateway chama de
+    // fora) devolvia err.message cru — reconhecimento de configuração
+    // desnecessário (ex.: confirmar pra um atacante qual gateway está com
+    // segredo vazio). A mensagem completa já foi logada no console.error
+    // acima; o gateway só precisa do status HTTP pra saber se deve reenviar.
+    return NextResponse.json({ error: 'Webhook processing failed' }, { status })
+  }
+}
+
+/**
+ * Aplica um evento de pagamento já validado. Usado pelo webhook e pela rotina
+ * diária (expire-stale-subscriptions), que confirma pelo MESMO caminho um
+ * pagamento cujo webhook nunca chegou -- a trava por paymentId vale para os dois.
+ */
+export async function aplicarEventoPagamento({ supabase, gateway, adapter, event }: {
+  supabase: ReturnType<typeof createAdminClient>
+  gateway: GatewayName
+  adapter: GatewayAdapter
+  event: WebhookEvent
+}): Promise<NextResponse> {
+  const marcas: string[] = []
+  let assinaturaAlterada = false
+  let desfazerMarcas: () => Promise<void> = async () => {}
+
+  try {
     // BUG CORRIGIDO (re-auditoria, 2026-08-30): webhook_events.id usava
     // event.eventId cru, sem namespace por gateway. Stripe usa IDs
     // prefixados (evt_...), mas o Mercado Pago cai no fallback `mp_${dataId}`
@@ -230,6 +291,10 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
         return NextResponse.json({ error: 'Duplicate webhook processing' }, { status: 409 })
       }
       marcas.push(eventKey)
+    }
+
+    if (event.type === 'payment.refunded') {
+      return await encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desfazerMarcas, aoAlterar: () => { assinaturaAlterada = true } })
     }
 
     // --- Apply update based on event type ---
@@ -844,51 +909,86 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
 
     return NextResponse.json({ received: true, handled: true, eventType: event.type })
 
-  } catch (err: any) {
-    console.error('[Webhook] Error:', err.message)
+  } catch (err) {
     if (!assinaturaAlterada) {
-      try { await desfazerMarcas() } catch { /* o log acima já registra a falha */ }
+      try { await desfazerMarcas() } catch { /* quem chamou registra a falha */ }
     }
-    // `gateway`/`supabase` são const dentro do try acima, fora de escopo
-    // aqui -- cliente novo só pra este log best-effort.
-    await logWebhookFailure(createAdminClient(), 'unknown', undefined, 'unhandled_exception', { message: err.message })
-    // Return 400 on auth/signature/token/config errors so gateway will retry
-    // Return 200 on logic errors to stop infinite retries
-    //
-    // BUG CORRIGIDO (validação do zero, 4ª rodada): "webhook secret not
-    // configured" e "timestamp outside tolerance" não batiam em nenhum
-    // padrão daqui — caíam no ramo 200 "sucesso", a Stripe nunca reenviava,
-    // e o evento se perdia em silêncio pra sempre. Isso já era grave antes;
-    // ficou crítico na 3ª/4ª rodada porque o entitlement de troca nativa
-    // de plano passou a depender 100% deste webhook chegar de verdade.
-    const isAuthError = err.message?.includes('Invalid signature') ||
-      err.message?.includes('Invalid Stripe') ||
-      err.message?.includes('Invalid MP') ||
-      err.message?.includes('Invalid Asaas') ||
-      err.message?.includes('Invalid Pagar') ||
-      err.message?.includes('not configured') ||
-      err.message?.includes('outside tolerance') ||
-      // BUG CORRIGIDO (achado ao vivo, varredura de segurança, 2026-09-24):
-      // cobria só "Missing ... signature" (Stripe/MP) — pagarme.ts lança
-      // 'Missing Pagar.me Authorization header' (sem a palavra "signature"),
-      // caindo no branch de 500 igual um bug de código real, mesmo sendo uma
-      // rejeição de auth esperada (webhook malformado/sem credencial).
-      (err.message?.includes('Missing') && (err.message?.includes('signature') || err.message?.includes('Authorization')))
-    // BUG CORRIGIDO (validação do zero, rodada 6): o default anterior pra
-    // erro NÃO reconhecido era 200 — que diz pro gateway "processei com
-    // sucesso, não reenvie". Qualquer erro inesperado (bug de código, timeout
-    // de banco, um getSettings() falhando) caía aqui e perdia o evento de
-    // billing PRA SEMPRE em silêncio, já que a Stripe nunca reenvia um evento
-    // que recebeu 200. Erros reconhecidos de auth/assinatura/config continuam
-    // 400 (retry); qualquer outro erro agora também pede retry (500) — só um
-    // evento explicitamente "não suportado" (tratado mais acima, antes deste
-    // catch) deve retornar 200 de propósito.
-    const status = isAuthError ? 400 : 500
-    // BUG CORRIGIDO: rota pública e sem autenticação (o gateway chama de
-    // fora) devolvia err.message cru — reconhecimento de configuração
-    // desnecessário (ex.: confirmar pra um atacante qual gateway está com
-    // segredo vazio). A mensagem completa já foi logada no console.error
-    // acima; o gateway só precisa do status HTTP pra saber se deve reenviar.
-    return NextResponse.json({ error: 'Webhook processing failed' }, { status })
+    throw err
   }
+}
+
+/**
+ * Dinheiro devolvido (estorno total ou contestação): encerra o plano na hora e a
+ * cobrança recorrente no gateway.
+ */
+async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desfazerMarcas, aoAlterar }: {
+  supabase: ReturnType<typeof createAdminClient>
+  gateway: GatewayName
+  adapter: GatewayAdapter
+  event: WebhookEvent
+  sub: any
+  desfazerMarcas: () => Promise<void>
+  aoAlterar: () => void
+}): Promise<NextResponse> {
+  // Estorno de um ciclo que já passou (cortesia, por exemplo) não tira o ciclo
+  // atual, que continua pago. 3 dias de folga: a renovação pode ser cobrada
+  // pouco antes da virada. Sem a data do pagamento, considera o ciclo atual.
+  if (event.paidAt && sub.current_period_end) {
+    const inicio = new Date(sub.current_period_end)
+    if (sub.billing_cycle === 'annual') inicio.setFullYear(inicio.getFullYear() - 1)
+    else inicio.setMonth(inicio.getMonth() - 1)
+    if (new Date(event.paidAt).getTime() < inicio.getTime() - 3 * 86400000) {
+      console.info(`[Webhook:${gateway}] Estorno de ciclo anterior na sub ${sub.id} -- plano atual preservado.`)
+      return NextResponse.json({ received: true, handled: true, ignored: 'refund_of_past_cycle', eventType: event.type })
+    }
+  }
+
+  const agora = new Date().toISOString()
+  const jaValeu = !!sub.current_period_end
+  // cancel_at_period_end=false = encerrada de imediato: um pagamento atrasado
+  // desta assinatura não a ressuscita (ver a guarda em aplicarEventoPagamento).
+  const { error } = await supabase.from('subscriptions').update({
+    status: 'cancelled',
+    cancel_at_period_end: false,
+    updated_at: agora,
+    ...(jaValeu && new Date(sub.current_period_end) > new Date() ? { current_period_end: agora } : {}),
+  }).eq('id', sub.id)
+  if (error) {
+    console.error(`[Webhook:${gateway}] Falha ao encerrar a sub ${sub.id} por estorno:`, error.message)
+    await desfazerMarcas()
+    return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
+  }
+  aoAlterar()
+
+  if (sub.gateway_subscription_id && sub.gateway === gateway) {
+    try {
+      await adapter.cancelSubscription(sub.gateway_subscription_id)
+    } catch (err: any) {
+      console.error(`[Webhook:${gateway}] Falha ao parar a cobrança da sub ${sub.id} estornada:`, err?.message || err)
+      await logWebhookFailure(supabase, gateway, event.type, 'refund_cancel_failed', { subscriptionId: sub.id })
+    }
+  }
+
+  // O plano só cai se vinha DESTA assinatura: não se ela nunca valeu, nem se o
+  // cliente já tem outra mais nova (troca de plano).
+  const { data: maisNova } = await supabase
+    .from('subscriptions')
+    .select('id')
+    .eq('user_id', sub.user_id)
+    .neq('id', sub.id)
+    .neq('status', 'switch_applied')
+    .not('current_period_end', 'is', null)
+    .gt('created_at', sub.created_at)
+    .limit(1)
+    .maybeSingle()
+  if (jaValeu && !maisNova) {
+    const { error: e1 } = await comNovaTentativa(() => supabase.from('user_secrets').update({ plan: 'free', plan_id: null }).eq('id', sub.user_id))
+    const { error: e2 } = await comNovaTentativa(() => supabase.from('profiles').update({ subscription_status: 'cancelled', plan_expires_at: null }).eq('id', sub.user_id))
+    if (e1 || e2) {
+      console.error(`[Webhook:${gateway}] Estorno aplicado, mas o plano do usuário não caiu (sub ${sub.id}):`, (e1 || e2)?.message)
+      await logWebhookFailure(supabase, gateway, event.type, 'entitlement_update_failed', { subscriptionId: sub.id })
+    }
+    await reavaliarCotaAnuncios(supabase, sub.user_id, 'GRATIS')
+  }
+  return NextResponse.json({ received: true, handled: true, eventType: event.type })
 }

@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
+import useSWR from 'swr';
 import { useLang } from '@/lib/lang-context';
 import { switchLocalePath, switchLocaleQuery, stripLocale, localizedPath } from '@/lib/locale';
-import { getSupabase, getSession } from '@/lib/supabase';
+import { getSupabase, getSession, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { SECRET_SETTING_KEYS } from '@/lib/secret-settings';
 
 // ─── Sanitiza URL do logo (mesmo critério do main.js original) ────────────────
@@ -40,6 +41,7 @@ const TRANSLATIONS = {
     navAria: 'Menu principal',
     mobileNavAria: 'Menu mobile',
     myMessages: 'Minhas Mensagens',
+    unread: '{n} mensagens não lidas',
     myAccountAria: 'Minha conta',
     myPanel: 'Meu Painel',
     myAds: 'Meus Anúncios',
@@ -59,6 +61,7 @@ const TRANSLATIONS = {
     navAria: 'Menú principal',
     mobileNavAria: 'Menú móvil',
     myMessages: 'Mis Mensajes',
+    unread: '{n} mensajes sin leer',
     myAccountAria: 'Mi cuenta',
     myPanel: 'Mi Panel',
     myAds: 'Mis Anuncios',
@@ -121,6 +124,15 @@ export default function Header({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [userSession, setUserSession]   = useState<any>(null);
   const userMenuRef                     = useRef<HTMLDivElement>(null);
+  // Contador de mensagens não lidas. Consulta leve a cada minuto (pausa com a aba
+  // oculta) em vez de uma conexão em tempo real por visitante logado.
+  const userId: string | undefined = userSession?.user?.id;
+  const { data: naoLidas = 0 } = useSWR(
+    userId ? [CHAVE_NAO_LIDAS, userId] : null,
+    () => contarNaoLidas(userId!),
+    { refreshInterval: 60000, shouldRetryOnError: false },
+  );
+  const rotuloNaoLidas = naoLidas > 9 ? '9+' : String(naoLidas);
 
   // Logo e cor dinâmicos (buscados do admin / platform_settings)
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -313,7 +325,14 @@ export default function Header({
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transition: 'stroke 0.2s, transform 0.2s' }}>
                       <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
                     </svg>
-                    {/* Badge could be dynamically visible later if we fetch unread count */}
+                    {naoLidas > 0 && (
+                      <span data-testid="nao-lidas" aria-label={tt.unread.replace('{n}', String(naoLidas))} style={{
+                        position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, padding: '0 5px',
+                        borderRadius: 10, background: '#dc2626', color: '#fff', border: '2px solid #fff',
+                        fontSize: '0.68rem', fontWeight: 700, lineHeight: 1,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}>{rotuloNaoLidas}</span>
+                    )}
                   </Link>
                   <div ref={userMenuRef} style={{ position: 'relative' }}>
                     <button id="header-avatar" aria-label={tt.myAccountAria}
@@ -424,12 +443,17 @@ export default function Header({
 
           <button
             className={`hamburger${mobileOpen ? ' open' : ''}`}
-            aria-label={mobileOpen ? tt.closeMenu : tt.openMenu}
+            aria-label={(mobileOpen ? tt.closeMenu : tt.openMenu) + (naoLidas > 0 ? ` (${tt.unread.replace('{n}', String(naoLidas))})` : '')}
+            style={{ position: 'relative' }}
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
             onClick={() => setMobileOpen(!mobileOpen)}
           >
             <span></span><span></span><span></span>
+            {/* <i> e não <span>: .hamburger span estiliza as três barras. */}
+            {naoLidas > 0 && !mobileOpen && (
+              <i data-testid="nao-lidas-menu" aria-hidden="true" style={{ position: 'absolute', top: 6, right: 4, width: 11, height: 11, borderRadius: '50%', background: '#dc2626', border: '2px solid #fff' }} />
+            )}
           </button>
         </div>
       </header>
@@ -458,6 +482,14 @@ export default function Header({
           <a data-lang="pt" href={ptHref} className={lang === 'pt' ? 'active' : ''} aria-label="Português">PT</a>
           <a data-lang="es" href={esHref} className={lang === 'es' ? 'active' : ''} aria-label="Español">ES</a>
         </div>
+        {isLoggedIn && (
+          <Link href="/painel#messages" onClick={() => { setMobileOpen(false); window.dispatchEvent(new CustomEvent('painel:switchtab', { detail: 'messages' })) }}>
+            {tt.myMessages}
+            {naoLidas > 0 && (
+              <span style={{ marginLeft: 8, minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: '#dc2626', color: '#fff', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{rotuloNaoLidas}</span>
+            )}
+          </Link>
+        )}
         <div className="auth-wrapper" style={{ width: '100%' }}>
           <Link href={isLoggedIn ? '/painel' : L('/login')} className="btn-login-mobile">
             {isLoggedIn ? tt.myAccountMobile : `${t('nav_login')} / ${tt.registerSuffix}`}

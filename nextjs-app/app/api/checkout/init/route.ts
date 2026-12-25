@@ -259,6 +259,9 @@ export async function POST(req: Request) {
       publicKey,
       clientSecret,
       isNativePlanSwitch,
+      // CPF/CNPJ, CEP e UF só são usados pelos gateways nacionais; quem paga do
+      // exterior (Stripe/Mercado Pago) não tem esses dados e não pode ser barrado.
+      exigeDadosBrasil: isNational,
       // currency/unitPrice: preço mensal (sem ciclo anual nem cupom) na
       // moeda que /api/checkout vai cobrar de verdade — CheckoutModal usa
       // isto pra exibir o valor certo em vez de sempre assumir BRL.

@@ -599,6 +599,23 @@ export async function sendMessage(adId: string, receiverId: string, content: str
   return body?.message ?? null;
 }
 
+// Quantas mensagens recebidas a pessoa ainda não abriu (contador do cabeçalho).
+export const CHAVE_NAO_LIDAS = 'mensagensNaoLidas';
+export async function contarNaoLidas(userId: string): Promise<number> {
+  const { count, error } = await getSupabase()
+    .from('messages')
+    .select('id', { count: 'exact', head: true })
+    .eq('receiver_id', userId)
+    .is('read_at', null);
+  if (error) throw error;
+  return count || 0;
+}
+
+export async function marcarConversaLida(adId: string, outroId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('marcar_conversa_lida', { p_ad_id: adId, p_outro_id: outroId });
+  if (error) throw error;
+}
+
 export function subscribeToMessages(userId: string, callback: (payload: any) => void) {
   const channel = getSupabase()
     .channel('messages')

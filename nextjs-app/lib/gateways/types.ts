@@ -55,7 +55,7 @@ export interface CreateSubscriptionResult {
 }
 
 export interface WebhookEvent {
-  type: 'subscription.activated' | 'subscription.renewed' | 'subscription.cancelled' | 'subscription.plan_changed' | 'payment.failed' | 'unknown'
+  type: 'subscription.activated' | 'subscription.renewed' | 'subscription.cancelled' | 'subscription.plan_changed' | 'payment.failed' | 'payment.refunded' | 'unknown'
   eventId: string // Unique event ID to prevent duplicate webhook processing
   gatewaySubscriptionId: string
   gatewayCustomerId?: string
@@ -88,8 +88,18 @@ export interface WebhookEvent {
   // altera a assinatura): serve para ATIVAR uma assinatura pendente, nunca para
   // estender o período de uma já ativa.
   activationSignalOnly?: boolean
+  // Só em 'payment.refunded': quando o pagamento devolvido foi feito (ISO). O
+  // handler usa para não derrubar o plano por estorno de um ciclo ANTIGO.
+  paidAt?: string
   raw: any
 }
+
+// Resposta de consultarPagamento. 'desconhecido' = não deu para afirmar (rede,
+// credencial, cobrança em análise): quem consulta NUNCA deve cancelar nesse caso.
+export type SituacaoPagamento =
+  | { situacao: 'pago'; paymentId: string }
+  | { situacao: 'nao_pago' }
+  | { situacao: 'desconhecido'; motivo: string }
 
 export interface BillingAddress {
   cep: string
@@ -131,6 +141,9 @@ export interface GatewayAdapter {
   ): Promise<CreateSubscriptionResult>
   validateWebhook(body: string, headers: Record<string, string>, secret: string): Promise<WebhookEvent>
   cancelSubscription(gatewaySubscriptionId: string): Promise<void>
+  // A assinatura está viva no gateway E tem cobrança paga? O paymentId é o MESMO
+  // que o webhook usaria, para a confirmação atrasada não somar outro ciclo.
+  consultarPagamento(gatewaySubscriptionId: string): Promise<SituacaoPagamento>
   // Só a Asaas implementa: a tokenização dela (POST /creditCard/tokenizeCreditCard)
   // exige a access_token secreta no header, então não pode ser chamada do
   // navegador como a da Stripe/Mercado Pago/Pagar.me (essas usam chave pública e

@@ -73,58 +73,48 @@ export async function GET(request: Request) {
 
   const admin = createAdminClient()
 
-  // status/plan vivem em user_secrets, não em profiles — o PostgREST não
-  // combina OR entre colunas de tabelas diferentes numa query só, então
-  // resolvemos os IDs que batem em user_secrets primeiro (mesma técnica já
-  // usada em /admin/denuncias para anúncio+denunciante).
-  let secretIds: string[] | null = null
-  if (status || plan) {
-    let sq = admin.from('user_secrets').select('id')
-    if (status === 'blocked') sq = sq.eq('is_blocked', true)
-    if (status === 'active') sq = sq.eq('is_blocked', false)
-    if (plan === 'pro') sq = sq.eq('plan', 'pro')
-    if (plan === 'premium') sq = sq.eq('plan', 'premium')
-    if (plan === 'free') sq = sq.or('plan.eq.free,plan.is.null')
-    const { data: secretRows, error: secretErr } = await sq.limit(20000)
-    if (secretErr) return NextResponse.json({ error: secretErr.message }, { status: 500 })
-    secretIds = (secretRows || []).map((r: any) => r.id)
-    if (secretIds.length === 0) {
-      return NextResponse.json({ users: [], total: 0 })
+  // BUG CORRIGIDO (2026-12-25): status/plano/e-mail vivem em user_secrets e nome/
+  // país em profiles. O filtro buscava os IDs de um lado e os mandava na URL da
+  // outra consulta: o PostgREST corta em 1000 linhas sem avisar e a URL estoura
+  // bem antes disso, então com volume os filtros perdiam gente ou davam erro.
+  // Agora o banco filtra as duas tabelas juntas e devolve só os IDs da página.
+  const POR_LOTE = 200
+  async function buscarLote(limite: number, inicio: number) {
+    const { data: ids, error: idsErr } = await admin.rpc('admin_filtrar_usuarios', {
+      p_busca: search, p_status: status, p_pais: country, p_plano: plan, p_limite: limite, p_inicio: inicio,
+    })
+    if (idsErr) throw new Error(idsErr.message)
+    const linhas = (ids || []) as Array<{ id: string; total: number }>
+    if (linhas.length === 0) return { linhas: [] as any[], total: 0 }
+    const { data: perfis, error: perfisErr } = await admin
+      .from('profiles')
+      .select('*, user_secrets(is_blocked, plan, email, phone_whatsapp), ads(count)')
+      .in('id', linhas.map(l => l.id))
+    if (perfisErr) throw new Error(perfisErr.message)
+    const porId = new Map((perfis || []).map((p: any) => [p.id, p]))
+    return { linhas: linhas.map(l => porId.get(l.id)).filter(Boolean) as any[], total: Number(linhas[0].total) }
+  }
+
+  let data: any[] = []
+  let count = 0
+  try {
+    if (isExport) {
+      for (let inicio = 0; inicio < 20000; inicio += POR_LOTE) {
+        const lote = await buscarLote(POR_LOTE, inicio)
+        data.push(...lote.linhas)
+        if (lote.linhas.length < POR_LOTE) break
+      }
+      count = data.length
+    } else {
+      const lote = await buscarLote(pageSize, (page - 1) * pageSize)
+      data = lote.linhas
+      count = lote.total
     }
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 })
   }
 
-  // Busca por nome (profiles) OU e-mail (user_secrets) — mesma técnica.
-  let emailMatchIds: string[] = []
-  if (search) {
-    const { data: emailMatches } = await admin.from('user_secrets').select('id').ilike('email', `%${search}%`).limit(5000)
-    emailMatchIds = (emailMatches || []).map((r: any) => r.id)
-  }
-
-  let q = admin.from('profiles').select('*, user_secrets(is_blocked, plan, email, phone_whatsapp), ads(count)', { count: 'exact' })
-  if (country) q = q.ilike('country', `%${country}%`)
-  if (secretIds) q = q.in('id', secretIds)
-  if (search) {
-    const orParts = [`name.ilike.%${search}%`]
-    if (emailMatchIds.length) orParts.push(`id.in.(${emailMatchIds.join(',')})`)
-    q = q.or(orParts.join(','))
-  }
-  q = q.order('created_at', { ascending: false })
-
-  if (isExport) {
-    q = q.limit(20000)
-  } else {
-    const from = (page - 1) * pageSize
-    const to = from + pageSize - 1
-    q = q.range(from, to)
-  }
-
-  const { data, count, error } = await q
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
-  }
-
-  const users = (data || []).map((u: any) => ({
+  const users = data.map((u: any) => ({
     ...u,
     is_blocked: flattenOne(u.user_secrets)?.is_blocked,
     plan: planLabel(flattenOne(u.user_secrets)?.plan),
@@ -137,5 +127,5 @@ export async function GET(request: Request) {
     ads: undefined,
   }))
 
-  return NextResponse.json({ users, total: count ?? users.length })
+  return NextResponse.json({ users, total: count })
 }

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import useSWR from 'swr';
-import { getMyMessages, sendMessage, getSupabase, SendMessageError } from '@/lib/supabase';
+import useSWR, { useSWRConfig } from 'swr';
+import { getMyMessages, sendMessage, getSupabase, SendMessageError, marcarConversaLida, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/lang-context';
 import styles from '../painel.module.css';
@@ -19,7 +19,7 @@ const TRANSLATIONS = {
     back: 'Voltar',
     loadError: 'Erro ao carregar suas mensagens.',
     noResultsTitle: 'Nenhum resultado para "{search}"',
-    clearSearch: 'Limpar busca',
+    clearSearch: 'Limpar busca', unread: '{n} não lidas',
   },
   es: {
     title: 'Mensajes', subtitle: 'Conversaciones sobre tus anuncios',
@@ -32,7 +32,7 @@ const TRANSLATIONS = {
     back: 'Volver',
     loadError: 'Error al cargar tus mensajes.',
     noResultsTitle: 'Ningún resultado para "{search}"',
-    clearSearch: 'Limpiar búsqueda',
+    clearSearch: 'Limpiar búsqueda', unread: '{n} sin leer',
   },
 };
 
@@ -47,13 +47,14 @@ function fDate(iso: string, lang = 'pt') {
   return d.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: 'short' });
 }
 
-export function MessagesTab({ userId }: { userId: string }) {
+export function MessagesTab({ userId, visivel = true }: { userId: string; visivel?: boolean }) {
   const { lang } = useLang();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [inputMsg, setInputMsg] = useState('');
   const [sending, setSending] = useState(false);
+  const { mutate: mutarGlobal } = useSWRConfig();
 
   // BUG CORRIGIDO (varredura cruzada de cenários): `error` do useSWR não
   // era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI
@@ -120,10 +121,12 @@ export function MessagesTab({ userId }: { userId: string }) {
           // já usado em AdCard.tsx (title_es só se existir, senão title_pt).
           adTitle: (lang === 'es' && msg.ads?.title_es ? msg.ads.title_es : msg.ads?.title_pt) || t.ad,
           messages: [],
+          naoLidas: 0,
           lastDate: msg.created_at
         };
       }
       convs[key].messages.push(msg);
+      if (msg.receiver_id === userId && msg.read_at === null) convs[key].naoLidas++;
       if (msg.created_at > convs[key].lastDate) convs[key].lastDate = msg.created_at;
     });
     return convs;
@@ -152,6 +155,19 @@ export function MessagesTab({ userId }: { userId: string }) {
     .sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 
   const activeConv = activeKey ? conversations[activeKey] : null;
+
+  // Abrir a conversa (ou receber mensagem com ela aberta) marca como lida e
+  // atualiza o contador do cabeçalho. A aba do painel fica sempre montada, por
+  // isso só conta se ela estiver visível de verdade.
+  const naoLidasAbertas = visivel && activeConv ? activeConv.naoLidas : 0;
+  const adAberto = activeConv?.adId;
+  const outroAberto = activeConv?.otherId;
+  useEffect(() => {
+    if (!naoLidasAbertas || !adAberto || !outroAberto) return;
+    marcarConversaLida(adAberto, outroAberto)
+      .then(() => Promise.all([mutate(), mutarGlobal([CHAVE_NAO_LIDAS, userId])]))
+      .catch(err => console.warn('[Mensagens] não foi possível marcar como lida:', err?.message));
+  }, [naoLidasAbertas, adAberto, outroAberto, userId, mutate, mutarGlobal]);
 
   return (
     <div className={styles.fadeIn}>
@@ -274,7 +290,14 @@ export function MessagesTab({ userId }: { userId: string }) {
                   <div style={{ fontSize: '.78rem', color: 'var(--clr-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.adTitle}</div>
                   <div style={{ fontSize: '.78rem', color: 'var(--clr-text-light)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '.1rem' }}>{lastMsg?.content}</div>
                 </div>
-                <div style={{ fontSize: '.75rem', color: 'var(--clr-text-light)', flexShrink: 0 }}>{fDate(conv.lastDate, lang)}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '.35rem', flexShrink: 0 }}>
+                  <span style={{ fontSize: '.75rem', color: 'var(--clr-text-light)' }}>{fDate(conv.lastDate, lang)}</span>
+                  {conv.naoLidas > 0 && (
+                    <span aria-label={t.unread.replace('{n}', String(conv.naoLidas))} style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: '.7rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      {conv.naoLidas}
+                    </span>
+                  )}
+                </div>
               </div>
             );
           })}
