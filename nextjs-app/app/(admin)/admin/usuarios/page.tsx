@@ -53,6 +53,9 @@ export default function AdminUsuarios() {
   }, [])
 
   useEffect(() => {
+    // Seleção não sobrevive à troca de página/filtro: a ação em massa atingia
+    // itens que já não estavam na tela.
+    setSelectedIds([])
     loadUsers()
   }, [currentPage, debouncedSearch, statusFilter, countryFilter, planFilter])
 

@@ -15,6 +15,17 @@ import { tentarReajustarPrimeiroCiclo } from './promo-reajuste'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { montarEmailConfirmacao, enviarSemBloquear, idiomaPorPais } from '@/lib/subscription-emails'
 
+// Até 3 tentativas para escritas que não podem ser refeitas pelo reenvio do
+// gateway (a assinatura já mudou quando elas rodam).
+async function comNovaTentativa<T extends { error: any }>(op: () => PromiseLike<T>): Promise<T> {
+  let r = await op()
+  for (let i = 1; i < 3 && r.error; i++) {
+    await new Promise(res => setTimeout(res, 300 * i))
+    r = await op()
+  }
+  return r
+}
+
 /**
  * Webhook handler for all payment gateways.
  *
@@ -29,6 +40,10 @@ import { montarEmailConfirmacao, enviarSemBloquear, idiomaPorPais } from '@/lib/
  * On successful event, updates subscriptions + profiles tables.
  */
 export async function processPaymentWebhook(req: Request, forcedGateway?: GatewayName): Promise<NextResponse> {
+  const marcas: string[] = []
+  let assinaturaAlterada = false
+  let desfazerMarcas: () => Promise<void> = async () => {}
+
   try {
     const url = new URL(req.url)
 
@@ -193,6 +208,17 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
     }
 
     // --- Idempotency: only mark as processed once we know we CAN process it ---
+    // Marcas gravadas ANTES de aplicar o evento (event id e pagamento). Se algo
+    // falhar antes de a assinatura mudar, TODAS precisam sair, senão o reenvio
+    // do gateway cai em "duplicate"/"payment_already_applied" e o cliente que
+    // pagou fica sem plano. Depois que a assinatura já mudou elas ficam: um
+    // reprocessamento trataria a ativação como renovação e somaria outro ciclo.
+    desfazerMarcas = async () => {
+      if (marcas.length === 0) return
+      const { error } = await supabase.from('webhook_events').delete().in('id', marcas)
+      if (error) console.error(`[Webhook:${gateway}] Falha ao desfazer a idempotência de ${marcas.join(', ')}:`, error.message)
+      else marcas.length = 0
+    }
     if (eventKey) {
       const { error: insertError } = await supabase
         .from('webhook_events')
@@ -203,6 +229,7 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
         // If it fails to insert (likely a duplicate unique key due to concurrent request), we MUST ABORT!
         return NextResponse.json({ error: 'Duplicate webhook processing' }, { status: 409 })
       }
+      marcas.push(eventKey)
     }
 
     // --- Apply update based on event type ---
@@ -254,7 +281,7 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
     ) {
       const { data: substituta } = await supabase
         .from('subscriptions')
-        .select('id')
+        .select('id, current_period_end')
         .eq('user_id', sub.user_id)
         .neq('id', sub.id)
         .neq('status', 'switch_applied')
@@ -264,6 +291,19 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
       const canceladaDeImediato = sub.status === 'cancelled' && sub.cancel_at_period_end === false
       if (substituta || canceladaDeImediato) {
         console.warn(`[Webhook:${gateway}] Ignorando ${effectiveType} para sub ${sub.id} (status '${sub.status}', substituída=${!!substituta}) -- evento atrasado de assinatura já substituída`)
+        // Este evento é um PAGAMENTO, ou seja, o gateway ainda cobra uma
+        // assinatura que o cliente já trocou por outra: sem cancelá-la, ele
+        // paga duas todo mês. cancelSubscription é idempotente (404 = sucesso).
+        // Só quando a substituta chegou a valer: se ela ainda está pendente (nova
+        // tentativa de compra em andamento), esta pode ser a única paga.
+        if (sub.gateway_subscription_id && sub.gateway === gateway && (canceladaDeImediato || substituta?.current_period_end)) {
+          try {
+            await adapter.cancelSubscription(sub.gateway_subscription_id)
+          } catch (err: any) {
+            console.error(`[Webhook:${gateway}] Falha ao cancelar a assinatura substituída ${sub.id}:`, err?.message || err)
+          }
+          await logWebhookFailure(supabase, gateway, event.type, 'payment_on_superseded_subscription', { subscriptionId: sub.id })
+        }
         return NextResponse.json({ received: true, handled: true, ignored: 'superseded_subscription', eventType: event.type })
       }
     }
@@ -293,8 +333,10 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
           // Falha de infraestrutura: não aplica sem a trava (poderia somar ciclo em
           // dobro) -- responde 500 para o gateway reenviar.
           console.error(`[Webhook:${gateway}] Falha ao registrar a idempotência do pagamento ${event.paymentId}:`, payKeyError.message)
+          await desfazerMarcas()
           return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
         }
+        marcas.push(`${gateway}:pay:${event.paymentId}`)
       }
     }
 
@@ -354,6 +396,7 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
         }
         if (claimedRows && claimedRows.length > 0) {
           renovado = true
+          assinaturaAlterada = true
           // O bloco de entitlement mais abaixo ("Update user's plan in
           // profiles table") lê updateData.current_period_end pra
           // sincronizar profiles.plan_expires_at — como este ramo persiste
@@ -382,7 +425,9 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
         // 409 pede ao gateway que reenvie, mas a linha de idempotência já
         // tinha sido gravada -- o reenvio caía em "duplicate" e a renovação
         // paga nunca era aplicada. Desfaz a marca para o retry reprocessar.
-        if (eventKey) await supabase.from('webhook_events').delete().eq('id', eventKey)
+        // A marca do PAGAMENTO também sai (2026-12-25): só a do evento saía, e o
+        // reenvio era descartado como "payment_already_applied".
+        await desfazerMarcas()
         return NextResponse.json({ error: 'Concurrent update conflict, retry needed' }, { status: 409 })
       }
 
@@ -471,7 +516,15 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
     // o lost update que o loop acima existe pra evitar.
     if (effectiveType !== 'subscription.renewed' && Object.keys(updateData).length > 0) {
       const { error: updateErr } = await supabase.from('subscriptions').update(updateData).eq('id', sub.id)
-      if (updateErr) console.error(`[Webhook:${gateway}] Failed to update subscription:`, updateErr.message)
+      if (updateErr) {
+        // Antes só logava e respondia 200: o gateway não reenvia, e o cliente
+        // que pagou ficava com a assinatura 'pending' para sempre.
+        console.error(`[Webhook:${gateway}] Failed to update subscription:`, updateErr.message)
+        await logWebhookFailure(supabase, gateway, event.type, 'subscription_update_failed', { subscriptionId: sub.id })
+        await desfazerMarcas()
+        return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
+      }
+      assinaturaAlterada = true
     }
 
     // --- Update user's plan in profiles table ---
@@ -517,21 +570,26 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
         // fluxo manual do admin (verify-user) já grava os dois juntos.
         profileUpdate.kyc_status = 'approved'
       }
-      const { error: profErr } = await supabase
+      const { error: profErr } = await comNovaTentativa(() => supabase
         .from('profiles')
         .update(profileUpdate)
-        .eq('id', sub.user_id)
+        .eq('id', sub.user_id))
       if (profErr) console.error(`[Webhook:${gateway}] Failed to update profiles:`, profErr.message)
 
       // ALSO update user_secrets.plan and plan_id — this is what PainelClient reads
-      const { error: secErr } = await supabase
+      const { error: secErr } = await comNovaTentativa(() => supabase
         .from('user_secrets')
         .update({
           plan: planEnum,
           plan_id: planData?.id || null
         })
-        .eq('id', sub.user_id)
-      if (secErr) console.warn(`[Webhook:${gateway}] Could not update user_secrets (non-critical):`, secErr.message)
+        .eq('id', sub.user_id))
+      // user_secrets.plan é o que libera o plano: falha aqui = cliente pagou e
+      // continua Grátis. Fica registrada em webhook_failures (Monitoramento).
+      if (secErr) {
+        console.error(`[Webhook:${gateway}] Plano pago NÃO liberado em user_secrets (sub ${sub.id}):`, secErr.message)
+        await logWebhookFailure(supabase, gateway, event.type, 'entitlement_update_failed', { subscriptionId: sub.id })
+      }
       // Quem volta a assinar (ou sobe de plano) não pode herdar o prazo de
       // graça de um rebaixamento anterior -- ver lib/gateways/ad-quota-grace.ts.
       // Só na ATIVAÇÃO: a renovação mensal não deve, como efeito colateral de um
@@ -741,6 +799,15 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
         return NextResponse.json({ received: true, handled: true, eventType: event.type })
       }
 
+      // Assinatura que nunca chegou a valer (sem período nenhum) não concedeu
+      // plano: a falha ou o cancelamento dela não pode tirar o plano que o
+      // cliente tem por outra assinatura ainda paga (ex.: troca de plano cuja
+      // primeira cobrança foi recusada).
+      if (!sub.current_period_end && (sub.status === 'pending' || sub.status === 'expired')) {
+        console.info(`[Webhook:${gateway}] ${effectiveType} em sub ${sub.id}, que nunca foi ativada -- plano atual do usuário preservado.`)
+        return NextResponse.json({ received: true, handled: true, eventType: event.type })
+      }
+
       // Logic for cancellation/failure: DO NOT downgrade immediately if they still have paid days left.
       let downgradeNow = true
       if (sub.current_period_end) {
@@ -779,6 +846,9 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
 
   } catch (err: any) {
     console.error('[Webhook] Error:', err.message)
+    if (!assinaturaAlterada) {
+      try { await desfazerMarcas() } catch { /* o log acima já registra a falha */ }
+    }
     // `gateway`/`supabase` são const dentro do try acima, fora de escopo
     // aqui -- cliente novo só pra este log best-effort.
     await logWebhookFailure(createAdminClient(), 'unknown', undefined, 'unhandled_exception', { message: err.message })

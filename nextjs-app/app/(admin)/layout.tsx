@@ -10,7 +10,7 @@ import AdminTitleSync from '@/components/admin/AdminTitleSync'
 import './admin/admin-v2.css'
 
 export const metadata = {
-  title: 'Admin - Tauze Class',
+  // Sem title aqui: quem define é AdminTitleSync, por seção.
   robots: 'noindex, nofollow',
   icons: {
     icon: [{ url: '/api/favicon', type: 'image/png' }],

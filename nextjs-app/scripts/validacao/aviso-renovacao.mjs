@@ -7,7 +7,7 @@ const ENV_FILE = process.env.ENV_FILE;
 const env = Object.fromEntries(readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).filter(l => /^[A-Z0-9_]+=/.test(l)).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).trim()]; }));
 const U = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY, SVC = env.SUPABASE_SERVICE_ROLE_KEY, CRON = env.CRON_SECRET_STAGING;
 if (!U || !U.includes('aksbtlhjabffmmnancms')) { console.error('ABORTADO: URL não é a do staging.'); process.exit(2); }
-const APP = 'http://localhost:3000';
+const APP = process.env.APP_URL || 'http://localhost:3000';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = () => crypto.randomBytes(4).toString('hex');
 const RUN = 'suite' + rnd();
@@ -51,7 +51,7 @@ async function newUser(tag) {
   T.users.push(j.id);
   for (let i = 0; i < 10; i++) { const p = await sb(`profiles?id=eq.${j.id}&select=id`); if (p.json?.length) break; await sleep(300); }
   await sb(`profiles?id=eq.${j.id}`, { method: 'PATCH', body: { country: 'BR', name: 'Suite ' + tag } });
-  const tk = await fetch(`${U}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  const tk = await fetch(`${U}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, gotrue_meta_security: { captcha_token: 'XXXX.DUMMY.TOKEN.XXXX' } }) });
   const tj = await tk.json(); if (!tj.access_token) throw new Error('falha no token: ' + JSON.stringify(tj).slice(0, 200));
   return { id: j.id, email, token: tj.access_token };
 }

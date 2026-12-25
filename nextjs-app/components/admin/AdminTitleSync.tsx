@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
 // BUG CORRIGIDO (auditoria de SEO, 2026-09-08): as 19 páginas de /admin/*
@@ -41,10 +40,9 @@ function labelFor(pathname: string): string {
   return match ? SECTION_LABELS[match] : 'Dashboard';
 }
 
+// <title> do React 19 em vez de document.title num efeito: o Next aplica o
+// title do metadata depois do efeito e toda aba do admin ficava com o mesmo nome.
 export default function AdminTitleSync() {
   const pathname = usePathname();
-  useEffect(() => {
-    document.title = `${labelFor(pathname)} - Admin | Tauze Class`;
-  }, [pathname]);
-  return null;
+  return <title>{`${labelFor(pathname)} - Admin | Tauze Class`}</title>;
 }

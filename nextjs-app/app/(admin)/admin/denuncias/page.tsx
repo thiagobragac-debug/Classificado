@@ -58,6 +58,9 @@ export default function AdminDenuncias() {
   }, [])
 
   useEffect(() => {
+    // Seleção não sobrevive à troca de página/filtro: a ação em massa atingia
+    // itens que já não estavam na tela.
+    setSelectedIds([])
     loadReports()
   }, [currentPage, debouncedSearch, severityFilter, statusFilter])
 
@@ -195,19 +198,19 @@ export default function AdminDenuncias() {
     
     if (adId) {
       // Volta o anúncio para pending para ser analisado novamente
-      const { data: adData, error: adError } = await supabase.from('ads').update({ status: 'pending' }).eq('id', adId).select()
+      // Só se ele foi mesmo banido ('rejected'): reverter um falso positivo
+      // tirava do ar um anúncio ativo que nunca tinha sido punido, e
+      // ressuscitava anúncio excluído pelo dono.
+      const { error: adError } = await supabase.from('ads').update({ status: 'pending' }).eq('id', adId).eq('status', 'rejected')
       if (adError) {
         return showToast('Erro ao reverter anúncio: ' + adError.message, 'error')
-      }
-      if (!adData || adData.length === 0) {
-        return showToast('Nenhum anúncio foi revertido — verifique permissões ou se o registro ainda existe.', 'error')
       }
     }
 
     const { data, error } = await supabase.from('reports').update({ status: 'pending', resolved_at: null }).eq('id', id).select()
 
     if (!error && data && data.length > 0) {
-      showToast('Decisão revertida! Denúncia e anúncio de volta para análise.', 'success')
+      showToast('Decisão revertida! Denúncia de volta para análise.', 'success')
       loadReports()
       loadCounts()
     } else if (!error) {
@@ -424,7 +427,7 @@ export default function AdminDenuncias() {
           <select className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="">Todos os status</option>
             <option value="pending">Pendente</option>
-            <option value="resolved">Banido (Ação Tomada)</option>
+            <option value="resolved">Resolvida</option>
             <option value="dismissed">Falso Positivo</option>
           </select>
           <button className="adm-btn adm-btn--danger adm-btn--sm" onClick={handleResolveAll}>
@@ -483,7 +486,7 @@ export default function AdminDenuncias() {
                       <span className="adm-badge adm-badge--amber">Pendente</span>
                     )}
                     {rep.status === 'resolved' && (
-                      <span className="adm-badge adm-badge--green">Banido (Ação Tomada)</span>
+                      <span className="adm-badge adm-badge--green">Resolvida</span>
                     )}
                     {rep.status === 'dismissed' && (
                       <span className="adm-badge" style={{ background: 'var(--adm-surface-3)', color: 'var(--adm-text-muted)' }}>Falso Positivo</span>

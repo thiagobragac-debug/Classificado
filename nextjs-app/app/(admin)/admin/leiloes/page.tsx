@@ -51,6 +51,9 @@ export default function AdminLeiloes() {
   }, [])
 
   useEffect(() => {
+    // Seleção não sobrevive à troca de página/filtro: a ação em massa atingia
+    // itens que já não estavam na tela.
+    setSelectedIds([])
     loadAuctions()
   }, [currentPage, debouncedSearch, statusFilter])
 

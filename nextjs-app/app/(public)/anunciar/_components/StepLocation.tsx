@@ -130,9 +130,21 @@ const STATE_OPTIONS: Record<string, string[]> = {
   'Paraguai': PY_DEPARTMENTS,
 }
 
+// Nomes de estado variam por provedor ('Departamento Central', 'Provincia de
+// Córdoba', sem acento...). Devolve a opção da lista que corresponde, ou null.
+export function acharEstado(opcoes: string[], nome: string | undefined): string | null {
+  const limpo = (nome || '').trim()
+  if (!limpo) return null
+  const cheio = limpo.length === 2 ? (BR_STATES[limpo.toUpperCase()] || limpo) : limpo
+  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/^(departamento|provincia|estado|state|province|department)\s+((de|do|da|del|of)\s+)?/, '')
+    .replace(/\s+(department|province|state)$/, '').trim()
+  return opcoes.find(o => o === cheio) || opcoes.find(o => norm(o) === norm(cheio)) || null
+}
+
 export function StepLocation({ onNext, onPrev }: StepLocationProps) {
   const methods = useFormContext<AnuncioFormValues>()
-  const { register, trigger, setValue, setFocus, watch, formState: { errors } } = methods
+  const { register, trigger, setValue, getValues, setFocus, watch, formState: { errors } } = methods
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const [isLocating, setIsLocating] = useState(false)
@@ -145,8 +157,15 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
   // mount, `pais` pode já vir de um rascunho/anúncio existente (com estado
   // correspondente), que não pode ser apagado.
   const prevPaisRef = useRef<string | undefined>(undefined)
+  const estadoPendenteRef = useRef<string | null>(null)
   useEffect(() => {
-    if (prevPaisRef.current !== undefined && prevPaisRef.current !== pais) {
+    // 'Usar minha localização' trocou o país: o estado só pode ser aplicado
+    // agora, com as opções do novo país já na tela. Gravado antes, o <select>
+    // ainda não tinha a opção e aparecia vazio.
+    if (estadoPendenteRef.current !== null) {
+      setValue('estado', estadoPendenteRef.current, { shouldValidate: !!estadoPendenteRef.current })
+      estadoPendenteRef.current = null
+    } else if (prevPaisRef.current !== undefined && prevPaisRef.current !== pais) {
       setValue('estado', '', { shouldValidate: false })
       setValue('cidade', '', { shouldValidate: false })
     }
@@ -155,6 +174,8 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
 
   const fetchLocation = async () => {
     setIsLocating(true)
+    const lerCampos = () => getValues(['pais', 'estado', 'cidade']).join('|')
+    const camposNoClique = lerCampos()
     // BUG CORRIGIDO (varredura cruzada de cenários): os provedores de geo
     // (ipapi.co, Nominatim) retornam o nome do país em inglês/espanhol
     // ("Uruguay", "Paraguay"), não nas grafias em PT usadas como `value`
@@ -191,30 +212,28 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
       //    país ainda gravavam estado/cidade: o select ficava em 'Selecione...'
       //    mas a validação passava, e o anúncio saía com um estado que nenhum
       //    filtro encontra. Agora só preenche o que bate com as opções.
+      setIsLocating(false)
+      // A resposta pode demorar (GPS mudo -> IP): se a pessoa já preencheu à mão
+      // nesse meio-tempo, o que ela digitou vale.
+      if (lerCampos() !== camposNoClique) return
       const paisNormalizado = country ? normalizeCountry(country) : null
-      if (country && !paisNormalizado) return
-      if (paisNormalizado) {
-        prevPaisRef.current = paisNormalizado
-        setValue('pais', paisNormalizado, { shouldValidate: true })
+      if (!paisNormalizado) {
+        showToast(tr.locationError, 'error')
+        return
       }
-      const opcoesDeEstado = STATE_OPTIONS[paisNormalizado || pais || ''] || []
-      if (state) {
-        // GAP CORRIGIDO (achado de usabilidade #1): "estado" agora é um
-        // <select> com nomes completos fixos (ver STATE_OPTIONS acima) — se
-        // o provedor de geo devolver a sigla de 2 letras (caso do Brasil),
-        // normalizamos pro nome completo, senão o valor não bate com
-        // nenhuma <option> e o select fica preso em "Selecione...".
-        const trimmed = state.trim()
-        const stateFull = trimmed.length === 2 ? (BR_STATES[trimmed.toUpperCase()] || trimmed) : trimmed
-        if (opcoesDeEstado.length > 0 && !opcoesDeEstado.includes(stateFull)) return
-        setValue('estado', stateFull, { shouldValidate: true })
+      // Sem correspondência o estado fica em branco, para a pessoa escolher.
+      const estado = acharEstado(STATE_OPTIONS[paisNormalizado] || [], state) || ''
+      if (paisNormalizado !== pais) {
+        estadoPendenteRef.current = estado
+        setValue('pais', paisNormalizado, { shouldValidate: true })
+      } else {
+        setValue('estado', estado, { shouldValidate: !!estado })
       }
       if (city) setValue('cidade', city, { shouldValidate: true })
       if (typeof lat === 'number' && typeof lng === 'number' && !Number.isNaN(lat) && !Number.isNaN(lng)) {
         setValue('lat', lat, { shouldValidate: false })
         setValue('lng', lng, { shouldValidate: false })
       }
-      setIsLocating(false)
     }
 
     const fetchViaIP = async () => {
@@ -246,7 +265,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
       }, () => {
         console.warn("Geolocation denied or failed, falling back to IP")
         fetchViaIP()
-      })
+      }, { timeout: 8000, maximumAge: 300000 }) // sem limite, um GPS mudo deixava o botão girando para sempre
     } else {
       fetchViaIP()
     }

@@ -1,0 +1,136 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// 2026-12-25: um pagamento não pode se perder por falha passageira do banco,
+// nem uma assinatura que nunca valeu pode derrubar o plano vigente do cliente.
+
+type Linha = Record<string, any>;
+const e = vi.hoisted(() => ({
+  eventos: new Set<string>(),
+  sub: {} as Linha,
+  substituta: null as Linha | null,
+  falharUpdate: {} as Record<string, number>, // tabela -> quantas vezes falhar
+  updates: [] as Array<{ tabela: string; dados: Linha }>,
+  cancelados: [] as string[],
+}));
+
+function banco() {
+  return {
+    auth: { admin: { getUserById: async () => ({ data: { user: null } }) } },
+    from(tabela: string) {
+      let op = 'select', dados: any = null, ehSubstituta = false;
+      const f: Linha = {};
+      const resolver = () => {
+        if (op === 'update') {
+          if ((e.falharUpdate[tabela] || 0) > 0) { e.falharUpdate[tabela]--; return { data: null, error: { message: 'banco fora' } }; }
+          e.updates.push({ tabela, dados });
+          if (tabela === 'subscriptions') Object.assign(e.sub, dados);
+          return { data: [{ id: e.sub.id }], error: null };
+        }
+        if (op === 'delete') { (f.in || [f.id]).forEach((id: string) => e.eventos.delete(id)); return { data: null, error: null }; }
+        return { data: null, error: null };
+      };
+      const q: any = {
+        select: () => q, neq: () => q, lt: () => q, is: () => q, not: () => q, or: () => q, order: () => q, limit: () => q,
+        gt: () => { ehSubstituta = true; return q; },
+        eq: (c: string, v: any) => { f[c] = v; return q; },
+        in: (_c: string, v: any) => { f.in = v; return q; },
+        update: (d: any) => { op = 'update'; dados = d; return q; },
+        delete: () => { op = 'delete'; return q; },
+        insert: async (d: any) => {
+          if (tabela === 'webhook_events') { if (e.eventos.has(d.id)) return { error: { code: '23505', message: 'dup' } }; e.eventos.add(d.id); }
+          return { error: null };
+        },
+        maybeSingle: async () => {
+          if (tabela === 'webhook_events') return { data: e.eventos.has(f.id) ? { id: f.id } : null, error: null };
+          if (tabela === 'subscriptions') return { data: ehSubstituta ? e.substituta : { ...e.sub }, error: null };
+          return { data: null, error: null };
+        },
+        then: (ok: any, err: any) => Promise.resolve(resolver()).then(ok, err),
+      };
+      return q;
+    },
+  };
+}
+
+vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => banco(), getSettings: async () => ({ pagarme_api_key: 'x', pagarme_webhook_secret: 'u:s' }) }));
+vi.mock('@/lib/ip-utils', () => ({ resolverIpConfiavel: () => null, ipParaRateLimit: (x: string) => x }));
+vi.mock('@/lib/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
+vi.mock('./webhook-failure-log', () => ({ logWebhookFailure: vi.fn(async () => {}) }));
+vi.mock('./promo-reajuste', () => ({ tentarReajustarPrimeiroCiclo: vi.fn() }));
+vi.mock('./ad-quota-grace', () => ({ reavaliarCotaAnuncios: vi.fn(async () => {}) }));
+vi.mock('@/lib/gateways', async (orig) => {
+  const real = await orig<typeof import('@/lib/gateways')>();
+  return { ...real, pagarmeAdapter: (k: string) => ({ ...real.pagarmeAdapter(k), cancelSubscription: async (id: string) => { e.cancelados.push(id); } }) };
+});
+
+import { processPaymentWebhook } from './webhook-handler';
+
+const subscription = { id: 'sub_gw', customer: { id: 'c' }, metadata: { subscription_id: 'local' } };
+const enviar = (id: string, type = 'invoice.paid') => processPaymentWebhook(new Request('http://localhost/x', {
+  method: 'POST', headers: { authorization: 'Basic ' + Buffer.from('u:s').toString('base64') },
+  body: JSON.stringify({ id, type, data: { id: type.startsWith('subscription') ? 'sub_gw' : 'in_1', subscription } }),
+}), 'pagarme');
+const tocou = (t: string) => e.updates.filter(u => u.tabela === t);
+
+beforeEach(() => {
+  e.eventos.clear(); e.updates.length = 0; e.cancelados.length = 0; e.falharUpdate = {}; e.substituta = null;
+  e.sub = { id: 'local', user_id: 'u1', status: 'pending', plan: 'Produtor PRO', gateway: 'pagarme', gateway_subscription_id: 'sub_gw', billing_cycle: 'monthly', created_at: '2026-12-01T00:00:00Z', current_period_end: null, cancel_at_period_end: false };
+  for (const m of ['info', 'warn', 'error'] as const) vi.spyOn(console, m).mockImplementation(() => {});
+});
+
+describe('falha do banco não perde o pagamento', () => {
+  it('ativação: UPDATE falha => 500 sem deixar marca; o reenvio do MESMO evento ativa', async () => {
+    e.falharUpdate.subscriptions = 1;
+    expect((await enviar('h1')).status).toBe(500);
+    expect([...e.eventos]).toEqual([]);
+    expect(tocou('user_secrets')).toEqual([]);
+    expect((await enviar('h1')).status).toBe(200);
+    expect(e.sub.status).toBe('active');
+    expect(tocou('user_secrets')[0].dados.plan).toBe('pro');
+  });
+
+  it('renovação: UPDATE falha => 409 e a marca do PAGAMENTO também sai; o reenvio renova', async () => {
+    Object.assign(e.sub, { status: 'active', current_period_end: '2027-01-01T00:00:00.000Z' });
+    e.falharUpdate.subscriptions = 1;
+    expect((await enviar('h2')).status).toBe(409);
+    expect([...e.eventos]).toEqual([]);
+    expect((await enviar('h2')).status).toBe(200);
+    expect(e.sub.current_period_end.slice(0, 7)).toBe('2027-02');
+  });
+
+  it('liberação do plano tenta de novo na mesma requisição e NÃO desfaz as marcas (evita ciclo em dobro)', async () => {
+    e.falharUpdate.user_secrets = 2;
+    expect((await enviar('h3')).status).toBe(200);
+    expect(tocou('user_secrets')[0].dados.plan).toBe('pro');
+    expect(e.eventos.has('pagarme:pay:in_1')).toBe(true);
+  });
+});
+
+describe('assinatura que nunca foi ativada não derruba o plano vigente', () => {
+  it.each(['pending', 'expired'])('cobrança recusada com status %s', async (status) => {
+    e.sub.status = status;
+    expect((await enviar('h4', 'charge.payment_failed')).status).toBe(200);
+    expect(tocou('user_secrets')).toEqual([]);
+    expect(tocou('profiles')).toEqual([]);
+  });
+
+  it('assinatura que já valeu e venceu continua sendo rebaixada', async () => {
+    Object.assign(e.sub, { status: 'past_due', current_period_end: '2026-01-01T00:00:00Z' });
+    await enviar('h5', 'charge.payment_failed');
+    expect(tocou('user_secrets')[0].dados.plan).toBe('free');
+  });
+});
+
+describe('pagamento de assinatura já substituída', () => {
+  it('cancela a antiga no gateway quando a nova já está valendo (evita cobrança dupla)', async () => {
+    e.sub.status = 'expired'; e.substituta = { id: 'nova', current_period_end: '2027-01-20T00:00:00Z' };
+    expect((await (await enviar('h6')).json()).ignored).toBe('superseded_subscription');
+    expect(e.cancelados).toEqual(['sub_gw']);
+  });
+
+  it('NÃO cancela se a nova ainda está pendente: esta pode ser a única paga', async () => {
+    e.sub.status = 'expired'; e.substituta = { id: 'nova', current_period_end: null };
+    await enviar('h7');
+    expect(e.cancelados).toEqual([]);
+  });
+});

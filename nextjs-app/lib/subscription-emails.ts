@@ -11,7 +11,9 @@ import { SITE_URL } from '@/lib/locale'
 
 export type Idioma = 'pt' | 'es'
 
-const PAISES_ES = new Set(['AR', 'UY', 'PY', 'CL', 'BO', 'PE', 'CO', 'EC', 'VE', 'MX', 'ES'])
+// profiles.country guarda o NOME do país ('Argentina'), não a sigla: só com as
+// siglas, todo cliente hispânico recebia os e-mails de assinatura em português.
+const PAISES_ES = new Set(['ARGENTINA', 'URUGUAI', 'URUGUAY', 'PARAGUAI', 'PARAGUAY', 'AR', 'UY', 'PY', 'CL', 'BO', 'PE', 'CO', 'EC', 'VE', 'MX', 'ES'])
 
 /** Português por padrão (Brasil/desconhecido); espanhol para os países hispânicos atendidos. */
 export function idiomaPorPais(country?: string | null): Idioma {

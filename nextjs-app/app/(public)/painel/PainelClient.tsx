@@ -23,6 +23,7 @@ const TRANSLATIONS = {
     sections: 'Seções do painel',
     cancelledBanner: 'Assinatura não concluída. Você pode tentar novamente em Assinatura e Faturas.',
     successBanner: 'Assinatura ativada com sucesso! Seu plano já está ativo.',
+    confirmingBanner: 'Pagamento enviado! Estamos confirmando com a operadora; seu plano é liberado em instantes.',
     close: 'Fechar',
   },
   es: {
@@ -32,6 +33,7 @@ const TRANSLATIONS = {
     sections: 'Secciones del panel',
     cancelledBanner: 'Suscripción no completada. Puedes intentarlo de nuevo en Suscripción y Facturas.',
     successBanner: '¡Suscripción activada con éxito! Tu plan ya está activo.',
+    confirmingBanner: '¡Pago enviado! Lo estamos confirmando con el emisor; tu plan se activa en instantes.',
     close: 'Cerrar',
   },
 };
@@ -42,7 +44,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   const { lang } = useLang()
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt
   const validTabs: Tab[] = ['ads', 'messages', 'favorites', 'profile', 'billing']
-  const [subscriptionSuccess, setSubscriptionSuccess] = useState(false)
+  const [subscriptionSuccess, setSubscriptionSuccess] = useState<false | 'confirming' | 'active'>(false)
   const [checkoutCancelled, setCheckoutCancelled] = useState(false)
   // planMeta vem do servidor (page.tsx) só com a coluna PT (plans.name).
   // Busca aqui a linha correspondente em `plans` só pra pegar o name_es —
@@ -90,16 +92,14 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   // Show success banner if redirected from checkout
   useEffect(() => {
     if (searchParams.get('subscribed') === '1') {
-      setSubscriptionSuccess(true)
+      setSubscriptionSuccess('confirming')
       // Remove param from URL without reload
       if (typeof window !== 'undefined') {
         const url = new URL(window.location.href)
         url.searchParams.delete('subscribed')
         window.history.replaceState(null, '', url.toString())
       }
-      // Auto-hide after 8 seconds
-      const timer = setTimeout(() => setSubscriptionSuccess(false), 8000)
-      return () => clearTimeout(timer)
+      return
     }
     if (searchParams.get('cancelled') === '1') {
       setCheckoutCancelled(true)
@@ -112,6 +112,36 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
       return () => clearTimeout(timer)
     }
   }, [searchParams])
+
+  // O gateway cobra na hora, mas o plano só é liberado quando a confirmação dele
+  // (webhook) chega. Antes o painel dizia 'seu plano já está ativo' ao lado de
+  // 'Grátis 0/3'. Agora confere a assinatura e só então afirma — e atualiza os
+  // dados da tela. Efeito separado de searchParams: limpar o parâmetro da URL
+  // cancelava o temporizador e o aviso nunca sumia sozinho.
+  useEffect(() => {
+    if (!subscriptionSuccess) return
+    if (subscriptionSuccess === 'active') {
+      const timer = setTimeout(() => setSubscriptionSuccess(false), 8000)
+      return () => clearTimeout(timer)
+    }
+    let parado = false
+    let tentativas = 0
+    let timer: ReturnType<typeof setTimeout>
+    const conferir = async () => {
+      const { data } = await getSupabase().from('subscriptions').select('status')
+        .eq('user_id', initialUser?.id).neq('status', 'switch_applied')
+        .order('created_at', { ascending: false }).limit(1).maybeSingle()
+      if (parado) return
+      if (data?.status === 'active') {
+        setSubscriptionSuccess('active')
+        router.refresh()
+      } else if (++tentativas < 40) {
+        timer = setTimeout(conferir, 3000)
+      }
+    }
+    conferir()
+    return () => { parado = true; clearTimeout(timer) }
+  }, [subscriptionSuccess, initialUser?.id, router])
 
   // planMeta vem do servidor só com o nome PT (plans.name) — busca a
   // tradução ES da mesma linha (mesma fonte de verdade, `plans`) pra
@@ -208,7 +238,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
           display: 'flex', alignItems: 'center', gap: 10
         }}>
           <span>✅</span>
-          <span>{t.successBanner}</span>
+          <span>{subscriptionSuccess === 'active' ? t.successBanner : t.confirmingBanner}</span>
           <button onClick={() => setSubscriptionSuccess(false)} aria-label={t.close}
             style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '1.2rem', lineHeight: 1 }}>
             ×

@@ -13,6 +13,11 @@ describe('idiomaPorPais', () => {
     expect(idiomaPorPais('US')).toBe('pt');
     expect(idiomaPorPais('ar')).toBe('es');
     expect(idiomaPorPais(' UY ')).toBe('es');
+    // é assim que profiles.country vem do cadastro
+    expect(idiomaPorPais('Argentina')).toBe('es');
+    expect(idiomaPorPais('Uruguai')).toBe('es');
+    expect(idiomaPorPais('Paraguai')).toBe('es');
+    expect(idiomaPorPais('Brasil')).toBe('pt');
   });
 });
 
