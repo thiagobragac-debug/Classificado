@@ -20,6 +20,8 @@ const TRANSLATIONS = {
     rateLimited: 'Muitas mensagens em pouco tempo. Aguarde um momento.',
     genericError: 'Erro ao enviar. Tente novamente.',
     success: '✓ Mensagem enviada com sucesso!',
+    successHint: 'O vendedor foi avisado e pode responder a qualquer momento. Acompanhe em Minhas Mensagens para não perder a resposta.',
+    successCta: 'Acompanhar a resposta',
     sending: 'Enviando…',
     send: 'Enviar Mensagem',
   },
@@ -30,6 +32,8 @@ const TRANSLATIONS = {
     rateLimited: 'Demasiados mensajes en poco tiempo. Espera un momento.',
     genericError: 'Error al enviar. Inténtalo de nuevo.',
     success: '✓ ¡Mensaje enviado con éxito!',
+    successHint: 'Avisamos al vendedor y puede responder en cualquier momento. Sigue la conversación en Mis Mensajes para no perder la respuesta.',
+    successCta: 'Seguir la respuesta',
     sending: 'Enviando…',
     send: 'Enviar Mensaje',
   },
@@ -131,6 +135,19 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
           }}
         >
           {msgStatus.text}
+          {/* Depois de enviar, o comprador costuma sair do site. Diz onde a
+              resposta aparece e leva direto pra lá (decisão do dono,
+              2026-12-24: manter a regra de não mandar e-mail a quem escreveu
+              há menos de 10 min e, em troca, incentivar o comprador a
+              acompanhar a conversa). */}
+          {msgStatus.type === 'success' && (
+            <>
+              <div style={{ marginTop: '0.4rem', fontWeight: 400 }}>{tr.successHint}</div>
+              <Link href="/painel#messages" style={{ display: 'inline-block', marginTop: '0.5rem', fontWeight: 700, color: '#166534', textDecoration: 'underline' }}>
+                {tr.successCta} →
+              </Link>
+            </>
+          )}
         </div>
       )}
       <textarea
