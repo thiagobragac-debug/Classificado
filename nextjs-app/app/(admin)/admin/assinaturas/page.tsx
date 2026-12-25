@@ -100,15 +100,14 @@ export default function AdminAssinaturas() {
   // sincronizava profiles/user_secrets, então o usuário mantinha o plano
   // pago ativo pra sempre mesmo "cancelado" aqui. Cancelar agora passa pela
   // rota de servidor /api/admin/subscriptions/cancel (só ela tem acesso à
-  // secret key do gateway). Reativar continua local (não existe "desfazer
-  // cancelamento" genérico do lado do gateway), mas agora sincroniza
-  // profiles.subscription_status também, pra não deixar os dois divergentes.
+  // secret key do gateway). Reativar só funciona se a cobrança ainda
+  // estiver viva no gateway; a rota confere isso antes de mudar o status.
   // GAP CORRIGIDO: esta ação cancela de verdade no gateway (cobrança real,
   // ver comentário da rota) e não tinha nenhuma confirmação — um clique
   // acidental já cancelava a assinatura de um cliente de verdade.
   const handleCancel = async (id: string) => {
     if (processingId) return
-    if (!(await confirm('Cancelar esta assinatura? Isso cancela a cobrança de verdade no gateway de pagamento — a ação não pode ser desfeita automaticamente.'))) return
+    if (!(await confirm('Cancelar esta assinatura? Isso cancela a cobrança de verdade no gateway de pagamento — não dá para desfazer. O cliente mantém o plano até o fim do período pago e, para continuar, precisa assinar de novo.'))) return
     setProcessingId(id)
     try {
       const supabase = getSupabase()

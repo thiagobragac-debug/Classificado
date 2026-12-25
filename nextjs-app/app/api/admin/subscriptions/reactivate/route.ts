@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { createAdminClient } from '@/lib/supabase-admin'
+import { createAdminClient, getSettings } from '@/lib/supabase-admin'
+import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
+import type { GatewayName } from '@/lib/gateways'
 import { isForbiddenOrigin } from '@/lib/csrf-origin'
 import { logAdminAction } from '@/lib/admin-audit'
 
@@ -51,7 +53,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient()
     const { data: sub, error: subError } = await admin
       .from('subscriptions')
-      .select('id, user_id, status, current_period_end')
+      .select('id, user_id, status, current_period_end, gateway, gateway_subscription_id')
       .eq('id', subscriptionId)
       .maybeSingle()
 
@@ -78,6 +80,24 @@ export async function POST(request: Request) {
       return NextResponse.json({
         error: 'O período pago desta assinatura já terminou — não é possível reativar apenas trocando o status (o gateway já cancelou a cobrança recorrente de verdade). Peça pro cliente assinar de novo pelo checkout.',
       }, { status: 409 })
+    }
+
+    // Só reativa se a cobrança continua viva no gateway (2026-12-25): cancelar
+    // encerra a cobrança de verdade, nos quatro gateways. Trocar só o status daqui
+    // deixava uma assinatura "ativa" que nunca mais seria cobrada.
+    const semCobranca = () => NextResponse.json({
+      error: 'A cobrança desta assinatura já foi encerrada no gateway e não pode ser religada. O cliente mantém o plano até o fim do período pago; para continuar depois, precisa assinar de novo em Planos.',
+    }, { status: 409 })
+    if (!sub.gateway_subscription_id) return semCobranca()
+    try {
+      const adapter = montarAdapter(await getSettings(admin), sub.gateway as GatewayName)
+      if (!adapter) throw new Error(`gateway '${sub.gateway}' sem credenciais configuradas`)
+      const consulta = await adapter.consultarPagamento(sub.gateway_subscription_id)
+      if (consulta.situacao === 'nao_pago') return semCobranca()
+      if (consulta.situacao !== 'pago') throw new Error(consulta.motivo)
+    } catch (err) {
+      console.error('[Admin Reactivate Subscription] Falha ao conferir a cobrança no gateway:', err)
+      return NextResponse.json({ error: 'Não foi possível confirmar a cobrança no gateway agora. Nada foi alterado; tente de novo em alguns minutos.' }, { status: 502 })
     }
 
     const now = new Date().toISOString()

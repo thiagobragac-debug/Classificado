@@ -113,11 +113,11 @@ function timeAgo(dateStr: string, lang: SidebarLang): string {
   if (diff < 3600) return tr.minAgo(Math.floor(diff / 60));
   if (diff < 86400) return tr.hoursAgo(Math.floor(diff / 3600));
   if (diff < 2592000) return tr.daysAgo(Math.floor(diff / 86400));
-  return new Date(dateStr).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { month: 'short', year: 'numeric' });
+  return new Date(dateStr).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 }
 
 function memberSince(dateStr: string, lang: SidebarLang): string {
-  return new Date(dateStr).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { month: 'long', year: 'numeric' });
+  return new Date(dateStr).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 }
 
 export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps) {

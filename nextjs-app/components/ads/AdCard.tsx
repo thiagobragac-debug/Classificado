@@ -51,7 +51,9 @@ function timeAgo(iso: string, lang: string) {
   if (d === 0) return T.today;
   if (d === 1) return T.yesterday;
   if (d < 30) return T.daysAgo(d);
-  return new Date(iso).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR');
+  // Fuso fixo: sem ele o servidor (UTC) e o navegador escrevem dias diferentes para
+  // anúncios criados à noite, e o React refaz a listagem inteira (erro #418).
+  return new Date(iso).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
 
 interface AdCardProps {
