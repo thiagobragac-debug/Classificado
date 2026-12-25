@@ -120,7 +120,7 @@ export default async function AnunciarPage({
     const [{ data }, profileResult] = await Promise.all([
       supabase
         .from('ads')
-        .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, condition, negotiable, currency, price_unit_pt, status')
+        .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, lat, lng, condition, negotiable, currency, price_unit_pt, status')
         .eq('id', id)
         .eq('user_id', user.id) // ← CRÍTICO: garante que só o dono acessa
         .maybeSingle(),
@@ -140,7 +140,7 @@ export default async function AnunciarPage({
     const [{ data: draftData }, profileResult] = await Promise.all([
       supabase
         .from('ads')
-        .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, condition, negotiable, currency, price_unit_pt, status')
+        .select('id, title_pt, category_id, subcategory_id, purpose, price, description, images, video_url, country, state, city, lat, lng, condition, negotiable, currency, price_unit_pt, status')
         .eq('user_id', user.id)
         .eq('status', 'draft')
         .order('created_at', { ascending: false })

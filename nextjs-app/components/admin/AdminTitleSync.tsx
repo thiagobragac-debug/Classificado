@@ -13,6 +13,7 @@ import { usePathname } from 'next/navigation';
 // cobre a árvore inteira via usePathname().
 const SECTION_LABELS: Record<string, string> = {
   '/admin': 'Dashboard',
+  '/admin/monitoramento': 'Monitoramento',
   '/admin/anuncios': 'Anúncios',
   '/admin/leiloes': 'Leilões',
   '/admin/usuarios': 'Usuários',

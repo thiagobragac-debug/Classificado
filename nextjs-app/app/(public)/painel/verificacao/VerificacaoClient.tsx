@@ -101,6 +101,8 @@ export default function VerificacaoClient() {
   const docType = cpfCnpj.replace(/\D/g, '').length <= 11 ? 'pessoa_fisica' : 'pessoa_juridica'
   
   const [requestStatus, setRequestStatus] = useState<string | null>(null)
+  // Motivo escrito pelo admin ao recusar — era gravado e nunca mostrado.
+  const [rejectReason, setRejectReason] = useState<string | null>(null)
   
   const router = useRouter()
 
@@ -131,18 +133,24 @@ export default function VerificacaoClient() {
       // select('*') quebrava aqui: is_admin/is_blocked deixaram de ter grant
       // público (achado de segurança 2026-08-24) e um select com * exige
       // acesso a toda coluna, mesmo que o valor nunca seja usado no render.
-      const { data: profile } = await supabase.from('profiles').select('id, name, verified, kyc_status').eq('id', session.user.id).single()
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('id, name, verified, kyc_status').eq('id', session.user.id).single()
+      // supabase-js devolve { error } em vez de lançar: sem checar, uma falha
+      // de leitura virava 'nunca enviou nada' e a pessoa mandava os documentos
+      // de novo. Agora cai na tela de erro de carregamento (catch abaixo).
+      if (profileError) throw profileError
       setUser(profile)
 
       // Verifica se já tem request pendente
-      const { data: req } = await supabase.from('verification_requests')
-        .select('status')
+      const { data: req, error: reqError } = await supabase.from('verification_requests')
+        .select('status, reason')
         .eq('user_id', session.user.id)
         .order('created_at', { ascending: false })
         .limit(1)
 
+      if (reqError) throw reqError
       if (req && req.length > 0) {
         setRequestStatus(req[0].status)
+        setRejectReason(typeof req[0].reason === 'string' && req[0].reason.trim() ? req[0].reason.trim() : null)
       }
 
       setLoading(false)
@@ -192,16 +200,22 @@ export default function VerificacaoClient() {
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!cpfCnpj.trim()) {
+    // CPF tem 11 dígitos e CNPJ 14: 'abc' passava e gravava o campo vazio.
+    const digitos = cpfCnpj.replace(/\D/g, '')
+    if (digitos.length !== 11 && digitos.length !== 14) {
       showToast(t.fillDocument, 'error')
       return
     }
+    // Já existe uma análise em andamento: reenviar duplicava a fila do admin
+    // e guardava mais cópias dos documentos.
+    if (requestStatus === 'pending') return
     if (!docFront || !docBack || !selfie) {
       showToast(t.attach3Files, 'error')
       return
     }
     
     setUploading(true)
+    const enviados: string[] = []
     try {
       const supabase = getSupabase()
       const { data: { session } } = await supabase.auth.getSession()
@@ -229,9 +243,11 @@ export default function VerificacaoClient() {
         return path
       }
 
-      const frontPath = await uploadFile(docFront, 'front')
-      const backPath = await uploadFile(docBack, 'back')
-      const selfiePath = await uploadFile(selfie, 'selfie')
+      // Se o 2º/3º envio ou o registro falhar, os arquivos que já subiram
+      // são apagados (ver catch) — não ficam documentos de identidade órfãos.
+      const frontPath = await uploadFile(docFront, 'front'); enviados.push(frontPath)
+      const backPath = await uploadFile(docBack, 'back'); enviados.push(backPath)
+      const selfiePath = await uploadFile(selfie, 'selfie'); enviados.push(selfiePath)
 
       const { error } = await supabase.from('verification_requests').insert({
         user_id: session.user.id,
@@ -250,6 +266,9 @@ export default function VerificacaoClient() {
       setShowManual(false)
     } catch (err: any) {
       console.error('Erro ao enviar documentos de verificação:', err)
+      if (enviados.length > 0) {
+        try { await getSupabase().storage.from('kyc-docs').remove(enviados) } catch { /* melhor esforço */ }
+      }
       showToast(t.sendError, 'error')
     } finally {
       setUploading(false)
@@ -341,12 +360,12 @@ export default function VerificacaoClient() {
                   {t.manualDesc}
                 </p>
               </div>
-              <button
+              {requestStatus !== 'pending' && <button
                 onClick={() => setShowManual(!showManual)}
                 style={{ background: 'transparent', color: '#1e293b', border: '1px solid #cbd5e1', padding: '12px 24px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
                 {showManual ? t.collapse : t.attach}
-              </button>
+              </button>}
             </div>
 
             {requestStatus === 'pending' && !showManual && (
@@ -357,6 +376,7 @@ export default function VerificacaoClient() {
             {requestStatus === 'rejected' && !showManual && (
               <div style={{ marginTop: '16px', background: '#fef2f2', padding: '12px 16px', borderRadius: '8px', color: '#b91c1c', fontWeight: 500, fontSize: '0.9rem' }}>
                 {t.rejected}
+                {rejectReason && <div style={{ marginTop: 6, fontWeight: 400 }}>{rejectReason}</div>}
               </div>
             )}
 

@@ -77,6 +77,8 @@ export default function AdminCategorias() {
     // hífen só) produzia ids com hífen duplo/solto pra nomes com pontuação
     // consecutiva (ex.: "[TESTE E2E] Categoria" -> "-teste-e2e--categoria").
     const finalId = form.id || form.name_pt
+      // Sem isto, letra acentuada virava hífen: "Suínos" -> "su-nos".
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')

@@ -52,17 +52,26 @@ export default function AdminAssinaturas() {
     const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) })
     if (debouncedSearch) params.set('search', debouncedSearch)
     if (statusFilter !== 'Todos') params.set('status', statusFilter)
-    const res = await fetch('/api/admin/subscriptions?' + params.toString(), {
-      headers: { Authorization: `Bearer ${session?.access_token}` },
-    })
-    const body = await res.json()
-    if (res.ok) {
-      setSubscriptions(body.subscriptions || [])
-      setTotalSubscriptions(body.total || 0)
-    } else {
-      showToast('Erro ao carregar assinaturas: ' + (body.error || ''), 'error')
+    // BUG CORRIGIDO (revisão de 2026-12-24): o proxy limita /api/admin a 30
+    // requisições/min e responde 429 em TEXTO; res.json() lançava, a linha
+    // setLoading(false) nunca rodava e a tela ficava presa em "carregando".
+    try {
+      const res = await fetch('/api/admin/subscriptions?' + params.toString(), {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      })
+      const body = await res.json().catch(() => null)
+      if (res.ok && body) {
+        setSubscriptions(body.subscriptions || [])
+        setTotalSubscriptions(body.total || 0)
+      } else {
+        const motivo = res.status === 429 ? 'muitas requisições, aguarde um minuto' : (body?.error || `resposta ${res.status}`)
+        showToast('Erro ao carregar assinaturas: ' + motivo, 'error')
+      }
+    } catch {
+      showToast('Erro ao carregar assinaturas: falha de rede.', 'error')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   async function loadCounts() {

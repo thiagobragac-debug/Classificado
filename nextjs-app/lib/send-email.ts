@@ -62,6 +62,9 @@ interface EnviarEmailInput {
   to: string
   subject: string
   text: string
+  // Versão com layout. Opcional: quem não passa continua mandando só texto.
+  // O `text` é sempre enviado junto (clientes sem HTML e filtros de spam).
+  html?: string
   // replyTo aponta pro e-mail de QUEM originou a conversa (ex.: visitante
   // que preencheu o Fale Conosco) — assim, se o destinatário apertar
   // "Responder" no cliente de e-mail dele, a resposta vai pro remetente
@@ -79,7 +82,7 @@ function semQuebraDeLinha(v: string): string {
   return v.replace(/[\r\n]+/g, ' ').trim()
 }
 
-export async function sendEmail({ to, subject, text, replyTo }: EnviarEmailInput): Promise<void> {
+export async function sendEmail({ to, subject, text, html, replyTo }: EnviarEmailInput): Promise<void> {
   // BUG CORRIGIDO (revisão de segurança adversarial): getEmailConfig() lê
   // platform_settings via getSettings(), que relança o erro do
   // PostgREST/Postgres cru (`error.message`) se a query falhar — sem este
@@ -120,6 +123,7 @@ export async function sendEmail({ to, subject, text, replyTo }: EnviarEmailInput
           to: [to],
           subject: assunto,
           text,
+          ...(html ? { html } : {}),
           ...(replyTo ? { reply_to: replyTo } : {}),
         }),
       })
@@ -149,6 +153,7 @@ export async function sendEmail({ to, subject, text, replyTo }: EnviarEmailInput
       to,
       subject: assunto,
       text,
+      ...(html ? { html } : {}),
       ...(replyTo ? { replyTo } : {}),
     })
   } catch (err) {

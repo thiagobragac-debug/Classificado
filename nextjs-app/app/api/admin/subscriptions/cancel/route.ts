@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     // mesmo lido no SELECT do topo, fechando a janela de corrida com uma
     // troca de plano concorrente em app/api/checkout/route.ts.
     const now = new Date().toISOString()
-    const { data: cancelResult } = await admin
+    const { data: cancelResult, error: cancelError } = await admin
       .from('subscriptions')
       .update({
         status: 'cancelled',
@@ -129,6 +129,19 @@ export async function POST(request: Request) {
       .eq('id', sub.id)
       .eq('status', sub.status)
       .select('id')
+
+    // BUG CORRIGIDO (revisão de 2026-12-24): `error` era descartado. Uma falha
+    // real do UPDATE (coluna ausente, banco fora) caía no ramo abaixo, tratada
+    // como "outra requisição já mudou o status", e a rota respondia sucesso:
+    // cobrança já cancelada no gateway, assinatura local ainda ativa, e o
+    // admin vendo "Assinatura cancelada".
+    if (cancelError) {
+      console.error(`[Admin Cancel Subscription] Assinatura ${sub.id}: falha ao gravar o cancelamento local:`, cancelError.message)
+      return NextResponse.json(
+        { error: 'A cobrança foi cancelada no gateway, mas não foi possível atualizar a assinatura aqui. Tente de novo em instantes.' },
+        { status: 500 },
+      )
+    }
 
     if (!cancelResult || cancelResult.length === 0) {
       // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a

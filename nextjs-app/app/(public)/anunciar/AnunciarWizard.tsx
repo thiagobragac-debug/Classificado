@@ -99,6 +99,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const [saveStatus, setSaveStatus] = useState<string>('idle')
   const [draftId, setDraftId] = useState<string | null>(initialData?.id || null)
   const draftTimer = useRef<NodeJS.Timeout | null>(null)
+  // Liga no início do envio final: o salvamento automático de rascunho não
+  // pode mais rodar (ver onSubmit).
+  const submittingRef = useRef(false)
 
   // BUG CORRIGIDO (achado em auditoria de imagens): guarda o que está DE FATO
   // persistido no banco agora — atualizado depois de cada save bem-sucedido
@@ -144,6 +147,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       pais: initialData?.country || userProfile?.country || 'Brasil',
       estado: initialData?.state || userProfile?.state || '',
       cidade: initialData?.city || userProfile?.city || '',
+      // lat/lng precisam voltar pro formulário ao editar/retomar: sem isso
+      // toda edição gravava lat/lng nulos e o anúncio saía da busca por raio.
+      lat: typeof initialData?.lat === 'number' ? initialData.lat : null,
+      lng: typeof initialData?.lng === 'number' ? initialData.lng : null,
       fotos: initialData?.images || [],
       video: initialData?.video_url || '',
     }
@@ -179,6 +186,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             pais: parsed.country || userProfile?.country || 'Brasil',
             estado: parsed.state || userProfile?.state || '',
             cidade: parsed.city || userProfile?.city || '',
+            lat: typeof parsed.lat === 'number' ? parsed.lat : null,
+            lng: typeof parsed.lng === 'number' ? parsed.lng : null,
             fotos: parsed.images || [],
             video: parsed.video_url || '',
           });
@@ -217,6 +226,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       setSaveStatus('saving')
       
       draftTimer.current = setTimeout(async () => {
+        if (submittingRef.current) return
         try {
           const values = getValues()
           // Only save if basic info is present to avoid junk records
@@ -266,7 +276,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
         }
       }, 1500)
     })
-    return () => subscription.unsubscribe()
+    return () => {
+      subscription.unsubscribe()
+      if (draftTimer.current) clearTimeout(draftTimer.current)
+    }
   }, [watch, draftId, isEditMode, initialData, getValues, tr])
 
 
@@ -310,6 +323,13 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
   const onSubmit = async (data: AnuncioFormValues) => {
     setIsSubmitting(true)
+    // BUG CORRIGIDO (revisão de 2026-12-24): quem enviava o anúncio menos de
+    // 1,5s depois da última alteração (subir foto, trocar a capa) tinha o
+    // envio desfeito — o salvamento automático ainda agendado rodava depois e
+    // regravava status 'draft' por cima do 'pending'. O anúncio nunca chegava
+    // à moderação e aparecia como 'Pendente' no painel.
+    submittingRef.current = true
+    if (draftTimer.current) clearTimeout(draftTimer.current)
 
     try {
       const { getSupabase } = await import('@/lib/supabase');
@@ -356,6 +376,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       // genérica traduzida pro usuário.
       console.error('[AnunciarWizard] Erro ao publicar anúncio:', err.message)
       showToast(tr.submitError, 'error')
+      submittingRef.current = false
       setIsSubmitting(false)
     }
   }

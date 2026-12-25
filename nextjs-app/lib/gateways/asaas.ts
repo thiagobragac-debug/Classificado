@@ -1,4 +1,4 @@
-import { BillingAddress, CreditCardData, GatewayAdapter, GatewayUser, WebhookEvent } from './types'
+import { BillingAddress, CreditCardData, GatewayAdapter, GatewayUser, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway } from './types'
 import { assinaturaConfere } from './signature'
 import { dataBrasilISO } from './data-brasil'
 
@@ -256,7 +256,14 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       })
 
       if (!subRes.ok) {
-        throw new Error(`Asaas erro na assinatura: ${await subRes.text()}`)
+        // BUG CORRIGIDO (revisão de 2026-12-24): os outros 3 gateways já
+        // sinalizam recusa definitiva (4xx) com GatewayDeclinedError, que faz
+        // o checkout apagar a tentativa pendente e deixar o cliente tentar de
+        // novo na hora. Aqui saía um Error comum: a tentativa ficava presa
+        // como 'pending' e toda nova tentativa (mesmo com outro cartão)
+        // respondia 'processamento em andamento' por até 60 minutos.
+        const detalhe = `Asaas erro na assinatura: ${await subRes.text()}`
+        throw recusadoPeloGateway(subRes.status) ? new GatewayDeclinedError(detalhe) : new Error(detalhe)
       }
 
       const subData = await subRes.json()

@@ -121,7 +121,13 @@ export function AuthContainer() {
           const { error } = await getSupabase()
             .from('pending_password_recovery')
             .insert({ session_id: sessionId, user_id: session.user.id })
-          if (error) throw error
+          // 23505 = esta sessão JÁ está marcada. A biblioteca de auth pode
+          // emitir PASSWORD_RECOVERY mais de uma vez pro mesmo link (na troca
+          // do código e de novo na inicialização); o segundo insert batia na
+          // chave primária, caía no catch abaixo e ENCERRAVA a sessão — o
+          // usuário via 'não foi possível validar este link' com um link
+          // perfeitamente válido. Já marcada é o estado que queremos.
+          if (error && error.code !== '23505') throw error
 
           setMode('reset_password')
           setAlertInfo(null)

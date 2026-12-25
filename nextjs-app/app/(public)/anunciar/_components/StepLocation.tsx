@@ -181,10 +181,23 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
     // "Usar minha localização". Best-effort: se o provedor não devolver
     // lat/lng válidos, o anúncio publica normalmente do mesmo jeito.
     const setLocationData = (country: string, state: string, city: string, lat?: number, lng?: number) => {
-      if (country) {
-        const paisNormalizado = normalizeCountry(country)
-        if (paisNormalizado) setValue('pais', paisNormalizado, { shouldValidate: true })
+      // BUGS CORRIGIDOS (revisão de 2026-12-24):
+      //  - quando o país detectado era diferente do que estava no formulário
+      //    (vendedor na Argentina/Uruguai/Paraguai, padrão = Brasil), o efeito
+      //    de troca de país logo acima zerava o estado e a cidade que este
+      //    botão tinha acabado de preencher — só funcionava no 2º clique.
+      //    prevPaisRef é atualizado aqui pra esse efeito não disparar;
+      //  - país fora dos 4 atendidos (VPN, viagem) ou estado fora da lista do
+      //    país ainda gravavam estado/cidade: o select ficava em 'Selecione...'
+      //    mas a validação passava, e o anúncio saía com um estado que nenhum
+      //    filtro encontra. Agora só preenche o que bate com as opções.
+      const paisNormalizado = country ? normalizeCountry(country) : null
+      if (country && !paisNormalizado) return
+      if (paisNormalizado) {
+        prevPaisRef.current = paisNormalizado
+        setValue('pais', paisNormalizado, { shouldValidate: true })
       }
+      const opcoesDeEstado = STATE_OPTIONS[paisNormalizado || pais || ''] || []
       if (state) {
         // GAP CORRIGIDO (achado de usabilidade #1): "estado" agora é um
         // <select> com nomes completos fixos (ver STATE_OPTIONS acima) — se
@@ -193,6 +206,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
         // nenhuma <option> e o select fica preso em "Selecione...".
         const trimmed = state.trim()
         const stateFull = trimmed.length === 2 ? (BR_STATES[trimmed.toUpperCase()] || trimmed) : trimmed
+        if (opcoesDeEstado.length > 0 && !opcoesDeEstado.includes(stateFull)) return
         setValue('estado', stateFull, { shouldValidate: true })
       }
       if (city) setValue('cidade', city, { shouldValidate: true })

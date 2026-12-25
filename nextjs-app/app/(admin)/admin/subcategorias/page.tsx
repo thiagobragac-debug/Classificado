@@ -73,6 +73,8 @@ export default function AdminSubcategorias() {
     const supabase = getSupabase()
 
     const finalId = form.id || form.name_pt
+      // Sem isto, letra acentuada virava hífen: "Suínos" -> "su-nos".
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')

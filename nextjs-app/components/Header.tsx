@@ -371,6 +371,10 @@ export default function Header({
                           // chave secreta que possa ter sido gravado antes
                           // desta correção (ou por algum bug futuro).
                           SECRET_SETTING_KEYS.forEach(k => localStorage.removeItem(k));
+                          // Mesmo que logout() de lib/supabase.ts: sem isto, o
+                          // próximo usuário neste navegador via as iniciais do
+                          // anterior no avatar e herdava os favoritos locais.
+                          ['tc_favorites', 'tc_user_initials', 'tc_user_id'].forEach(k => localStorage.removeItem(k));
                           await getSupabase().auth.signOut();
                           window.location.href = '/login';
                         }}

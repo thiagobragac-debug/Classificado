@@ -4,6 +4,7 @@ import {
   trechoDaMensagem,
   idiomaDoDestinatario,
   montarEmailNovaMensagem,
+  urlDaImagem,
 } from './message-emails';
 
 // Aviso por e-mail de nova mensagem no chat (2026-12-24). Estes testes travam
@@ -77,32 +78,82 @@ describe('idiomaDoDestinatario', () => {
 
 describe('montarEmailNovaMensagem', () => {
   const base = { remetente: 'João da Fazenda', tituloAnuncio: 'Touro Nelore PO', trecho: 'Ainda está disponível?' };
+  const vend = montarEmailNovaMensagem({ idioma: 'pt', papel: 'vendedor', ...base, precoFormatado: 'R$ 12.000,00', local: 'Uberaba, Minas Gerais' });
+  const comp = montarEmailNovaMensagem({ idioma: 'pt', papel: 'comprador', ...base });
 
-  it('PT: diz quem escreveu, sobre qual anúncio, mostra o trecho e leva pra aba Mensagens', () => {
-    const m = montarEmailNovaMensagem({ idioma: 'pt', ...base });
-    expect(m.subject).toBe('Nova mensagem sobre "Touro Nelore PO"');
-    expect(m.text).toContain('João da Fazenda enviou uma mensagem para você');
-    expect(m.text).toContain('"Ainda está disponível?"');
-    expect(m.text).toContain('/painel#messages');
+  it('vendedor: assunto, etiqueta e botão dizem que ele está VENDENDO', () => {
+    expect(vend.subject).toBe('Vendendo · João da Fazenda escreveu sobre o seu anúncio "Touro Nelore PO"');
+    for (const corpo of [vend.text, vend.html]) {
+      expect(corpo).toContain('VOCÊ ESTÁ VENDENDO');
+      expect(corpo).toContain('Seu anúncio recebeu uma mensagem');
+    }
+    expect(vend.html).toContain('Responder ao comprador');
+    expect(vend.html).toContain('SEU ANÚNCIO');
   });
 
-  it('PT: avisa que responder ao e-mail não funciona e mostra onde desligar os avisos', () => {
-    const m = montarEmailNovaMensagem({ idioma: 'pt', ...base });
-    expect(m.text).toContain('Não responda a este e-mail');
-    expect(m.text).toContain('/painel#profile');
+  it('comprador: assunto, etiqueta e botão dizem que ele está COMPRANDO', () => {
+    expect(comp.subject).toBe('Comprando · João da Fazenda respondeu sobre "Touro Nelore PO"');
+    for (const corpo of [comp.text, comp.html]) {
+      expect(corpo).toContain('VOCÊ ESTÁ COMPRANDO');
+      expect(corpo).toContain('O vendedor respondeu a você');
+    }
+    expect(comp.html).toContain('Responder ao vendedor');
+    expect(comp.html).toContain('ANÚNCIO QUE VOCÊ CONSULTOU');
   });
 
-  it('ES: mesmo conteúdo em espanhol', () => {
-    const m = montarEmailNovaMensagem({ idioma: 'es', ...base });
-    expect(m.subject).toBe('Nuevo mensaje sobre "Touro Nelore PO"');
-    expect(m.text).toContain('João da Fazenda te envió un mensaje');
-    expect(m.text).toContain('/painel#messages');
-    expect(m.text).toContain('No respondas a este correo');
-    expect(m.text).toContain('/painel#profile');
+  it('os dois layouts não se confundem: cor e etiqueta de um nunca aparecem no outro', () => {
+    expect(vend.html).toContain('#15803D');
+    expect(vend.html).not.toContain('#D97706');
+    expect(vend.html).not.toContain('COMPRANDO');
+    expect(comp.html).toContain('#D97706');
+    expect(comp.html).not.toContain('#15803D');
+    expect(comp.html).not.toContain('VENDENDO');
   });
 
-  it('nunca inclui endereço de e-mail de ninguém no corpo', () => {
-    const m = montarEmailNovaMensagem({ idioma: 'pt', ...base });
-    expect(m.text).not.toMatch(/[^\s"]+@[^\s"]+\.[a-z]{2,}/i);
+  it('mostra o trecho, preço/local quando há, e leva pra aba Mensagens', () => {
+    expect(vend.text).toContain('"Ainda está disponível?"');
+    expect(vend.html).toContain('R$ 12.000,00 · Uberaba, Minas Gerais');
+    expect(vend.html).toContain('/painel#messages');
+    expect(vend.text).toContain('/painel#messages');
+  });
+
+  it('avisa que responder ao e-mail não funciona e mostra onde desligar os avisos', () => {
+    for (const m of [vend, comp]) {
+      expect(m.text).toContain('Não responda a este e-mail');
+      expect(m.text).toContain('/painel#profile');
+      expect(m.html).toContain('/painel#profile');
+    }
+  });
+
+  it('ES: os dois papéis em espanhol', () => {
+    const v = montarEmailNovaMensagem({ idioma: 'es', papel: 'vendedor', ...base });
+    const c = montarEmailNovaMensagem({ idioma: 'es', papel: 'comprador', ...base });
+    expect(v.subject).toBe('Vendiendo · João da Fazenda escribió sobre tu anuncio "Touro Nelore PO"');
+    expect(v.html).toContain('ESTÁS VENDIENDO');
+    expect(c.subject).toBe('Comprando · João da Fazenda respondió sobre "Touro Nelore PO"');
+    expect(c.html).toContain('ESTÁS COMPRANDO');
+    expect(c.text).toContain('No respondas a este correo');
+  });
+
+  it('texto do usuário nunca entra cru no HTML (nome, título e mensagem são escapados)', () => {
+    const m = montarEmailNovaMensagem({ idioma: 'pt', papel: 'vendedor', remetente: '<b>x</b>', tituloAnuncio: 'A "B" <script>alert(1)</script>', trecho: '<img src=x onerror=alert(1)>' });
+    expect(m.html).not.toContain('<script>');
+    expect(m.html).not.toContain('<img src=x');
+    expect(m.html).not.toContain('<b>x</b>');
+    expect(m.html).toContain('&lt;script&gt;');
+  });
+
+  it('nunca inclui endereço de e-mail de ninguém', () => {
+    for (const m of [vend, comp]) expect(m.text + m.html).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+  });
+});
+
+describe('urlDaImagem', () => {
+  it('aceita só URL https do Storage do Supabase; recusa o resto', () => {
+    expect(urlDaImagem('https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/x.jpg')).toContain('/x.jpg');
+    expect(urlDaImagem('https://site-externo.example/x.jpg')).toBeNull();
+    expect(urlDaImagem('javascript:alert(1)')).toBeNull();
+    expect(urlDaImagem(null)).toBeNull();
+    expect(urlDaImagem('')).toBeNull();
   });
 });

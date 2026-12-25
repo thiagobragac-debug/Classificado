@@ -215,7 +215,10 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
     })
   }
 
-  const handleFiles = async (files: FileList | null) => {
+  // Recebe uma CÓPIA (File[]) quando vem do <input>: o input é limpo logo após
+  // a escolha (pra permitir escolher o mesmo arquivo de novo depois de uma
+  // falha ou remoção) e limpar o input esvazia o FileList original.
+  const handleFiles = async (files: FileList | File[] | null) => {
     if (!files) return
     // BUG CORRIGIDO (varredura cruzada de cenários): "Progressive Profiling"
     // deixa visitante deslogado chegar até o Passo 3 (Fotos), mas o upload
@@ -279,7 +282,7 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
     }
   }
 
-  const handleVideoFile = async (files: FileList | null) => {
+  const handleVideoFile = async (files: FileList | File[] | null) => {
     const file = files?.[0]
     if (!file) return
     const session = await getSession()
@@ -375,7 +378,7 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        <input type="file" ref={fileInputRef} accept="image/jpeg,image/png,image/webp" multiple onChange={e => handleFiles(e.target.files)} style={{ display: 'none' }} />
+        <input type="file" ref={fileInputRef} accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const escolhidos = Array.from(e.target.files || []); e.target.value = ''; handleFiles(escolhidos) }} style={{ display: 'none' }} />
         <div className={styles.uploadIcon}>
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
         </div>
@@ -444,7 +447,7 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
             onClick={() => !uploadingVideo && videoInputRef.current?.click()}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !uploadingVideo && videoInputRef.current?.click()}
           >
-            <input type="file" ref={videoInputRef} accept="video/mp4,video/webm" onChange={e => handleVideoFile(e.target.files)} style={{ display: 'none' }} />
+            <input type="file" ref={videoInputRef} accept="video/mp4,video/webm" onChange={e => { const escolhidos = Array.from(e.target.files || []); e.target.value = ''; handleVideoFile(escolhidos) }} style={{ display: 'none' }} />
             {uploadingVideo ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
                 <Loader2 className="animate-spin" size={20} />
