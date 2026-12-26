@@ -52,7 +52,7 @@ export async function HeroSection({ stats }: { stats: any }) {
             </div>
 
             {/* Mini Stats */}
-            <div className="hero-mini-stats" aria-label={t('hero_stats_aria')}>
+            <div className="hero-mini-stats" role="group" aria-label={t('hero_stats_aria')}>
               {[
                 { id: 'stat-ads',     target: stats?.total_ads ?? 0, lbl: t('stats_0') },
                 { id: 'stat-users',   target: stats?.total_sellers ?? 0, lbl: t('stats_3') },
