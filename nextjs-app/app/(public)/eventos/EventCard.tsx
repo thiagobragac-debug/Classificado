@@ -97,7 +97,7 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
             <div style={{ background: '#e2e8f0', color: '#334155', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>{t('events_ended')}</div>
           )}
           {ev.status === 'live' && !encerrado && (
-             <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+             <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#B91C1C', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#EF4444', display: 'inline-block', animation: 'pulse 1.5s infinite' }}></span>
                {t('events_live')}
              </div>

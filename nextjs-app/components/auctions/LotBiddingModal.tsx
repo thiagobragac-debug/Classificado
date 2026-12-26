@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { NumericFormat } from 'react-number-format';
 import { placeLotBid } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
@@ -9,6 +10,7 @@ import { useLang } from '@/lib/lang-context';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { rotuloLote } from '@/lib/rotulo-lote';
 import { idDoYoutube } from '@/lib/youtube';
+import { lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/lance-minimo';
 
 export interface LotData {
   id: string;
@@ -41,32 +43,9 @@ interface LotBiddingModalProps {
   aceitaLances?: boolean;
   isCancelled?: boolean;
   isClosed?: boolean;
-  // BUG CORRIGIDO (3ª varredura): auction_events.step nunca era buscado nem
-  // usado na UI — os "lances rápidos" eram 4 valores fixos calculados só a
-  // partir do currentBid, sem nenhuma relação com o incremento mínimo real
-  // exigido pelo servidor (place_lot_bid_atomic: lance >= currentBid + step).
-  // Com min_bid=100/step=500, por exemplo, 2 dos 4 botões antigos (200 e 300)
-  // ficavam abaixo do mínimo real (600) e eram sempre rejeitados pelo RPC.
+  // Incremento mínimo entre lances (auction_events.step).
   step?: number;
-}
-
-/**
- * Retorna os valores de "lance rápido" (deltas somados ao lance atual).
- * O servidor (place_lot_bid_atomic) exige lance >= currentBid + step — por
- * isso, quando o evento tem step configurado, o primeiro tier É esse
- * mínimo real e os demais são múltiplos dele, garantindo que todo botão
- * gerado seja sempre aceito pelo RPC.
- */
-function getBidIncrements(currentBid: number, step: number): number[] {
-  if (step > 0) {
-    return [step, step * 2, step * 5, step * 10];
-  }
-  // Sem step configurado no evento (o RPC trata como 0 nesse caso) —
-  // qualquer valor acima do lance atual é válido, mantém os tiers antigos.
-  if (currentBid < 1_000)  return [100, 200, 500, 1_000];
-  if (currentBid < 10_000) return [500, 1_000, 2_000, 5_000];
-  if (currentBid < 50_000) return [1_000, 2_500, 5_000, 10_000];
-  return [5_000, 10_000, 25_000, 50_000];
+  organizador?: string;
 }
 
 // BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): componente inteiro
@@ -82,6 +61,15 @@ const TRANSLATIONS = {
     lastBid: 'ÚLTIMO LANCE',
     initialBid: 'LANCE INICIAL',
     winning: 'Você está vencendo!',
+    won: 'Seu lance foi o maior',
+    winningNotice: 'O maior lance é seu. Se alguém superar, avisamos aqui.',
+    wonNotice: (org: string) => `O maior lance registrado foi o seu. O resultado depende de confirmação ${org ? `de ${org}` : 'da leiloeira'}, que combina pagamento e entrega com você.`,
+    raised: (amount: string) => `O lance subiu. Agora o mínimo é ${amount}.`,
+    highBid: (amount: string) => `Confira o valor: o lance mínimo agora é ${amount}.`,
+    responsibility: (org: string) => `O Tauze Class divulga o leilão e registra os lances. O leilão, os lotes, o pagamento e a entrega são de responsabilidade ${org ? `de ${org}` : 'da leiloeira e do vendedor'}.`,
+    commitment: 'Ao confirmar, você se compromete com este valor e concorda com os',
+    terms: 'Termos de Uso',
+    loginLink: 'Entrar para dar lances',
     notInformed: 'Não informado',
     confirmBidQuestion: (amount: string) => `Confirmar lance de ${amount}?`,
     sending: 'Enviando…',
@@ -118,6 +106,15 @@ const TRANSLATIONS = {
     lastBid: 'ÚLTIMA PUJA',
     initialBid: 'PUJA INICIAL',
     winning: '¡Estás ganando!',
+    won: 'Tu puja fue la más alta',
+    winningNotice: 'La puja más alta es tuya. Si alguien la supera, te avisamos aquí.',
+    wonNotice: (org: string) => `La puja más alta registrada fue la tuya. El resultado depende de la confirmación ${org ? `de ${org}` : 'de la casa de remates'}, que coordina el pago y la entrega contigo.`,
+    raised: (amount: string) => `La puja subió. Ahora el mínimo es ${amount}.`,
+    highBid: (amount: string) => `Revisá el valor: la puja mínima ahora es ${amount}.`,
+    responsibility: (org: string) => `Tauze Class publica el remate y registra las pujas. El remate, los lotes, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y del vendedor'}.`,
+    commitment: 'Al confirmar, te comprometés con este valor y aceptás los',
+    terms: 'Términos de Uso',
+    loginLink: 'Ingresar para pujar',
     notInformed: 'No informado',
     confirmBidQuestion: (amount: string) => `¿Confirmar puja de ${amount}?`,
     sending: 'Enviando…',
@@ -163,15 +160,19 @@ const KNOWN_BID_ERRORS_ES: Record<string, string> = {
   'Erro ao processar o lance. Tente novamente.': 'Error al procesar la puja. Intentá de nuevo.',
   'Erro ao processar lance.': 'Error al procesar la puja.',
   'Valor do lance inválido.': 'Valor de la puja inválido.',
+  'Confirme seu e-mail antes de dar lances.': 'Confirmá tu correo antes de pujar.',
+  'Sua conta está bloqueada e não pode dar lances.': 'Tu cuenta está bloqueada y no puede pujar.',
+  'Você já tem o maior lance neste lote.': 'Ya tenés la puja más alta en este lote.',
 };
 
 function translateBidError(msg: string, lang: string): string {
+  const minimo = msg.match(/^Lance deve ser de pelo menos ([\d.]+)$/);
+  if (minimo) {
+    const valor = formatPrice(Number(minimo[1]), 'BRL', lang as 'pt' | 'es');
+    return lang === 'es' ? `La puja debe ser de al menos ${valor}.` : `O lance deve ser de pelo menos ${valor}.`;
+  }
   if (lang !== 'es') return msg;
   if (KNOWN_BID_ERRORS_ES[msg]) return KNOWN_BID_ERRORS_ES[msg];
-  // "Lance deve ser de pelo menos %s" (format() do Postgres, valor numérico
-  // cru — sem formatação de moeda, então só troca o prefixo da frase).
-  const m = msg.match(/^Lance deve ser de pelo menos (.+)$/);
-  if (m) return `La puja debe ser de al menos ${m[1]}`;
   return msg;
 }
 
@@ -188,8 +189,9 @@ function stripLabelPrefix(value: string | null | undefined): string {
   return value.replace(/^\s*(pai|m[aã]e|padre|madre)\s*:\s*/i, '').trim();
 }
 
-export default function LotBiddingModal({ lot, onClose, userId, isWinning = false, onBidPlaced, isLive = true, aceitaLances = true, isCancelled = false, isClosed = false, step = 0 }: LotBiddingModalProps) {
+export default function LotBiddingModal({ lot, onClose, userId, isWinning = false, onBidPlaced, isLive = true, aceitaLances = true, isCancelled = false, isClosed = false, step = 0, organizador = '' }: LotBiddingModalProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   // BUG CORRIGIDO (validação do zero, rodada 6): Intl.NumberFormat com
@@ -205,18 +207,34 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
   const titleId = 'lot-modal-title';
 
   const currentBid = lot ? (lot.current_bid || lot.min_bid || 0) : 0;
-  // Mesmo cálculo do RPC (v_min_valid): coalesce(current_bid, min_bid, 0) + greatest(step, 0.01).
-  const minValidBid = Math.round((currentBid + Math.max(step, 0.01)) * 100) / 100;
+  const minValidBid = lanceMinimo(lot?.current_bid, lot?.min_bid, step);
+
+  // Alguém deu um lance maior enquanto a confirmação estava aberta: o valor
+  // escolhido seria recusado, então volta para a escolha e avisa.
+  useEffect(() => {
+    if (pendingBid !== null && !bidding && pendingBid < minValidBid) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reage a lance que chega de fora
+      setPendingBid(null);
+      showToast(T.raised(BRL.format(minValidBid)), 'warning');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minValidBid]);
 
   // ─── Focus trap ────────────────────────────────────────────────
+  // Depende só do lote aberto: com o objeto do lote e onClose na lista, cada
+  // lance recebido em tempo real devolvia o foco ao botão de fechar no meio da
+  // digitação do valor.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+  const loteAberto = lot?.id;
   useEffect(() => {
-    if (!lot) return;
+    if (!loteAberto) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab' || !dialogRef.current) return;
@@ -246,7 +264,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
       document.removeEventListener('keydown', handleKeyDown);
       previouslyFocused?.focus();
     };
-  }, [lot, onClose]);
+  }, [loteAberto]);
 
   // ─── Bid confirmation step ─────────────────────────────────────
   const requestBid = useCallback((amount: number) => {
@@ -333,7 +351,8 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
   const ytId = idDoYoutube(lot.video);
 
-  const increments = getBidIncrements(currentBid, step);
+  const rapidos = lancesRapidos(lot.current_bid, lot.min_bid, step);
+  const podeLancar = isLive && aceitaLances && !isCancelled && !isClosed;
 
   const lotTitle = lang === 'es' && lot.title_es ? lot.title_es : lot.title;
   const lotSire = lang === 'es' && lot.sire_es ? lot.sire_es : lot.sire;
@@ -367,7 +386,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', overflowY: 'auto' }}>
+        <div tabIndex={0} style={{ display: 'flex', flexWrap: 'wrap', overflowY: 'auto' }}>
           {/* Media Section */}
           <div style={{ flex: '1 1 500px', background: '#000', minHeight: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {lot.video ? (
@@ -392,7 +411,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
               // eslint-disable-next-line @next/next/no-img-element
               <img src={lot.image} alt={T.lotPhotoAlt(lot.lot_number, lotTitle)} style={{ width: '100%', maxHeight: '400px', objectFit: 'contain' }} />
             ) : (
-              <span style={{ color: '#64748b' }}>{T.noMedia}</span>
+              <span style={{ color: '#94a3b8' }}>{T.noMedia}</span>
             )}
           </div>
 
@@ -402,9 +421,9 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
             <div style={{ background: 'rgba(255,255,255,0.03)', padding: '1rem', borderRadius: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
                 <div style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{lot.current_bid ? (isClosed || isCancelled ? T.lastBid : T.currentBid) : T.initialBid}</div>
-                {isWinning && (
+                {isWinning && !isCancelled && (
                   <span style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.4)', borderRadius: '20px', padding: '0.15rem 0.6rem', fontSize: '0.75rem', fontWeight: 700 }}>
-                    {T.winning}
+                    {isClosed ? T.won : T.winning}
                   </span>
                 )}
               </div>
@@ -419,8 +438,13 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                   Armador") — remove qualquer prefixo pt/es pré-existente e
                   deixa só o componente controlar o rótulo, evitando
                   duplicação ("Pai: Pai: REM Armador"). */}
-              <div style={{ fontSize: '0.9rem', color: '#cbd5e1' }}><strong>{T.sire}:</strong> {stripLabelPrefix(lotSire) || T.notInformed}</div>
-              <div style={{ fontSize: '0.9rem', color: '#cbd5e1' }}><strong>{T.dam}:</strong> {stripLabelPrefix(lotDam) || T.notInformed}</div>
+              {/* Máquina e imóvel não têm filiação: sem nenhum dos dois, some. */}
+              {(stripLabelPrefix(lotSire) || stripLabelPrefix(lotDam)) && (
+                <>
+                  <div style={{ fontSize: '0.9rem', color: '#cbd5e1' }}><strong>{T.sire}:</strong> {stripLabelPrefix(lotSire) || T.notInformed}</div>
+                  <div style={{ fontSize: '0.9rem', color: '#cbd5e1' }}><strong>{T.dam}:</strong> {stripLabelPrefix(lotDam) || T.notInformed}</div>
+                </>
+              )}
               {lotDescription && (
                 <div style={{ fontSize: '0.9rem', color: '#94a3b8', marginTop: '0.5rem', lineHeight: 1.5 }}>
                   {lotDescription}
@@ -434,6 +458,15 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                 <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: '8px', padding: '1rem', marginBottom: '1rem' }}>
                   <p style={{ color: 'white', marginBottom: '0.75rem', fontWeight: 600 }}>
                     {T.confirmBidQuestion(BRL.format(pendingBid))}
+                  </p>
+                  {lanceMuitoAlto(pendingBid, minValidBid) && (
+                    <p role="alert" style={{ color: '#fbbf24', marginBottom: '0.75rem', fontSize: '0.9rem', fontWeight: 600 }}>
+                      {T.highBid(BRL.format(minValidBid))}
+                    </p>
+                  )}
+                  <p style={{ color: '#cbd5e1', marginBottom: '0.75rem', fontSize: '0.85rem', lineHeight: 1.5 }}>
+                    {T.commitment}{' '}
+                    <Link href="/institucional?page=termos" target="_blank" style={{ color: '#86efac', textDecoration: 'underline' }}>{T.terms}</Link>.
                   </p>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <button
@@ -461,7 +494,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                 </div>
               ) : isClosed ? (
                 <div style={{ background: 'rgba(107,114,128,0.1)', border: '1px solid rgba(107,114,128,0.3)', borderRadius: '8px', padding: '1rem', color: '#9ca3af', fontSize: '0.9rem' }}>
-                  {T.closedNotice}
+                  {isWinning ? T.wonNotice(organizador) : T.closedNotice}
                 </div>
               ) : isLive && !aceitaLances ? (
                 <div style={{ background: 'rgba(107,114,128,0.1)', border: '1px solid rgba(107,114,128,0.3)', borderRadius: '8px', padding: '1rem', color: '#9ca3af', fontSize: '0.9rem' }}>
@@ -471,30 +504,30 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                 <div style={{ background: 'rgba(234,179,8,0.08)', border: '1px solid rgba(234,179,8,0.3)', borderRadius: '8px', padding: '1rem', color: '#fbbf24', fontSize: '0.9rem' }}>
                   {T.notLiveNotice}
                 </div>
+              ) : isWinning ? (
+                <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: '8px', padding: '1rem', color: '#86efac', fontSize: '0.9rem' }}>
+                  {T.winningNotice}
+                </div>
+              ) : !userId ? (
+                <Link href={`/login?redirectTo=${encodeURIComponent(pathname || '/leiloes')}`} className="btn btn--accent" style={{ width: '100%', justifyContent: 'center' }}>
+                  {T.loginLink}
+                </Link>
               ) : (
                 <>
                   <h4 style={{ marginBottom: '1rem', color: 'white', fontSize: '1rem' }}>{T.quickBids}</h4>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                    {increments.map((inc) => {
-                      const bidAmount = currentBid + inc;
-                      return (
-                        <button
-                          key={inc}
-                          onClick={() => requestBid(bidAmount)}
-                          disabled={bidding}
-                          className="btn btn--outline"
-                          style={{ padding: '0.6rem 0.75rem', fontSize: '0.85rem', lineHeight: 1.25, background: 'rgba(34,197,94,0.1)', borderColor: '#22c55e', color: '#22c55e', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
-                        >
-                          {/* BUG CORRIGIDO (achado de usabilidade, leilões): o
-                              botão mostrava só o incremento (+R$500) — a
-                              confirmação seguinte exibia o total (R$2.500),
-                              que podia surpreender quem só olhou o botão.
-                              Mostra as duas informações aqui também. */}
-                          <span>+ {BRL.format(inc)}</span>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>→ {BRL.format(bidAmount)}</span>
-                        </button>
-                      );
-                    })}
+                    {rapidos.map((valor) => (
+                      <button
+                        key={valor}
+                        onClick={() => requestBid(valor)}
+                        disabled={bidding}
+                        className="btn btn--outline"
+                        style={{ padding: '0.6rem 0.75rem', fontSize: '0.9rem', lineHeight: 1.25, background: 'rgba(34,197,94,0.1)', borderColor: '#22c55e', color: '#22c55e', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
+                      >
+                        <span style={{ fontWeight: 700 }}>{BRL.format(valor)}</span>
+                        {valor > currentBid && currentBid > 0 && <span style={{ fontSize: '0.75rem' }}>+ {BRL.format(valor - currentBid)}</span>}
+                      </button>
+                    ))}
                   </div>
 
                   {/* BUG CORRIGIDO (3ª varredura): não havia campo de valor
@@ -527,10 +560,13 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                       {T.placeBid}
                     </button>
                   </div>
-                  <div style={{ color: '#64748b', fontSize: '0.8rem', marginTop: '0.35rem' }}>
+                  <div style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: '0.35rem' }}>
                     {T.minValidBid(BRL.format(minValidBid))}
                   </div>
                 </>
+              )}
+              {(podeLancar || isClosed) && (
+                <p style={{ color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.5, marginTop: '1rem' }}>{T.responsibility(organizador)}</p>
               )}
             </div>
 

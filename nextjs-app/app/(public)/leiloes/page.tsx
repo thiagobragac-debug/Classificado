@@ -17,8 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
   const title = lang === 'es' ? 'Remates Virtuales' : 'Leilões Virtuais';
   const description = lang === 'es'
-    ? 'Seguí los próximos remates virtuales de animales, máquinas e inmuebles rurales. Ofertá y hacé excelentes negocios en el Mercosur.'
-    : 'Acompanhe os próximos leilões virtuais de animais, máquinas e imóveis rurais. Dê seus lances e faça ótimos negócios no Mercosul.';
+    ? 'Seguí los próximos remates virtuales de animales, máquinas e inmuebles rurales. Consultá fechas, lotes y catálogos.'
+    : 'Acompanhe os próximos leilões virtuais de animais, máquinas e imóveis rurais. Veja datas, lotes e catálogos.';
   const ogTitle = lang === 'es' ? 'Remates Virtuales | Tauze Class' : 'Leilões Virtuais | Tauze Class';
   const ogDescription = lang === 'es'
     ? 'Seguí los próximos remates virtuales de animales, máquinas e inmuebles rurales en el Mercosur.'
@@ -122,7 +122,7 @@ async function fetchAuctions(searchParams: any) {
 
   const sb = createAnonClient();
   // (title_es: auditoria de i18n — coluna nova, com fallback pra title)
-  const fields = 'id, slug, title, title_es, date, cover, status, youtube, catalog';
+  const fields = 'id, slug, title, title_es, date, cover, status, youtube, catalog, accepts_bids, organizer';
 
   // BUG CORRIGIDO (varredura cruzada de cenários): a busca só comparava
   // contra `title`, nunca `title_es` — um usuário em espanhol buscando por
@@ -170,12 +170,6 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
   const { auctions: events, loadError } = await fetchAuctions(searchParams);
   const lang = await getLocale();
 
-  const ORGANIZER = {
-    '@type': 'Organization',
-    name: 'Tauze Class',
-    url: SITE_URL,
-  } as const;
-
   const jsonLdArray = {
     '@context': 'https://schema.org',
     '@graph': events.map((ev: any) => {
@@ -219,7 +213,8 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
             ? ev.cover
             : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${ev.cover}`
           : `${SITE_URL}/assets/hero_farm.webp`,
-        organizer: ORGANIZER,
+        // Só o organizador informado: o Tauze Class divulga, não organiza.
+        ...(ev.organizer ? { organizer: { '@type': 'Organization', name: ev.organizer } } : {}),
       };
     }),
   };

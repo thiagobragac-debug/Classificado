@@ -8,6 +8,7 @@ import { createClient, createAnonClient } from '@/lib/supabase-server';
 import { isSafeExternalUrl } from '@/lib/sanitize';
 import { AdBanner } from '@/components/AdBanner';
 import LotGrid from '@/components/auctions/LotGrid';
+import ContagemLeilao from '@/components/auctions/ContagemLeilao';
 import { LotData } from '@/components/auctions/LotBiddingModal';
 import { imageUrl } from '@/lib/storage';
 import { idDoYoutube } from '@/lib/youtube';
@@ -58,7 +59,6 @@ const TRANSLATIONS = {
     closedBadge: 'ENCERRADO',
     downloadCatalog: 'Baixar Catálogo',
     startsIn: 'INICIA EM',
-    comingSoon: 'Em Breve',
     lotsCatalog: 'Catálogo de Lotes',
     sponsorAuction: 'Patrocine o Leilão',
     dateTimeConnector: 'às',
@@ -66,6 +66,9 @@ const TRANSLATIONS = {
     coverAlt: (title: string) => `Capa do leilão: ${title}`,
     descriptionText: (date: string, time: string) => `Leilão em ${date} às ${time}`,
     liveOgPrefix: (title: string) => `AO VIVO: ${title}`,
+    organizedBy: 'Organização:',
+    contact: 'Contato:',
+    responsibility: (org: string) => `O Tauze Class divulga este leilão e não é a leiloeira. As regras do leilão, os lotes, o pagamento e a entrega são de responsabilidade ${org ? `de ${org}` : 'da leiloeira e dos vendedores'}. Confira os documentos antes de pagar.`,
     breadcrumbHome: 'Início',
     breadcrumbAuctions: 'Leilões',
   },
@@ -77,7 +80,6 @@ const TRANSLATIONS = {
     closedBadge: 'FINALIZADO',
     downloadCatalog: 'Descargar Catálogo',
     startsIn: 'COMIENZA EN',
-    comingSoon: 'Próximamente',
     lotsCatalog: 'Catálogo de Lotes',
     sponsorAuction: 'Patrociná el Remate',
     dateTimeConnector: 'a las',
@@ -85,6 +87,9 @@ const TRANSLATIONS = {
     coverAlt: (title: string) => `Portada del remate: ${title}`,
     descriptionText: (date: string, time: string) => `Remate el ${date} a las ${time}`,
     liveOgPrefix: (title: string) => `EN VIVO: ${title}`,
+    organizedBy: 'Organización:',
+    contact: 'Contacto:',
+    responsibility: (org: string) => `Tauze Class publica este remate y no es la casa de remates. Las reglas del remate, los lotes, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y de los vendedores'}. Revisá los documentos antes de pagar.`,
     breadcrumbHome: 'Inicio',
     breadcrumbAuctions: 'Remates',
   },
@@ -210,7 +215,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // (place_lot_bid_atomic: lance >= currentBid + step) nunca chegava à
     // UI, que calculava os "lances rápidos" só a partir do current_bid.
     // title_es: coluna nova (auditoria de i18n, 2026-08-26/27), fallback pra title.
-    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids')
+    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact')
     .eq('slug', slugParam)
     .maybeSingle();
 
@@ -298,7 +303,8 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
         ? auction.cover
         : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${auction.cover}`
       : `${SITE_URL}/assets/hero_farm.webp`,
-    organizer: { '@type': 'Organization', name: 'Tauze Class', url: SITE_URL },
+    // Só o organizador informado: o Tauze Class divulga, não organiza.
+    ...(auction.organizer ? { organizer: { '@type': 'Organization', name: auction.organizer } } : {}),
   };
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
   // 2026-09-26): única página de detalhe do site sem BreadcrumbList
@@ -348,7 +354,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
                 </div>
               )}
               {isClosed && (
-                <div style={{ display: 'inline-block', background: 'rgba(107,114,128,0.15)', color: '#6b7280', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', border: '1px solid rgba(107,114,128,0.25)' }}>
+                <div style={{ display: 'inline-block', background: 'rgba(107,114,128,0.15)', color: '#cbd5e1', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', border: '1px solid rgba(107,114,128,0.25)' }}>
                   {T.closedBadge}
                 </div>
               )}
@@ -356,6 +362,12 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
               <p style={{ color: '#94a3b8', marginTop: '0.5rem', fontSize: '1.1rem' }}>
                 {new Date(auction.date).toLocaleDateString(dateLocale, { timeZone: 'America/Sao_Paulo' })} {T.dateTimeConnector} {new Date(auction.date).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}
               </p>
+              {auction.organizer && (
+                <p style={{ color: '#cbd5e1', marginTop: '0.5rem' }}>
+                  <strong>{T.organizedBy}</strong> {auction.organizer}
+                  {auction.organizer_contact && <> · <strong>{T.contact}</strong> {auction.organizer_contact}</>}
+                </p>
+              )}
             </div>
 
             {auction.catalog && (
@@ -393,9 +405,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
               {isScheduled && (
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)' }}>
                   <div style={{ fontSize: '1.25rem', color: 'white', marginBottom: '1rem', fontWeight: 600, letterSpacing: '0.1em' }}>{T.startsIn}</div>
-                  <div style={{ fontSize: '3rem', fontWeight: 800, color: 'white', fontFamily: 'var(--font-display)', background: 'rgba(255,255,255,0.1)', padding: '1rem 3rem', borderRadius: '12px', backdropFilter: 'blur(10px)' }}>
-                    {T.comingSoon}
-                  </div>
+                  <ContagemLeilao data={auction.date} />
                 </div>
               )}
             </div>
@@ -405,6 +415,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
         {/* Lista de Lotes */}
         <div>
           <h2 className="section-title">{T.lotsCatalog}</h2>
+          <p style={{ color: 'var(--clr-text-muted)', fontSize: '0.9rem', lineHeight: 1.6, marginTop: '0.75rem', maxWidth: '760px' }}>{T.responsibility(auction.organizer || '')}</p>
           <LotGrid
             lots={((lots || []) as unknown as LotData[])}
             isLive={isLive}
@@ -414,6 +425,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
             userId={userId}
             step={auction.step || 0}
             auctionId={auctionId}
+            organizador={auction.organizer || ''}
           />
         </div>
 
@@ -428,7 +440,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
           <a href="/institucional?page=contato" className="btn" style={{
             display: 'inline-flex',
             background: 'transparent',
-            color: '#94a3b8',
+            color: '#475569',
             fontSize: '0.9rem',
             fontWeight: 600,
             padding: '0.65rem 1.5rem',

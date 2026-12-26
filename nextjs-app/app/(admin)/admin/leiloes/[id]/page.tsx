@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
 import { imageUrl } from '@/lib/storage'
-import { carregarVencedores } from '@/lib/vencedores-leilao'
+import { carregarLances, carregarVencedores, type LanceDoLote } from '@/lib/vencedores-leilao'
+import { compararLotes } from '@/lib/lance-minimo'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -30,6 +31,14 @@ export default function AdminAuctionLots() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
   const [uploading, setUploading] = useState(false)
+  const [historico, setHistorico] = useState<{ lote: string; lances: LanceDoLote[] | null } | null>(null)
+
+  const verLances = async (lot: any) => {
+    setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lances: null })
+    const lances = await carregarLances(getSupabase(), lot.id)
+    if (!lances) { setHistorico(null); return showToast('Não foi possível carregar os lances.', 'error') }
+    setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lances })
+  }
 
   useEffect(() => {
     if (auctionId) {
@@ -64,19 +73,12 @@ export default function AdminAuctionLots() {
       .from('auction_lots')
       .select('*')
       .eq('auction_id', auctionId)
-      .order('lot_number', { ascending: true }) // You might want to order numerically if possible, but alphabetically works for now if mixed with letters
+      .order('lot_number', { ascending: true })
     
     if (lotsData) {
       const vencedores = await carregarVencedores(supabase, lotsData)
       for (const lot of lotsData as any[]) lot.winner = vencedores[lot.id]
-      // Try to sort numerically if it's purely numbers
-      const sortedLots = lotsData.sort((a: any, b: any) => {
-        const numA = parseInt(a.lot_number)
-        const numB = parseInt(b.lot_number)
-        if (!isNaN(numA) && !isNaN(numB)) return numA - numB
-        return a.lot_number.localeCompare(b.lot_number)
-      })
-      setLots(sortedLots)
+      setLots([...lotsData].sort(compararLotes))
     }
 
     setLoading(false)
@@ -84,7 +86,7 @@ export default function AdminAuctionLots() {
 
   const openNew = () => {
     setEditingId(null)
-    setForm(FORM_VAZIO)
+    setForm({ ...FORM_VAZIO, min_bid: Number(auction?.min_bid) || 0 })
     setIsModalOpen(true)
   }
 
@@ -217,6 +219,7 @@ export default function AdminAuctionLots() {
           <p className="adm-page-sub">{new Date(auction?.date).toLocaleString('pt-BR')} • {lots.length} {lots.length === 1 ? 'Lote cadastrado' : 'Lotes cadastrados'}</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
+          <button className="adm-btn adm-btn--outline" onClick={loadData}>Atualizar lances</button>
           <button className="adm-btn adm-btn--primary" onClick={openNew}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Novo Lote
@@ -279,6 +282,7 @@ export default function AdminAuctionLots() {
                             🏆 {lot.winner.display_name || lot.winner.name}
                           </div>
                         )}
+                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ marginTop: '6px' }} onClick={() => verLances(lot)}>Ver lances</button>
                       </div>
                     ) : (
                       <span style={{ color: 'var(--adm-text-muted)' }}>Sem lances</span>
@@ -300,6 +304,31 @@ export default function AdminAuctionLots() {
           </table>
         </div>
       </div>
+
+      {historico && (
+        <div className="adm-overlay open" onClick={(e) => e.target === e.currentTarget && setHistorico(null)}>
+          <div className="adm-modal" role="dialog" aria-modal="true" aria-label={`Lances do lote ${historico.lote}`} style={{ maxWidth: '560px' }}>
+            <h3 className="adm-modal-title">Lances do lote {historico.lote}</h3>
+            <div style={{ maxHeight: '60vh', overflowY: 'auto', margin: '16px 0' }}>
+              {!historico.lances ? <p>Carregando...</p> : historico.lances.length === 0 ? <p>Nenhum lance registrado.</p> : (
+                <table className="adm-table" style={{ minWidth: 0 }}>
+                  <thead><tr><th>Valor</th><th>Quem deu</th><th>Quando</th></tr></thead>
+                  <tbody>
+                    {historico.lances.map(l => (
+                      <tr key={l.id}>
+                        <td>R$ {l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                        <td>{l.nome}</td>
+                        <td>{new Date(l.quando).toLocaleString('pt-BR')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+            <button className="adm-btn adm-btn--outline" onClick={() => setHistorico(null)}>Fechar</button>
+          </div>
+        </div>
+      )}
 
       {isModalOpen && (
         <div className="adm-overlay open" onClick={(e) => e.target === e.currentTarget && setIsModalOpen(false)}>

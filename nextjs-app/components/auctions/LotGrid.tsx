@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
@@ -11,6 +12,8 @@ import { estaVencendo } from '@/lib/vencedores-leilao';
 import { useLang } from '@/lib/lang-context';
 import { formatPrice } from '@/lib/currency';
 import { rotuloLote } from '@/lib/rotulo-lote';
+import { compararLotes } from '@/lib/lance-minimo';
+import { showToast } from '@/lib/toast';
 import { LotData } from './LotBiddingModal';
 import LotBiddingModal from './LotBiddingModal';
 
@@ -24,6 +27,8 @@ const TRANSLATIONS = {
   pt: {
     empty: 'Nenhum lote cadastrado para este leilão.',
     winning: 'Você está vencendo!',
+    won: 'Seu lance foi o maior',
+    outbid: (lote: string, valor: string) => `Seu lance foi superado no ${lote}: agora está em ${valor}.`,
     currentBid: 'LANCE ATUAL',
     lastBid: 'ÚLTIMO LANCE',
     initialBid: 'LANCE INICIAL',
@@ -34,6 +39,8 @@ const TRANSLATIONS = {
   es: {
     empty: 'Ningún lote registrado para este remate.',
     winning: '¡Estás ganando!',
+    won: 'Tu puja fue la más alta',
+    outbid: (lote: string, valor: string) => `Superaron tu puja en el ${lote}: ahora está en ${valor}.`,
     currentBid: 'PUJA ACTUAL',
     lastBid: 'ÚLTIMA PUJA',
     initialBid: 'PUJA INICIAL',
@@ -61,9 +68,11 @@ interface LotGridProps {
   // BUG CORRIGIDO (3ª varredura): usado para filtrar a subscription do
   // Supabase Realtime (postgres_changes) só nos lotes deste leilão.
   auctionId?: string;
+  organizador?: string;
 }
 
-export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = false, aceitaLances = true, userId, step = 0, auctionId }: LotGridProps) {
+export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = false, aceitaLances = true, userId, step = 0, auctionId, organizador = '' }: LotGridProps) {
+  const router = useRouter();
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [selectedLot, setSelectedLot] = useState<LotData | null>(null);
@@ -73,7 +82,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
   // lance. Um espectador com a aba aberta não via lances de OUTROS
   // usuários (confirmado ao vivo: aba travada no valor antigo enquanto
   // outro lance real avançava em outra sessão).
-  const [lotsState, setLotsState] = useState<LotData[]>(lots);
+  const [lotsState, setLotsState] = useState<LotData[]>(() => [...lots].sort(compararLotes));
 
   // Quem deu cada lance não é público (2026-12-26): a pessoa só enxerga os
   // próprios lances. Todo lance precisa superar o anterior, então ela está
@@ -102,7 +111,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
   // Mantém lotsState em sincronia quando o Server Component reenvia props
   // novas (ex.: depois de um router.refresh() do próprio usuário).
   useEffect(() => {
-    setLotsState(lots);
+    setLotsState([...lots].sort(compararLotes));
   }, [lots]);
 
   // Supabase Realtime: assina UPDATE em auction_lots filtrado pelo leilão
@@ -132,12 +141,36 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           );
         }
       )
+      // O leilão entrou ao vivo, encerrou, foi cancelado ou teve os lances
+      // desligados: busca o estado novo em vez de esperar um F5.
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'auction_events', filter: `id=eq.${auctionId}` },
+        () => router.refresh()
+      )
       .subscribe();
+
+    // Celular que ficou com a tela apagada perde os avisos em tempo real.
+    const aoVoltar = () => { if (document.visibilityState === 'visible') router.refresh(); };
+    document.addEventListener('visibilitychange', aoVoltar);
 
     return () => {
       supabase.removeChannel(channel);
+      document.removeEventListener('visibilitychange', aoVoltar);
     };
-  }, [auctionId]);
+  }, [auctionId, router]);
+
+  // Avisa quem estava vencendo e foi superado.
+  const vencendoAntes = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const agora = new Set(lotsState.filter(l => estaVencendo(l, meusLances, userId)).map(l => l.id));
+    for (const l of lotsState) {
+      if (isLive && vencendoAntes.current.has(l.id) && !agora.has(l.id) && Number(l.current_bid) > (meusLances[l.id] ?? 0)) {
+        showToast(T.outbid(rotuloLote(l.lot_number), formatPrice(Number(l.current_bid), 'BRL', lang as 'pt' | 'es')), 'warning');
+      }
+    }
+    vencendoAntes.current = agora;
+  }, [lotsState, meusLances, userId, isLive, T, lang]);
 
   // Mantém o modal aberto (se houver) em sincronia com atualizações em
   // tempo real do lote que ele está exibindo.
@@ -176,9 +209,9 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                 <div style={{ position: 'absolute', top: '1rem', left: '1rem', background: '#020617', color: '#fff', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 700, zIndex: 10 }}>
                   {rotuloLote(lot.lot_number)}
                 </div>
-                {isWinning && (
+                {isWinning && !isCancelled && (
                   <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: '#22c55e', color: '#000', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700, zIndex: 10 }}>
-                    {T.winning}
+                    {isClosed ? T.won : T.winning}
                   </div>
                 )}
                 <Image
@@ -197,7 +230,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                 </h3>
 
                 <div style={{ background: 'var(--clr-bg-alt)', padding: '0.75rem', borderRadius: '6px', marginBottom: '1rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--clr-text-light)', marginBottom: '0.2rem' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#475569', marginBottom: '0.2rem' }}>
                     {/* BUG CORRIGIDO (validação do zero, 3ª rodada): o rótulo
                         dependia só de isLive — um leilão cancelado (ou
                         encerrado) que já tinha recebido lance real mostrava
@@ -206,7 +239,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                         real, não do status do leilão. */}
                     {lot.current_bid ? (isClosed || isCancelled ? T.lastBid : T.currentBid) : T.initialBid}
                   </div>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#22c55e' }}>
+                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#15803d' }}>
                     {formatPrice(currentBid, 'BRL', lang as 'pt' | 'es')}
                   </div>
                 </div>
@@ -237,6 +270,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           isCancelled={isCancelled}
           isClosed={isClosed}
           step={step}
+          organizador={organizador}
           onClose={() => setSelectedLot(null)}
         />
       )}

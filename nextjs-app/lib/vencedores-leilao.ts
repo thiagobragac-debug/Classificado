@@ -38,3 +38,18 @@ export async function carregarVencedores(
 export function estaVencendo(lote: LoteComLance, meusLances: Record<string, number>, userId?: string): boolean {
   return !!userId && Number(lote.current_bid) > 0 && meusLances[lote.id] === Number(lote.current_bid);
 }
+
+export interface LanceDoLote { id: string; valor: number; nome: string; quando: string }
+
+/** Histórico do lote, do maior para o menor (só o admin lê os de todos). null = falhou. */
+export async function carregarLances(supabase: SupabaseClient, loteId: string): Promise<LanceDoLote[] | null> {
+  const { data, error } = await supabase
+    .from('auction_lot_bids').select('id, user_id, amount, created_at')
+    .eq('lot_id', loteId).order('amount', { ascending: false }).limit(500);
+  if (error) { console.error('[vencedores-leilao]', error.message); return null; }
+  if (!data?.length) return [];
+  const { data: perfis } = await supabase
+    .from('profiles').select('id, name, display_name').in('id', [...new Set(data.map(l => l.user_id))]);
+  const nomes = new Map((perfis ?? []).map(p => [p.id, p.display_name || p.name]));
+  return data.map(l => ({ id: l.id, valor: Number(l.amount), nome: nomes.get(l.user_id) || 'Sem nome', quando: l.created_at }));
+}

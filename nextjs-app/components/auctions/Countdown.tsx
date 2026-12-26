@@ -95,7 +95,7 @@ export default function Countdown({ targetDateStr, onExpire }: CountdownProps) {
           </div>
           <div 
             className={styles.countdownLabel} 
-            style={{ color: item.color || 'var(--clr-primary)' }}
+            style={{ color: item.color || '#86efac' }}
           >
             {item.label}
           </div>

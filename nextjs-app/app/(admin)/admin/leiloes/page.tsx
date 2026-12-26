@@ -53,7 +53,8 @@ export default function AdminLeiloes() {
     catalog: '',
     min_bid: 0,
     step: 0,
-    commission: 0,
+    organizer: '',
+    organizer_contact: '',
     accepts_bids: true
   })
   const [uploading, setUploading] = useState(false)
@@ -146,7 +147,7 @@ export default function AdminLeiloes() {
     }
   }
 
-  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, commission: 0, accepts_bids: true }
+  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, organizer: '', organizer_contact: '', accepts_bids: true }
 
   const openNew = () => {
     setEditingId(null)
@@ -175,7 +176,8 @@ export default function AdminLeiloes() {
       catalog: auc.catalog || '',
       min_bid: auc.min_bid || 0,
       step: auc.step || 0,
-      commission: auc.commission || 0,
+      organizer: auc.organizer || '',
+      organizer_contact: auc.organizer_contact || '',
       accepts_bids: auc.accepts_bids ?? true
     })
     setIsModalOpen(true)
@@ -189,6 +191,11 @@ export default function AdminLeiloes() {
     if (form.youtube.trim() && !youtubeId) {
       return showToast('Vídeo inválido: cole o endereço do YouTube ou o ID de 11 caracteres.', 'error')
     }
+    // Aceitar lances sem dizer quem responde pelo leilão deixaria essa
+    // responsabilidade parecer do site.
+    if (form.accepts_bids && !form.organizer.trim()) {
+      return showToast('Informe a leiloeira ou o organizador para aceitar lances.', 'error')
+    }
     const supabase = getSupabase()
     const payload = {
       title: form.title,
@@ -200,7 +207,8 @@ export default function AdminLeiloes() {
       catalog: form.catalog || null,
       min_bid: Number(form.min_bid) || 0,
       step: Number(form.step) || 0,
-      commission: Number(form.commission) || 0,
+      organizer: form.organizer.trim() || null,
+      organizer_contact: form.organizer_contact.trim() || null,
       accepts_bids: form.accepts_bids
     }
 
@@ -549,12 +557,18 @@ export default function AdminLeiloes() {
               <div className="adm-field">
                 <label>Incremento de Lance (R$)</label>
                 <input type="number" className="adm-input" min="0" step="10" value={form.step} onChange={e => setForm({ ...form, step: Number(e.target.value) })} />
-                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Quanto cada lance precisa superar o anterior. Com 0, vale o mínimo de R$ 0,01.</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Quanto cada lance precisa superar o anterior. O primeiro lance pode ser igual ao lance inicial. Com 0, basta superar em R$ 0,01.</div>
               </div>
 
               <div className="adm-field">
-                <label>Comissão da Plataforma (%)</label>
-                <input type="number" className="adm-input" min="0" max="100" value={form.commission} onChange={e => setForm({ ...form, commission: Number(e.target.value) })} />
+                <label htmlFor="organizer">Leiloeira ou organizador</label>
+                <input id="organizer" type="text" className="adm-input" maxLength={120} value={form.organizer} onChange={e => setForm({ ...form, organizer: e.target.value })} />
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Aparece no site como responsável pelo leilão.</div>
+              </div>
+
+              <div className="adm-field">
+                <label htmlFor="organizer_contact">Contato da leiloeira (Opcional)</label>
+                <input id="organizer_contact" type="text" className="adm-input" maxLength={160} placeholder="Telefone, e-mail ou site" value={form.organizer_contact} onChange={e => setForm({ ...form, organizer_contact: e.target.value })} />
               </div>
               
               <div className="adm-field" style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '12px' }}>

@@ -28,6 +28,7 @@ export interface AuctionEvent {
   youtube: string | null;
   cover: string | null;
   catalog: string | null;
+  accepts_bids?: boolean | null;
 }
 
 // BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): useLang() já estava
@@ -40,7 +41,8 @@ const TRANSLATIONS = {
   pt: {
     liveNow: 'Transmissão Ao Vivo',
     scheduledEvent: 'Evento Agendado',
-    heroDesc: 'Acompanhe os melhores lotes e dê seu lance em tempo real.',
+    heroDesc: 'Acompanhe os lotes e dê seu lance em tempo real.',
+    heroDescSemLance: 'Acompanhe a transmissão e veja os lotes.',
     accessAuction: 'Acessar Leilão Completo',
     downloadCatalog: 'Baixar Catálogo',
     happeningNow: 'O leilão está acontecendo agora!',
@@ -76,7 +78,8 @@ const TRANSLATIONS = {
   es: {
     liveNow: 'Transmisión En Vivo',
     scheduledEvent: 'Evento Programado',
-    heroDesc: 'Seguí los mejores lotes y ofertá en tiempo real.',
+    heroDesc: 'Seguí los lotes y ofertá en tiempo real.',
+    heroDescSemLance: 'Seguí la transmisión y mirá los lotes.',
     accessAuction: 'Acceder al Remate Completo',
     downloadCatalog: 'Descargar Catálogo',
     happeningNow: '¡El remate está sucediendo ahora!',
@@ -233,7 +236,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
                   </div>
                 </div>
                 <h2 className={styles.heroTitle}>{lang === 'es' && heroEvent.title_es ? heroEvent.title_es : heroEvent.title}</h2>
-                <p className={styles.heroDesc}>{T.heroDesc}</p>
+                <p className={styles.heroDesc}>{heroEvent.accepts_bids === false ? T.heroDescSemLance : T.heroDesc}</p>
                 <div className={styles.heroActions}>
                   <Link href={`/leiloes/${heroEvent.slug}`} className="btn btn--outline" style={{ color: 'white', borderColor: 'rgba(255,255,255,0.3)' }}>{T.accessAuction}</Link>
                   {heroEvent.catalog && (
@@ -378,12 +381,12 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
             const { isLive, isClosed, isScheduled, isCancelled } = getEventState(ev);
 
             let statusText: string = T.badgeScheduled;
-            let statusBg = '#3b82f6';
+            let statusBg = '#1d4ed8';
             let stripeColor = '#3b82f6';
 
             if (isLive) {
               statusText = T.badgeLive;
-              statusBg = '#ef4444';
+              statusBg = '#b91c1c';
               stripeColor = '#ef4444';
             } else if (isClosed) {
               statusText = T.badgeClosed;
@@ -443,7 +446,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
 
                   <div className={styles.cardActions}>
                     <span className="btn btn--accent" style={{ flex: 1, justifyContent: 'center', pointerEvents: 'none' }}>
-                      {isCancelled ? T.actionCancelled : isClosed ? T.actionResults : isLive ? T.actionJoin : T.actionViewLots}
+                      {isCancelled ? T.actionCancelled : isClosed ? T.actionResults : isLive && ev.accepts_bids !== false ? T.actionJoin : T.actionViewLots}
                     </span>
                     {!isClosed && !isCancelled && (
                       <button
