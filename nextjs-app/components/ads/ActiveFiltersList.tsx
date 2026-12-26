@@ -60,7 +60,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
   const displayCategoria = categoria || effectiveCategoria || '';
 
   const { geoLabel, advanceGeoLevel, suppressAutoGeo } = useAutoGeo(
-    pais, setPais, estado, setEstado, cidade, setCidade, applyFilters, initialGeo, searchParams, disableAutoGeo, lang
+    pais, setPais, estado, setEstado, cidade, setCidade, applyFilters, initialGeo, searchParams, disableAutoGeo || !!busca, lang
   );
 
   // Nomes das subcategorias ativas — buscados à parte porque este componente

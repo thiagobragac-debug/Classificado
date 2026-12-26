@@ -25,15 +25,17 @@ export interface AuctionEvent {
 interface EventCardProps {
   ev: AuctionEvent
   lang?: Lang
+  encerrado?: boolean
 }
 
-export default function EventCard({ ev, lang = 'pt' }: EventCardProps) {
+export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventCardProps) {
   const t = (key: string) => _t(key, lang)
   let day = '--';
   // BUG CORRIGIDO (achado de usabilidade): fallback era a string literal
   // "TBD" (inglês), único ponto não-PT/ES do produto. Agora vem do
   // dicionário PT/ES (lib/constants.ts).
   let month = t('events_date_tbd');
+  let ano = '';
 
   // GAP CORRIGIDO (auditoria completa, 2026-08-25): esta badge usava um
   // regex próprio, mais simples que o já corrigido em page.tsx (usado só
@@ -55,6 +57,7 @@ export default function EventCard({ ev, lang = 'pt' }: EventCardProps) {
       // site, independente de onde o processo (servidor ou navegador) roda.
       day = dateObj.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', day: '2-digit' });
       month = dateObj.toLocaleString(lang === 'es' ? 'es-AR' : 'pt-BR', { month: 'short', timeZone: 'America/Sao_Paulo' }).replace('.', '').toUpperCase();
+      ano = dateObj.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', year: 'numeric' });
     }
   }
 
@@ -72,7 +75,7 @@ export default function EventCard({ ev, lang = 'pt' }: EventCardProps) {
         {/* Date Badge */}
         <div style={{ position: 'absolute', top: '12px', left: '12px', background: 'white', borderRadius: 'var(--r-md)', padding: '6px 12px', textAlign: 'center', boxShadow: 'var(--shadow-md)', display: 'flex', flexDirection: 'column', minWidth: '56px' }}>
           <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--clr-primary)', lineHeight: 1 }}>{day}</span>
-          <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--clr-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{month}</span>
+          <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--clr-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{ano ? `${month} ${ano}` : month}</span>
         </div>
         {/* BUG CORRIGIDO (achado de usabilidade): nenhuma query mapeia uma
             coluna description real (confirmado direto no banco: nem
@@ -88,9 +91,12 @@ export default function EventCard({ ev, lang = 'pt' }: EventCardProps) {
         )}
       </div>
       <div className="event-card-body" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', flex: 1, background: 'white' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
           <div className="event-card-tag" style={{ background: 'var(--clr-primary-pale)', color: 'var(--clr-primary)', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('events_featured_badge')}</div>
-          {ev.status === 'live' && (
+          {encerrado && (
+            <div style={{ background: '#e2e8f0', color: '#334155', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>{t('events_ended')}</div>
+          )}
+          {ev.status === 'live' && !encerrado && (
              <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#EF4444', display: 'inline-block', animation: 'pulse 1.5s infinite' }}></span>
                {t('events_live')}

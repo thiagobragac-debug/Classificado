@@ -4,6 +4,7 @@
 //   agora tipada e compatível com SSR.
 // ============================================
 
+import { consultaDeBusca } from '@/lib/busca-texto'
 import { createBrowserClient } from '@supabase/ssr';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -281,7 +282,7 @@ export async function getAds({
   if (country)   q = q.eq('country', country);
   if (state)     q = q.eq('state', state);
   if (city)      q = q.eq('city', city);
-  if (search)    q = q.textSearch('fts', search, { config: 'portuguese', type: 'plain' });
+  if (search)    q = q.textSearch('search_vector', consultaDeBusca(search), { config: 'portuguese' });
   if (preco_min) q = q.gte('price', preco_min);
   if (preco_max) q = q.lte('price', preco_max);
   if (featured)  q = q.eq('featured', true);

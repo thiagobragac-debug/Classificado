@@ -38,7 +38,7 @@ export const I18N = {
     negociable: 'Negociável', verified: 'Verificado', see_ad: 'Ver Anúncio',
     fc_bovinos: 'Bovinos', fc_ads_available: 'anúncios disponíveis',
     fc_verified: 'Verificado ✓', fc_sellers: 'vendedores',
-    fc_auctions: 'Leilões', fc_scheduled: 'agendados esta semana',
+    fc_auctions: 'Leilões', fc_scheduled: 'agendados',
     fc_machines: 'Máquinas', fc_machines_sub: 'prontas para trabalho',
     fc_imoveis: 'Imóveis Rurais', fc_imoveis_sub: 'fazendas e sítios',
     filter_featured: 'Destaque', filter_cat: 'Categoria',
@@ -92,7 +92,8 @@ export const I18N = {
     // GAP CORRIGIDO (achado de usabilidade): fallback do badge de data era a
     // string literal "TBD" (inglês) quando parseEventDate não conseguia
     // extrair dia/mês — único ponto não-PT/ES do produto. Ver EventCard.tsx.
-    events_date_tbd: 'A definir',
+    events_date_tbd: 'A definir', events_past: 'Já realizados', events_ended: 'Encerrado',
+    events_none_upcoming: 'Nenhum evento futuro na agenda no momento.',
     events_featured_badge: 'Destaque Oficial',
     events_live: 'Ao Vivo',
     events_no_location: 'Local a definir',
@@ -164,7 +165,7 @@ export const I18N = {
     negociable: 'Negociable', verified: 'Verificado', see_ad: 'Ver Anuncio',
     fc_bovinos: 'Bovinos', fc_ads_available: 'anuncios disponibles',
     fc_verified: 'Verificado ✓', fc_sellers: 'vendedores',
-    fc_auctions: 'Remates', fc_scheduled: 'programados esta semana',
+    fc_auctions: 'Remates', fc_scheduled: 'programados',
     fc_machines: 'Maquinaria', fc_machines_sub: 'lista para trabajar',
     fc_imoveis: 'Inmuebles Rurales', fc_imoveis_sub: 'estancias y chacras',
     filter_featured: 'Destacado', filter_cat: 'Categoría',
@@ -214,7 +215,8 @@ export const I18N = {
     events_title: 'Agenda de Eventos',
     events_subtitle: 'Descubre las mayores ferias, exposiciones y congresos del Agronegocio.',
     events_highlights: 'Grandes Destacados Nacionales',
-    events_date_tbd: 'A definir',
+    events_date_tbd: 'A definir', events_past: 'Ya realizados', events_ended: 'Finalizado',
+    events_none_upcoming: 'No hay eventos futuros en la agenda por ahora.',
     events_featured_badge: 'Destacado Oficial',
     events_live: 'En Vivo',
     events_no_location: 'Ubicación a definir',

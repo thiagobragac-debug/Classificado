@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { documentoValido } from '@/lib/documento'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { resolverIpConfiavel } from '@/lib/ip-utils'
 import { resolveCountryCode } from '@/lib/geoip'
@@ -45,6 +46,7 @@ const ERRORS = {
     tooManyAttempts: 'Muitas tentativas. Aguarde um momento.',
     planIdRequired: 'planId é obrigatório',
     planNotFound: 'Plano não encontrado ou inativo',
+    docInvalid: 'CPF ou CNPJ inválido. Confira os números.',
     freePlanNotPurchasable: 'O plano Grátis não é contratado pelo checkout.',
     belowMinimumCharge: 'O valor final desta assinatura ficou abaixo do mínimo que o meio de pagamento aceita. Use um cupom de menor desconto ou contate o suporte.',
     paymentDeclined: 'Pagamento recusado pelo emissor. Verifique os dados do cartão ou use outro cartão.',
@@ -77,6 +79,7 @@ const ERRORS = {
     tooManyAttempts: 'Demasiados intentos. Espera un momento.',
     planIdRequired: 'planId es obligatorio',
     planNotFound: 'Plan no encontrado o inactivo',
+    docInvalid: 'CPF o CNPJ inválido. Revisa los números.',
     freePlanNotPurchasable: 'El plan Gratis no se contrata en el checkout.',
     belowMinimumCharge: 'El valor final de esta suscripción quedó por debajo del mínimo que acepta el medio de pago. Usa un cupón con menor descuento o contacta al soporte.',
     paymentDeclined: 'Pago rechazado por el emisor. Verifica los datos de la tarjeta o usa otra tarjeta.',
@@ -160,6 +163,11 @@ export async function POST(req: Request) {
     // --- Validate inputs ---
     if (!planId) {
       return NextResponse.json({ error: tx.planIdRequired }, { status: 400 })
+    }
+
+    // Só vem preenchido para quem paga no Brasil (ver exigeDadosBrasil no modal).
+    if (billingData?.doc && !documentoValido(billingData.doc)) {
+      return NextResponse.json({ error: tx.docInvalid }, { status: 400 })
     }
 
     // --- Fetch plan (real table name: 'plans') ---

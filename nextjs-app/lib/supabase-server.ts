@@ -1,10 +1,11 @@
+import { consultaDeBusca } from '@/lib/busca-texto'
 import { createServerClient } from '@supabase/ssr';
 import { createClient as createJsClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { unstable_cache } from 'next/cache';
 import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
 import { parseEventDate } from './event-date';
-import { createAdminClient, getSettings } from './supabase-admin';
+import { createAdminClient } from './supabase-admin';
 
 // Tempo de cache curto pra dado que o dono/admin muda e precisa aparecer
 // logo: o próprio anúncio e o perfil do vendedor (ver ANUNCIO_REVALIDATE_S).
@@ -105,7 +106,7 @@ export async function getServerAds({
   if (country)   q = q.eq('country', country);
   if (state)     q = q.eq('state', state);
   if (city)      q = q.eq('city', city);
-  if (search)    q = q.textSearch('fts', search, { config: 'portuguese', type: 'plain' });
+  if (search)    q = q.textSearch('search_vector', consultaDeBusca(search), { config: 'portuguese' });
   if (preco_min) q = q.gte('price', preco_min);
   if (preco_max) q = q.lte('price', preco_max);
   if (featured)  q = q.eq('featured', true);
@@ -117,21 +118,6 @@ export async function getServerAds({
   if (hasMore) data.pop();
   const nextCursor = hasMore ? currentPage + 1 : null;
   return { ads: data || [], total: null, nextCursor, hasMore };
-}
-
-// BUG CORRIGIDO (achado ao vivo, 2026-09-03 — usuário reparou que os
-// cartões flutuantes da home mostravam "0 Bovinos"/"0 Máquinas" e lembrou
-// de ter configurado um piso mínimo pra isso no admin): as configurações
-// `tc_cnt_*` (platform_settings) sempre existiram no banco com valores
-// reais (ex.: tc_cnt_bovinos=1000), mas NENHUM código as lia — a home
-// sempre mostrou a contagem crua do banco, sem nenhum piso. `getSettings`
-// exige o client admin (colunas sensíveis do mesmo jeito compartilhado da
-// tabela são RLS-protegidas), mas só os 4 números numéricos abaixo saem
-// desta função — o restante do settings blob (chaves de gateway etc.)
-// nunca é repassado adiante.
-function piso(real: number, configurado: string | undefined): number {
-  const n = parseInt(configurado || '', 10);
-  return Number.isFinite(n) && n > real ? n : real;
 }
 
 // LENTIDÃO NA HOME (2026-10-12): estes buscadores usavam React cache(), que só
@@ -162,7 +148,7 @@ function cachedPublic<A extends unknown[], R>(
 
 const EMPTY_STATS = {
   total_ads: 0, total_sellers: 0, total_bovinos: 0, total_machines: 0,
-  total_auctions: 0, total_imoveis: 0, total_cities: 120, total_countries: 4, cnt_plus: false,
+  total_auctions: 0, total_imoveis: 0, total_cities: 0, total_countries: 4,
 };
 
 // Server version of fetchPlatformStats
@@ -171,7 +157,7 @@ export const getServerPlatformStats = cachedPublic(async () => {
 
   // All 6 count queries run in parallel
   const today = new Date().toISOString();
-  const [adsResult, usersResult, bovinosResult, maquinasResult, auctionsResult, imoveisResult, settings] = await Promise.all([
+  const [adsResult, usersResult, bovinosResult, maquinasResult, auctionsResult, imoveisResult, cidadesResult] = await Promise.all([
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active'),
     // select('id', ...): profiles.is_admin/is_blocked deixaram de ter grant
     // público (achado de segurança 2026-08-24) — select('*') quebra até num
@@ -183,37 +169,25 @@ export const getServerPlatformStats = cachedPublic(async () => {
     // davam 0, mesmo com anúncios reais ativos nessas categorias.
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active').eq('category_id', 'cat-bovinos'),
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active').eq('category_id', 'cat-maquinas'),
-    supabase.from('auction_events').select('*', { count: 'exact', head: true }).neq('status', 'draft').gte('date', today),
+    supabase.from('auction_events').select('*', { count: 'exact', head: true }).in('status', ['scheduled', 'live']).gte('date', today),
     // 5º cartão flutuante do hero (Imóveis Rurais) — categories.id real é
     // 'cat-imoveis', mesmo padrão de prefixo das duas linhas acima.
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active').eq('category_id', 'cat-imoveis'),
-    getSettings(createAdminClient()),
+    supabase.rpc('contar_cidades_com_anuncio'),
   ]);
 
-  const total_sellers  = piso(usersResult.count    || 0, settings.tc_cnt_users);
-  const total_bovinos  = piso(bovinosResult.count  || 0, settings.tc_cnt_bovinos);
-  const total_machines = piso(maquinasResult.count || 0, settings.tc_cnt_maquinas);
-  const total_auctions = piso(auctionsResult.count || 0, settings.tc_cnt_auctions);
-  const total_imoveis  = piso(imoveisResult.count  || 0, settings.tc_cnt_imoveis);
-
+  // Só contagens reais (decisão do dono, 2026-12-26). Os pisos `tc_cnt_*` do
+  // admin mostravam 282 verificados com zero de verdade; HeroSection esconde o
+  // que estiver zerado.
   return {
-    total_ads:      adsResult.count || 0,
-    total_sellers,
-    total_bovinos,
-    total_machines,
-    total_auctions,
-    total_imoveis,
-    // tc_cnt_paises/tc_cnt_cidades existem no banco mas não são aplicados
-    // aqui de propósito: país é uma contagem fechada (só os 4 do Mercosul
-    // que o site atende), um "piso" ali mostraria algo sem sentido tipo
-    // "1000+ Países". Cidade seria só validado depois de virar contagem
-    // real (hoje também é fixo) — deixado de fora por ora.
-    total_cities:   120,
-    total_countries: 4,
-    // Usado por HeroSection pra decidir o sufixo "+" nos cartões
-    // flutuantes — controla os 4 contadores acima juntos, não por
-    // categoria (mesmo escopo do único toggle `tc_cnt_plus` salvo).
-    cnt_plus: settings.tc_cnt_plus === '1',
+    total_ads:       adsResult.count || 0,
+    total_sellers:   usersResult.count || 0,
+    total_bovinos:   bovinosResult.count || 0,
+    total_machines:  maquinasResult.count || 0,
+    total_auctions:  auctionsResult.count || 0,
+    total_imoveis:   imoveisResult.count || 0,
+    total_cities:    Number(cidadesResult.data) || 0,
+    total_countries: 4, // Mercosul atendido pelo site
   };
 }, 'home-platform-stats', EMPTY_STATS, ['platform-settings']);
 

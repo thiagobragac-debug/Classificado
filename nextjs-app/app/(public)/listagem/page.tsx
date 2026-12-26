@@ -259,6 +259,7 @@ export default async function ListagemPage({
     cidade: parsedParams.cidade,
     lat: parsedParams.lat,
     lng: parsedParams.lng,
+    busca: parsedParams.busca,
   });
 
   try {

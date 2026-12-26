@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useState, ReactNode } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react'
 import { useLang } from '@/lib/lang-context'
 
 type ConfirmContextType = {
@@ -54,6 +54,27 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
     setQueue(q => q.slice(1))
   }
 
+  // Foco entra no diálogo (em Cancelar, a opção segura), fica preso nele e
+  // volta para onde estava; Esc cancela.
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!current) return
+    const anterior = document.activeElement as HTMLElement | null
+    cancelRef.current?.focus()
+    return () => anterior?.focus?.()
+  }, [current])
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); handleCancel(); return }
+    if (e.key !== 'Tab') return
+    const botoes = dialogRef.current?.querySelectorAll('button')
+    if (!botoes?.length) return
+    const primeiro = botoes[0], ultimo = botoes[botoes.length - 1]
+    if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus() }
+    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus() }
+  }
+
   return (
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
@@ -63,25 +84,26 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)'
         }}>
-          <div style={{
+          <div ref={dialogRef} role="alertdialog" aria-modal="true" aria-labelledby="confirm-titulo" aria-describedby="confirm-mensagem" onKeyDown={handleKeyDown} style={{
             background: '#ffffff', borderRadius: '16px', padding: '24px',
             width: '90%', maxWidth: '400px',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
             transform: 'translateY(0)', transition: 'all 0.3s ease-out'
           }}>
-            <h3 style={{ margin: '0 0 12px 0', fontSize: '1.25rem', fontWeight: 700, color: '#0F172A' }}>
+            <h3 id="confirm-titulo" style={{ margin: '0 0 12px 0', fontSize: '1.25rem', fontWeight: 700, color: '#0F172A' }}>
               {current.title}
             </h3>
-            <p style={{ margin: '0 0 24px 0', fontSize: '0.95rem', color: '#475569', lineHeight: 1.5 }}>
+            <p id="confirm-mensagem" style={{ margin: '0 0 24px 0', fontSize: '0.95rem', color: '#475569', lineHeight: 1.5 }}>
               {current.message}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-              <button 
+              <button
+                ref={cancelRef}
                 onClick={handleCancel}
                 style={{
                   padding: '8px 16px', borderRadius: '8px', border: '1px solid #E2E8F0',
                   background: '#F8FAFC', color: '#475569', fontWeight: 600, fontSize: '0.9rem',
-                  cursor: 'pointer', outline: 'none'
+                  cursor: 'pointer'
                 }}
                 onMouseOver={(e) => e.currentTarget.style.background = '#F1F5F9'}
                 onMouseOut={(e) => e.currentTarget.style.background = '#F8FAFC'}
@@ -93,7 +115,7 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
                 style={{
                   padding: '8px 16px', borderRadius: '8px', border: 'none',
                   background: '#3B82F6', color: '#fff', fontWeight: 600, fontSize: '0.9rem',
-                  cursor: 'pointer', outline: 'none'
+                  cursor: 'pointer'
                 }}
                 onMouseOver={(e) => e.currentTarget.style.filter = 'brightness(1.1)'}
                 onMouseOut={(e) => e.currentTarget.style.filter = 'brightness(1)'}

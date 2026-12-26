@@ -18,7 +18,7 @@ function sanitizeGeoCookie(raw: unknown): GeoCookie | null {
   return { pais, estado, cidade, lat: temCoord ? lat : null, lng: temCoord ? lng : null };
 }
 
-export async function getGeoParams(params: { pais?: string; estado?: string; cidade?: string; lat?: string | number; lng?: string | number }) {
+export async function getGeoParams(params: { pais?: string; estado?: string; cidade?: string; lat?: string | number; lng?: string | number; busca?: string }) {
   // Qualquer sinal de localização na URL (inclusive um link só com lat/lng)
   // é escolha explícita e vence o cookie por inteiro — nunca mistura a
   // região de quem abriu o link com a coordenada de quem o compartilhou.
@@ -26,7 +26,9 @@ export async function getGeoParams(params: { pais?: string; estado?: string; cid
   const hasAnyGeoParam = hasManualGeo || !!params.lat || !!params.lng;
 
   let geoCookie: GeoCookie | null = null;
-  if (!hasAnyGeoParam) {
+  // Quem digita um termo quer achar o produto onde ele estiver: a região
+  // automática escondia quase tudo ("trator" caía de 35 para 1 anúncio).
+  if (!hasAnyGeoParam && !params.busca) {
     try {
       const cookieStore = await cookies();
       const c = cookieStore.get('user_geo_v1');

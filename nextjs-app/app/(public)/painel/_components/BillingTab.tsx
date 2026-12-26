@@ -34,6 +34,7 @@ const TRANSLATIONS = {
     promoNote: 'Promoção do 1º ciclo (50% OFF): neste primeiro ciclo você pagou {pago}. Próximas cobranças: {cheio} {por}.',
     promoPerMonth: '/mês', promoPerYear: '/ano',
     continueCheckout: 'Continuar pagamento',
+    confirmingPayment: 'Confirmando pagamento. Não pague de novo.',
     prev: 'Anterior', next: 'Próxima',
     confirmCancel: 'Tem certeza que deseja cancelar sua assinatura? Seu plano continuará ativo até o fim do período já pago.',
     sessionExpired: 'Sessão expirada. Faça login novamente.',
@@ -59,6 +60,7 @@ const TRANSLATIONS = {
     promoNote: 'Promoción del 1.er ciclo (50% OFF): en este primer ciclo pagaste {pago}. Próximos cobros: {cheio} {por}.',
     promoPerMonth: '/mes', promoPerYear: '/año',
     continueCheckout: 'Continuar pago',
+    confirmingPayment: 'Confirmando el pago. No pagues de nuevo.',
     prev: 'Anterior', next: 'Siguiente',
     confirmCancel: '¿Estás seguro de que deseas cancelar tu suscripción? Tu plan seguirá activo hasta el final del período ya pagado.',
     sessionExpired: 'Sesión expirada. Inicia sesión nuevamente.',
@@ -67,6 +69,14 @@ const TRANSLATIONS = {
     unexpectedError: 'Error inesperado',
   },
 };
+
+// O gateway já recebeu a cobrança do cartão; falta só o aviso de confirmação.
+// Links de pagamento hospedados (sessão "cs_", Mercado Pago, Asaas) ficam de
+// fora: neles o cliente ainda pode precisar voltar e pagar.
+function cobrancaEnviada(sub: { gateway?: string; gateway_subscription_id?: string | null }): boolean {
+  const id = sub.gateway_subscription_id || '';
+  return (sub.gateway === 'pagarme' && id !== '') || (sub.gateway === 'stripe' && id.startsWith('sub_'));
+}
 
 export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
   const { lang } = useLang();
@@ -186,7 +196,9 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
 
   const { data: billing = [], isLoading } = useSWR(
     userId ? ['myBilling', userId] : null,
-    () => getMyBilling()
+    () => getMyBilling(),
+    // A confirmação chega por webhook: enquanto houver algo pendente, atualiza sozinho.
+    { refreshInterval: (dados?: any[]) => (dados?.some(s => s.status === 'pending') ? 10_000 : 0) }
   );
 
   // BUG CORRIGIDO (validação adversarial final): 'switch_applied' é o
@@ -337,7 +349,10 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                    {isPending && (
+                    {isPending && cobrancaEnviada(sub) && (
+                      <span role="status" style={{ fontSize: '.8rem', fontWeight: 600, color: '#92400e', maxWidth: 170 }}>{t.confirmingPayment}</span>
+                    )}
+                    {isPending && !cobrancaEnviada(sub) && (
                       <Link href={planIdByName[sub.plan] ? `/planos?plan_id=${planIdByName[sub.plan]}` : '/planos'} className={styles.primaryButton} style={{ padding: '.4rem .8rem' }}>
                         {t.continueCheckout}
                       </Link>

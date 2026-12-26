@@ -383,7 +383,7 @@ export function StepData({ onNext }: StepDataProps) {
                   <div className={styles.toggleSwitchSm} aria-hidden="true"></div>
                 </label>
               </div>
-              <CurrencyInput name="preco" currency={moeda || 'BRL'} />
+              <CurrencyInput id="step-preco" name="preco" currency={moeda || 'BRL'} />
               {errors.preco && <span className={styles.errorText}>{errors.preco.message}</span>}
             </div>
             <div>

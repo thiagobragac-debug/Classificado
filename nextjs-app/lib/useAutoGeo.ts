@@ -242,6 +242,19 @@ export function useAutoGeo(
     }
   }, [pais, estado, cidade, geoLabel]);
 
+  // Ao digitar um termo, a região que entrou sozinha sai da URL. Uma região
+  // escolhida pelo visitante não tem geoLabel e continua valendo.
+  const buscando = !!searchParams.get('busca');
+  useEffect(() => {
+    if (!buscando || !geoLabel || !autoAppliedRef.current || autoApplyPendingRef.current) return;
+    autoAppliedRef.current = null;
+    setGeoLabel(null);
+    setGeoLevel(null);
+    if (hasSpecificManualLoc) {
+      applyFilters({ pais: '', estado: '', cidade: '', lat: '', lng: '', raio: '' }, { replace: true });
+    }
+  }, [buscando, geoLabel, hasSpecificManualLoc, applyFilters]);
+
   const advanceGeoLevel = useCallback(() => {
     if (geoLevel === 'radius') {
       // BUG CORRIGIDO (plano cascata+raio): raio colapsa direto pra estado

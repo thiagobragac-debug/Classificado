@@ -374,6 +374,7 @@ export default async function CategoriaPage({ params, searchParams }: Props) {
     cidade: parsedParams.cidade,
     lat: parsedParams.lat,
     lng: parsedParams.lng,
+    busca: parsedParams.busca,
   });
 
   try {

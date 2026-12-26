@@ -1,3 +1,4 @@
+import { consultaDeBusca } from '@/lib/busca-texto'
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
   if (state)    q = q.eq('state', state)
   if (city)     q = q.eq('city', city)
   if (featured) q = q.eq('featured', true)
-  if (search)   q = q.textSearch('fts', search, { config: 'portuguese', type: 'plain' })
+  if (search)   q = q.textSearch('search_vector', consultaDeBusca(search), { config: 'portuguese' })
 
   const { data, error, count } = await q
   const durationMs = Date.now() - startTime

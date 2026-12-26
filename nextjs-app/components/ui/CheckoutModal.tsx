@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { documentoValido } from '@/lib/documento'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
 import { useLang } from '@/lib/lang-context'
@@ -78,7 +79,7 @@ const TRANSLATIONS = {
     sslBadge: '🔒 SSL',
     pciBadge: '🛡️ PCI-DSS',
     secureBadge: '✅ Compra Segura',
-    errDocInvalid: 'CPF ou CNPJ inválido. Digite 11 ou 14 números.',
+    errDocInvalid: 'CPF ou CNPJ inválido. Confira os números.',
     errPhoneInvalid: 'Telefone inválido. Inclua o DDD (ex: 11999999999).',
     errNotLoggedIn: 'Você precisa estar logado para assinar um plano.',
     errCheckoutInit: 'Erro ao iniciar o checkout.',
@@ -144,7 +145,7 @@ const TRANSLATIONS = {
     sslBadge: '🔒 SSL',
     pciBadge: '🛡️ PCI-DSS',
     secureBadge: '✅ Compra Segura',
-    errDocInvalid: 'CPF o CNPJ inválido. Ingresa 11 o 14 números.',
+    errDocInvalid: 'CPF o CNPJ inválido. Revisa los números.',
     errPhoneInvalid: 'Teléfono inválido. Incluye el código de área (ej: 11999999999).',
     errNotLoggedIn: 'Debes iniciar sesión para suscribirte a un plan.',
     errCheckoutInit: 'Error al iniciar el checkout.',
@@ -492,6 +493,15 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       setError(t.errCheckoutInit)
       return
     }
+    if (exigeDadosBrasil && !documentoValido(doc)) {
+      setError(t.errDocInvalid)
+      return
+    }
+    if (exigeDadosBrasil && phone.replace(/\D/g, '').length < 10) {
+      setError(t.errPhoneInvalid)
+      return
+    }
+    setError('')
     setStep(2)
   }
 
@@ -516,7 +526,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       let billingAddress: Record<string, string> | undefined
       if (!isNativePlanSwitch && exigeDadosBrasil) {
         docClean = doc.replace(/\D/g, '')
-        if (docClean.length !== 11 && docClean.length !== 14) {
+        if (!documentoValido(docClean)) {
           throw new Error(t.errDocInvalid)
         }
 

@@ -1,3 +1,4 @@
+import { consultaDeBusca } from '@/lib/busca-texto'
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase-server';
 import { logError } from '@/lib/monitoring';
@@ -180,11 +181,9 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
   if (params.destaque === 'true') q = q.eq('featured', true);
   if (params.negociavel === 'true') q = q.eq('negotiable', true);
   
-  // Full Text Search otimizado utilizando coluna virtual 'fts' gerada na DB
+  // search_vector é gravado sem acentos e inclui cidade/estado (ver lib/busca-texto.ts)
   if (params.busca) {
-    // Usamos fts em vez de or(title_pt.ilike, ...)
-    // Se o user buscar por multiplas palavras, o textSearch junta com & (AND) natural do psql
-    q = q.textSearch('fts', params.busca, { type: 'websearch', config: 'portuguese' });
+    q = q.textSearch('search_vector', consultaDeBusca(params.busca), { config: 'portuguese' });
   }
 
   // Ordenação e Cursor Pagination

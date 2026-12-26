@@ -6,6 +6,24 @@ import { signupWithEmail, updateProfile } from '@/lib/supabase'
 import { useLang } from '@/lib/lang-context'
 import { TurnstileWidget } from '@/components/TurnstileWidget'
 
+// Cidade/UF a partir do CEP, para o perfil não nascer sem localização. Qualquer
+// falha devolve vazio: o cadastro nunca depende do ViaCEP.
+async function enderecoDoCep(cep: string): Promise<Record<string, string>> {
+  const digitos = cep.replace(/\D/g, '')
+  if (digitos.length !== 8) return {}
+  try {
+    const res = await fetch(`https://viacep.com.br/ws/${digitos}/json/`, { signal: AbortSignal.timeout(4000) })
+    const d = await res.json()
+    if (!res.ok || d.erro) return {}
+    return Object.fromEntries(
+      Object.entries({ city: d.localidade, state: d.uf, street: d.logradouro, neighborhood: d.bairro })
+        .filter((par): par is [string, string] => typeof par[1] === 'string' && par[1] !== '')
+    )
+  } catch {
+    return {}
+  }
+}
+
 interface RegisterFormProps {
   onSetAlert: (msg: string, type: 'success' | 'error') => void
   onSuccess: (email?: string) => void
@@ -95,6 +113,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           phone_whatsapp: data.phone,
           zip_code: data.cep,
           document_number: data.doc,
+          ...(await enderecoDoCep(data.cep)),
         })
       }
 

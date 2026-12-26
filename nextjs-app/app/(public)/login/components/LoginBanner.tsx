@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { getLocale } from '@/lib/locale-server'
+import { getServerPlatformStats } from '@/lib/supabase-server'
 
 interface LoginBannerProps {
   logoUrl: string | null
@@ -18,7 +19,7 @@ const TRANSLATIONS = {
     subtitle: 'Anuncie gratuitamente para milhares de compradores no Brasil, Argentina, Paraguai e Uruguai.',
     badgeFree: 'Gratuito para anunciar',
     badgeMercosul: 'Mercosul completo',
-    badgeAds: '62.000+ anúncios',
+    badgeAds: (n: string) => `${n} anúncios ativos`,
   },
   es: {
     alt: 'Fondo rural agro',
@@ -28,13 +29,14 @@ const TRANSLATIONS = {
     subtitle: 'Publica gratis para miles de compradores en Brasil, Argentina, Paraguay y Uruguay.',
     badgeFree: 'Gratis para publicar',
     badgeMercosul: 'Mercosur completo',
-    badgeAds: '62.000+ anuncios',
+    badgeAds: (n: string) => `${n} anuncios activos`,
   },
 } as const
 
 export async function LoginBanner({ logoUrl }: LoginBannerProps) {
   const lang = await getLocale()
   const tr = TRANSLATIONS[lang]
+  const { total_ads } = await getServerPlatformStats()
 
   return (
     <div className="login-banner">
@@ -87,7 +89,9 @@ export async function LoginBanner({ logoUrl }: LoginBannerProps) {
           {tr.badgeFree}
         </span>
         <span className="badge"><span style={{fontSize:'14px'}}>🌎</span> {tr.badgeMercosul}</span>
-        <span className="badge"><span style={{fontSize:'14px'}}>🏷️</span> {tr.badgeAds}</span>
+        {total_ads > 0 && (
+          <span className="badge"><span style={{fontSize:'14px'}}>🏷️</span> {tr.badgeAds(total_ads.toLocaleString(lang === 'es' ? 'es-AR' : 'pt-BR'))}</span>
+        )}
       </div>
       </div>
     </div>

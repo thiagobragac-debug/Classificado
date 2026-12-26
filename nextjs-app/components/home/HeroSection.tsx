@@ -55,14 +55,14 @@ export async function HeroSection({ stats }: { stats: any }) {
             {/* Mini Stats */}
             <div className="hero-mini-stats" aria-label={t('hero_stats_aria')}>
               {[
-                { id: 'stat-ads',     target: stats?.total_ads      ?? 2520, suffix: '+', lbl: t('stats_0') },
-                { id: 'stat-users',   target: stats?.total_sellers   ?? 450,  suffix: '+', lbl: t('stats_3') },
-                { id: 'stat-paises',  target: stats?.total_countries ?? 4,    suffix: '',  lbl: t('stats_2') },
-                { id: 'stat-cidades', target: stats?.total_cities    ?? 120,  suffix: '+', lbl: t('stats_1') },
-              ].map(s => (
+                { id: 'stat-ads',     target: stats?.total_ads ?? 0, lbl: t('stats_0') },
+                { id: 'stat-users',   target: stats?.total_sellers ?? 0, lbl: t('stats_3') },
+                { id: 'stat-paises',  target: stats?.total_countries ?? 0, lbl: t('stats_2') },
+                { id: 'stat-cidades', target: stats?.total_cities ?? 0, lbl: t('stats_1') },
+              ].filter(s => s.target > 0).map(s => (
                 <div key={s.id} className="hero-mini-stat">
                   <span className="num" id={s.id}>
-                    <AnimatedNumber target={s.target} suffix={s.suffix} />
+                    <AnimatedNumber target={s.target} />
                   </span>
                   <span className="lbl">{s.lbl}</span>
                 </div>
@@ -74,63 +74,66 @@ export async function HeroSection({ stats }: { stats: any }) {
           <div className="hero-right fade-in-up visible" style={{ transitionDelay: '.15s' }}>
             <div className="hero-img-frame">
 
-              {/* BUG CORRIGIDO (achado ao vivo, 2026-09-03): os 4 números
-                  abaixo sempre foram contagem crua do banco, sem nenhum piso
-                  mínimo — mesmo com tc_cnt_bovinos/tc_cnt_maquinas/
-                  tc_cnt_auctions/tc_cnt_users já configurados no admin (só
-                  nunca lidos por código nenhum, ver getServerPlatformStats).
-                  `stats.total_*` já vem com max(real, configurado) aplicado;
-                  o sufixo "+" agora segue o mesmo toggle `cnt_plus` nos 4
-                  cartões (antes só "vendedores" tinha "+", hardcoded). */}
-              <div className="hero-float-card hero-float-card--1" aria-hidden="true">
-                <div className="fc-icon fc-icon--green">🐄</div>
-                <div>
-                  <div className="fc-text-main">
-                    <AnimatedNumber target={stats?.total_bovinos ?? 18400} suffix={stats?.cnt_plus ? '+' : ''} /> <span>{t('fc_bovinos')}</span>
+              {/* Contagens reais; cartão zerado não aparece. */}
+              {stats?.total_bovinos > 0 && (
+                <div className="hero-float-card hero-float-card--1" aria-hidden="true">
+                  <div className="fc-icon fc-icon--green">🐄</div>
+                  <div>
+                    <div className="fc-text-main">
+                      <AnimatedNumber target={stats?.total_bovinos ?? 0} /> <span>{t('fc_bovinos')}</span>
+                    </div>
+                    <div className="fc-text-sub">{t('fc_ads_available')}</div>
                   </div>
-                  <div className="fc-text-sub">{t('fc_ads_available')}</div>
                 </div>
-              </div>
+              )}
 
-              <div className="hero-float-card hero-float-card--2" aria-hidden="true">
-                <div className="fc-icon fc-icon--amber">⭐</div>
-                <div>
-                  <div className="fc-text-main">{t('fc_verified')}</div>
-                  <div className="fc-text-sub">
-                    <AnimatedNumber target={stats?.total_sellers ?? 450} suffix={stats?.cnt_plus ? '+' : ''} /> <span>{t('fc_sellers')}</span>
+              {stats?.total_sellers > 0 && (
+                <div className="hero-float-card hero-float-card--2" aria-hidden="true">
+                  <div className="fc-icon fc-icon--amber">⭐</div>
+                  <div>
+                    <div className="fc-text-main">{t('fc_verified')}</div>
+                    <div className="fc-text-sub">
+                      <AnimatedNumber target={stats?.total_sellers ?? 0} /> <span>{t('fc_sellers')}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
-              <div className="hero-float-card hero-float-card--3" aria-hidden="true">
-                <div className="fc-icon" style={{ color: 'var(--clr-accent)' }}>🔨</div>
-                <div>
-                  <div className="fc-text-main">
-                    <AnimatedNumber target={stats?.total_auctions ?? 15} suffix={stats?.cnt_plus ? '+' : ''} /> <span>{t('fc_auctions')}</span>
+              {stats?.total_auctions > 0 && (
+                <div className="hero-float-card hero-float-card--3" aria-hidden="true">
+                  <div className="fc-icon" style={{ color: 'var(--clr-accent)' }}>🔨</div>
+                  <div>
+                    <div className="fc-text-main">
+                      <AnimatedNumber target={stats?.total_auctions ?? 0} /> <span>{t('fc_auctions')}</span>
+                    </div>
+                    <div className="fc-text-sub">{t('fc_scheduled')}</div>
                   </div>
-                  <div className="fc-text-sub">{t('fc_scheduled')}</div>
                 </div>
-              </div>
+              )}
 
-              <div className="hero-float-card hero-float-card--4" aria-hidden="true">
-                <div className="fc-icon" style={{ color: 'var(--clr-primary)' }}>🚜</div>
-                <div>
-                  <div className="fc-text-main">
-                    <AnimatedNumber target={stats?.total_machines ?? 1200} suffix={stats?.cnt_plus ? '+' : ''} /> <span>{t('fc_machines')}</span>
+              {stats?.total_machines > 0 && (
+                <div className="hero-float-card hero-float-card--4" aria-hidden="true">
+                  <div className="fc-icon" style={{ color: 'var(--clr-primary)' }}>🚜</div>
+                  <div>
+                    <div className="fc-text-main">
+                      <AnimatedNumber target={stats?.total_machines ?? 0} /> <span>{t('fc_machines')}</span>
+                    </div>
+                    <div className="fc-text-sub">{t('fc_machines_sub')}</div>
                   </div>
-                  <div className="fc-text-sub">{t('fc_machines_sub')}</div>
                 </div>
-              </div>
+              )}
 
-              <div className="hero-float-card hero-float-card--5" aria-hidden="true">
-                <div className="fc-icon" style={{ color: '#92400E' }}>🏡</div>
-                <div>
-                  <div className="fc-text-main">
-                    <AnimatedNumber target={stats?.total_imoveis ?? 80} suffix={stats?.cnt_plus ? '+' : ''} /> <span>{t('fc_imoveis')}</span>
+              {stats?.total_imoveis > 0 && (
+                <div className="hero-float-card hero-float-card--5" aria-hidden="true">
+                  <div className="fc-icon" style={{ color: '#92400E' }}>🏡</div>
+                  <div>
+                    <div className="fc-text-main">
+                      <AnimatedNumber target={stats?.total_imoveis ?? 0} /> <span>{t('fc_imoveis')}</span>
+                    </div>
+                    <div className="fc-text-sub">{t('fc_imoveis_sub')}</div>
                   </div>
-                  <div className="fc-text-sub">{t('fc_imoveis_sub')}</div>
                 </div>
-              </div>
+              )}
 
               {/* Main image */}
               <div className="hero-img-wrap">

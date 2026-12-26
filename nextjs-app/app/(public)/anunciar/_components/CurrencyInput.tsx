@@ -11,9 +11,10 @@ interface CurrencyInputProps {
   currency?: string
   placeholder?: string
   className?: string
+  id?: string
 }
 
-export function CurrencyInput({ name, currency = 'BRL', placeholder = '0,00', className }: CurrencyInputProps) {
+export function CurrencyInput({ name, currency = 'BRL', placeholder = '0,00', className, id }: CurrencyInputProps) {
   const { control } = useFormContext()
   // BUG CORRIGIDO (retomada da verificação independente, 2ª rodada de
   // revisão adversarial): este componente mantinha seu próprio mapa de
@@ -41,6 +42,7 @@ export function CurrencyInput({ name, currency = 'BRL', placeholder = '0,00', cl
           fixedDecimalScale
           allowNegative={false}
           className={className || styles.formInput}
+          id={id}
           placeholder={placeholder}
         />
       )}

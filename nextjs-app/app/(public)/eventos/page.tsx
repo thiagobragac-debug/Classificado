@@ -101,6 +101,8 @@ export default async function EventosPage({
   const sb = createAnonClient();
 
   let events: AuctionEvent[] = []
+  let proximos: AuctionEvent[] = []
+  let realizados: AuctionEvent[] = []
   // Usado tanto na ordenação (dentro do try) quanto no JSON-LD (fora dele) —
   // hoisted pra fora do try/catch pra ficar acessível nos dois lugares.
   const now = Date.now();
@@ -266,7 +268,10 @@ export default async function EventosPage({
     };
     const upcoming = events.filter(e => !isPast(e)).sort(byDate);
     const past = events.filter(isPast).sort(byDate);
-    events = [...upcoming, ...past];
+    // Já realizados: do mais recente para o mais antigo, em seção própria.
+    proximos = upcoming;
+    realizados = past.reverse();
+    events = [...proximos, ...realizados];
 
   } catch (err) {
     console.error('Erro ao carregar eventos:', err)
@@ -384,11 +389,23 @@ export default async function EventosPage({
                 )}
               </div>
             ) : (
-              <div className="events-grid">
-                {events.map((ev) => (
-                  <EventCard key={ev.id} ev={ev} lang={lang} />
-                ))}
-              </div>
+              <>
+                {proximos.length > 0 ? (
+                  <div className="events-grid">
+                    {proximos.map((ev) => <EventCard key={ev.id} ev={ev} lang={lang} />)}
+                  </div>
+                ) : (
+                  <p style={{ color: 'var(--clr-text-muted)', margin: '1rem 0 2rem' }}>{t('events_none_upcoming')}</p>
+                )}
+                {realizados.length > 0 && (
+                  <>
+                    <h2 className="section-title" style={{ marginTop: '2.5rem' }}>{t('events_past')}</h2>
+                    <div className="events-grid">
+                      {realizados.map((ev) => <EventCard key={ev.id} ev={ev} lang={lang} encerrado />)}
+                    </div>
+                  </>
+                )}
+              </>
             )}
           </div>
         </div>

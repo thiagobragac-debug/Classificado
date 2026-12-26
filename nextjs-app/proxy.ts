@@ -367,6 +367,14 @@ export function withLocale(path: string, locale: 'pt' | 'es'): string {
   return path === '/' ? LOCALE_PREFIX : `${LOCALE_PREFIX}${path}`;
 }
 
+// Página simples para o limite de acessos: sem script e sem depender do app.
+function paginaMuitasTentativas(locale: 'pt' | 'es'): string {
+  const tx = locale === 'es'
+    ? { lang: 'es', h: 'Muchos accesos seguidos', p: 'Por seguridad, espera un minuto y vuelve a intentarlo.', b: 'Intentar de nuevo', i: 'Ir al inicio' }
+    : { lang: 'pt-BR', h: 'Muitos acessos seguidos', p: 'Por segurança, aguarde um minuto e tente de novo.', b: 'Tentar de novo', i: 'Ir para o início' };
+  return `<!doctype html><html lang="${tx.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${tx.h} | Tauze Class</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a"><main style="max-width:360px;padding:24px;text-align:center"><h1 style="font-size:1.4rem">${tx.h}</h1><p style="line-height:1.5;color:#475569">${tx.p}</p><p><a href="" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#15803d;color:#fff;text-decoration:none;font-weight:600">${tx.b}</a></p><p><a href="${withLocale('/', locale)}" style="color:#15803d">${tx.i}</a></p></main></body></html>`;
+}
+
 // ─── Proxy (antigo middleware — renomeado no Next.js 16) ───────
 export async function proxy(request: NextRequest) {
   const rawPathname = request.nextUrl.pathname;
@@ -626,7 +634,10 @@ export async function proxy(request: NextRequest) {
   // o limite por um balde compartilhado (ip=null) trancaria o login de todo
   // mundo por causa de um único cliente agressivo. Falha aberta aqui, mesma
   // filosofia já usada quando o Postgres do rate limit está indisponível.
-  if (ip && (pathname.startsWith('/login') || pathname.startsWith('/auth'))) {
+  // Prefetch em segundo plano (Sec-Fetch-Mode: cors) não conta: cada página
+  // aberta disparava de 2 a 5 carregamentos de /login sozinha, e quem só
+  // navegava pelo site era bloqueado ao tentar entrar.
+  if (ip && (isRealNavigation || request.method !== 'GET') && (pathname.startsWith('/login') || pathname.startsWith('/auth'))) {
     // BUG CORRIGIDO (validação adversarial final): ipParaRateLimit trunca
     // IPv6 no prefixo /64 — um endereço IPv6 completo rotaciona fácil
     // demais (privacy extensions do próprio navegador, ou de propósito por
@@ -634,9 +645,9 @@ export async function proxy(request: NextRequest) {
     // página (ver nota acima: não cobre a verificação de senha em si).
     if (!(await dentroDoLimite(`login_${ipParaRateLimit(ip)}`))) {
       return applySecurityHeaders(
-        new NextResponse('Too Many Requests', {
+        new NextResponse(paginaMuitasTentativas(activeLocale), {
           status: 429,
-          headers: { 'Retry-After': String(JANELA_SEGUNDOS) },
+          headers: { 'Retry-After': String(JANELA_SEGUNDOS), 'Content-Type': 'text/html; charset=utf-8' },
         }),
         csp
       );
