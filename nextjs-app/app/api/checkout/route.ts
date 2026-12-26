@@ -7,7 +7,7 @@ import { resolveCountryCode } from '@/lib/geoip'
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
 import {
   selectGateway,
-  gatewaySuportaTrocaNativa,
+  isNativePlanSwitchEligible,
   stripeAdapter,
   mercadoPagoAdapter,
   pagarmeAdapter,
@@ -18,8 +18,10 @@ import {
 } from '@/lib/gateways'
 import { getRequestLang } from '@/lib/api-lang'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
+import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
+import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
 
 // Tolerância de centavo entre o valor que o cliente exibiu e o que o servidor
 // calcula (a conta do cliente usa float; a do servidor arredonda a centavos).
@@ -64,6 +66,7 @@ const ERRORS = {
     couponFullAnnual: 'Cupom de 100% de desconto não vale para o plano anual. Escolha o plano mensal.',
     processingInProgress: 'Processamento em andamento. Aguarde alguns segundos.',
     priceChanged: (valor: string) => `O valor da assinatura mudou e agora é ${valor}. Confira o novo valor na tela e confirme novamente — nenhuma cobrança foi feita.`,
+    creditChanged: 'Os dias que restam do seu plano atual mudaram. Confira a nova data da primeira cobrança na tela e confirme novamente — nenhuma cobrança foi feita.',
     couponLimitReachedRace: 'O limite de uso deste cupom acabou de ser atingido por outro usuário.',
     planSwitchFailed: 'Não foi possível trocar de plano no momento. Tente novamente ou contate o suporte.',
     planSwitchDeclined: 'A cobrança da diferença do upgrade foi recusada pelo emissor do cartão da assinatura. Seu plano atual continua ativo; verifique o cartão ou tente novamente mais tarde.',
@@ -97,6 +100,7 @@ const ERRORS = {
     couponFullAnnual: 'El cupón de 100% de descuento no vale para el plan anual. Elige el plan mensual.',
     processingInProgress: 'Procesamiento en curso. Espera unos segundos.',
     priceChanged: (valor: string) => `El valor de la suscripción cambió y ahora es ${valor}. Revisa el nuevo valor en pantalla y confirma de nuevo — no se realizó ningún cobro.`,
+    creditChanged: 'Los días que quedan de tu plan actual cambiaron. Revisa la nueva fecha del primer cobro en pantalla y confirma de nuevo — no se realizó ningún cobro.',
     couponLimitReachedRace: 'El límite de uso de este cupón acaba de ser alcanzado por otro usuario.',
     planSwitchFailed: 'No se pudo cambiar de plan en este momento. Inténtalo de nuevo o contacta al soporte.',
     planSwitchDeclined: 'El cobro de la diferencia del upgrade fue rechazado por el emisor de la tarjeta de la suscripción. Tu plan actual sigue activo; verifica la tarjeta o inténtalo de nuevo más tarde.',
@@ -115,7 +119,7 @@ export async function POST(req: Request) {
     // finalPrice = valor que o CLIENTE exibiu (CheckoutModal envia). Nunca é usado
     // para cobrar -- o servidor recalcula tudo --, só para detectar divergência
     // (guard "price_changed" abaixo). Ausente (app antigo/Android) = sem guard.
-    const { checkoutId, planId, billingCycle, billingData, paymentMethod, creditCard, billingAddress, gatewayToken, couponCode, finalPrice: precoExibidoCliente, displayCurrency: moedaExibidaCliente } = body
+    const { checkoutId, planId, billingCycle, billingData, paymentMethod, creditCard, billingAddress, gatewayToken, couponCode, finalPrice: precoExibidoCliente, displayCurrency: moedaExibidaCliente, primeiraCobranca: primeiraCobrancaExibida } = body
 
     if (!checkoutId) {
       return NextResponse.json({ error: tx.checkoutIdRequired }, { status: 400 })
@@ -240,7 +244,7 @@ export async function POST(req: Request) {
     // motivo — só esta query tinha ficado pra trás.
     const { data: existingActiveSub, error: existingSubErr } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, plan, price, currency, billing_cycle, current_period_end')
+      .select('id, status, gateway, gateway_subscription_id, plan, price, currency, billing_cycle, current_period_end, credit_until')
       .eq('user_id', user.id)
       .in('status', ['active', 'past_due'])
       .order('created_at', { ascending: false })
@@ -522,6 +526,38 @@ export async function POST(req: Request) {
       country: userCountry,
     }
 
+    // Mesma função que /api/checkout/init usa para prever: previsão e decisão nunca
+    // divergem. Em atraso não troca no lugar: a cobrança iria para o mesmo cartão
+    // recusado. Preço zero (cupom de 100%) viraria o preço recorrente no gateway.
+    const trocaNoLugar = isPlanSwitch && !emAtraso && !!adapter.updateSubscriptionPlan && isNativePlanSwitchEligible({
+      existingSubGateway: existingActiveSub!.gateway,
+      existingSubGatewayId: existingActiveSub!.gateway_subscription_id,
+      existingSubPrice: existingActiveSub!.price,
+      existingSubCurrency: existingActiveSub!.currency,
+      existingSubBillingCycle: existingActiveSub!.billing_cycle,
+      existingSubEmCredito: emCredito(existingActiveSub),
+      targetBillingCycle: cycle,
+      targetGatewayName: gatewayName,
+      targetCurrency: currency,
+      finalPrice,
+    })
+
+    // Dias já pagos do plano anterior viram dias deste (ver lib/gateways/credito.ts).
+    // Um erro aqui interrompe a compra: cobrar sem saber seria tirar os dias do cliente.
+    let credito: Credito | null = null
+    if (!trocaNoLugar && (adapter.adiaPrimeiraCobranca || finalPrice <= 0)) {
+      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: basePrice }, existingActiveSub?.id)
+    }
+    // A tela prometeu cobrar só numa data; cobrar antes dela exige nova confirmação.
+    // Folga de 36 h: a data é arredondada para o dia.
+    if (typeof primeiraCobrancaExibida === 'string' && finalPrice > 0 && !trocaNoLugar) {
+      const prometida = new Date(primeiraCobrancaExibida).getTime()
+      if (prometida > (credito?.ate.getTime() ?? Date.now()) + 36 * 3600 * 1000) {
+        return NextResponse.json({ error: tx.creditChanged, code: 'price_changed', finalPrice, currency }, { status: 409 })
+      }
+    }
+    if (credito) await liberarCreditoDeTentativa(supabase, credito.origem)
+
     // --- Idempotency: prevent double checkout (e.g., double-click or page refresh) ---
     // Strict 15 seconds block for the EXACT SAME PLAN AND CYCLE to prevent double charges on gateway
     //
@@ -573,6 +609,9 @@ export async function POST(req: Request) {
       current_period_start: new Date().toISOString(),
       price: finalPrice,
       currency,
+      ...(credito
+        ? { credit_from: credito.origem, credit_days: credito.dias, credit_value: credito.valor, credit_until: credito.ate.toISOString() }
+        : {}),
       // promoVenceu só é true quando !isPlanSwitch (promoAtiva já exclui
       // troca de plano) -- ver lib/pricing/first-cycle-promo.ts. fullPrice
       // (não basePrice) é o snapshot correto do preço CHEIO a restaurar
@@ -641,11 +680,8 @@ export async function POST(req: Request) {
     // (!prorate). Upgrade nessas 3 gateways continua no fallback de
     // cancelar+recriar abaixo, que já cobra o preço cheio na hora (mesmo
     // comportamento de sempre, não piorou nem melhorou nesta rodada).
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-    // 2026-09-24): esta condição era reimplementada aqui como lista
-    // hardcoded própria, divergente de lib/gateways/index.ts (única fonte
-    // de verdade agora — ver comentário em gatewaySuportaTrocaNativa lá).
-    const gatewaySuportaTrocaNativaOk = gatewaySuportaTrocaNativa(gatewayName, prorate, !!existingActiveSub && (existingActiveSub.billing_cycle ?? 'monthly') !== cycleForCompare)
+    // A decisão (trocaNoLugar, acima) vem de lib/gateways/index.ts, fonte única.
+    //
     // BUG CORRIGIDO (achado ao vivo, teste completo de pagamento, 2026-09-01):
     // uma assinatura Stripe (e o item de preço dela) fica travada na moeda da
     // 1ª cobrança — a API rejeita de verdade um items[0][price_data][currency]
@@ -662,9 +698,7 @@ export async function POST(req: Request) {
     // o fallback de cancelar-e-criar abaixo já sabe fazer, criando Customer/
     // Product novos na moeda certa), então basta excluir esse caso da
     // elegibilidade nativa em vez de tentar e falhar.
-    const mesmaMoeda = existingActiveSub?.currency === currency
-    // Em atraso não troca no lugar: a cobrança iria para o mesmo cartão recusado.
-    if (isPlanSwitch && !emAtraso && finalPrice > 0 && existingActiveSub!.gateway_subscription_id && existingActiveSub!.gateway === gatewayName && gatewaySuportaTrocaNativaOk && mesmaMoeda && adapter.updateSubscriptionPlan) {
+    if (trocaNoLugar && adapter.updateSubscriptionPlan) {
       try {
         if (appliedCoupon) {
           const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
@@ -699,6 +733,8 @@ export async function POST(req: Request) {
           price: finalPrice,
           currency,
           billing_cycle: cycle,
+          // Só a subida cobra agora; na descida o ciclo atual foi pago pelo preço antigo.
+          ...(prorate ? { paid_price: finalPrice } : {}),
           // BUG CORRIGIDO (validação do zero, 3ª rodada): current_period_end
           // nunca era atualizado aqui — ficava com o valor da assinatura
           // anterior à troca, o que é especialmente errado numa troca de
@@ -1010,6 +1046,8 @@ export async function POST(req: Request) {
       const end = new Date()
       if (cycle === 'annual') end.setFullYear(end.getFullYear() + 1)
       else end.setMonth(end.getMonth() + 1)
+      // Aqui não há cobrança a adiar: os dias já pagos entram depois do ciclo grátis.
+      if (credito) end.setTime(end.getTime() + credito.dias * 86400000)
 
       // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): as
       // 3 escritas abaixo (subscriptions/profiles/user_secrets) não checavam
@@ -1026,7 +1064,8 @@ export async function POST(req: Request) {
       // gateway.
       const { data: novaAtivadaResult, error: novaAtivadaErr } = await supabase.from('subscriptions').update({
         status: 'active',
-        current_period_end: end.toISOString()
+        current_period_end: end.toISOString(),
+        ...(credito ? { credit_until: end.toISOString() } : {}),
       }).eq('id', phantomSub.id).select('id')
 
       if (novaAtivadaErr || !novaAtivadaResult || novaAtivadaResult.length === 0) {
@@ -1095,7 +1134,7 @@ export async function POST(req: Request) {
     // --- Call gateway ---
     let result
     try {
-      result = await adapter.createSubscription(gatewayPlan, gatewayUser, paymentData, phantomSub.id)
+      result = await adapter.createSubscription({ ...gatewayPlan, ...(credito ? { primeiraCobranca: credito.ate.toISOString() } : {}) }, gatewayUser, paymentData, phantomSub.id)
     } catch (gatewayError: any) {
       // F12 (auditoria 12/out/2026): só uma recusa DEFINITIVA (o gateway respondeu e
       // rejeitou) apaga a linha-âncora. Num erro AMBÍGUO (timeout/5xx/rede) o
@@ -1107,6 +1146,10 @@ export async function POST(req: Request) {
       if (gatewayError?.declined === true) {
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
       } else {
+        // Com dias já pagos nada é cobrado agora: devolve os dias para o cliente
+        // tentar de novo. Se a assinatura tiver nascido no gateway, o primeiro
+        // pagamento dela é tratado como o de uma assinatura substituída.
+        if (credito) await supabase.from('subscriptions').update({ credit_from: null }).eq('id', phantomSub.id)
         // O uso do cupom fica preso a esta linha: se a cobrança aconteceu, ele
         // foi gasto; se a linha expirar sem pagamento, volta a valer sozinho
         // (coupon_used_by_user).
@@ -1142,10 +1185,22 @@ export async function POST(req: Request) {
       console.error('[Checkout] Failed to update subscription with gateway details:', updateError.message)
     }
 
+    // Nada foi cobrado, então nenhum aviso de pagamento virá: o plano é liberado aqui.
+    // Se falhar, a rotina diária libera (expire-stale-subscriptions).
+    if (credito) {
+      try {
+        if (!(await ativarPorCredito(supabase, phantomSub.id))) throw new Error('linha não estava pendente')
+      } catch (err: any) {
+        console.error(`[Checkout] Assinatura ${phantomSub.id} criada com dias já pagos, mas o plano ainda não foi liberado:`, err?.message || err)
+        await logWebhookFailure(supabase, gatewayName, undefined, 'credit_activation_failed', { subscriptionId: phantomSub.id })
+      }
+    }
+
     await finalizarCancelamentoAntigo()
 
     return NextResponse.json({
       success: true,
+      ...(credito ? { diasExtras: credito.dias, primeiraCobranca: credito.ate.toISOString() } : {}),
       checkoutUrl: result.checkoutUrl || null,
       gateway: gatewayName,
       sessionId: result.sessionId || null,

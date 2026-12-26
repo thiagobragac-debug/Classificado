@@ -28,6 +28,8 @@ const TRANSLATIONS = {
     statusApproved: 'Ativa', statusPending: 'Pendente', statusFailed: 'Inativa',
     statusPastDue: 'Pagamento atrasado', statusCancelling: 'Cancela ao fim do período',
     cycleMonthly: 'Mensal', cycleAnnual: 'Anual',
+    creditNote: 'Você está usando {dias} já pagos do plano anterior. Primeira cobrança, de {valor}, em {data}.',
+    creditOneDay: '1 dia', creditDays: '{n} dias',
     nextBilling: 'Próxima cobrança', periodEnd: 'Válida até',
     // F31 (auditoria 12/out/2026): o valor da linha muda de 39,50 para 79,00 no dia
     // seguinte à compra (o reajuste do cron) sem nenhuma explicação.
@@ -58,6 +60,8 @@ const TRANSLATIONS = {
     statusApproved: 'Activa', statusPending: 'Pendiente', statusFailed: 'Inactiva',
     statusPastDue: 'Pago atrasado', statusCancelling: 'Cancela al final del período',
     cycleMonthly: 'Mensual', cycleAnnual: 'Anual',
+    creditNote: 'Estás usando {dias} ya pagados del plan anterior. Primer cobro, de {valor}, el {data}.',
+    creditOneDay: '1 día', creditDays: '{n} días',
     nextBilling: 'Próximo cobro', periodEnd: 'Válida hasta',
     promoNote: 'Promoción del 1.er ciclo (50% OFF): en este primer ciclo pagaste {pago}. Próximos cobros: {cheio} {por}.',
     promoNotePending: 'Promoción del 1.er ciclo (50% OFF): el primer ciclo cuesta {pago}. Próximos cobros: {cheio} {por}.',
@@ -348,6 +352,15 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
                         .replace('{por}', sub.billing_cycle === 'annual' ? t.promoPerYear : t.promoPerMonth);
                       return <div style={{ fontSize: '.78rem', color: '#92400e', fontWeight: 600, marginTop: '.2rem' }}>{texto}</div>;
                     })()}
+                    {isApproved && !sub.cancel_at_period_end && sub.gateway_subscription_id && sub.credit_until && sub.current_period_end
+                      && new Date(sub.current_period_end) <= new Date(sub.credit_until) && (
+                      <div style={{ fontSize: '.78rem', color: '#065f46', fontWeight: 600, marginTop: '.2rem' }}>
+                        {t.creditNote
+                          .replace('{dias}', sub.credit_days === 1 ? t.creditOneDay : t.creditDays.replace('{n}', String(sub.credit_days)))
+                          .replace('{valor}', amount)
+                          .replace('{data}', new Date(sub.credit_until).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR'))}
+                      </div>
+                    )}
                     {sub.cancel_at_period_end && (
                       <div style={{ fontSize: '.78rem', color: '#b45309', fontWeight: 600, marginTop: '.2rem' }}>{t.statusCancelling}</div>
                     )}

@@ -14,6 +14,8 @@ import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
 import { logWebhookFailure } from './webhook-failure-log'
 import { tentarReajustarPrimeiroCiclo } from './promo-reajuste'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
+import { emCredito } from './credito'
+import { montarAdapter } from './montar-adapter'
 import { lerCorpoLimitado } from '@/lib/read-limited-body'
 import { montarEmailConfirmacao, enviarSemBloquear, avisarCliente, idiomaPorPais } from '@/lib/subscription-emails'
 
@@ -459,6 +461,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       updateData.status = 'active'
       updateData.gateway_subscription_id = event.gatewaySubscriptionId || sub.gateway_subscription_id
       updateData.current_period_start = now.toISOString()
+      updateData.paid_price = sub.price
       updateData.updated_at = now.toISOString()
       const end = new Date(now)
       if (sub.billing_cycle === 'annual') end.setFullYear(end.getFullYear() + 1)
@@ -497,6 +500,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
             status: 'active',
             cancel_at_period_end: false, // reset if was pending cancellation
             current_period_end: base.toISOString(),
+            paid_price: subAtual.price,
             updated_at: now.toISOString(),
           })
           .eq('id', sub.id)
@@ -951,6 +955,35 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
   }
 }
 
+async function encerrarQuemUsaOsDias({ supabase, sub, tipo }: { supabase: ReturnType<typeof createAdminClient>; sub: any; tipo: string }): Promise<string[]> {
+  const encerradas: string[] = []
+  let origem = sub.id
+  const settings = await getSettings(supabase)
+  for (let i = 0; i < 20; i++) {
+    const { data: usa, error } = await supabase.from('subscriptions').select('*').eq('credit_from', origem).limit(1).maybeSingle()
+    if (error) throw new Error(`falha ao buscar quem usa os dias da sub ${origem}: ${error.message}`)
+    if (!usa || !emCredito(usa)) break // já foi cobrada por conta própria
+    if (usa.gateway_subscription_id && usa.status !== 'cancelled') {
+      const a = montarAdapter(settings, usa.gateway)
+      if (!a) throw new Error(`Gateway '${usa.gateway}' sem credenciais configuradas`)
+      try {
+        await a.cancelSubscription(usa.gateway_subscription_id)
+      } catch (err: any) {
+        console.error(`[Webhook:${usa.gateway}] Falha ao parar a cobrança da sub ${usa.id}, paga com dias estornados:`, err?.message || err)
+        await logWebhookFailure(supabase, usa.gateway, tipo, 'refund_cancel_failed', { subscriptionId: usa.id })
+      }
+    }
+    const fim = new Date().toISOString()
+    const { error: e } = await supabase.from('subscriptions')
+      .update({ status: 'cancelled', cancel_at_period_end: false, updated_at: fim, ...(usa.current_period_end > fim ? { current_period_end: fim } : {}) })
+      .eq('id', usa.id)
+    if (e) throw new Error(`falha ao encerrar a sub ${usa.id}: ${e.message}`)
+    encerradas.push(usa.id)
+    origem = usa.id
+  }
+  return encerradas
+}
+
 /**
  * Dinheiro devolvido (estorno total ou contestação): encerra o plano na hora e a
  * cobrança recorrente no gateway.
@@ -977,6 +1010,10 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
       return NextResponse.json({ received: true, handled: true, ignored: 'refund_of_past_cycle', eventType: event.type })
     }
   }
+
+  // Os dias pagos com este dinheiro podem estar em uso em outra assinatura, ainda
+  // sem cobrança própria: sem o pagamento, ela também termina.
+  const encerradas = await encerrarQuemUsaOsDias({ supabase, sub, tipo: event.type })
 
   const agora = new Date().toISOString()
   const jaValeu = !!sub.current_period_end
@@ -1006,7 +1043,7 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
 
   // O plano só cai se vinha DESTA assinatura: não se ela nunca valeu, nem se o
   // cliente já tem outra mais nova (troca de plano).
-  const { data: maisNova } = await supabase
+  const { data: maisNovas } = await supabase
     .from('subscriptions')
     .select('id')
     .eq('user_id', sub.user_id)
@@ -1014,8 +1051,8 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
     .neq('status', 'switch_applied')
     .not('current_period_end', 'is', null)
     .gt('created_at', sub.created_at)
-    .limit(1)
-    .maybeSingle()
+    .limit(50)
+  const maisNova = (maisNovas || []).find((r: any) => !encerradas.includes(r.id))
   if (jaValeu && !maisNova) {
     const { error: e1 } = await comNovaTentativa(() => supabase.from('user_secrets').update({ plan: 'free', plan_id: null }).eq('id', sub.user_id))
     const { error: e2 } = await comNovaTentativa(() => supabase.from('profiles').update({ subscription_status: 'cancelled', plan_expires_at: null }).eq('id', sub.user_id))

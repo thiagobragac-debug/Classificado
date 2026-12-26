@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
-import { montarEmailAvisoRenovacao, enviarSemBloquear, idiomaPorPais } from '@/lib/subscription-emails'
+import { emCredito } from '@/lib/gateways/credito'
+import { montarEmailAvisoRenovacao, montarEmailDiasExtras, enviarSemBloquear, idiomaPorPais } from '@/lib/subscription-emails'
 
 // Aviso ANTES da 1ª cobrança cheia -- F11 da auditoria de 12/out/2026.
 //
@@ -36,9 +37,9 @@ export async function GET(req: Request) {
   const supabase = createAdminClient()
   const { data: subs, error } = await supabase
     .from('subscriptions')
-    .select('id, user_id, plan, billing_cycle, currency, created_at, current_period_end, promo_full_price, cancel_at_period_end')
+    .select('id, user_id, plan, billing_cycle, currency, created_at, current_period_end, promo_full_price, cancel_at_period_end, price, credit_days, credit_until, gateway_subscription_id')
     .eq('status', 'active')
-    .not('promo_full_price', 'is', null)
+    .or('promo_full_price.not.is.null,credit_until.not.is.null')
     .not('current_period_end', 'is', null)
     .limit(1000)
   if (error) {
@@ -57,10 +58,14 @@ export async function GET(req: Request) {
       if (faltamMs <= 0 || faltamMs > JANELA_DIAS[ciclo] * DIA_MS) continue
 
       // só a 1ª renovação: o fim do período atual ~ criação + 1 ciclo
+      // Quem começou com dias já pagos nunca foi cobrado nesta assinatura: a primeira
+      // cobrança é no fim deles.
+      const comDias = emCredito(s) && !!s.gateway_subscription_id
+      if (!comDias && s.promo_full_price == null) continue
       const primeiroFim = new Date(s.created_at as string)
       if (ciclo === 'annual') primeiroFim.setFullYear(primeiroFim.getFullYear() + 1)
       else primeiroFim.setMonth(primeiroFim.getMonth() + 1)
-      if (Math.abs(fim.getTime() - primeiroFim.getTime()) > 3 * DIA_MS) continue
+      if (!comDias && Math.abs(fim.getTime() - primeiroFim.getTime()) > 3 * DIA_MS) continue
 
       candidatos++
       const chave = `notice:renewal:${s.id}:${fim.toISOString().slice(0, 10)}`
@@ -82,7 +87,15 @@ export async function GET(req: Request) {
       const enviado = email
         ? await enviarSemBloquear(
             email,
-            montarEmailAvisoRenovacao({
+            comDias ? montarEmailDiasExtras({
+              plano: s.plan as string,
+              ciclo,
+              dias: Number(s.credit_days),
+              valor: Number(s.price),
+              moeda: (s.currency as string) || 'BRL',
+              dataCobranca: fim,
+              idioma: idiomaPorPais(perfil?.country),
+            }, 'aviso') : montarEmailAvisoRenovacao({
               plano: s.plan as string,
               ciclo,
               valorCheio: Number(s.promo_full_price),

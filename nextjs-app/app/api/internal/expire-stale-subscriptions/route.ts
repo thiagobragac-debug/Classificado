@@ -4,6 +4,7 @@ import { assinaturaConfere } from '@/lib/gateways/signature'
 import { GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
+import { ativarPorCredito } from '@/lib/gateways/credito'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 
 // Quantos dias para trás a rotina ainda confere compras que nunca foram ativadas.
@@ -111,6 +112,12 @@ export async function GET(req: Request) {
               await logWebhookFailure(supabase, gatewayName, 'subscription.activated', 'activated_by_reconciliation', { subscriptionId: sub.id })
             }
             results.push({ id: sub.id, gatewayCancelled: false, ativada, ...(resposta.ok ? {} : { error: 'Falha ao ativar assinatura paga.' }) })
+            continue
+          }
+          // Começou com dias já pagos e o checkout caiu antes de liberar o plano.
+          if (r.situacao === 'agendada' && await ativarPorCredito(supabase, sub.id)) {
+            await logWebhookFailure(supabase, gatewayName, 'subscription.activated', 'activated_by_reconciliation', { subscriptionId: sub.id })
+            results.push({ id: sub.id, gatewayCancelled: false, ativada: true })
             continue
           }
           if (r.situacao === 'desconhecido') duvida = r.motivo

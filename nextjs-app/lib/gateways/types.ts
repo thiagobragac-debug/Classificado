@@ -38,6 +38,9 @@ export interface GatewayPlan {
   // lib/gateways/stripe.ts) — os demais adapters continuam fixos em BRL.
   // Ausente/undefined = 'BRL' (comportamento anterior a esta option).
   currency?: string
+  // Data (ISO) da primeira cobrança, quando os dias já pagos do plano anterior
+  // cobrem o começo deste (ver credito.ts). Ausente = cobra agora.
+  primeiraCobranca?: string
 }
 
 export interface GatewayUser {
@@ -101,6 +104,8 @@ export type SituacaoPagamento =
   // ciclo (ver resgate-renovacao.ts). Sem data confiável, o pagamento fica fora.
   | { situacao: 'pago'; paymentId: string; pagamentos?: { id: string; em: string }[] }
   | { situacao: 'nao_pago' }
+  // Viva no gateway, mas a primeira cobrança ainda está por vir (ver credito.ts).
+  | { situacao: 'agendada' }
   | { situacao: 'desconhecido'; motivo: string }
 
 export interface BillingAddress {
@@ -135,6 +140,9 @@ export interface PaymentData {
 
 export interface GatewayAdapter {
   name: GatewayName
+  // createSubscription respeita plan.primeiraCobranca. Mercado Pago e Asaas ainda
+  // não: neles o cliente é cobrado na hora, como sempre foi.
+  adiaPrimeiraCobranca?: boolean
   createSubscription(
     plan: GatewayPlan,
     user: GatewayUser,

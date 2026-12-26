@@ -79,7 +79,11 @@ export function isNativePlanSwitchEligible(params: {
   targetGatewayName: GatewayName
   targetCurrency: string
   finalPrice: number
+  // Ainda nos dias trazidos de outro plano: nada foi cobrado nesta assinatura, e
+  // a troca no lugar daria o plano mais caro pelo mesmo tempo (ver credito.ts).
+  existingSubEmCredito?: boolean
 }): boolean {
+  if (params.existingSubEmCredito) return false
   const { existingSubGateway, existingSubGatewayId, existingSubPrice, existingSubCurrency, existingSubBillingCycle, targetBillingCycle, targetGatewayName, targetCurrency, finalPrice } = params
   if (!existingSubGatewayId || !existingSubGateway) return false
   if (existingSubGateway !== targetGatewayName) return false
