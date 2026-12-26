@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import Image, { type ImageProps, type ImageLoaderProps } from 'next/image';
 import { adThumbUrl } from '@/lib/ad-image-variants';
 
@@ -48,20 +51,35 @@ function supabaseTransformLoader({ src, width, quality }: ImageLoaderProps): str
   return `${renderUrl}?${params.toString()}`;
 }
 
-// `miniatura`: usado pelos cards. Se a foto tem miniatura pronta no Storage
-// (ver lib/ad-image-variants.ts), carrega esse arquivo direto de lá, sem
-// passar pelo otimizador do site — nenhuma conversão no servidor. Foto
-// antiga, sem miniatura, segue o caminho normal abaixo.
-export function AppImage({ miniatura, ...props }: ImageProps & { miniatura?: boolean }) {
-  const src = typeof props.src === 'string' ? props.src : '';
-  const thumb = miniatura ? adThumbUrl(src) : null;
-  if (thumb) {
-    return <Image {...props} src={thumb} unoptimized />;
-  }
-  const useSupabaseLoader = SUPABASE_TRANSFORM_ENABLED && isSupabaseStorageUrl(src);
+// O Unsplash já redimensiona pela URL: pedir o tamanho certo direto lá dispensa
+// baixar e converter a foto no servidor do site.
+function unsplashLoader({ src, width, quality }: ImageLoaderProps): string {
+  const url = new URL(src);
+  url.searchParams.set('auto', 'format');
+  url.searchParams.set('fit', 'max');
+  url.searchParams.set('w', String(width));
+  url.searchParams.set('q', String(quality || 75));
+  return url.toString();
+}
 
-  if (useSupabaseLoader) {
-    return <Image {...props} loader={supabaseTransformLoader} />;
+// Fotos de anúncio NUNCA passam pelo otimizador do site (/_next/image): cada
+// conversão roda no mesmo processo de 512 MB que atende as páginas, e a memória
+// usada por elas não voltava — era o que derrubava o servidor (2026-12-26).
+// - `miniatura` (cards e fotos pequenas): arquivo pronto de até 640 px;
+//   se faltar, usa a foto principal.
+// - sem `miniatura`: foto principal, já comprimida no envio.
+export function AppImage({ miniatura, onError, ...props }: ImageProps & { miniatura?: boolean }) {
+  const src = typeof props.src === 'string' ? props.src : '';
+  const [semMiniatura, setSemMiniatura] = useState<string | null>(null);
+  const thumb = miniatura && semMiniatura !== src ? adThumbUrl(src) : null;
+  if (thumb) {
+    return <Image {...props} src={thumb} unoptimized onError={() => setSemMiniatura(src)} />;
   }
-  return <Image {...props} />;
+  if (SUPABASE_TRANSFORM_ENABLED && isSupabaseStorageUrl(src)) {
+    return <Image {...props} onError={onError} loader={supabaseTransformLoader} />;
+  }
+  if (src.startsWith('https://images.unsplash.com/')) {
+    return <Image {...props} onError={onError} loader={unsplashLoader} />;
+  }
+  return <Image {...props} onError={onError} unoptimized={props.unoptimized || src.includes('/storage/v1/object/public/ad-images/')} />;
 }

@@ -115,13 +115,18 @@ serve(async (req) => {
         }
 
         // 3. Move to ads_archive
+        // fts é coluna calculada também em ads_archive: enviar valor para ela
+        // faz o Postgres recusar a linha, e nada era arquivado.
+        const { fts: _fts, ...dados } = ad
         const archiveRow = {
-          ...ad,
+          ...dados,
           archived_media_logs: mediaLogs,
           cold_storage_url: coldStorageUrl
         }
 
-        const { error: archiveError } = await supabaseClient.from('ads_archive').insert(archiveRow)
+        // upsert: se a exclusão (passo 4) falhou numa rodada anterior, o anúncio já
+        // está no arquivo e um insert falharia para sempre por chave repetida.
+        const { error: archiveError } = await supabaseClient.from('ads_archive').upsert(archiveRow)
         if (archiveError) throw archiveError
 
         // 4. Delete from original ads table
@@ -136,10 +141,20 @@ serve(async (req) => {
         // committed) nem derruba o processamento dos outros anúncios do
         // lote — só fica um arquivo extra no bucket pra próxima rodada.
         if (strategy !== 'cold_storage' && ad.images && Array.isArray(ad.images) && ad.images.length > 0) {
-          // Cada foto ".v2.webp" tem uma miniatura ".v2.thumb.webp" ao lado
+          // Cada foto tem uma miniatura ao lado: ".v2.thumb.webp" nas novas,
+          // "<arquivo>.thumb.webp" nas antigas
           // (lib/ad-image-variants.ts) — vai junto, senão fica órfã.
-          const paths = ad.images.map((url: string) => url.split('/ad-images/')[1]).filter(Boolean)
-            .flatMap((p: string) => p.endsWith('.v2.webp') ? [p, p.slice(0, -'.v2.webp'.length) + '.v2.thumb.webp'] : [p])
+          // Uma mesma foto pode estar em vários anúncios (milhares dividem as
+          // de _seed_stock): só apaga a que nenhum outro anúncio usa. Na
+          // dúvida (consulta falhou), a foto fica.
+          const semUso: string[] = []
+          for (const url of new Set<string>(ad.images)) {
+            const { data: emUso, error: usoError } = await supabaseClient
+              .from('ads').select('id').contains('images', [url]).limit(1)
+            if (!usoError && emUso && emUso.length === 0) semUso.push(url)
+          }
+          const paths = semUso.map((url: string) => url.split('/ad-images/')[1]).filter(Boolean)
+            .flatMap((p: string) => p.endsWith('.v2.webp') ? [p, p.slice(0, -'.v2.webp'.length) + '.v2.thumb.webp'] : [p, p + '.thumb.webp'])
           if (paths.length > 0) {
             const { error: removeError } = await supabaseClient.storage.from('ad-images').remove(paths)
             if (removeError) console.error(`Falha ao limpar imagens do anuncio ${ad.id} no Storage:`, removeError.message)

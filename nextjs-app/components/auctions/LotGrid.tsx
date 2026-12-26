@@ -179,6 +179,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                   </div>
                 )}
                 <Image
+                  miniatura
                   src={imageUrl(lot.image)}
                   alt={T.lotPhotoAlt(lot.lot_number, lotTitle)}
                   fill

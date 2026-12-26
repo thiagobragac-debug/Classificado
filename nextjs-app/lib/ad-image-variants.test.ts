@@ -10,8 +10,9 @@ describe('miniatura de foto de anúncio', () => {
   it('preserva a query string', () => {
     expect(adThumbUrl(`${BASE}.v2.webp?t=1`)).toBe(`${BASE}.v2.thumb.webp?t=1`);
   });
-  it('foto antiga (sem .v2) não tem miniatura', () => {
-    expect(adThumbUrl(`${BASE}.webp`)).toBeNull();
+  it('foto antiga (sem .v2) usa <arquivo>.thumb.webp, e a miniatura dela não gera outra', () => {
+    expect(adThumbUrl(`${BASE}.jpg`)).toBe(`${BASE}.jpg.thumb.webp`);
+    expect(adThumbUrl(`${BASE}.jpg.thumb.webp`)).toBeNull();
   });
   it('a própria miniatura não gera outra', () => {
     expect(adThumbUrl(`${BASE}.v2.thumb.webp`)).toBeNull();
@@ -25,7 +26,7 @@ describe('miniatura de foto de anúncio', () => {
   it('funciona com caminho de Storage (para apagar)', () => {
     expect(adThumbFor('uid/draft/1_abc.v2.webp')).toBe('uid/draft/1_abc.v2.thumb.webp');
   });
-  it('apagar inclui a miniatura só de quem tem', () => {
-    expect(comMiniaturas(['u/a.v2.webp', 'u/b.webp'])).toEqual(['u/a.v2.webp', 'u/a.v2.thumb.webp', 'u/b.webp']);
+  it('apagar inclui a miniatura de cada foto', () => {
+    expect(comMiniaturas(['u/a.v2.webp', 'u/b.webp'])).toEqual(['u/a.v2.webp', 'u/a.v2.thumb.webp', 'u/b.webp', 'u/b.webp.thumb.webp']);
   });
 });

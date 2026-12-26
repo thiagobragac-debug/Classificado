@@ -10,19 +10,22 @@
 // Convenção de nome (é o que diz se a miniatura existe, sem consultar nada):
 //   foto principal  <base>.v2.webp
 //   miniatura       <base>.v2.thumb.webp
-// Fotos antigas (<base>.webp, sem ".v2") não têm miniatura e continuam
-// passando pelo otimizador, como antes.
+// Fotos antigas (sem ".v2"): a miniatura fica em <arquivo>.thumb.webp e foi
+// gerada de uma vez por scripts/gerar-miniaturas-antigas.mjs (2026-12-26).
+// Se faltar alguma, o AppImage cai na foto principal.
 export const AD_IMAGE_V2_SUFFIX = '.v2.webp';
 export const AD_IMAGE_THUMB_SUFFIX = '.v2.thumb.webp';
+export const AD_IMAGE_THUMB_SUFFIX_ANTIGA = '.thumb.webp';
 export const AD_THUMB_MAX_PX = 640;
 
-/** Caminho/URL da miniatura de uma foto principal ".v2.webp"; null se não houver. */
+/** Caminho/URL da miniatura de uma foto principal; null se já for uma miniatura. */
 export function adThumbFor(urlOrPath: string | null | undefined): string | null {
   if (!urlOrPath) return null;
   const [semQuery, query] = urlOrPath.split('?');
-  if (!semQuery.endsWith(AD_IMAGE_V2_SUFFIX)) return null;
-  if (semQuery.endsWith(AD_IMAGE_THUMB_SUFFIX)) return null;
-  const thumb = semQuery.slice(0, -AD_IMAGE_V2_SUFFIX.length) + AD_IMAGE_THUMB_SUFFIX;
+  if (semQuery.endsWith(AD_IMAGE_THUMB_SUFFIX_ANTIGA)) return null;
+  const thumb = semQuery.endsWith(AD_IMAGE_V2_SUFFIX)
+    ? semQuery.slice(0, -AD_IMAGE_V2_SUFFIX.length) + AD_IMAGE_THUMB_SUFFIX
+    : semQuery + AD_IMAGE_THUMB_SUFFIX_ANTIGA;
   return query ? `${thumb}?${query}` : thumb;
 }
 

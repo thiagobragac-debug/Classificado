@@ -56,13 +56,13 @@ describe('upload de foto de anúncio', () => {
     expect([principal.width, principal.height]).toEqual([1600, 1200]);
   });
 
-  it('miniatura falhou: a foto sobe com o nome antigo, sem prometer miniatura', async () => {
+  it('miniatura falhou: a foto sobe com o nome antigo (o card usa a foto principal)', async () => {
     falharEm = (n) => n.includes('.thumb.');
     const res = await enviar(await foto(800, 600));
     const { url } = await res.json();
     expect(res.status).toBe(200);
     expect(enviados).toHaveLength(1);
-    expect(adThumbUrl(url)).toBeNull();
+    expect(url).toMatch(/(?<!\.v2)\.webp$/);
   });
 
   it('principal falhou: apaga a miniatura e não vaza a mensagem do Storage', async () => {

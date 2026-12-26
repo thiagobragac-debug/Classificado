@@ -12,12 +12,24 @@ describe('AppImage com miniatura', () => {
     expect(h).toContain(`${BASE}.v2.thumb.webp`);
     expect(h).not.toContain('_next/image');
   });
-  it('card com foto antiga segue pelo otimizador', () => {
-    expect(html(`${BASE}.webp`, true)).toContain('_next/image');
+  it('card com foto antiga também carrega a miniatura pronta', () => {
+    const h = html(`${BASE}.jpg`, true);
+    expect(h).toContain(`${BASE}.jpg.thumb.webp`);
+    expect(h).not.toContain('_next/image');
   });
-  it('sem a opção (galeria), usa a foto principal', () => {
+  it('sem a opção (galeria), usa a foto principal, sem o otimizador', () => {
     const h = html(`${BASE}.v2.webp`);
-    expect(h).toContain('_next/image');
+    expect(h).toContain(`${BASE}.v2.webp`);
+    expect(h).not.toContain('_next/image');
     expect(h).not.toContain('thumb');
+  });
+  it('foto do Unsplash é redimensionada pelo próprio Unsplash', () => {
+    const h = html('https://images.unsplash.com/photo-1?w=800&fit=crop');
+    expect(h).toContain('https://images.unsplash.com/photo-1?');
+    expect(h).toContain('w=640');
+    expect(h).not.toContain('_next/image');
+  });
+  it('imagem do próprio site segue pelo otimizador', () => {
+    expect(html('/assets/x.webp')).toContain('_next/image');
   });
 });

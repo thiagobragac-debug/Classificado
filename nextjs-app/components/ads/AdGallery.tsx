@@ -176,7 +176,7 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
                   // Mesma correção de `sizes` da imagem principal acima —
                   // cada miniatura secundária ocupa ~1/4 da coluna esquerda
                   // (1fr de 4fr no grid .gallery-airbnb-grid).
-                  <Image src={item.url} alt={`${title} ${idx + 1}`} fill sizes="(max-width: 768px) 50vw, (max-width: 1280px) 15vw, 192px" style={{ objectFit: 'cover' }} />
+                  <Image miniatura src={item.url} alt={`${title} ${idx + 1}`} fill sizes="(max-width: 768px) 50vw, (max-width: 1280px) 15vw, 192px" style={{ objectFit: 'cover' }} />
                 )}
               </div>
             ))}

@@ -15,16 +15,19 @@ let anuncios: any[] = [];
 let ordem: string[] = [];
 let arquivados: any[] = [];
 let fotos: string[] = [];
+let emUso: string[] = [];
+let falhaUso = false;
 let falhaArquivo = '';
 let falhaExclusao = '';
 
 const cliente = {
   from: (tabela: string) => {
     if (tabela === 'platform_settings') return { select: async () => ({ data: [{ key: 'retention_strategy', value: estrategia }] }) };
-    if (tabela === 'ads_archive') return { insert: async (l: any) => { if (l.id === falhaArquivo) return { error: new Error('x') }; ordem.push(`arquiva ${l.id}`); arquivados.push(l); return { error: null }; } };
+    if (tabela === 'ads_archive') return { upsert: async (l: any) => { if (l.id === falhaArquivo) return { error: new Error('x') }; ordem.push(`arquiva ${l.id}`); arquivados.push(l); return { error: null }; } };
     const q: any = {};
     for (const m of ['select', 'in', 'lt']) q[m] = () => q;
     q.limit = async () => ({ data: anuncios, error: null });
+    q.contains = (_c: string, [url]: string[]) => ({ limit: async () => (falhaUso ? { data: null, error: new Error('x') } : { data: emUso.includes(url) ? [{ id: 'outro' }] : [], error: null }) });
     q.delete = () => ({ eq: async (_c: string, id: string) => { if (id === falhaExclusao) return { error: new Error('x') }; ordem.push(`exclui ${id}`); return { error: null }; } });
     return q;
   },
@@ -37,21 +40,33 @@ const rodar = (auth = 'Bearer s') => tratar(new Request('http://x', { method: 'P
 
 describe('data-retention-job', () => {
   beforeEach(() => {
-    estrategia = 'metadata'; ordem = []; arquivados = []; fotos = []; falhaArquivo = ''; falhaExclusao = '';
-    anuncios = [{ id: 'a', images: [`${BASE}u/1.v2.webp`, `${BASE}u/antiga.webp`, 'https://images.unsplash.com/x'] }];
+    estrategia = 'metadata'; ordem = []; arquivados = []; fotos = []; emUso = []; falhaUso = false; falhaArquivo = ''; falhaExclusao = '';
+    anuncios = [{ id: 'a', fts: 'calculada', images: [`${BASE}u/1.v2.webp`, `${BASE}u/antiga.webp`, 'https://images.unsplash.com/x'] }];
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('arquiva, exclui e só então apaga foto e miniatura', async () => {
     expect((await rodar()).status).toBe(200);
     expect(ordem).toEqual(['arquiva a', 'exclui a', 'fotos ad-images']);
-    expect(fotos).toEqual(['u/1.v2.webp', 'u/1.v2.thumb.webp', 'u/antiga.webp']);
+    expect(arquivados[0]).not.toHaveProperty('fts');
+    expect(fotos).toEqual(['u/1.v2.webp', 'u/1.v2.thumb.webp', 'u/antiga.webp', 'u/antiga.webp.thumb.webp']);
+  });
+  it('foto usada por outro anúncio não é apagada', async () => {
+    emUso = [`${BASE}u/antiga.webp`];
+    await rodar();
+    expect(fotos).toEqual(['u/1.v2.webp', 'u/1.v2.thumb.webp']);
+  });
+  it('se não dá para saber se a foto está em uso, ela fica', async () => {
+    falhaUso = true;
+    await rodar();
+    expect(ordem).toContain('exclui a');
+    expect(fotos).toEqual([]);
   });
   it('falha ao arquivar ou excluir preserva as fotos e segue para o próximo', async () => {
     anuncios = ['a', 'b', 'c'].map((id) => ({ id, images: [`${BASE}${id}.webp`] }));
     falhaArquivo = 'a'; falhaExclusao = 'b';
     expect((await (await rodar()).json()).processedIds).toEqual(['c']);
-    expect(fotos).toEqual(['c.webp']);
+    expect(fotos).toEqual(['c.webp', 'c.webp.thumb.webp']);
   });
   it('cold_storage não apaga fotos, porque a cópia não existe', async () => {
     estrategia = 'cold_storage';

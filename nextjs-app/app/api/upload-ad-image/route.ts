@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
   // Miniatura para os cards (ver lib/ad-image-variants.ts). Sobe ANTES da
   // foto principal: o nome ".v2.webp" da principal é a promessa de que a
   // miniatura existe. Se gerar ou gravar a miniatura falhar, a foto sobe com
-  // o nome antigo e segue pelo otimizador, como sempre foi — a miniatura
+  // o nome antigo e o card usa a foto principal (ver AppImage) — a miniatura
   // nunca impede o upload.
   let fileName = `${base}.webp`;
   let thumbName: string | null = null;
