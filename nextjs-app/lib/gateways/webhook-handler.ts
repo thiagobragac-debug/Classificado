@@ -14,7 +14,10 @@ import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
 import { logWebhookFailure } from './webhook-failure-log'
 import { tentarReajustarPrimeiroCiclo } from './promo-reajuste'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
+import { lerCorpoLimitado } from '@/lib/read-limited-body'
 import { montarEmailConfirmacao, enviarSemBloquear, idiomaPorPais } from '@/lib/subscription-emails'
+
+const MAX_CORPO_WEBHOOK = 1024 * 1024 // 1 MB
 
 // Até 3 tentativas para escritas que não podem ser refeitas pelo reenvio do
 // gateway (a assinatura já mudou quando elas rodam).
@@ -44,8 +47,13 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
   try {
     const url = new URL(req.url)
 
-    // IMPORTANT: read raw body as text for signature validation BEFORE parsing
-    const rawBody = await req.text()
+    // Rota pública: recusa corpo grande antes de lê-lo inteiro para a memória
+    // (o processo tem 512 MB). Evento real de gateway tem poucos kB. Sem o
+    // cabeçalho (envio em partes), a contagem durante a leitura barra igual.
+    const rawBody = await lerCorpoLimitado(req, MAX_CORPO_WEBHOOK)
+    if (rawBody === null) {
+      return NextResponse.json({ error: 'Payload too large' }, { status: 413 })
+    }
 
     // Collect all headers as lowercase map
     const headers: Record<string, string> = {}

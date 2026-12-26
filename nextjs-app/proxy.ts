@@ -190,7 +190,13 @@ export function buildCsp(nonce: string, pathname: string): string {
   // mesma política estrita baseada em nonce de sempre. É a forma padrão de
   // isolar uma dependência de terceiro que não suporta nonce, sem
   // enfraquecer a proteção nas páginas que não precisam dela.
-  const isCheckoutRoute = CHECKOUT_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`));
+  //
+  // Os gateways em uso são Pagar.me e Stripe, que funcionam com nonce. A
+  // exceção fica desligada; para voltar a usar o Mercado Pago é preciso
+  // definir CSP_MERCADOPAGO_BRICK=true no servidor (avisado também em
+  // Admin > Configurações, ao escolher esse gateway).
+  const isCheckoutRoute = process.env.CSP_MERCADOPAGO_BRICK === 'true'
+    && CHECKOUT_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`));
 
   return [
     `default-src 'self'`,

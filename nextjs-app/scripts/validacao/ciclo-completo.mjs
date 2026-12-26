@@ -59,6 +59,18 @@ async function newUser(tag, country = 'BR') {
   return { id: j.id, email, token: tj.access_token, cookie: 'sb-' + new URL(U).hostname.split('.')[0] + '-auth-token=base64-' + Buffer.from(JSON.stringify(tj)).toString('base64url') };
 }
 
+// Poderes de admin exigem sessão com duas etapas: cadastra um autenticador e troca a sessão.
+async function duasEtapas(u) {
+  const h = { apikey: ANON, authorization: `Bearer ${u.token}`, 'content-type': 'application/json' }, post = async (p, b) => (await fetch(`${U}/auth/v1/factors${p}`, { method: 'POST', headers: h, body: JSON.stringify(b) })).json();
+  const f = await post('', { factor_type: 'totp', friendly_name: 'suite' }), c = await post(`/${f.id}/challenge`, {});
+  let bits = ''; for (const x of f.totp.secret.replace(/=+$/, '')) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(x).toString(2).padStart(5, '0');
+  const n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const m = crypto.createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map(x => parseInt(x, 2)))).update(n).digest();
+  const s = await post(`/${f.id}/verify`, { challenge_id: c.id, code: String((m.readUInt32BE(m[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0') });
+  if (!s.access_token) throw new Error('duas etapas: ' + JSON.stringify(s).slice(0, 200));
+  u.token = s.access_token; u.cookie = u.cookie.split('=')[0] + '=base64-' + Buffer.from(JSON.stringify(s)).toString('base64url');
+}
+
 let PLANS = {};
 async function loadPlans() {
   const p = (await sb('plans?select=id,name,price,promotional_price,price_usd,promotional_price_usd&is_active=eq.true')).json;
@@ -201,8 +213,8 @@ async function ciclo(nome) {
     recusa: async () => { const u = await newUser(P.toLowerCase() + 'rec', G.pais); const c = nome === 'stripe' ? await G.comprar(u, 'Produtor PRO', { ruim: true }) : await G.comprar(u, 'Produtor PRO', { cvv: '600' }); check(P + '.22', 'cartão recusado: avisa e não libera nada', [402, 'free', 0], [c.res.status, await plano(u), (await ativaDe(u)).length]);
       const k = await G.comprar(u, 'Produtor PRO'); await G.ativar(k.row); await sleep(500); check(P + '.23', 'tentar de novo com cartão bom funciona', [200, 'pro'], [k.res.status, await plano(u)]);
       const falso = nome === 'stripe' ? await fetch(APP + '/api/webhooks/payments?gateway=stripe', { method: 'POST', headers: { 'stripe-signature': 't=1,v1=00' }, body: '{}' }) : await fetch(APP + '/api/webhooks/payments/pagarme', { method: 'POST', headers: { authorization: 'Basic errado' }, body: '{}' }); check(P + '.24', 'aviso com assinatura falsa é recusado', true, falso.status >= 400 && falso.status < 500); },
-    reativar: async () => { const { u, row } = await pronto('rea'); await app('/api/subscriptions/cancel', { method: 'POST', token: u.token, body: {} }); const adm = await newUser(P.toLowerCase() + 'adm', G.pais); await sb('user_secrets?id=eq.' + adm.id, { method: 'PATCH', body: { is_admin: true } });
-      const r = await app('/api/admin/subscriptions/reactivate', { method: 'POST', headers: { cookie: adm.cookie }, body: { subscriptionId: row.id } }); check(P + '.25', 'Reativar no admin responde', 200, r.status); note(P + '.25n', 'situação depois de Reativar', { plano: await plano(u), http: r.status, corpo: r.json, linha: (await subRow(row.id)).status, cobrancaViva: (await G.situacao(row.gateway_subscription_id)).viva }); },
+    reativar: async () => { const { u, row } = await pronto('rea'); await app('/api/subscriptions/cancel', { method: 'POST', token: u.token, body: {} }); const adm = await newUser(P.toLowerCase() + 'adm', G.pais); await sb('user_secrets?id=eq.' + adm.id, { method: 'PATCH', body: { is_admin: true } }); await duasEtapas(adm);
+      const r = await app('/api/admin/subscriptions/reactivate', { method: 'POST', headers: { cookie: adm.cookie }, body: { subscriptionId: row.id } }); check(P + '.25', 'Reativar no admin recusa cobrança já encerrada', 409, r.status); note(P + '.25n', 'situação depois de Reativar', { plano: await plano(u), http: r.status, corpo: r.json, linha: (await subRow(row.id)).status, cobrancaViva: (await G.situacao(row.gateway_subscription_id)).viva }); },
   };
   const so = process.env.SO?.split(',');
   await Promise.all(Object.entries(cen).filter(([k]) => !so || so.includes(k)).map(async ([k, f]) => { try { await f(); } catch (e) { check(P + '.' + k, 'cenário executou', 'ok', e.message.slice(0, 300)); } }));

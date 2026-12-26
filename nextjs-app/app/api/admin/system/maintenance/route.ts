@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
+import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
 import { isForbiddenOrigin } from '@/lib/csrf-origin'
 import { logAdminAction } from '@/lib/admin-audit'
 
@@ -20,7 +21,7 @@ async function requireAdmin() {
     .eq('id', user.id)
     .single()
 
-  if (!caller?.is_admin) return { error: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }) }
+  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) return { error: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }) }
   return { supabase }
 }
 

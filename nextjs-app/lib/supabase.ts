@@ -443,7 +443,9 @@ export async function deleteAdImages(urls: string[]): Promise<void> {
     .map(url => url.split('/ad-images/')[1])
     .filter((p): p is string => !!p);
   if (paths.length === 0) return;
-  const { error } = await getSupabase().storage.from('ad-images').remove(paths);
+  // Junto com cada foto vai a miniatura dela (ver lib/ad-image-variants.ts).
+  const { comMiniaturas } = await import('./ad-image-variants');
+  const { error } = await getSupabase().storage.from('ad-images').remove(comMiniaturas(paths));
   if (error) console.error('[deleteAdImages] Falha ao limpar fotos removidas:', error.message);
 }
 

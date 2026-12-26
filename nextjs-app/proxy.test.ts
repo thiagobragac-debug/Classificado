@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 import {
   buildCsp,
@@ -88,9 +88,17 @@ describe('buildCsp', () => {
   // GAP DE INTEGRAÇÃO CORRIGIDO (auditoria completa, 2026-08-25): /planos é a
   // única rota que abre mão do nonce (Card Payment Brick do Mercado Pago
   // injeta script inline próprio, sem nonce, fora do nosso controle).
-  it('abre mão do nonce em unsafe-inline só na rota de checkout (/planos)', () => {
+  it('/planos usa nonce por padrão, como o resto do site', () => {
     const csp = buildCsp('abc123nonce', '/planos');
-    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("script-src 'self' 'nonce-abc123nonce'");
+  });
+
+  it('CSP_MERCADOPAGO_BRICK=true libera unsafe-inline só em /planos', () => {
+    vi.stubEnv('CSP_MERCADOPAGO_BRICK', 'true');
+    expect(buildCsp('n', '/planos')).toContain("script-src 'self' 'unsafe-inline'");
+    expect(buildCsp('n', '/planos-antigos')).toContain("script-src 'self' 'nonce-n'");
+    expect(buildCsp('n', '/')).toContain("script-src 'self' 'nonce-n'");
+    vi.unstubAllEnvs();
   });
 
   it('não trata uma rota parecida (ex.: /planos-antigos) como checkout', () => {

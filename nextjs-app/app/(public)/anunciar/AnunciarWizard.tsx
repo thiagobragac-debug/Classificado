@@ -5,13 +5,12 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useForm, FormProvider } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { motion, AnimatePresence } from 'framer-motion'
+import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 import dynamic from 'next/dynamic'
 
 import { createAd, updateAd, deleteAdImages, deleteAdVideo } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useLang } from '@/lib/lang-context'
-import { sanitizeHtml } from '@/lib/sanitize'
 import styles from './page.module.css'
 import { createAnuncioSchema, AnuncioFormValues, InsertAdDTO } from './_components/schema'
 import { StepData } from './_components/StepData'
@@ -138,7 +137,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       categoria: initialData?.category_id || '',
       subcategoria: initialData?.subcategory_id || '',
       finalidade: initialData?.purpose || '',
-      descricao: sanitizeHtml(initialData?.description) || '',
+      descricao: initialData?.description || '', // já sanitizada em anunciar/page.tsx
       moeda: initialData?.currency || 'BRL',
       preco: initialData?.price ? initialData.price.toString() : '',
       aNegociar: initialData?.negotiable || false,
@@ -160,9 +159,21 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
   useEffect(() => {
     // Progressive Profiling: check for local draft if no initialData
-    if (!initialData && !isEditMode) {
+    if (initialData || isEditMode) return;
+    let cancelado = false;
+    const restaurar = async () => {
       const localDraft = localStorage.getItem('tc_draft_ad');
       if (localDraft) {
+        // Só quem tem rascunho local baixa o sanitizador. Se o download falhar
+        // (rede), o rascunho fica guardado para a próxima visita.
+        let sanitizeHtml: typeof import('@/lib/sanitize').sanitizeHtml;
+        try {
+          ({ sanitizeHtml } = await import('@/lib/sanitize'));
+        } catch (e) {
+          console.error('Falha ao carregar o sanitizador do rascunho', e);
+          return;
+        }
+        if (cancelado) return;
         try {
           const stored = JSON.parse(localDraft);
           // Verificar expiração: rascunho dura no máximo 24h em dispositivos compartilhados
@@ -200,7 +211,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           console.error('Error parsing local draft', e);
         }
       }
-    }
+    };
+    void restaurar();
+    return () => { cancelado = true; };
   }, [initialData, isEditMode, reset, userProfile, tr]);
 
   // Prevent accidental tab closing when saving or submitting
@@ -455,23 +468,25 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
           <FormProvider {...methods}>
             <form onSubmit={handleSubmit(onSubmit)}>
+              <LazyMotion features={domAnimation}>
               <AnimatePresence mode="wait" custom={direction}>
                 {currentStep === 1 && (
-                  <motion.div key="step1" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
+                  <m.div key="step1" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
                     <StepData onNext={() => navigateToStep(2)} />
-                  </motion.div>
+                  </m.div>
                 )}
                 {currentStep === 2 && (
-                  <motion.div key="step2" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
+                  <m.div key="step2" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
                     <StepLocation onNext={() => navigateToStep(3)} onPrev={() => navigateToStep(1)} />
-                  </motion.div>
+                  </m.div>
                 )}
                 {currentStep === 3 && (
-                  <motion.div key="step3" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
+                  <m.div key="step3" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
                     <StepPhotos onPrev={() => navigateToStep(2)} isSubmitting={isSubmitting} />
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
+              </LazyMotion>
             </form>
           </FormProvider>
         </div>

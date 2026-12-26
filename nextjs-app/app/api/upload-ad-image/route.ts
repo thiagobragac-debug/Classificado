@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { createClient } from '@/lib/supabase-server';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
 import { isForbiddenOrigin } from '@/lib/csrf-origin';
+import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/ad-image-variants';
 
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024; // 10 MB, mesmo limite de StepPhotos.tsx e do bucket ad-images
@@ -80,14 +81,42 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid image' }, { status: 400 });
   }
 
-  const fileName = `${user.id}/${folder}/${Date.now()}_${Math.random().toString(36).substring(2)}.webp`;
+  // Enviar o Buffer cru gravava o arquivo ILEGÍVEL (achado no staging em
+  // 2026-12-26): dentro do servidor compilado, o fetch convertia os bytes em
+  // texto UTF-8. Blob é enviado como arquivo, sem conversão.
+  const comoArquivo = (b: Buffer) => new Blob([new Uint8Array(b)], { type: 'image/webp' });
 
-  const { error } = await supabase.storage.from('ad-images').upload(fileName, compressed, {
-    cacheControl: '31536000',
-    upsert: false,
-    contentType: 'image/webp',
-  });
+  const base = `${user.id}/${folder}/${Date.now()}_${Math.random().toString(36).substring(2)}`;
+  const opcoes = { cacheControl: '31536000', upsert: false, contentType: 'image/webp' };
+
+  // Miniatura para os cards (ver lib/ad-image-variants.ts). Sobe ANTES da
+  // foto principal: o nome ".v2.webp" da principal é a promessa de que a
+  // miniatura existe. Se gerar ou gravar a miniatura falhar, a foto sobe com
+  // o nome antigo e segue pelo otimizador, como sempre foi — a miniatura
+  // nunca impede o upload.
+  let fileName = `${base}.webp`;
+  let thumbName: string | null = null;
+  try {
+    const thumb = await sharp(compressed)
+      .resize(AD_THUMB_MAX_PX, AD_THUMB_MAX_PX, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 72 })
+      .toBuffer();
+    const candidato = `${base}${AD_IMAGE_THUMB_SUFFIX}`;
+    const { error: thumbErr } = await supabase.storage.from('ad-images').upload(candidato, comoArquivo(thumb), opcoes);
+    if (thumbErr) {
+      console.error('[upload-ad-image] miniatura não gravada, seguindo sem ela:', thumbErr.message);
+    } else {
+      thumbName = candidato;
+      fileName = `${base}${AD_IMAGE_V2_SUFFIX}`;
+    }
+  } catch (e) {
+    console.error('[upload-ad-image] miniatura não gerada, seguindo sem ela:', e instanceof Error ? e.message : e);
+  }
+
+  const { error } = await supabase.storage.from('ad-images').upload(fileName, comoArquivo(compressed), opcoes);
   if (error) {
+    // Não deixa a miniatura órfã se a principal não entrou.
+    if (thumbName) await supabase.storage.from('ad-images').remove([thumbName]).catch(() => {});
     // A mensagem do Storage (nome de bucket, caminho, policy) fica só no log.
     console.error('[upload-ad-image] falha ao gravar no Storage:', error.message);
     return NextResponse.json({ error: 'Upload failed' }, { status: 500 });

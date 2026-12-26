@@ -465,7 +465,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       const res = await fetch('/api/checkout/validate-coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: couponCode }),
+        body: JSON.stringify({ code: couponCode, billingCycle }),
       })
       const data = await res.json()
       if (!data.valid) {

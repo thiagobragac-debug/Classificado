@@ -57,6 +57,8 @@ const ERRORS = {
     invalidGateway: 'Gateway inválido.',
     gatewayNotReady: 'Este método de pagamento está temporariamente indisponível para novas assinaturas. Tente novamente mais tarde ou contate o suporte.',
     couponInvalid: 'Cupom inválido, expirado ou com limite de usos esgotado.',
+    couponAlreadyUsed: 'Você já usou este cupom. Cada cupom vale uma única vez por conta.',
+    couponFullAnnual: 'Cupom de 100% de desconto não vale para o plano anual. Escolha o plano mensal.',
     processingInProgress: 'Processamento em andamento. Aguarde alguns segundos.',
     priceChanged: (valor: string) => `O valor da assinatura mudou e agora é ${valor}. Confira o novo valor na tela e confirme novamente — nenhuma cobrança foi feita.`,
     couponLimitReachedRace: 'O limite de uso deste cupom acabou de ser atingido por outro usuário.',
@@ -87,6 +89,8 @@ const ERRORS = {
     invalidGateway: 'Gateway inválido.',
     gatewayNotReady: 'Este método de pago está temporalmente no disponible para nuevas suscripciones. Inténtalo de nuevo más tarde o contacta al soporte.',
     couponInvalid: 'Cupón inválido, vencido o con límite de usos agotado.',
+    couponAlreadyUsed: 'Ya usaste este cupón. Cada cupón vale una sola vez por cuenta.',
+    couponFullAnnual: 'El cupón de 100% de descuento no vale para el plan anual. Elige el plan mensual.',
     processingInProgress: 'Procesamiento en curso. Espera unos segundos.',
     priceChanged: (valor: string) => `El valor de la suscripción cambió y ahora es ${valor}. Revisa el nuevo valor en pantalla y confirma de nuevo — no se realizó ningún cobro.`,
     couponLimitReachedRace: 'El límite de uso de este cupón acaba de ser alcanzado por otro usuario.',
@@ -364,6 +368,17 @@ export async function POST(req: Request) {
       if (!valido) {
         return NextResponse.json({ error: tx.couponInvalid }, { status: 400 })
       }
+
+      // Um uso por conta. A garantia contra duas tentativas simultâneas está
+      // em try_apply_coupon; aqui é só para responder com a mensagem certa.
+      const { data: jaUsou, error: jaUsouErr } = await supabase.rpc('coupon_used_by_user', { p_coupon_id: couponData.id, p_user_id: user.id })
+      if (jaUsouErr) {
+        console.error('[Checkout] Falha ao conferir uso do cupom:', jaUsouErr.message)
+        return NextResponse.json({ error: tx.couponApplyError }, { status: 500 })
+      }
+      if (jaUsou) {
+        return NextResponse.json({ error: tx.couponAlreadyUsed }, { status: 400 })
+      }
     }
 
     // Promoção "50% OFF no primeiro ciclo" (achado ao vivo, 27/set/2026):
@@ -431,6 +446,11 @@ export async function POST(req: Request) {
     // ativava o plano de graça e CANCELAVA a assinatura paga no gateway.
     if (finalPrice <= 0 && !appliedCoupon) {
       return NextResponse.json({ error: tx.freePlanNotPurchasable }, { status: 400 })
+    }
+
+    // Decisão do dono (2026-12-26): desconto que zera o preço não vale no anual.
+    if (finalPrice <= 0 && cycle === 'annual') {
+      return NextResponse.json({ error: tx.couponFullAnnual }, { status: 400 })
     }
 
     // F62 (auditoria 12/out/2026): a Stripe recusa cobrança abaixo de 0,50 (BRL/USD). Um cupom
@@ -623,7 +643,7 @@ export async function POST(req: Request) {
     if (isPlanSwitch && finalPrice > 0 && existingActiveSub!.gateway_subscription_id && existingActiveSub!.gateway === gatewayName && gatewaySuportaTrocaNativaOk && mesmaMoeda && adapter.updateSubscriptionPlan) {
       try {
         if (appliedCoupon) {
-          const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id })
+          const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
           if (rpcErr || success === false) {
             await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
             return NextResponse.json({ error: tx.couponLimitReachedRace }, { status: 400 })
@@ -806,7 +826,7 @@ export async function POST(req: Request) {
         })
       } catch (switchErr: any) {
         if (appliedCoupon) {
-          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id })
+          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
         }
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
         // BUG CORRIGIDO (validação de 2026-08-26): switchErr.message tinha
@@ -924,7 +944,7 @@ export async function POST(req: Request) {
     // correto (não é o mesmo risco do bug de proração corrigido acima).
     if (finalPrice <= 0) {
       if (appliedCoupon) {
-        const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id })
+        const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
         if (rpcErr || success === false) {
            await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
            return NextResponse.json({ error: tx.couponApplyError }, { status: 400 })
@@ -956,7 +976,7 @@ export async function POST(req: Request) {
       if (novaAtivadaErr || !novaAtivadaResult || novaAtivadaResult.length === 0) {
         console.error('[Checkout] Falha ao confirmar a nova assinatura (bypass 100% off) — assinatura antiga NÃO será cancelada:', novaAtivadaErr?.message || 'nenhuma linha afetada')
         if (appliedCoupon) {
-          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id })
+          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
         }
         return NextResponse.json({ error: tx.internal }, { status: 500 })
       }
@@ -986,7 +1006,7 @@ export async function POST(req: Request) {
       if (secretsErr || !secretsResult || secretsResult.length === 0) {
         console.error('[Checkout] Falha ao sincronizar user_secrets (bypass 100% off) — assinatura antiga NÃO será cancelada:', secretsErr?.message || 'nenhuma linha afetada')
         if (appliedCoupon) {
-          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id })
+          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
         }
         return NextResponse.json({ error: tx.internal }, { status: 500 })
       }
@@ -1008,7 +1028,7 @@ export async function POST(req: Request) {
 
     // --- Atomic Coupon Lock Before Gateway ---
     if (appliedCoupon) {
-      const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id })
+      const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
       if (rpcErr || success === false) {
         // Rollback lock
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
@@ -1031,10 +1051,13 @@ export async function POST(req: Request) {
       if (gatewayError?.declined === true) {
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
       } else {
+        // O uso do cupom fica preso a esta linha: se a cobrança aconteceu, ele
+        // foi gasto; se a linha expirar sem pagamento, volta a valer sozinho
+        // (coupon_used_by_user).
         console.error(`[Checkout] Erro AMBÍGUO no gateway -- mantendo a linha ${phantomSub.id} 'pending' para o webhook/reaper (pode ter havido cobrança).`)
       }
-      if (appliedCoupon) {
-        await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id })
+      if (appliedCoupon && gatewayError?.declined === true) {
+        await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
       }
       // BUG CORRIGIDO (validação do zero, 3ª rodada): antes este catch dava
       // `throw gatewayError`, que caía no catch externo lá embaixo e

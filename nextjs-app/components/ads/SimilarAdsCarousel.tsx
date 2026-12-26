@@ -109,6 +109,7 @@ export function SimilarAdsCarousel({ ads }: { ads: any[] }) {
               <LinkPendingOverlay />
               <div className="ad-card__image" style={{ position: 'relative', width: '100%', aspectRatio: '4/3' }}>
                 <Image 
+                  miniatura
                   src={img} 
                   alt={title} 
                   fill

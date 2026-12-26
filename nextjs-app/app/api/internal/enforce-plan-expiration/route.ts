@@ -84,20 +84,26 @@ export async function GET(req: Request) {
 
   let processados = 0
   let falhas = 0
-  for (const p of vencidos || []) {
-    if (resgate.poupar.has(p.id)) continue
-    try {
-      const { error } = await supabase.rpc('enforce_plan_expiration', { p_user_id: p.id })
-      if (error) {
+  // Em grupos de 5 por vez, não um a um: com o lote cheio (500) a fila em
+  // série levava mais de um minuto só de ida e volta ao banco. Cada usuário é
+  // independente (a função recebe um único id), então a ordem não importa.
+  const aRebaixar = (vencidos || []).filter((p: { id: string }) => !resgate.poupar.has(p.id))
+  const SIMULTANEOS = 5
+  for (let i = 0; i < aRebaixar.length; i += SIMULTANEOS) {
+    await Promise.all(aRebaixar.slice(i, i + SIMULTANEOS).map(async (p: { id: string }) => {
+      try {
+        const { error } = await supabase.rpc('enforce_plan_expiration', { p_user_id: p.id })
+        if (error) {
+          falhas++
+          console.error(`[EnforcePlanExpiration] Falha ao aplicar para ${p.id}:`, error.message)
+        } else {
+          processados++
+        }
+      } catch (err) {
         falhas++
-        console.error(`[EnforcePlanExpiration] Falha ao aplicar para ${p.id}:`, error.message)
-      } else {
-        processados++
+        console.error(`[EnforcePlanExpiration] Erro inesperado para ${p.id}:`, err instanceof Error ? err.message : err)
       }
-    } catch (err) {
-      falhas++
-      console.error(`[EnforcePlanExpiration] Erro inesperado para ${p.id}:`, err instanceof Error ? err.message : err)
-    }
+    }))
   }
 
   const candidatos = vencidos?.length ?? 0

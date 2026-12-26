@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
+import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/csrf-origin'
 
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     .eq('id', user.id)
     .single()
 
-  if (!caller?.is_admin) {
+  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
   }
 

@@ -18,10 +18,16 @@ const TRANSLATIONS = {
   pt: {
     hidePassword: 'Ocultar senha',
     showPassword: 'Mostrar senha',
+    codeLabel: 'Código do aplicativo autenticador',
+    codeNeeded: 'Sua conta usa verificação em duas etapas. Digite o código do aplicativo autenticador para trocar a senha.',
+    codeWrong: 'Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.',
   },
   es: {
     hidePassword: 'Ocultar contraseña',
     showPassword: 'Mostrar contraseña',
+    codeLabel: 'Código de la aplicación autenticadora',
+    codeNeeded: 'Tu cuenta usa verificación en dos pasos. Escribe el código de la aplicación autenticadora para cambiar la contraseña.',
+    codeWrong: 'Código incorrecto o vencido. Escribe el código que aparece ahora en la aplicación.',
   },
 } as const
 
@@ -30,6 +36,10 @@ export function ResetPasswordForm({ onSetAlert, onSuccess, onBack }: ResetPasswo
   const tr = TRANSLATIONS[lang]
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  // Conta com autenticador: o Supabase recusa a troca de senha até a sessão
+  // passar pelo código (insufficient_aal).
+  const [fatores, setFatores] = useState<string[]>([])
+  const [codigo, setCodigo] = useState('')
 
   const resetSchema = useMemo(() => z.object({
     // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
@@ -51,7 +61,30 @@ export function ResetPasswordForm({ onSetAlert, onSuccess, onBack }: ResetPasswo
     onSetAlert('', 'success')
     setLoading(true)
     try {
-      const { error } = await getSupabase().auth.updateUser({ password: data.password })
+      const { auth } = getSupabase()
+      if (fatores.length > 0) {
+        let confirmado = false
+        for (const factorId of fatores) {
+          const { error: codigoErr } = await auth.mfa.challengeAndVerify({ factorId, code: codigo })
+          if (!codigoErr) { confirmado = true; break }
+        }
+        if (!confirmado) {
+          setCodigo('')
+          onSetAlert(tr.codeWrong, 'error')
+          return
+        }
+        // Sessão já elevada: se a senha for recusada abaixo, não pede outro código.
+        setFatores([])
+      }
+      const { error } = await auth.updateUser({ password: data.password })
+      if (error?.code === 'insufficient_aal') {
+        const { data: lista } = await auth.mfa.listFactors()
+        if (lista?.totp.length) {
+          setFatores(lista.totp.map((f: { id: string }) => f.id))
+          onSetAlert(tr.codeNeeded, 'error')
+          return
+        }
+      }
       if (error) throw error
 
       // BUG CORRIGIDO (validação adversarial final, achado crítico): apaga a
@@ -152,6 +185,13 @@ export function ResetPasswordForm({ onSetAlert, onSuccess, onBack }: ResetPasswo
         </div>
         {errors.confirmPassword && <span id="reset-confirm-password-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.confirmPassword.message}</span>}
       </div>
+
+      {fatores.length > 0 && (
+        <div className="form-group" style={{ marginBottom: '1.5rem' }}>
+          <label htmlFor="reset-mfa" className="form-label">{tr.codeLabel}</label>
+          <input id="reset-mfa" className="form-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codigo} onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))} />
+        </div>
+      )}
 
       <button type="submit" className="btn btn--accent btn--lg" style={{ width: '100%', justifyContent: 'center', marginBottom: '1rem' }} disabled={loading}>
         {loading ? t('auth_reset_ing') : t('auth_reset_btn')}

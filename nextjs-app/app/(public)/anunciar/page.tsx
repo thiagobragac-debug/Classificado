@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { AnunciarWizard } from './AnunciarWizard';
 import { normalizeCountry } from '@/lib/geo-utils';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { getLocale } from '@/lib/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
 
@@ -158,6 +159,12 @@ export default async function AnunciarPage({
 
   if (userProfile?.country) {
     userProfile.country = normalizeCountry(userProfile.country);
+  }
+
+  // Limpa a descrição aqui, no servidor: feito dentro do wizard, levava a
+  // biblioteca sanitize-html inteira para o navegador.
+  if (initialData?.description) {
+    initialData = { ...initialData, description: sanitizeHtml(initialData.description) };
   }
 
   return (

@@ -101,9 +101,12 @@ serve(async (req) => {
             // Here you would download from Supabase and upload to S3 using settings.s3_access_key
             mediaLogs = ad.images.map((url: string) => ({
               original_url: url,
-              moved_to_cold_storage: true
+              // A cópia para o S3 não está implementada (bloco acima é um
+              // esboço): registrar "movido" e apagar o original, como antes,
+              // perdia as fotos. Enquanto não houver cópia, elas ficam no
+              // Storage (ver a condição na remoção abaixo).
+              moved_to_cold_storage: false
             }))
-            coldStorageUrl = `s3://${settings.s3_bucket}/archives/${ad.id}`
           }
           // A remoção de verdade do Storage só acontece MAIS ABAIXO, depois
           // que o anúncio já estiver arquivado e removido de `ads` com
@@ -132,8 +135,11 @@ serve(async (req) => {
         // Best-effort: uma falha aqui não desfaz o archive/delete acima (já
         // committed) nem derruba o processamento dos outros anúncios do
         // lote — só fica um arquivo extra no bucket pra próxima rodada.
-        if (ad.images && Array.isArray(ad.images) && ad.images.length > 0) {
+        if (strategy !== 'cold_storage' && ad.images && Array.isArray(ad.images) && ad.images.length > 0) {
+          // Cada foto ".v2.webp" tem uma miniatura ".v2.thumb.webp" ao lado
+          // (lib/ad-image-variants.ts) — vai junto, senão fica órfã.
           const paths = ad.images.map((url: string) => url.split('/ad-images/')[1]).filter(Boolean)
+            .flatMap((p: string) => p.endsWith('.v2.webp') ? [p, p.slice(0, -'.v2.webp'.length) + '.v2.thumb.webp'] : [p])
           if (paths.length > 0) {
             const { error: removeError } = await supabaseClient.storage.from('ad-images').remove(paths)
             if (removeError) console.error(`Falha ao limpar imagens do anuncio ${ad.id} no Storage:`, removeError.message)

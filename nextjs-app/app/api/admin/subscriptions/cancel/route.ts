@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
+import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import {
   stripeAdapter,
@@ -33,7 +34,7 @@ async function exigirAdmin() {
     .eq('id', user.id)
     .single()
 
-  if (!caller?.is_admin) {
+  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
     return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }), supabase: null }
   }
   return { erro: null, supabase }

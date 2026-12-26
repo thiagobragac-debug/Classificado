@@ -2,7 +2,7 @@ import React from 'react'
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
-import { AppImage as Image } from '@/components/AppImage'
+import { ImagemComReserva as Image } from '@/components/ImagemComReserva'
 import Link from 'next/link'
 import { t as _t, Lang } from '@/lib/constants'
 import { parseEventDate } from '@/lib/event-date'

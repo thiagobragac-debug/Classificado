@@ -72,9 +72,13 @@ export async function GET(req: Request) {
         continue
       }
 
-      const { data: authUser } = await supabase.auth.admin.getUserById(s.user_id as string)
+      // As duas leituras são independentes: em paralelo (o banco fica em
+      // outro continente, cada ida custa ~130 ms).
+      const [{ data: authUser }, { data: perfil }] = await Promise.all([
+        supabase.auth.admin.getUserById(s.user_id as string),
+        supabase.from('profiles').select('country').eq('id', s.user_id as string).maybeSingle(),
+      ])
       const email = authUser?.user?.email
-      const { data: perfil } = await supabase.from('profiles').select('country').eq('id', s.user_id as string).maybeSingle()
       const enviado = email
         ? await enviarSemBloquear(
             email,

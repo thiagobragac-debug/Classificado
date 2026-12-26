@@ -326,7 +326,7 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
   let nivelEncontrado: GeoFallbackLevel = 'all';
   let rotuloEncontrado: string | null = null;
 
-  for (const tentativa of tentativas) {
+  const consultarNivel = async (tentativa: Tentativa): Promise<Awaited<ReturnType<typeof getAdsListagem>> | null> => {
     if (tentativa.nivel === 'radius_close' || tentativa.nivel === 'radius_wide') {
       const sb = await createClient();
       const { data: idsComDistancia, error: rpcError } = await sb.rpc('search_ads_ids_within_radius', {
@@ -337,20 +337,37 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
         // migration aplicada em produção mas não num preview) — não
         // derruba a página, só pula pro próximo nível da escada.
         logError(rpcError, { context: 'search_ads_ids_within_radius', raioKm: tentativa.raioKm });
-        continue;
+        return null;
       }
       const ids = (idsComDistancia || []).map((r: { id: string }) => r.id);
-      if (ids.length === 0) continue; // ninguém nesse raio, tenta o próximo nível
-      resultado = await getAdsListagem({ ...params, pais: undefined, estado: undefined, cidade: undefined }, {}, ids);
-    } else {
-      resultado = await getAdsListagem(
-        { ...params, pais: tentativa.pais, estado: tentativa.estado, cidade: tentativa.cidade },
-        { pais: tentativa.pais, estado: tentativa.estado, cidade: tentativa.cidade }
-      );
+      if (ids.length === 0) return null; // ninguém nesse raio, vale o próximo nível
+      return getAdsListagem({ ...params, pais: undefined, estado: undefined, cidade: undefined }, {}, ids);
     }
+    return getAdsListagem(
+      { ...params, pais: tentativa.pais, estado: tentativa.estado, cidade: tentativa.cidade },
+      { pais: tentativa.pais, estado: tentativa.estado, cidade: tentativa.cidade }
+    );
+  };
+
+  // O primeiro nível vai sozinho (é o caso comum, custa uma consulta só). Se
+  // vier vazio, os demais vão JUNTOS e vale o primeiro com resultado, na mesma
+  // ordem de antes. Em série, um visitante de cidade sem anúncios pagava uma
+  // ida ao banco (~130 ms, outro continente) por degrau da escada.
+  const primeiro = await consultarNivel(tentativas[0]);
+  const respostas: PromiseSettledResult<Awaited<ReturnType<typeof consultarNivel>>>[] = [{ status: 'fulfilled', value: primeiro }];
+  if (!(primeiro && primeiro.total > 0) && tentativas.length > 1) {
+    // allSettled: a falha de um nível só importa se a escada chegar até ele.
+    respostas.push(...await Promise.allSettled(tentativas.slice(1).map(consultarNivel)));
+  }
+  for (const [i, resposta] of respostas.entries()) {
+    if (resposta.status === 'rejected') throw resposta.reason;
+    const tentativa = tentativas[i];
+    const res = resposta.value;
+    if (!res) continue;
+    resultado = res;
     nivelEncontrado = tentativa.nivel;
     rotuloEncontrado = tentativa.rotulo;
-    if (resultado.total > 0 || tentativa.nivel === 'all') break;
+    if (res.total > 0 || tentativa.nivel === 'all') break;
   }
 
   const geoFallback = (nivelOriginal !== 'all' && nivelEncontrado !== nivelOriginal && resultado && resultado.total > 0 && rotuloOriginal)

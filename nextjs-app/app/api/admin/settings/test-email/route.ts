@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
+import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
 import { sendEmail, EmailNaoConfiguradoError } from '@/lib/send-email'
 import { isForbiddenOrigin } from '@/lib/csrf-origin'
 
@@ -18,7 +19,7 @@ async function exigirAdmin() {
     .eq('id', user.id)
     .single()
 
-  if (!caller?.is_admin) return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }), user: null }
+  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }), user: null }
   return { erro: null, user }
 }
 

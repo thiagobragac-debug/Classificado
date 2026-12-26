@@ -1,4 +1,5 @@
 import Image, { type ImageProps, type ImageLoaderProps } from 'next/image';
+import { adThumbUrl } from '@/lib/ad-image-variants';
 
 // Wrapper fino sobre next/image, criado pra responder a uma pergunta real do
 // usuário: "dá pra deixar o Supabase Image Transformations pronto pro futuro
@@ -47,8 +48,16 @@ function supabaseTransformLoader({ src, width, quality }: ImageLoaderProps): str
   return `${renderUrl}?${params.toString()}`;
 }
 
-export function AppImage(props: ImageProps) {
+// `miniatura`: usado pelos cards. Se a foto tem miniatura pronta no Storage
+// (ver lib/ad-image-variants.ts), carrega esse arquivo direto de lá, sem
+// passar pelo otimizador do site — nenhuma conversão no servidor. Foto
+// antiga, sem miniatura, segue o caminho normal abaixo.
+export function AppImage({ miniatura, ...props }: ImageProps & { miniatura?: boolean }) {
   const src = typeof props.src === 'string' ? props.src : '';
+  const thumb = miniatura ? adThumbUrl(src) : null;
+  if (thumb) {
+    return <Image {...props} src={thumb} unoptimized />;
+  }
   const useSupabaseLoader = SUPABASE_TRANSFORM_ENABLED && isSupabaseStorageUrl(src);
 
   if (useSupabaseLoader) {

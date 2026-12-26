@@ -236,7 +236,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                 {/* Imagem */}
                 <div className={styles.adCardImage}>
                   {img ? (
-                    <Image src={img} alt="" fill style={{ objectFit: 'cover' }} sizes="120px" />
+                    <Image miniatura src={img} alt="" fill style={{ objectFit: 'cover' }} sizes="120px" />
                   ) : (
                     <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" color="var(--clr-text-light)">

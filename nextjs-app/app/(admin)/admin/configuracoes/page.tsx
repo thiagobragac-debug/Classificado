@@ -758,6 +758,12 @@ export default function AdminConfiguracoes() {
                     </select>
                   </FieldGroup>
 
+                  {[get('gateway_nacional_padrao', 'stripe'), get('gateway_internacional_padrao', 'stripe')].includes('mercadopago') && (
+                    <div className="cfg-gw-info-box" role="alert">
+                      <strong>Atenção:</strong> o cartão do Mercado Pago só funciona com a variável CSP_MERCADOPAGO_BRICK=true definida no servidor.
+                    </div>
+                  )}
+
                   <div className="cfg-gw-info-box">
                     <strong>🌐 Regra de seleção automática:</strong>
                     Brasil → Gateway Nacional Padrão | Internacional → Gateway Internacional Padrão

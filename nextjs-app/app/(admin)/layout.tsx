@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase-server'
 import { flattenOne } from '@/lib/supabase'
+import { sessaoComDuasEtapas, ROTA_MFA_ADMIN } from '@/lib/admin-mfa'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import AdminMobileMenuButton from '@/components/admin/AdminMobileMenuButton'
 import AdminTitleSync from '@/components/admin/AdminTitleSync'
@@ -32,12 +33,30 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect(`/login?redirectTo=${encodeURIComponent(requestedPath)}`)
   }
 
+  // As duas consultas abaixo não dependem uma da outra: em paralelo (eram 3
+  // idas em série ao banco, que fica em outro continente). As checagens
+  // continuam na mesma ordem de antes: admin, bloqueio, recuperação de senha.
+  const sessaoEmRecuperacao = async (): Promise<boolean> => {
+    const { data: claimsData } = await supabase.auth.getClaims()
+    const sessionId = (claimsData?.claims as any)?.session_id
+    if (!sessionId) return false
+    const { data } = await supabase
+      .from('pending_password_recovery')
+      .select('session_id')
+      .eq('session_id', sessionId)
+      .maybeSingle()
+    return !!data
+  }
+
   // is_admin checado apenas server-side, nunca exposto ao cliente
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('name, user_secrets(is_admin, is_blocked)')
-    .eq('id', user.id)
-    .single()
+  const [{ data: profile }, pendingRecovery] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('name, user_secrets(is_admin, is_blocked)')
+      .eq('id', user.id)
+      .single(),
+    sessaoEmRecuperacao(),
+  ])
 
   const secrets = flattenOne(profile?.user_secrets);
 
@@ -59,19 +78,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect('/login?error=blocked')
   }
 
-  const { data: claimsData } = await supabase.auth.getClaims()
-  const sessionId = (claimsData?.claims as any)?.session_id
-  if (sessionId) {
-    const { data: pendingRecovery } = await supabase
-      .from('pending_password_recovery')
-      .select('session_id')
-      .eq('session_id', sessionId)
-      .maybeSingle()
+  if (pendingRecovery) {
+    await supabase.auth.signOut()
+    redirect('/login?error=recovery_session')
+  }
 
-    if (pendingRecovery) {
-      await supabase.auth.signOut()
-      redirect('/login?error=recovery_session')
-    }
+  // Decisão do dono (2026-12-26): painel só com verificação em duas etapas.
+  if (!(await sessaoComDuasEtapas(supabase))) {
+    const requestedPath = (await headers()).get('x-pathname') || '/admin'
+    redirect(`${ROTA_MFA_ADMIN}?next=${encodeURIComponent(requestedPath)}`)
   }
 
   return (

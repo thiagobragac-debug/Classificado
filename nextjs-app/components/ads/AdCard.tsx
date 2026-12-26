@@ -95,6 +95,7 @@ function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: 
       
       <div className="ad-card__image">
         <Image 
+          miniatura
           src={imgSrc} 
           alt={title} 
           fill

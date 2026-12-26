@@ -8,7 +8,7 @@ import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
 import { useLang } from '@/lib/lang-context'
 import { getSupabase } from '@/lib/supabase'
-import { motion, AnimatePresence } from 'framer-motion'
+import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 
 type AuthMode = 'login' | 'register' | 'forgot_password' | 'reset_password'
 
@@ -187,38 +187,39 @@ export function AuthContainer() {
         </div>
       )}
 
+      <LazyMotion features={domAnimation}>
       <AnimatePresence mode="wait">
         {mode === 'login' && (
-          <motion.div key="login" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.2 }}>
+          <m.div key="login" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} transition={{ duration: 0.2 }}>
             <LoginForm
               onSetAlert={handleSetAlert}
               onNavigateToForgot={navigateToForgot}
               initialEmail={knownEmail}
             />
-          </motion.div>
+          </m.div>
         )}
 
         {mode === 'register' && (
-          <motion.div key="register" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
+          <m.div key="register" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
             <RegisterForm
               onSetAlert={handleSetAlert}
               onSuccess={(email) => { if (email) setKnownEmail(email); setMode('login') }}
             />
-          </motion.div>
+          </m.div>
         )}
 
         {mode === 'forgot_password' && (
-          <motion.div key="forgot" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}>
+          <m.div key="forgot" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}>
             <ForgotPasswordForm
               onSetAlert={handleSetAlert}
               onBack={() => { setKnownEmail(forgotEmail); setMode('login'); setAlertInfo(null); }}
               initialEmail={forgotEmail}
             />
-          </motion.div>
+          </m.div>
         )}
 
         {mode === 'reset_password' && (
-          <motion.div key="reset" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}>
+          <m.div key="reset" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}>
             <ResetPasswordForm
               onSetAlert={handleSetAlert}
               onSuccess={() => setMode('login')}
@@ -252,9 +253,10 @@ export function AuthContainer() {
                 setAlertInfo(null)
               }}
             />
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
+      </LazyMotion>
     </div>
   )
 }

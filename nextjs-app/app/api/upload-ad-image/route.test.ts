@@ -1,0 +1,83 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import sharp from 'sharp';
+
+type Envio = { nome: string; bytes: Buffer };
+let enviados: Envio[] = [];
+let removidos: string[] = [];
+let falharEm: (nome: string) => boolean = () => false;
+let usuario: { id: string } | null = { id: 'uid-1' };
+
+vi.mock('@/lib/supabase-server', () => ({
+  createClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: usuario } }) },
+    storage: { from: () => ({
+      upload: async (nome: string, arquivo: Blob) => {
+        // Buffer cru chegava ilegível ao Storage no servidor compilado: exige Blob.
+        if (!(arquivo instanceof Blob)) throw new Error('upload precisa receber Blob');
+        const bytes = Buffer.from(await arquivo.arrayBuffer());
+        if (falharEm(nome)) return { error: { message: 'bucket interno xyz' } };
+        enviados.push({ nome, bytes });
+        return { error: null };
+      },
+      remove: async (nomes: string[]) => { removidos.push(...nomes); return { error: null }; },
+      getPublicUrl: (nome: string) => ({ data: { publicUrl: `https://x.supabase.co/storage/v1/object/public/ad-images/${nome}` } }),
+    }) },
+  }),
+}));
+vi.mock('@/lib/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
+
+import { POST } from './route';
+import { adThumbUrl } from '@/lib/ad-image-variants';
+
+const foto = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: '#3a7' } }).png().toBuffer();
+
+async function enviar(bytes: Buffer, origem = 'https://www.tauzeclass.com.br') {
+  const form = new FormData();
+  form.append('file', new File([new Uint8Array(bytes)], 'f.png', { type: 'image/png' }));
+  form.append('folder', 'draft');
+  return POST(new Request('http://x/api/upload-ad-image', { method: 'POST', body: form, headers: { origin: origem } }) as never);
+}
+
+describe('upload de foto de anúncio', () => {
+  beforeEach(() => {
+    enviados = []; removidos = []; falharEm = () => false; usuario = { id: 'uid-1' };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('grava a miniatura e a principal, e a URL devolvida aponta para uma foto com miniatura', async () => {
+    const res = await enviar(await foto(2400, 1800));
+    const { url } = await res.json();
+    expect(res.status).toBe(200);
+    expect(enviados.map((e) => e.nome.replace(/.*\.v2/, '.v2'))).toEqual(['.v2.thumb.webp', '.v2.webp']);
+    expect(adThumbUrl(url)).toContain(enviados[0].nome);
+    const [thumb, principal] = await Promise.all(enviados.map((e) => sharp(e.bytes).metadata()));
+    expect([thumb.width, thumb.height]).toEqual([640, 480]);
+    expect([principal.width, principal.height]).toEqual([1600, 1200]);
+  });
+
+  it('miniatura falhou: a foto sobe com o nome antigo, sem prometer miniatura', async () => {
+    falharEm = (n) => n.includes('.thumb.');
+    const res = await enviar(await foto(800, 600));
+    const { url } = await res.json();
+    expect(res.status).toBe(200);
+    expect(enviados).toHaveLength(1);
+    expect(adThumbUrl(url)).toBeNull();
+  });
+
+  it('principal falhou: apaga a miniatura e não vaza a mensagem do Storage', async () => {
+    falharEm = (n) => !n.includes('.thumb.');
+    const res = await enviar(await foto(800, 600));
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toContain('xyz');
+    expect(removidos).toEqual(enviados.map((e) => e.nome));
+  });
+
+  it('recusa imagem acima do teto de pixels, origem estranha e visitante sem sessão', async () => {
+    expect((await enviar(await foto(8000, 7000))).status).toBe(400);
+    expect((await enviar(await foto(10, 10), 'https://evil.example')).status).toBe(403);
+    usuario = null;
+    expect((await enviar(await foto(10, 10))).status).toBe(401);
+    expect(enviados).toHaveLength(0);
+  });
+});

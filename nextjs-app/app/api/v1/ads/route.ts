@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
 import { sanitizeHtml } from '@/lib/sanitize'
+import { urlDoStoragePublico } from '@/lib/storage-url'
 import {
   authenticateApiKey,
   hasPermission,
@@ -164,17 +165,7 @@ export async function POST(request: NextRequest) {
   // Só URLs https do Storage do próprio projeto: um host fora da lista de
   // imagens do Next quebra a página do anúncio, e video_url vai direto para
   // <video src>.
-  const urlDoStorage = (v: unknown): string | null => {
-    try {
-      const u = new URL(String(v))
-      const base = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')
-      if (u.protocol !== 'https:' || u.host !== base.host) return null
-      if (!u.pathname.startsWith('/storage/v1/object/public/')) return null
-      return u.toString().slice(0, 500)
-    } catch {
-      return null
-    }
-  }
+  const urlDoStorage = (v: unknown) => urlDoStoragePublico(v)
   const safeImages: string[] = []
   if (Array.isArray(body.images)) {
     for (const img of body.images.slice(0, 10)) {
