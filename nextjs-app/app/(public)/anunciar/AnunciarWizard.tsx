@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic'
 
 import { createAd, updateAd, deleteAdImages, deleteAdVideo } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useLang } from '@/lib/lang-context'
 import styles from './page.module.css'
 import { createAnuncioSchema, AnuncioFormValues, InsertAdDTO } from './_components/schema'
@@ -66,6 +67,13 @@ const TRANSLATIONS = {
     almostThere: 'Quase lá! Faça login ou cadastre-se para publicar seu anúncio.',
     submitSuccess: 'Anúncio enviado com sucesso!',
     submitError: 'Erro ao publicar o anúncio. Tente novamente.',
+    photoLimitError: (n: string) => `Seu plano permite até ${n} fotos por anúncio. Remova algumas fotos e envie de novo.`,
+    videoPlanError: 'Seu plano não inclui vídeo. Remova o vídeo e envie de novo.',
+    draftNotice: (titulo: string) => `Você está continuando um rascunho${titulo ? `: "${titulo}"` : ''}.`,
+    startOver: 'Começar um anúncio novo',
+    startOverHint: 'O rascunho continua guardado em Meus Anúncios.',
+    leaveConfirm: 'Você tem alterações que ainda não foram enviadas. Se sair agora, elas se perdem. Sair mesmo assim?',
+    leaveTitle: 'Sair sem salvar?',
   },
   es: {
     breadcrumbCreate: 'Nuevo Anuncio',
@@ -84,6 +92,13 @@ const TRANSLATIONS = {
     almostThere: '¡Ya casi! Inicia sesión o regístrate para publicar tu anuncio.',
     submitSuccess: '¡Anuncio publicado con éxito!',
     submitError: 'Error al publicar el anuncio. Inténtalo de nuevo.',
+    photoLimitError: (n: string) => `Tu plan permite hasta ${n} fotos por anuncio. Quita algunas fotos y envíalo de nuevo.`,
+    videoPlanError: 'Tu plan no incluye video. Quita el video y envíalo de nuevo.',
+    draftNotice: (titulo: string) => `Estás continuando un borrador${titulo ? `: "${titulo}"` : ''}.`,
+    startOver: 'Empezar un anuncio nuevo',
+    startOverHint: 'El borrador sigue guardado en Mis Anuncios.',
+    leaveConfirm: 'Tienes cambios que todavía no se enviaron. Si sales ahora, se pierden. ¿Salir de todos modos?',
+    leaveTitle: '¿Salir sin guardar?',
   },
 } as const
 
@@ -96,6 +111,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const [direction, setDirection] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [saveStatus, setSaveStatus] = useState<string>('idle')
+  const { confirm } = useConfirm()
+  // Rascunho da conta reaberto sozinho: avisa e oferece começar do zero.
+  const [avisoRascunho, setAvisoRascunho] = useState(!isEditMode && initialData?.status === 'draft')
   // Ref, e não estado: dois salvamentos próximos liam o valor antigo (null) e
   // cada um criava um rascunho.
   const draftIdRef = useRef<string | null>(initialData?.id || null)
@@ -217,6 +235,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           draftIdRef.current = null
           persistedImagesRef.current = []
           persistedVideoRef.current = null
+          setAvisoRascunho(false)
           showToast(tr.draftRestored, 'info');
         } catch(e) {
           // Draft corrompido — limpar
@@ -243,6 +262,47 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [isSubmitting, saveStatus, isDirty])
+
+  // Sair por um link do próprio site não dispara o beforeunload: quem editava
+  // um anúncio publicado perdia o texto sem aviso.
+  const perderiaAlteracoes = isEditMode && initialData?.status !== 'draft' && isDirty
+  useEffect(() => {
+    if (!perderiaAlteracoes) return
+    const aoClicar = async (e: MouseEvent) => {
+      if (enviadoRef.current || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return
+      const destino = new URL(link.href, window.location.href)
+      if (destino.origin !== window.location.origin || (destino.pathname === window.location.pathname && destino.search === window.location.search)) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (await confirm(tr.leaveConfirm, tr.leaveTitle)) {
+        enviadoRef.current = true // já confirmou: o navegador não pergunta de novo
+        router.push(destino.pathname + destino.search + destino.hash)
+      }
+    }
+    document.addEventListener('click', aoClicar, true)
+    return () => document.removeEventListener('click', aoClicar, true)
+  }, [perderiaAlteracoes, confirm, router, tr])
+
+  // O rascunho antigo fica na conta; só o formulário volta ao zero.
+  const comecarDoZero = async () => {
+    if (draftTimer.current) clearTimeout(draftTimer.current)
+    await filaRef.current
+    draftIdRef.current = null
+    persistedImagesRef.current = []
+    persistedVideoRef.current = null
+    reset({
+      titulo: '', categoria: '', subcategoria: '', finalidade: '', descricao: '', moeda: 'BRL', preco: '',
+      aNegociar: false, unidadePreco: '', condicao: '',
+      pais: userProfile?.country || 'Brasil', estado: userProfile?.state || '', cidade: userProfile?.city || '',
+      lat: null, lng: null, fotos: [], video: '',
+    })
+    if (draftTimer.current) clearTimeout(draftTimer.current)
+    setSaveStatus('idle')
+    setAvisoRascunho(false)
+    navigateToStep(1)
+  }
 
   // Watch for form changes to trigger debounced auto-save
   useEffect(() => {
@@ -413,7 +473,13 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       // wizard. Loga o detalhe só no console; mostra sempre a mensagem
       // genérica traduzida pro usuário.
       console.error('[AnunciarWizard] Erro ao publicar anúncio:', err.message)
-      showToast(tr.submitError, 'error')
+      // Limites do plano (gatilho enforce_ad_media_plan_limits): dizer o que fazer.
+      const limiteFotos = /permite ate (\d+) fotos/.exec(err?.message || '')
+      showToast(
+        limiteFotos ? tr.photoLimitError(limiteFotos[1])
+          : /video no anuncio nao esta incluido/.test(err?.message || '') ? tr.videoPlanError
+          : tr.submitError,
+        'error')
       submittingRef.current = false
       setIsSubmitting(false)
     }
@@ -428,6 +494,17 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const navigateToStep = (newStep: number) => {
     setDirection(newStep > currentStep ? 1 : -1)
     setCurrentStep(newStep)
+  }
+
+  // Enter ou "Ir" no teclado antes da última etapa avança; só a etapa das
+  // fotos, com o aceite, envia o anúncio.
+  const aoEnviarFormulario = (e: React.FormEvent<HTMLFormElement>) => {
+    if (currentStep < 3) {
+      e.preventDefault()
+      e.currentTarget.querySelector<HTMLButtonElement>('[data-proxima-etapa]')?.click()
+      return
+    }
+    void handleSubmit(onSubmit)(e)
   }
 
   return (
@@ -491,8 +568,15 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             {saveStatus === 'error' && <>{tr.saveError}</>}
           </div>
 
+          {avisoRascunho && (
+            <div role="status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem 1rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', borderRadius: '.75rem', padding: '.85rem 1rem', marginBottom: '1rem', fontSize: '.92rem' }}>
+              <span style={{ flex: '1 1 240px', overflowWrap: 'anywhere' }}><strong>{tr.draftNotice(initialData?.title_pt || '')}</strong> {tr.startOverHint}</span>
+              <button type="button" className={styles.btnOutline} style={{ padding: '.6rem 1rem' }} onClick={comecarDoZero}>{tr.startOver}</button>
+            </div>
+          )}
+
           <FormProvider {...methods}>
-            <form onSubmit={handleSubmit(onSubmit)}>
+            <form onSubmit={aoEnviarFormulario}>
               <LazyMotion features={domAnimation}>
               <AnimatePresence mode="wait" custom={direction}>
                 {currentStep === 1 && (

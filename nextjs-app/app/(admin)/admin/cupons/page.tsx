@@ -367,15 +367,19 @@ export default function AdminCupons() {
           <div className="adm-modal" style={{ maxWidth: '500px', width: '100%', padding: '24px' }}>
             <h3 className="adm-modal-title" style={{ marginTop: 0 }}>{editingId ? 'Editar Cupom' : 'Criar Novo Cupom'}</h3>
             
+            <p style={{ margin: '0 0 16px', padding: '10px 12px', borderRadius: '8px', background: 'var(--adm-surface-2)', fontSize: '0.85rem', color: 'var(--adm-text-secondary)' }}>
+              O desconto fica na assinatura: vale na primeira cobrança e em <strong>todas as renovações</strong>. Desativar o cupom depois não muda quem já assinou. Um cupom de 100% dá um ciclo grátis e não renova.
+            </p>
+
             <div className="adm-field">
               <label>Código do Cupom</label>
-              <input type="text" className="adm-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="Ex: BLACK50" />
+              <input aria-label="Código do Cupom" type="text" className="adm-input" value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="Ex: BLACK50" />
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div className="adm-field">
                 <label>Tipo de Desconto</label>
-                <select className="adm-select" value={form.discount_type} onChange={e => setForm({ ...form, discount_type: e.target.value })}>
+                <select aria-label="Tipo de Desconto" className="adm-select" value={form.discount_type} onChange={e => setForm({ ...form, discount_type: e.target.value })}>
                   <option value="percentage">Porcentagem (%)</option>
                   <option value="fixed">Valor Fixo (R$)</option>
                 </select>
@@ -394,7 +398,7 @@ export default function AdminCupons() {
             {form.discount_type === 'fixed' && (
               <div className="adm-field">
                 <label>Valor Fixo em Dólar — US$ (Opcional)</label>
-                <input
+                <input aria-label="Valor Fixo em Dólar — US$ (Opcional)"
                   type="number" className="adm-input" min={0} step="0.01"
                   value={form.discount_value_usd}
                   onChange={e => setForm({ ...form, discount_value_usd: e.target.value })}
@@ -409,11 +413,11 @@ export default function AdminCupons() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div className="adm-field">
                 <label>Limite de Usos (Opcional)</label>
-                <input type="number" className="adm-input" value={form.max_uses} onChange={e => setForm({ ...form, max_uses: e.target.value })} placeholder="Ilimitado" />
+                <input aria-label="Limite de Usos (Opcional)" type="number" className="adm-input" value={form.max_uses} onChange={e => setForm({ ...form, max_uses: e.target.value })} placeholder="Ilimitado" />
               </div>
               <div className="adm-field">
                 <label>Válido até (Opcional)</label>
-                <input type="date" className="adm-input" value={form.valid_until} onChange={e => setForm({ ...form, valid_until: e.target.value })} />
+                <input aria-label="Válido até (Opcional)" type="date" className="adm-input" value={form.valid_until} onChange={e => setForm({ ...form, valid_until: e.target.value })} />
               </div>
             </div>
 

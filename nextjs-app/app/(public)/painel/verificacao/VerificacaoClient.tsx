@@ -16,7 +16,6 @@ const TRANSLATIONS = {
     verifiedDesc: 'O selo verde já está ativo no seu perfil e anúncios.',
     govbrSoon: '(em breve)',
     govbrDesc: 'A verificação automática por conta Ouro ou Prata do Gov.br ainda está em desenvolvimento. Por enquanto, use o envio de documentos.',
-    govbrBtn: 'Entrar com gov.br',
     manualTitle: 'Envio Manual de Documentos',
     manualDesc: 'Não quer usar o Gov.br? Envie fotos da sua CNH ou RG e uma Selfie. A análise demora até 2 dias úteis.',
     collapse: 'Recolher', attach: 'Anexar Documentos',
@@ -29,7 +28,6 @@ const TRANSLATIONS = {
     docFront: 'Documento (Frente)', docBack: 'Documento (Verso)',
     selfieLabel: 'Selfie (Você segurando o documento)',
     sending: 'Enviando arquivos de forma segura...', submit: 'Enviar para Análise Manual',
-    govbrToast: 'Integração com o Gov.br ainda não disponível. Use o envio de documentos abaixo.',
     fillDocument: 'Informe um CPF ou CNPJ válido.',
     fillDocumentOther: 'Informe o número do seu documento.',
     docLabelOther: 'Documento (CUIT, RUC, RUT ou CI)', docPhOther: 'Número do documento',
@@ -50,7 +48,6 @@ const TRANSLATIONS = {
     verifiedDesc: 'El sello verde ya está activo en tu perfil y anuncios.',
     govbrSoon: '(próximamente)',
     govbrDesc: 'La verificación automática por cuenta Oro o Plata de Gov.br todavía está en desarrollo. Por ahora, usa el envío de documentos.',
-    govbrBtn: 'Ingresar con gov.br',
     manualTitle: 'Envío Manual de Documentos',
     manualDesc: '¿No quieres usar Gov.br? Envía fotos de tu documento de identidad y una selfie. El análisis demora hasta 2 días hábiles.',
     collapse: 'Contraer', attach: 'Adjuntar Documentos',
@@ -63,7 +60,6 @@ const TRANSLATIONS = {
     docFront: 'Documento (Frente)', docBack: 'Documento (Dorso)',
     selfieLabel: 'Selfie (Sosteniendo el documento)',
     sending: 'Enviando archivos de forma segura...', submit: 'Enviar para Análisis Manual',
-    govbrToast: 'La integración con Gov.br aún no está disponible. Usa el envío de documentos a continuación.',
     fillDocument: 'Indica un CPF o CNPJ válido.',
     fillDocumentOther: 'Indica el número de tu documento.',
     docLabelOther: 'Documento (CUIT, RUC, RUT o CI)', docPhOther: 'Número de documento',
@@ -166,20 +162,9 @@ export default function VerificacaoClient() {
   // seja, qualquer pessoa logada clicava no botão e saía com o selo, que é o
   // sinal de confiança que os compradores usam para decidir com quem negociar.
   //
-  // Enquanto o OAuth do Gov.br não for realmente implementado, o botão aponta
+  // Enquanto o OAuth do Gov.br não for realmente implementado, a tela só avisa que virá, e aponta
   // para o fluxo que existe de verdade: o envio manual de documentos, revisado
   // por um humano no painel administrativo.
-  const handleGovBrIndisponivel = () => {
-    showToast(t.govbrToast, 'info')
-    setShowManual(true)
-    // BUG CORRIGIDO (achado de usabilidade): o clique só disparava o toast
-    // e expandia o card "Envio Manual" mais abaixo, sem nenhum scroll ou
-    // destaque — em telas menores o card expandido ficava fora da área
-    // visível, e o clique parecia não ter feito nada.
-    if (typeof document !== 'undefined') {
-      document.getElementById('verificacao-manual-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }
 
   // BUG CORRIGIDO (varredura cruzada de cenários): os 3 <input type="file">
   // abaixo não tinham nenhuma validação de tipo/tamanho antes de aceitar o
@@ -275,13 +260,16 @@ export default function VerificacaoClient() {
     }
   }
 
+  // O cabeçalho do site é fixo: sem este recuo ele cobria o título.
+  const recuoTopo = 'calc(var(--header-h) + 2rem)'
+
   if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center' }}>{t.loadingData}</div>
+    return <div style={{ padding: `${recuoTopo} 1rem 3rem`, textAlign: 'center' }}>{t.loadingData}</div>
   }
 
   if (loadError) {
     return (
-      <div style={{ padding: '40px', textAlign: 'center' }}>
+      <div style={{ padding: `${recuoTopo} 1rem 3rem`, textAlign: 'center' }}>
         <p style={{ color: '#b91c1c', marginBottom: '16px' }}>{t.loadError}</p>
         <button
           onClick={() => checkUser()}
@@ -294,8 +282,8 @@ export default function VerificacaoClient() {
   }
 
   return (
-    <div style={{ maxWidth: '800px', margin: '40px auto', fontFamily: 'Inter, sans-serif' }}>
-      <h1 style={{ fontSize: '2rem', marginBottom: '8px' }}>{t.title}</h1>
+    <div style={{ maxWidth: '832px', margin: '0 auto', padding: `${recuoTopo} 1rem 3rem`, fontFamily: 'Inter, sans-serif' }}>
+      <h1 style={{ fontSize: 'clamp(1.5rem, 6vw, 2rem)', lineHeight: 1.2, marginBottom: '8px' }}>{t.title}</h1>
       <p style={{ color: '#64748b', marginBottom: '32px' }}>
         {t.subtitle}
       </p>
@@ -311,7 +299,7 @@ export default function VerificacaoClient() {
       ) : (
         <div style={{ display: 'grid', gap: '24px' }}>
           {/* Opção 1: Gov.br */}
-          <div style={{ background: 'white', border: '1px solid #e2e8f0', padding: '24px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ background: 'white', border: '1px solid #e2e8f0', padding: '24px', borderRadius: '12px' }}>
             <div>
               <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
@@ -321,18 +309,12 @@ export default function VerificacaoClient() {
                 {t.govbrDesc}
               </p>
             </div>
-            <button
-              onClick={handleGovBrIndisponivel}
-              style={{ background: '#2563eb', color: 'white', border: 'none', padding: '12px 24px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
-            >
-              {t.govbrBtn}
-            </button>
           </div>
 
           {/* Opção 2: Manual */}
           <div id="verificacao-manual-card" style={{ background: 'white', border: '1px solid #e2e8f0', padding: '24px', borderRadius: '12px', scrollMarginTop: '90px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: showManual ? '20px' : '0' }}>
-              <div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between', marginBottom: showManual ? '20px' : '0' }}>
+              <div style={{ flex: '1 1 260px' }}>
                 <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                   {t.manualTitle}
@@ -383,7 +365,7 @@ export default function VerificacaoClient() {
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '16px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.docFront}</label>
                     <input type="file" accept="image/*" onChange={e => { const f = e.target.files?.[0]; if (f && validateFile(f)) setDocFront(f); else e.target.value = '' }} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />

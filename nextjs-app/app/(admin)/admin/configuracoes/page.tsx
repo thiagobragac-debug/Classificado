@@ -467,7 +467,7 @@ export default function AdminConfiguracoes() {
                           setLogoPreviewError(false)
                           set('tc_logo_url', e.target.value)
                         }}
-                        placeholder="https://... ou data:image/..."
+                        aria-label="Endereço da imagem" placeholder="https://... ou data:image/..."
                       />
                     </div>
                   </FieldGroup>
@@ -494,7 +494,7 @@ export default function AdminConfiguracoes() {
                           if (/^#[0-9A-Fa-f]{0,6}$/.test(v)) set('primary_color', v)
                         }}
                         maxLength={7}
-                        placeholder="#16A34A"
+                        aria-label="Cor em hexadecimal" placeholder="#16A34A"
                       />
                       <div
                         className="cfg-color-preview"
@@ -523,7 +523,7 @@ export default function AdminConfiguracoes() {
                       className="adm-input"
                       value={get('social_instagram')}
                       onChange={e => set('social_instagram', e.target.value)}
-                      placeholder="https://instagram.com/seuusuario"
+                      aria-label="Instagram" placeholder="https://instagram.com/seuusuario"
                     />
                   </FieldGroup>
 
@@ -533,7 +533,7 @@ export default function AdminConfiguracoes() {
                       className="adm-input"
                       value={get('social_facebook')}
                       onChange={e => set('social_facebook', e.target.value)}
-                      placeholder="https://facebook.com/suapagina"
+                      aria-label="Facebook" placeholder="https://facebook.com/suapagina"
                     />
                   </FieldGroup>
 
@@ -543,7 +543,7 @@ export default function AdminConfiguracoes() {
                       className="adm-input"
                       value={get('social_whatsapp')}
                       onChange={e => set('social_whatsapp', e.target.value)}
-                      placeholder="https://wa.me/5511999999999"
+                      aria-label="WhatsApp" placeholder="https://wa.me/5511999999999"
                     />
                   </FieldGroup>
                 </div>

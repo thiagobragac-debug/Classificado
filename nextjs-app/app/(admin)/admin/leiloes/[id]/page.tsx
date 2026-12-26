@@ -346,37 +346,37 @@ export default function AdminAuctionLots() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
               <div className="adm-field">
                 <label>Número do Lote *</label>
-                <input type="text" className="adm-input" placeholder="Ex: 01, 01A, 02..." value={form.lot_number} onChange={e => setForm({ ...form, lot_number: e.target.value })} />
+                <input aria-label="Número do Lote" type="text" className="adm-input" placeholder="Ex: 01, 01A, 02..." value={form.lot_number} onChange={e => setForm({ ...form, lot_number: e.target.value })} />
               </div>
 
               <div className="adm-field">
                 <label>Animal / Título *</label>
-                <input type="text" className="adm-input" placeholder="Ex: Vaca Holandesa PO" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+                <input aria-label="Animal / Título" type="text" className="adm-input" placeholder="Ex: Vaca Holandesa PO" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
               </div>
               
               <div className="adm-field">
                 <label>Pai (Sire) (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Nome do Pai" value={form.sire} onChange={e => setForm({ ...form, sire: e.target.value })} />
+                <input aria-label="Pai (Sire) (Opcional)" type="text" className="adm-input" placeholder="Nome do Pai" value={form.sire} onChange={e => setForm({ ...form, sire: e.target.value })} />
               </div>
 
               <div className="adm-field">
                 <label>Mãe (Dam) (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Nome da Mãe" value={form.dam} onChange={e => setForm({ ...form, dam: e.target.value })} />
+                <input aria-label="Mãe (Dam) (Opcional)" type="text" className="adm-input" placeholder="Nome da Mãe" value={form.dam} onChange={e => setForm({ ...form, dam: e.target.value })} />
               </div>
 
               <div className="adm-field">
                 <label>Título em espanhol (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.title_es} onChange={e => setForm({ ...form, title_es: e.target.value })} />
+                <input aria-label="Título em espanhol (Opcional)" type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.title_es} onChange={e => setForm({ ...form, title_es: e.target.value })} />
               </div>
 
               <div className="adm-field">
                 <label>Pai em espanhol (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.sire_es} onChange={e => setForm({ ...form, sire_es: e.target.value })} />
+                <input aria-label="Pai em espanhol (Opcional)" type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.sire_es} onChange={e => setForm({ ...form, sire_es: e.target.value })} />
               </div>
 
               <div className="adm-field">
                 <label>Mãe em espanhol (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.dam_es} onChange={e => setForm({ ...form, dam_es: e.target.value })} />
+                <input aria-label="Mãe em espanhol (Opcional)" type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.dam_es} onChange={e => setForm({ ...form, dam_es: e.target.value })} />
               </div>
 
               <div className="adm-field">
@@ -392,7 +392,7 @@ export default function AdminAuctionLots() {
 
               <div className="adm-field">
                 <label>Vídeo: endereço ou ID do YouTube, ou arquivo .mp4 (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="https://..." value={form.video} onChange={e => setForm({ ...form, video: e.target.value })} />
+                <input aria-label="Vídeo: endereço ou ID do YouTube, ou arquivo .mp4 (Opcional)" type="text" className="adm-input" placeholder="https://..." value={form.video} onChange={e => setForm({ ...form, video: e.target.value })} />
                 {form.video.trim() && !normalizarVideoDoLote(form.video) && (
                   <div role="alert" style={{ fontSize: '0.75rem', color: 'var(--adm-red)', marginTop: '6px' }}>O site não consegue tocar este endereço.</div>
                 )}
@@ -400,17 +400,17 @@ export default function AdminAuctionLots() {
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
                 <label>Lance Inicial (R$)</label>
-                <input type="number" className="adm-input" min="0" step="50" value={form.min_bid} onChange={e => setForm({ ...form, min_bid: Number(e.target.value) })} />
+                <input aria-label="Lance Inicial (R$)" type="number" className="adm-input" min="0" step="50" value={form.min_bid} onChange={e => setForm({ ...form, min_bid: Number(e.target.value) })} />
               </div>
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
                 <label>Descrição do Lote (Opcional)</label>
-                <textarea className="adm-textarea" rows={3} placeholder="Informações adicionais sobre o lote..." value={form.description} onChange={e => setForm({ ...form, description: e.target.value })}></textarea>
+                <textarea aria-label="Descrição do Lote (Opcional)" className="adm-textarea" rows={3} placeholder="Informações adicionais sobre o lote..." value={form.description} onChange={e => setForm({ ...form, description: e.target.value })}></textarea>
               </div>
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
                 <label>Descrição em espanhol (Opcional)</label>
-                <textarea className="adm-textarea" rows={3} placeholder="Vazio: usa o português" value={form.description_es} onChange={e => setForm({ ...form, description_es: e.target.value })}></textarea>
+                <textarea aria-label="Descrição em espanhol (Opcional)" className="adm-textarea" rows={3} placeholder="Vazio: usa o português" value={form.description_es} onChange={e => setForm({ ...form, description_es: e.target.value })}></textarea>
               </div>
             </div>
             </div>

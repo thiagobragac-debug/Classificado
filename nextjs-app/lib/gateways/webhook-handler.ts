@@ -698,6 +698,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       }
       if (effectiveType === 'subscription.activated') {
         await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
+        await encerrarSubstituidas({ supabase, sub, tipo: event.type })
 
         // F11 (auditoria 12/out/2026): confirmação de compra com o valor cobrado e,
         // quando a promoção de 50% valeu, o valor e a data da próxima cobrança.
@@ -839,7 +840,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
             // milissegundos atrás.
             const { data: statusFresco } = await supabase
               .from('subscriptions')
-              .select('status')
+              .select('status, current_period_end')
               .eq('id', sub.id)
               .maybeSingle()
 
@@ -854,9 +855,15 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
               // já é atualizado corretamente por app/api/checkout/route.ts no
               // momento da troca (agora que o bug do campo errado da Stripe
               // também foi corrigido).
+              // O aviso pode chegar antes de o checkout gravar o período novo
+              // (mensal -> anual): vale a data mais distante entre a linha
+              // relida agora e a da própria fatura.
+              const fimDoPlano = [statusFresco.current_period_end, event.periodEnd]
+                .filter((d): d is string => !!d)
+                .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] || null
               await supabase.from('profiles').update({
                 subscription_status: 'active',
-                plan_expires_at: sub.current_period_end || null,
+                plan_expires_at: fimDoPlano,
               }).eq('id', sub.user_id)
               const { error: secErr2 } = await supabase
                 .from('user_secrets')
@@ -952,6 +959,47 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       try { await desfazerMarcas() } catch { /* quem chamou registra a falha */ }
     }
     throw err
+  }
+}
+
+/**
+ * Uma assinatura foi paga e ativada: as anteriores do mesmo cliente não podem
+ * continuar cobrando. O checkout já as cancela, mas não quando o gateway demorou a
+ * responder na troca de plano e a confirmação só veio por este aviso. Nunca lança.
+ */
+async function encerrarSubstituidas({ supabase, sub, tipo }: { supabase: ReturnType<typeof createAdminClient>; sub: any; tipo: string }): Promise<void> {
+  try {
+    const { data: antigas, error } = await supabase
+      .from('subscriptions')
+      .select('id, status, gateway, gateway_subscription_id')
+      .eq('user_id', sub.user_id)
+      .neq('id', sub.id)
+      .in('status', ['active', 'past_due'])
+      .lt('created_at', sub.created_at)
+      .limit(20)
+    if (error) throw error
+    if (!antigas?.length) return
+    const settings = await getSettings(supabase)
+    for (const antiga of antigas) {
+      try {
+        if (antiga.gateway_subscription_id) {
+          const a = montarAdapter(settings, antiga.gateway)
+          if (!a) throw new Error(`Gateway '${antiga.gateway}' sem credenciais configuradas`)
+          await a.cancelSubscription(antiga.gateway_subscription_id)
+        }
+        const { error: e } = await supabase.from('subscriptions').update({
+          status: 'cancelled', cancel_at_period_end: false, promo_first_cycle_pending: false, promo_full_price: null,
+          updated_at: new Date().toISOString(),
+        }).eq('id', antiga.id).eq('status', antiga.status)
+        if (e) throw e
+      } catch (err: any) {
+        console.error(`[Webhook:${sub.gateway}] Assinatura ${antiga.id}, substituída por ${sub.id}, pode continuar cobrando:`, err?.message || err)
+        await logWebhookFailure(supabase, sub.gateway, tipo, 'replaced_subscription_cancel_failed', { subscriptionId: antiga.id })
+      }
+    }
+  } catch (err: any) {
+    console.error(`[Webhook:${sub.gateway}] Falha ao procurar assinaturas substituídas por ${sub.id}:`, err?.message || err)
+    await logWebhookFailure(supabase, sub.gateway, tipo, 'replaced_subscription_cancel_failed', { subscriptionId: sub.id })
   }
 }
 

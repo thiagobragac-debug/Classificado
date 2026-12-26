@@ -433,18 +433,18 @@ export default function AdminApiKeys() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Nome do Parceiro</label>
-                  <input type="text" className="adm-input" value={form.partner_name} onChange={e => setForm({ ...form, partner_name: e.target.value })} placeholder="Ex: Zapier" />
+                  <input aria-label="Nome do Parceiro" type="text" className="adm-input" value={form.partner_name} onChange={e => setForm({ ...form, partner_name: e.target.value })} placeholder="Ex: Zapier" />
                 </div>
                 <div className="adm-field">
                   <label>E-mail do Responsável</label>
-                  <input type="email" className="adm-input" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="dev@exemplo.com" />
+                  <input aria-label="E-mail do Responsável" type="email" className="adm-input" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="dev@exemplo.com" />
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Ambiente</label>
-                  <select className="adm-select" value={form.environment} onChange={e => setForm({ ...form, environment: e.target.value })}>
+                  <select aria-label="Ambiente" className="adm-select" value={form.environment} onChange={e => setForm({ ...form, environment: e.target.value })}>
                     <option value="production">Produção</option>
                     <option value="sandbox">Sandbox (Testes)</option>
                   </select>
@@ -456,13 +456,13 @@ export default function AdminApiKeys() {
                 </div>
                 <div className="adm-field">
                   <label>Rate Limit (req/min)</label>
-                  <input type="number" min={0} className="adm-input" value={form.rate_limit} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, rate_limit: isNaN(n) ? 0 : Math.max(0, n) }) }} />
+                  <input aria-label="Rate Limit (req/min)" type="number" min={0} className="adm-input" value={form.rate_limit} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, rate_limit: isNaN(n) ? 0 : Math.max(0, n) }) }} />
                 </div>
               </div>
 
               <div className="adm-field">
                 <label>Expira em</label>
-                <input type="date" className="adm-input" value={form.expires_at} onChange={e => setForm({ ...form, expires_at: e.target.value })} />
+                <input aria-label="Expira em" type="date" className="adm-input" value={form.expires_at} onChange={e => setForm({ ...form, expires_at: e.target.value })} />
                 <small style={{ color: 'var(--adm-text-muted)', display: 'block', marginTop: '4px' }}>
                   Deixe em branco para uma chave sem expiração (não recomendado — parceiros que encerram o contrato continuam com acesso válido indefinidamente).
                 </small>

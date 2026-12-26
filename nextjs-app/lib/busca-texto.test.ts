@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { consultaDeBusca } from './busca-texto'
+import { consultaAmpla, consultaDeBusca } from './busca-texto'
 
 describe('consultaDeBusca', () => {
   it('ignora acentos e maiúsculas', () => {
@@ -27,6 +27,16 @@ describe('consultaDeBusca', () => {
   it('ignora palavras de ligação, menos quando são o único termo', () => {
     expect(consultaDeBusca('caballo con montura')).toBe('(caballo | cavalo) & montura')
     expect(consultaDeBusca('lã')).toBe('la')
+  })
+  it('entende nomes diferentes da mesma coisa e grafia errada de marca', () => {
+    for (const p of ['camionete', 'Caminhonetes', 'pick-up', 'picape', 'camioneta']) expect(consultaDeBusca(p)).toContain('caminhonete')
+    expect(consultaDeBusca('trator jon dere')).toBe('trator & (jon | john) & (dere | deere)')
+  })
+  it('busca ampla: basta uma palavra, com o final aproximado', () => {
+    expect(consultaAmpla('colheitadera azul 2020')).toContain('colheitad:*')
+    expect(consultaAmpla('trator azul')).toBe('trato:* | azul')
+    expect(consultaAmpla('de 2020')).toBe('')
+    expect(consultaAmpla("a' | !b:* <-> (")).toBe('')
   })
   it('não confunde nomes de propriedades do JavaScript com termos', () => {
     expect(consultaDeBusca('constructor')).toBe('constructor')

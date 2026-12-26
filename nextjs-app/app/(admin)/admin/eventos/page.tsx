@@ -203,7 +203,7 @@ export default function AdminEventos() {
         <div className="adm-filter-bar">
           <div className="adm-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input type="search" className="adm-search-input" placeholder="Buscar por título..." value={search} onChange={e => { setSearch(e.target.value); setCurrentPage(1) }} />
+            <input aria-label="Buscar por título" type="search" className="adm-search-input" placeholder="Buscar por título..." value={search} onChange={e => { setSearch(e.target.value); setCurrentPage(1) }} />
           </div>
         </div>
 

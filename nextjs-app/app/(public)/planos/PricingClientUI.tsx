@@ -83,6 +83,11 @@ const TRANSLATIONS = {
     downgradeBtn: 'Fazer Downgrade',
     startFreeBtn: 'Começar Grátis',
     subscribeBtn: 'Assinar',
+    resubscribeBtn: 'Assinar novamente',
+    descerMsg: (atual: string, novo: string) => `Ao trocar ${atual} por ${novo}, os limites do plano menor passam a valer na hora. Nada é cobrado agora e o preço menor vale a partir da próxima renovação.`,
+    toAnnualBtn: 'Mudar para o anual',
+    currentAnnualBtn: 'Seu plano é anual',
+    cancelledBadge: 'Cancelado: ativo até o fim do período',
     compareTitle: 'Comparação Completa',
     compareSub: 'Tudo que cada plano inclui, sem surpresas.',
     colFeature: 'Recurso',
@@ -109,7 +114,7 @@ const TRANSLATIONS = {
     faqCancelQ: 'Como faço para cancelar minha assinatura?',
     faqCancelA: "Você pode cancelar a qualquer momento pelo seu painel, na aba 'Assinatura'. O acesso ao plano continua até o fim do período pago. Não há multa ou fidelidade.",
     faqChangeQ: 'Posso mudar de plano no meio do mês?',
-    faqChangeA: 'Sim! Você pode mudar de plano a qualquer momento — a troca é aplicada imediatamente e você não perde o que já pagou. No upgrade, conforme o meio de pagamento, você paga só a diferença agora ou o valor que resta do plano atual vira dias no plano novo, com a primeira cobrança quando eles acabarem. No downgrade, nada é cobrado agora — o preço novo só vale a partir da próxima renovação. Se você cancelar e assinar de novo antes do fim do período pago, os dias restantes também são aproveitados. Antes de confirmar, a tela mostra o valor e a data da cobrança.',
+    faqChangeA: 'Sim! Você pode mudar de plano a qualquer momento — a troca é aplicada imediatamente. Ao subir de plano, você não perde o que já pagou: conforme o meio de pagamento, você paga só a diferença agora ou o valor que resta do plano atual vira dias no plano novo, com a primeira cobrança quando eles acabarem. Ao descer para um plano menor, nada é cobrado agora e o preço menor vale a partir da próxima renovação, mas os limites do plano menor passam a valer na hora. Se você cancelar e assinar de novo antes do fim do período pago, os dias restantes também são aproveitados. Antes de confirmar, a tela mostra o valor e a data da cobrança.',
     faqPaymentQ: 'Quais formas de pagamento são aceitas?',
     faqPaymentA: 'Aceitamos cartão de crédito.',
     faqAdsQ: 'Meus anúncios somem se eu cancelar?',
@@ -150,6 +155,11 @@ const TRANSLATIONS = {
     downgradeBtn: 'Bajar de Plan',
     startFreeBtn: 'Comenzar Gratis',
     subscribeBtn: 'Suscribirse',
+    resubscribeBtn: 'Suscribirse de nuevo',
+    descerMsg: (atual: string, novo: string) => `Al cambiar ${atual} por ${novo}, los límites del plan menor rigen de inmediato. No se cobra nada ahora y el precio menor vale a partir de la próxima renovación.`,
+    toAnnualBtn: 'Cambiar al anual',
+    currentAnnualBtn: 'Tu plan es anual',
+    cancelledBadge: 'Cancelado: activo hasta el fin del período',
     compareTitle: 'Comparación Completa',
     compareSub: 'Todo lo que incluye cada plan, sin sorpresas.',
     colFeature: 'Función',
@@ -176,7 +186,7 @@ const TRANSLATIONS = {
     faqCancelQ: '¿Cómo hago para cancelar mi suscripción?',
     faqCancelA: "Puedes cancelar en cualquier momento desde tu panel, en la pestaña 'Suscripción'. El acceso al plan continúa hasta el final del período ya pagado. No hay multa ni permanencia.",
     faqChangeQ: '¿Puedo cambiar de plan a mitad de mes?',
-    faqChangeA: '¡Sí! Puedes cambiar de plan en cualquier momento — el cambio se aplica de inmediato y no pierdes lo que ya pagaste. En el upgrade, según el medio de pago, pagas solo la diferencia ahora o el valor que queda de tu plan actual se convierte en días del plan nuevo, con el primer cobro cuando se terminen. En el downgrade, no se cobra nada ahora — el precio nuevo solo vale a partir de la próxima renovación. Si cancelas y te suscribes de nuevo antes del fin del período pagado, los días restantes también se aprovechan. Antes de confirmar, la pantalla muestra el valor y la fecha del cobro.',
+    faqChangeA: '¡Sí! Puedes cambiar de plan en cualquier momento — el cambio se aplica de inmediato. Al subir de plan, no pierdes lo que ya pagaste: según el medio de pago, pagas solo la diferencia ahora o el valor que queda de tu plan actual se convierte en días del plan nuevo, con el primer cobro cuando se terminen. Al bajar a un plan menor, no se cobra nada ahora y el precio menor vale a partir de la próxima renovación, pero los límites del plan menor rigen de inmediato. Si cancelas y te suscribes de nuevo antes del fin del período pagado, los días restantes también se aprovechan. Antes de confirmar, la pantalla muestra el valor y la fecha del cobro.',
     faqPaymentQ: '¿Qué formas de pago se aceptan?',
     faqPaymentA: 'Aceptamos tarjeta de crédito.',
     faqAdsQ: '¿Mis anuncios desaparecen si cancelo?',
@@ -267,6 +277,10 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   }
 
   const [userPlanId, setUserPlanId] = useState<string | null>(null)
+  // Assinatura que ainda renova (ativa ou em atraso). Sem ela, quem tem plano pago
+  // cancelou e está usando os dias que restam: pode assinar de novo.
+  const [assinaturaViva, setAssinaturaViva] = useState<{ ciclo: 'monthly' | 'annual'; emAtraso: boolean } | null>(null)
+  const [assinaturaLida, setAssinaturaLida] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null)
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly')
 
@@ -322,14 +336,16 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
           // ativação toca. O único lugar que grava plan_id de verdade
           // (app/api/webhooks/payments/route.ts, evento subscription.
           // activated/renewed) escreve em user_secrets.plan_id.
-          const { data: secrets } = await sb
-            .from('user_secrets')
-            .select('plan_id')
-            .eq('id', session.user.id)
-            .single()
+          const [{ data: secrets }, { data: viva, error: vivaErr }] = await Promise.all([
+            sb.from('user_secrets').select('plan_id').eq('id', session.user.id).single(),
+            sb.from('subscriptions').select('status, billing_cycle').eq('user_id', session.user.id)
+              .in('status', ['active', 'past_due']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+          ])
           if (secrets?.plan_id) {
             setUserPlanId(secrets.plan_id)
           }
+          setAssinaturaViva(viva ? { ciclo: viva.billing_cycle === 'annual' ? 'annual' : 'monthly', emAtraso: viva.status === 'past_due' } : null)
+          setAssinaturaLida(!vivaErr)
         } catch (err) {
           console.error('Erro ao buscar plano do usuário:', err)
         }
@@ -344,6 +360,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     if (session && intentPlanId) {
       const planToResume = initialPlans.find(p => p.id === intentPlanId)
       if (planToResume && planToResume.price > 0) {
+        if (searchParams?.get('ciclo') === 'annual') setBillingCycle('annual')
         setSelectedPlan(planToResume)
       }
     }
@@ -362,7 +379,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
       // caía numa /planos pelada, precisando escolher o plano de novo.
       // Embutindo plan_id DENTRO do próprio valor de redirect (que
       // sobrevive ao round-trip) resolve sem precisar mudar LoginForm.tsx.
-      router.push(`/login?redirect=${encodeURIComponent(`/planos?plan_id=${plan.id}`)}`)
+      router.push(`/login?redirect=${encodeURIComponent(`/planos?plan_id=${plan.id}${billingCycle === 'annual' ? '&ciclo=annual' : ''}`)}`)
       return
     }
 
@@ -395,6 +412,9 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
         setDowngrading(false)
       }
     } else {
+      const atual = initialPlans.find(p => p.id === userPlanId)
+      if (assinaturaViva && atual && atual.price > plan.price
+        && !(await confirm(t.descerMsg(atual.name, plan.name), t.confirmTitle))) return
       setSelectedPlan(plan)
     }
   }
@@ -517,6 +537,10 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
             // fallback, isCurrent nunca era true pro card Grátis, e o botão
             // mostrava "Começar Grátis" pra quem já estava nele.
             const isCurrent = !!session && (userPlanId ? userPlanId === plan.id : isFree)
+            const cancelado = isCurrent && !isFree && assinaturaLida && !assinaturaViva
+            const mudarParaAnual = isCurrent && !isFree && assinaturaViva?.ciclo === 'monthly' && billingCycle === 'annual'
+            const pagarAtraso = isCurrent && !isFree && !!assinaturaViva?.emAtraso
+            const travado = isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso
             const isPopular = plan.sort_order === 2
             const promoAplicaNestePlano = !isFree && promoVisivel && planElegivelParaPromo(plan.name)
 
@@ -534,7 +558,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
             // paleta "chamativa" e sobem pra ~5.2:1/~6.4:1, dentro do AA.
             const corGradientePromo = 'linear-gradient(135deg, #c2410d, #b91c1c)'
             const badgeTopo = isCurrent
-              ? { text: t.currentBadge, cls: styles.currentBadge }
+              ? { text: cancelado ? t.cancelledBadge : t.currentBadge, cls: styles.currentBadge }
               : (isPopular && promoAplicaNestePlano)
                 ? { text: `${t.popularBadge} · ${t.promoBadge}`, cls: styles.popularBadge, corGradiente: corGradientePromo }
                 : isPopular
@@ -615,11 +639,13 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
                 </ul>
 
                 <button
-                  className={`${styles.btnPlan} ${isFree ? styles.btnFree : (isPopular ? styles.btnPro : styles.btnPremium)} ${isCurrent ? styles.btnCurrent : ''}`}
-                  disabled={isCurrent || downgrading}
+                  className={`${styles.btnPlan} ${isFree ? styles.btnFree : (isPopular ? styles.btnPro : styles.btnPremium)} ${travado ? styles.btnCurrent : ''}`}
+                  disabled={travado || downgrading}
                   onClick={() => handlePlanClick(plan)}
                 >
-                  {isCurrent ? t.currentPlanBtn : (isFree ? (userPlanId ? (downgrading ? t.processing : t.downgradeBtn) : t.startFreeBtn) : t.subscribeBtn)}
+                  {travado ? (!isFree && assinaturaViva?.ciclo === 'annual' && billingCycle === 'monthly' ? t.currentAnnualBtn : t.currentPlanBtn)
+                    : (cancelado || pagarAtraso) ? t.resubscribeBtn
+                    : mudarParaAnual ? t.toAnnualBtn : (isFree ? (userPlanId ? (downgrading ? t.processing : t.downgradeBtn) : t.startFreeBtn) : t.subscribeBtn)}
                 </button>
               </div>
             )

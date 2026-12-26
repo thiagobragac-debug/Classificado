@@ -55,11 +55,13 @@ function transformAnchor(tagName: string, attribs: sanitizeHtmlLib.Attributes) {
 
 export function sanitizeHtml(dirty: string | null | undefined): string {
   if (!dirty) return '';
+  // Texto colado (Word, WhatsApp Web) e o próprio editor trazem espaços que não
+  // quebram linha: a descrição virava uma linha só e saía da tela no celular.
   return sanitizeHtmlLib(dirty, {
     allowedTags: ALLOWED_TAGS,
     allowedAttributes: { a: ALLOWED_ATTR },
     transformTags: { a: transformAnchor },
-  });
+  }).replace(/\u00a0|&nbsp;/g, ' ');
 }
 
 // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): app/(public)/

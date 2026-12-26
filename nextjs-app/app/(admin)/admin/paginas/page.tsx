@@ -297,7 +297,7 @@ export default function AdminInstitutionalPages() {
                 <div style={{ display: 'flex', gap: '16px' }}>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>ID (Slug da URL) *</label>
-                    <input 
+                    <input aria-label="ID (Slug da URL)" 
                       type="text" 
                       className="adm-input" 
                       value={form.id} 
@@ -310,7 +310,7 @@ export default function AdminInstitutionalPages() {
                   </div>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>Ordem de Exibição</label>
-                    <input 
+                    <input aria-label="Ordem de Exibição" 
                       type="number" 
                       className="adm-input" 
                       value={form.order_idx} 
@@ -322,7 +322,7 @@ export default function AdminInstitutionalPages() {
                 <div style={{ display: 'flex', gap: '16px' }}>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>Título da Página *</label>
-                    <input
+                    <input aria-label="Título da Página"
                       type="text"
                       className="adm-input"
                       value={form.title}
@@ -332,7 +332,7 @@ export default function AdminInstitutionalPages() {
                   </div>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>Título (Espanhol)</label>
-                    <input
+                    <input aria-label="Título (Espanhol)"
                       type="text"
                       className="adm-input"
                       value={form.title_es}
@@ -344,7 +344,7 @@ export default function AdminInstitutionalPages() {
                 <div style={{ display: 'flex', gap: '16px' }}>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>Subtítulo (Opcional)</label>
-                    <input
+                    <input aria-label="Subtítulo (Opcional)"
                       type="text"
                       className="adm-input"
                       value={form.subtitle}
@@ -353,7 +353,7 @@ export default function AdminInstitutionalPages() {
                   </div>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>Subtítulo (Espanhol)</label>
-                    <input
+                    <input aria-label="Subtítulo (Espanhol)"
                       type="text"
                       className="adm-input"
                       value={form.subtitle_es}
@@ -365,7 +365,7 @@ export default function AdminInstitutionalPages() {
                 <div style={{ display: 'flex', gap: '16px' }}>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>Grupo no Menu *</label>
-                    <input
+                    <input aria-label="Grupo no Menu"
                       type="text"
                       className="adm-input"
                       value={form.group_name}
@@ -376,7 +376,7 @@ export default function AdminInstitutionalPages() {
                   </div>
                   <div className="adm-field" style={{ flex: 1 }}>
                     <label>Grupo no Menu (Espanhol)</label>
-                    <input
+                    <input aria-label="Grupo no Menu (Espanhol)"
                       type="text"
                       className="adm-input"
                       value={form.group_name_es}
@@ -388,7 +388,7 @@ export default function AdminInstitutionalPages() {
 
                 <div className="adm-field">
                   <label>Ícone do Menu (Opcional)</label>
-                  <input
+                  <input aria-label="Ícone do Menu (Opcional)"
                     type="text"
                     className="adm-input"
                     value={form.icon_name}

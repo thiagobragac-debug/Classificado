@@ -411,7 +411,7 @@ export function StepData({ onNext }: StepDataProps) {
       </div>
 
       <div className={styles.wizardActions}>
-        <button type="button" className="btn btn--accent btn--lg" onClick={handleNext}>{tr.nextStep}</button>
+        <button type="button" data-proxima-etapa className="btn btn--accent btn--lg" onClick={handleNext}>{tr.nextStep}</button>
       </div>
     </div>
   )

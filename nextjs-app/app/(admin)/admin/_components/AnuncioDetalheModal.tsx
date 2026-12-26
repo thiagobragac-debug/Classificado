@@ -93,10 +93,10 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
           {ad.status === 'active' && (
             <a href={`/anuncio/${ad.slug}`} target="_blank" rel="noopener noreferrer" className="adm-btn adm-btn--outline">Ver no site</a>
           )}
-          {!['rejected', 'deleted'].includes(ad.status) && (
+          {!['rejected', 'deleted', 'draft'].includes(ad.status) && (
             <button type="button" className="adm-btn adm-btn--danger" onClick={onRecusar}>Recusar</button>
           )}
-          {!['active', 'deleted'].includes(ad.status) && (
+          {!['active', 'deleted', 'draft'].includes(ad.status) && (
             <button type="button" className="adm-btn adm-btn--primary" onClick={onAprovar}>Aprovar</button>
           )}
           <button type="button" autoFocus className="adm-btn adm-btn--outline" onClick={onFechar}>Fechar</button>

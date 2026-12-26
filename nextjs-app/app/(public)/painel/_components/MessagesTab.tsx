@@ -19,7 +19,7 @@ const TRANSLATIONS = {
     back: 'Voltar',
     loadError: 'Erro ao carregar suas mensagens.',
     noResultsTitle: 'Nenhum resultado para "{search}"',
-    clearSearch: 'Limpar busca', unread: '{n} não lidas',
+    older: 'Carregar mensagens mais antigas', clearSearch: 'Limpar busca', unread: '{n} não lidas',
   },
   es: {
     title: 'Mensajes', subtitle: 'Conversaciones sobre tus anuncios',
@@ -32,7 +32,7 @@ const TRANSLATIONS = {
     back: 'Volver',
     loadError: 'Error al cargar tus mensajes.',
     noResultsTitle: 'Ningún resultado para "{search}"',
-    clearSearch: 'Limpiar búsqueda', unread: '{n} sin leer',
+    older: 'Cargar mensajes más antiguos', clearSearch: 'Limpiar búsqueda', unread: '{n} sin leer',
   },
 };
 
@@ -66,10 +66,17 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
   // era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI
   // de "você ainda não tem conversas", indistinguível de um usuário sem
   // mensagens de verdade. MyAdsTab.tsx já tinha esse tratamento correto.
-  const { data: messages = [], error, isLoading, mutate } = useSWR(
-    userId ? ['myMessages', userId] : null,
-    () => getMyMessages()
+  const [limite, setLimite] = useState(200);
+  const { data: messages = [], error, isLoading, isValidating, mutate } = useSWR(
+    userId ? ['myMessages', userId, limite] : null,
+    () => getMyMessages(limite),
+    { keepPreviousData: true }
   );
+  const haMais = messages.length >= limite;
+  const botaoAntigas = haMais || (isValidating && limite > 200 && messages.length === limite - 500) ? (
+    <button type="button" disabled={isValidating} onClick={() => setLimite(l => l + 500)}
+      className={styles.secondaryButton} style={{ alignSelf: 'center' }}>{t.older}</button>
+  ) : null;
 
   // Supabase Realtime subscription — replaces 10s polling
   useEffect(() => {
@@ -168,10 +175,10 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
   const activeConv = activeKey ? conversations[activeKey] : null;
 
   // Conversa longa abria no começo; o que interessa é a última mensagem.
-  const totalAbertas = activeConv?.messages.length ?? 0;
+  const ultimaAberta = activeConv?.messages[0]?.id;
   useEffect(() => {
-    if (activeKey && totalAbertas) fimRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeKey, totalAbertas]);
+    if (activeKey && ultimaAberta) fimRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeKey, ultimaAberta]);
 
   // Abrir a conversa (ou receber mensagem com ela aberta) marca como lida e
   // atualiza o contador do cabeçalho. A aba do painel fica sempre montada, por
@@ -219,6 +226,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
             </div>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--clr-bg-alt)' }}>
+            {botaoAntigas}
             {[...activeConv.messages].reverse().map((m: any) => {
               const isMine = m.sender_id === userId;
               return (
@@ -323,6 +331,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
               </div>
             );
           })}
+          {botaoAntigas}
         </div>
       )}
     </div>

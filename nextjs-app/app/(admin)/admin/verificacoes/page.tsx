@@ -209,6 +209,7 @@ export default function VerificacoesPage() {
           <p className="adm-page-sub">Aprove ou rejeite os pedidos de Selo de Vendedor Verificado enviados pelos usuários.</p>
         </div>
         <select
+          aria-label="Filtrar por status"
           className="adm-select"
           value={statusFilter}
           onChange={e => setStatusFilter(e.target.value as '' | 'pending' | 'approved' | 'rejected')}

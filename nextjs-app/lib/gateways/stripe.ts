@@ -2,6 +2,12 @@ import crypto from 'crypto'
 import { GatewayAdapter, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway } from './types'
 import { assinaturaConfere, timestampRecente } from './signature'
 
+// Fatura de troca de plano: a linha do plano novo termina no fim do período novo.
+function fimDoPeriodoDaFatura(fatura: any): string | undefined {
+  const fins = (fatura?.lines?.data || []).map((l: any) => Number(l?.period?.end)).filter((n: number) => n > 0)
+  return fins.length ? new Date(Math.max(...fins) * 1000).toISOString() : undefined
+}
+
 export function stripeAdapter(secretKey: string): GatewayAdapter {
   // Desde a API 'basil' a cobrança não aponta mais para a fatura: o caminho é
   // payment_intent -> invoice_payments -> invoice. Falha de rede/5xx lança, para a
@@ -407,6 +413,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         ...((type === 'subscription.activated' || type === 'subscription.renewed') && event.type === 'invoice.payment_succeeded' && obj.id
           ? { paymentId: String(obj.id) }
           : {}),
+        ...(type === 'subscription.plan_changed' ? { periodEnd: fimDoPeriodoDaFatura(obj) } : {}),
         gatewaySubscriptionId,
         gatewayCustomerId: obj.customer,
         userEmail: obj.customer_email || obj.customer_details?.email,

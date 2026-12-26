@@ -412,15 +412,15 @@ export default function AdminDenuncias() {
         <div className="adm-filter-bar">
           <div className="adm-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input type="search" className="adm-search-input" placeholder="Buscar por anúncio ou denunciante..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input aria-label="Buscar por anúncio ou denunciante" type="search" className="adm-search-input" placeholder="Buscar por anúncio ou denunciante..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <select className="adm-select" value={severityFilter} onChange={e => setSeverityFilter(e.target.value)}>
+          <select aria-label="Filtrar por gravidade" className="adm-select" value={severityFilter} onChange={e => setSeverityFilter(e.target.value)}>
             <option value="">Todas as gravidades</option>
             <option value="high">Alta</option>
             <option value="medium">Média</option>
             <option value="low">Baixa</option>
           </select>
-          <select className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <select aria-label="Filtrar por status" className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="">Todos os status</option>
             <option value="pending">Pendente</option>
             <option value="resolved">Resolvida</option>
@@ -437,7 +437,7 @@ export default function AdminDenuncias() {
             <thead>
               <tr>
                 <th style={{ width: '40px' }}>
-                  <input type="checkbox" style={{ accentColor: 'var(--adm-accent)' }}
+                  <input type="checkbox" aria-label="Selecionar todos nesta página" style={{ accentColor: 'var(--adm-accent)' }}
                          checked={reports.length > 0 && selectedIds.length === reports.length}
                          onChange={toggleSelectAll} />
                 </th>
@@ -456,7 +456,7 @@ export default function AdminDenuncias() {
               ) : reports.map(rep => (
                 <tr key={rep.id} style={{ background: selectedIds.includes(rep.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
                   <td>
-                    <input type="checkbox" style={{ accentColor: 'var(--adm-accent)' }}
+                    <input type="checkbox" aria-label={`Selecionar "${rep.ads?.title_pt || 'denúncia'}"`} style={{ accentColor: 'var(--adm-accent)' }}
                            checked={selectedIds.includes(rep.id)}
                            onChange={() => toggleSelect(rep.id)} />
                   </td>

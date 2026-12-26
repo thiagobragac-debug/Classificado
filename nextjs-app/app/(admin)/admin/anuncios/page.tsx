@@ -6,13 +6,19 @@ import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { imageUrl } from '@/lib/storage'
 import { showToast } from '@/lib/toast'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { getCurrencySymbol } from '@/lib/currency'
 import { baixarCsv, montarCsv } from '../_lib/csv'
 import { buscarTudo, contemParaOr, emLotes } from '../_lib/listagem'
 import AnuncioDetalheModal from '../_components/AnuncioDetalheModal'
 import RecusaModal from '../_components/RecusaModal'
 
+const STATUS_LABEL: Record<string, string> = {
+  active: 'Ativo', pending: 'Pendente', rejected: 'Rejeitado', paused: 'Pausado', expired: 'Expirado', draft: 'Rascunho', deleted: 'Excluído',
+}
+
 export default function AdminAnuncios() {
+  const { confirm } = useConfirm()
   const [ads, setAds] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -168,11 +174,29 @@ export default function AdminAnuncios() {
     if (semEmail > 0) showToast(`A recusa foi gravada, mas o e-mail de aviso não saiu (${semEmail}). O motivo aparece no painel do vendedor.`, 'warning', 7000)
   }
 
+  // O banco não aplica ao admin o limite de anúncios do plano: avisa antes de
+  // aprovar além dele. Sem a função no banco, só não há aviso.
+  const avisoDeLimite = async (ids: string[]): Promise<string> => {
+    const { data, error } = await getSupabase().rpc('admin_anuncios_acima_do_limite', { p_ad_ids: ids })
+    if (error) { console.warn('[Anúncios] limite do plano não conferido:', error.message); return '' }
+    const acima = (data || []) as Array<{ nome: string | null; ativos: number; aprovando: number; maximo: number }>
+    if (acima.length === 0) return ''
+    const nomes = acima.slice(0, 5).map(v => `${v.nome || 'Sem nome'} (${v.ativos} ativos + ${v.aprovando}, limite ${v.maximo})`).join('; ')
+    return ` Atenção: passa do limite do plano de ${nomes}${acima.length > 5 ? ` e mais ${acima.length - 5}` : ''}.`
+  }
+
   const handleStatusUpdate = async (adId: string, newStatus: string) => {
     const supabase = getSupabase()
-    const { data, error } = await supabase.from('ads').update({ status: newStatus }).eq('id', adId).select()
+    const anuncio = ads.find(a => a.id === adId)
+    if (newStatus === 'active') {
+      const limite = await avisoDeLimite([adId])
+      const situacao = anuncio?.status !== 'pending' ? ` Situação atual: ${STATUS_LABEL[anuncio?.status] || anuncio?.status}.` : ''
+      if (!(await confirm(`"${anuncio?.title_pt || 'Sem título'}" vai aparecer no site para todos.${situacao}${limite}`, 'Aprovar e publicar?'))) return
+    }
+    // Rascunho ainda é do vendedor e excluído não volta, mesmo se a tela estiver velha.
+    const { data, error } = await supabase.from('ads').update({ status: newStatus }).eq('id', adId).not('status', 'in', '(draft,deleted)').select()
     if (!error && data && data.length > 0) {
-      showToast(`Anúncio atualizado para ${newStatus}!`, 'success')
+      showToast(newStatus === 'active' ? 'Anúncio aprovado!' : `Anúncio atualizado para ${STATUS_LABEL[newStatus] || newStatus}!`, 'success')
       // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
       // local deixava o anúncio visível na tela mesmo depois de deixar de
       // bater com o filtro de status atual (ex.: filtrar "Pendente" e
@@ -181,7 +205,8 @@ export default function AdminAnuncios() {
       loadAds()
       loadCounts()
     } else if (!error) {
-      showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
+      showToast('Nada mudou: o anúncio pode ter virado rascunho ou sido excluído. Recarregue a lista.', 'error')
+      loadAds()
     } else if (error.message.includes('Limite de') && error.message.includes('anuncios ativos')) {
       // BUG CORRIGIDO (3ª varredura de pré-lançamento, 2026-08-26): a
       // trigger enforce_ad_quota devolve uma mensagem em 1ª pessoa
@@ -216,6 +241,22 @@ export default function AdminAnuncios() {
     if (selectedIds.length === 0) return
     const supabase = getSupabase()
 
+    // Só entra o que faz sentido aprovar: nem rascunho, nem excluído, nem já ativo.
+    const alvo = ads.filter(a => selectedIds.includes(a.id) && !['draft', 'deleted', newStatus].includes(a.status))
+    const fora = selectedIds.length - alvo.length
+    if (alvo.length === 0) {
+      showToast('Nenhum dos selecionados pode ser aprovado: são rascunhos, excluídos ou já estão ativos.', 'warning')
+      return
+    }
+    const naoPendentes = alvo.filter(a => a.status !== 'pending').length
+    const limite = newStatus === 'active' ? await avisoDeLimite(alvo.map(a => a.id)) : ''
+    if (!(await confirm(
+      `${alvo.length} ${alvo.length === 1 ? 'anúncio vai aparecer' : 'anúncios vão aparecer'} no site para todos.`
+      + (naoPendentes ? ` ${naoPendentes} não ${naoPendentes === 1 ? 'está pendente' : 'estão pendentes'} (pausado, recusado ou expirado).` : '')
+      + (fora ? ` ${fora} ${fora === 1 ? 'fica' : 'ficam'} de fora (rascunho, excluído ou já ativo).` : '')
+      + limite,
+      'Aprovar os selecionados?'))) return
+
     // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): um único .update()
     // com .in() é uma transação só — se qualquer anúncio do lote esbarrasse
     // na cota de anúncios do dono (trigger enforce_ad_quota), a transação
@@ -223,8 +264,8 @@ export default function AdminAnuncios() {
     // indicar qual causou o erro. Atualizando um por um, os que podem ser
     // aprovados são aprovados, e os que falham continuam selecionados (e
     // identificáveis) pro admin decidir o que fazer.
-    const results = await Promise.all(selectedIds.map(async id => {
-      const { error } = await supabase.from('ads').update({ status: newStatus }).eq('id', id)
+    const results = await Promise.all(alvo.map(async ({ id }) => {
+      const { error } = await supabase.from('ads').update({ status: newStatus }).eq('id', id).not('status', 'in', '(draft,deleted)')
       return { id, error }
     }))
 
@@ -232,7 +273,7 @@ export default function AdminAnuncios() {
     const failed = results.filter(r => r.error)
 
     if (failed.length === 0) {
-      showToast(`${succeededIds.length} anúncios atualizados para ${newStatus}!`, 'success')
+      showToast(`${succeededIds.length} ${succeededIds.length === 1 ? 'anúncio aprovado' : 'anúncios aprovados'}!`, 'success')
     } else if (succeededIds.length === 0) {
       showToast(`Nenhum anúncio atualizado. Erro: ${failed[0].error.message}`, 'error')
     } else {
@@ -341,19 +382,22 @@ export default function AdminAnuncios() {
         <div className="adm-filter-bar">
           <div className="adm-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input type="search" className="adm-search-input" placeholder="Buscar por título ou vendedor..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input aria-label="Buscar por título ou vendedor" type="search" className="adm-search-input" placeholder="Buscar por título ou vendedor..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <select className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <select aria-label="Filtrar por status" className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="">Todos os status</option>
             <option value="active">Ativo</option>
             <option value="pending">Pendente</option>
             <option value="rejected">Rejeitado</option>
+            <option value="paused">Pausado</option>
+            <option value="expired">Expirado</option>
+            <option value="draft">Rascunho</option>
           </select>
-          <select className="adm-select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
+          <select aria-label="Filtrar por categoria" className="adm-select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
             <option value="">Todas as categorias</option>
             {categories.map(c => <option key={c.id} value={c.id}>{c.name_pt}</option>)}
           </select>
-          <select className="adm-select" value={countryFilter} onChange={e => setCountryFilter(e.target.value)}>
+          <select aria-label="Filtrar por país" className="adm-select" value={countryFilter} onChange={e => setCountryFilter(e.target.value)}>
             <option value="">Todos os países</option>
             <option value="brasil">Brasil</option>
             <option value="argentina">Argentina</option>
@@ -372,6 +416,7 @@ export default function AdminAnuncios() {
                     style={{ accentColor: 'var(--adm-accent)' }} 
                     checked={ads.length > 0 && selectedIds.length === ads.length}
                     onChange={toggleSelectAll}
+                    aria-label="Selecionar todos nesta página"
                   />
                 </th>
                 <th>Anúncio</th>
@@ -392,6 +437,7 @@ export default function AdminAnuncios() {
                     <input 
                       type="checkbox" 
                       style={{ accentColor: 'var(--adm-accent)' }} 
+                      aria-label={`Selecionar "${ad.title_pt}"`}
                       checked={selectedIds.includes(ad.id)}
                       onChange={() => toggleSelect(ad.id)}
                     />
@@ -418,15 +464,15 @@ export default function AdminAnuncios() {
                     {ad.status === 'pending' && <span className="adm-badge adm-badge--amber">Pendente</span>}
                     {ad.status === 'rejected' && <span className="adm-badge adm-badge--red">Rejeitado</span>}
                     {ad.status === 'paused' && <span className="adm-badge" style={{ background: 'var(--adm-surface-3)' }}>Pausado</span>}
-                    {!['active', 'pending', 'rejected', 'paused'].includes(ad.status) && <span className="adm-badge">{ad.status}</span>}
+                    {!['active', 'pending', 'rejected', 'paused'].includes(ad.status) && <span className="adm-badge">{STATUS_LABEL[ad.status] || ad.status}</span>}
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{new Date(ad.created_at).toLocaleDateString()}</td>
                   <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'center' }}>
-                      {ad.status !== 'active' && (
+                      {!['active', 'draft', 'deleted'].includes(ad.status) && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(ad.id, 'active')} title="Aprovar">Aprovar</button>
                       )}
-                      {!['rejected', 'deleted'].includes(ad.status) && (
+                      {!['rejected', 'deleted', 'draft'].includes(ad.status) && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setRecusaIds([ad.id])} title="Recusar com motivo">Rejeitar</button>
                       )}
                       {ad.status === 'active' && (

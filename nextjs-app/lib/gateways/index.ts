@@ -82,8 +82,15 @@ export function isNativePlanSwitchEligible(params: {
   // Ainda nos dias trazidos de outro plano: nada foi cobrado nesta assinatura, e
   // a troca no lugar daria o plano mais caro pelo mesmo tempo (ver credito.ts).
   existingSubEmCredito?: boolean
+  // Preço do ciclo SEM cupom. Subir ou descer de plano é decidido por ele.
+  basePrice?: number
 }): boolean {
   if (params.existingSubEmCredito) return false
+  // Cupom grande numa subida: o preço com desconto ficava abaixo do atual, a troca
+  // era tratada como descida e o plano maior saía sem cobrança. Vai pelo caminho
+  // que cria a assinatura nova e cobra o valor com cupom.
+  const atual = Number(params.existingSubPrice ?? 0)
+  if (params.basePrice != null && params.basePrice > atual && params.finalPrice <= atual) return false
   const { existingSubGateway, existingSubGatewayId, existingSubPrice, existingSubCurrency, existingSubBillingCycle, targetBillingCycle, targetGatewayName, targetCurrency, finalPrice } = params
   if (!existingSubGatewayId || !existingSubGateway) return false
   if (existingSubGateway !== targetGatewayName) return false

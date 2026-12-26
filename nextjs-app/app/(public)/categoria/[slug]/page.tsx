@@ -289,7 +289,7 @@ function buildItemListJsonLd(ads: any[], lang: Lang) {
 
 async function CategoriaContent({ parsedParams, geoContext, lang, categoryName, slug }: { parsedParams: any, geoContext: any, lang: Lang, categoryName: string, slug: string }) {
   const [
-    { ads, total, nextCursor, geoFallback },
+    { ads, total, nextCursor, geoFallback, buscaAmpliada },
     categories
   ] = await Promise.all([
     getAdsListagemComFallbackGeografico(parsedParams, geoContext),
@@ -332,6 +332,7 @@ async function CategoriaContent({ parsedParams, geoContext, lang, categoryName, 
         initialTotal={total}
         initialGeo={!geoContext.hasManualGeo && geoContext.geoCookie ? geoContext.geoCookie : undefined}
         geoFallback={geoFallback}
+        buscaAmpliada={buscaAmpliada}
         nextCursor={nextCursor}
         categories={categories}
         heroTitle={categoryName}

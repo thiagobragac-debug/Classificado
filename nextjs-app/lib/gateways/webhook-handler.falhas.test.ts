@@ -8,6 +8,7 @@ const e = vi.hoisted(() => ({
   eventos: new Set<string>(),
   sub: {} as Linha,
   substituta: null as Linha | null,
+  antigas: [] as Linha[], // assinaturas anteriores ainda cobrando
   falharUpdate: {} as Record<string, number>, // tabela -> quantas vezes falhar
   updates: [] as Array<{ tabela: string; dados: Linha }>,
   cancelados: [] as string[],
@@ -17,21 +18,22 @@ function banco() {
   return {
     auth: { admin: { getUserById: async () => ({ data: { user: null } }) } },
     from(tabela: string) {
-      let op = 'select', dados: any = null, ehSubstituta = false, soValidas = false;
+      let op = 'select', dados: any = null, ehSubstituta = false, soValidas = false, ehAntiga = false;
       const f: Linha = {};
       const resolver = () => {
         if (op === 'update') {
           if ((e.falharUpdate[tabela] || 0) > 0) { e.falharUpdate[tabela]--; return { data: null, error: { message: 'banco fora' } }; }
           e.updates.push({ tabela, dados });
-          if (tabela === 'subscriptions') Object.assign(e.sub, dados);
+          if (tabela === 'subscriptions') { const a = e.antigas.find(x => x.id === f.id); Object.assign(a || e.sub, dados); }
           return { data: [{ id: e.sub.id }], error: null };
         }
         if (op === 'delete') { (f.in || [f.id]).forEach((id: string) => e.eventos.delete(id)); return { data: null, error: null }; }
+        if (tabela === 'subscriptions' && ehAntiga) return { data: e.antigas.filter(a => f.in.includes(a.status)), error: null };
         if (tabela === 'subscriptions' && ehSubstituta) return { data: e.substituta ? [e.substituta] : [], error: null };
         return { data: null, error: null };
       };
       const q: any = {
-        select: () => q, neq: () => q, lt: () => q, is: () => q, not: (c: string) => { if (c === 'current_period_end') soValidas = true; return q; }, or: () => q, order: () => q, limit: () => q,
+        select: () => q, neq: () => q, lt: (c: string) => { if (c === 'created_at') ehAntiga = true; return q; }, is: () => q, not: (c: string) => { if (c === 'current_period_end') soValidas = true; return q; }, or: () => q, order: () => q, limit: () => q,
         gt: () => { ehSubstituta = true; return q; },
         eq: (c: string, v: any) => { f[c] = v; return q; },
         in: (_c: string, v: any) => { f.in = v; return q; },
@@ -74,7 +76,7 @@ const enviar = (id: string, type = 'invoice.paid') => processPaymentWebhook(new 
 const tocou = (t: string) => e.updates.filter(u => u.tabela === t);
 
 beforeEach(() => {
-  e.eventos.clear(); e.updates.length = 0; e.cancelados.length = 0; e.falharUpdate = {}; e.substituta = null;
+  e.eventos.clear(); e.updates.length = 0; e.cancelados.length = 0; e.falharUpdate = {}; e.substituta = null; e.antigas = [];
   e.sub = { id: 'local', user_id: 'u1', status: 'pending', plan: 'Produtor PRO', gateway: 'pagarme', gateway_subscription_id: 'sub_gw', billing_cycle: 'monthly', created_at: '2026-12-01T00:00:00Z', current_period_end: null, cancel_at_period_end: false };
   for (const m of ['info', 'warn', 'error'] as const) vi.spyOn(console, m).mockImplementation(() => {});
 });
@@ -104,6 +106,20 @@ describe('falha do banco não perde o pagamento', () => {
     expect((await enviar('h3')).status).toBe(200);
     expect(tocou('user_secrets')[0].dados.plan).toBe('pro');
     expect(e.eventos.has('pagarme:pay:in_1')).toBe(true);
+  });
+});
+
+describe('troca de plano confirmada só pelo aviso do gateway', () => {
+  it('encerra a assinatura anterior que continuaria cobrando', async () => {
+    e.antigas = [{ id: 'velha', status: 'active', gateway: 'pagarme', gateway_subscription_id: 'sub_velha' }];
+    expect((await enviar('t1')).status).toBe(200);
+    expect(e.cancelados).toContain('sub_velha');
+    expect(e.antigas[0].status).toBe('cancelled');
+    expect(e.sub.status).toBe('active');
+  });
+  it('sem anterior, não cancela nada', async () => {
+    await enviar('t2');
+    expect(e.cancelados).toEqual([]);
   });
 });
 

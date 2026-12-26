@@ -297,17 +297,17 @@ export default function AdminSubcategorias() {
             <div style={{ padding: '24px 32px', overflowY: 'auto', maxHeight: 'calc(90vh - 160px)' }}>
               <div className="adm-field">
                 <label>Categoria</label>
-                <select className="adm-input" value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value })}>
+                <select aria-label="Categoria" className="adm-input" value={form.category_id} onChange={e => setForm({ ...form, category_id: e.target.value })}>
                   {allCategories.map(c => <option key={c.id} value={c.id}>{c.name_pt}</option>)}
                 </select>
               </div>
               <div className="adm-field">
                 <label>Nome (Português)</label>
-                <input type="text" className="adm-input" value={form.name_pt} onChange={e => setForm({ ...form, name_pt: e.target.value })} />
+                <input aria-label="Nome (Português)" type="text" className="adm-input" value={form.name_pt} onChange={e => setForm({ ...form, name_pt: e.target.value })} />
               </div>
               <div className="adm-field">
                 <label>Nome (Espanhol)</label>
-                <input type="text" className="adm-input" value={form.name_es} onChange={e => setForm({ ...form, name_es: e.target.value })} />
+                <input aria-label="Nome (Espanhol)" type="text" className="adm-input" value={form.name_es} onChange={e => setForm({ ...form, name_es: e.target.value })} />
               </div>
             </div>
 

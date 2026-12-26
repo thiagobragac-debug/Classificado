@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -40,12 +40,14 @@ const TRANSLATIONS = {
     bio: 'Bio / Apresentação', bioPh: 'Conte sobre você ou sua propriedade…',
     saving: 'Salvando...', save: 'Salvar Perfil',
     kycTitle: 'Verificação KYC',
-    kycDesc: 'Complete as verificações abaixo para ganhar o selo de Vendedor Ouro e aumentar suas vendas.',
+    kycDesc: 'Complete as verificações abaixo para ganhar o selo de verificado no seu perfil e nos seus anúncios.',
     email: 'E-mail', verified: 'Verificado', informed: 'Informado', pending: 'Pendente',
     emailDesc: 'Verifique seu e-mail para receber notificações.',
     resendEmail: 'Reenviar e-mail',
     whatsappTitle: 'WhatsApp',
-    identity: 'Identidade', approved: 'Aprovado', inReview: 'Em Análise', notSent: 'Não Enviado',
+    identity: 'Identidade', approved: 'Aprovado', inReview: 'Em Análise', notSent: 'Não Enviado', rejected: 'Recusada',
+    rejectedDesc: 'Seus documentos foram recusados. Veja o motivo e envie de novo.', resendDocs: 'Ver motivo e reenviar',
+    docLocked: 'Documento conferido na verificação. Para alterar, fale com o suporte.',
     identityDesc: 'Envie RG/CNH e selfie.',
     sendDocs: 'Enviar Documentos',
     imageError: 'Envie uma imagem (PNG, JPEG ou WebP).',
@@ -89,12 +91,14 @@ const TRANSLATIONS = {
     bio: 'Bio / Presentación', bioPh: 'Cuéntanos sobre ti o tu propiedad…',
     saving: 'Guardando...', save: 'Guardar Perfil',
     kycTitle: 'Verificación KYC',
-    kycDesc: 'Completa las verificaciones a continuación para ganar el sello de Vendedor Oro y aumentar tus ventas.',
+    kycDesc: 'Completa las verificaciones a continuación para ganar el sello de verificado en tu perfil y en tus anuncios.',
     email: 'Correo Electrónico', verified: 'Verificado', informed: 'Informado', pending: 'Pendiente',
     emailDesc: 'Verifica tu correo electrónico para recibir notificaciones.',
     resendEmail: 'Reenviar correo',
     whatsappTitle: 'WhatsApp',
-    identity: 'Identidad', approved: 'Aprobado', inReview: 'En Revisión', notSent: 'No Enviado',
+    identity: 'Identidad', approved: 'Aprobado', inReview: 'En Revisión', notSent: 'No Enviado', rejected: 'Rechazada',
+    rejectedDesc: 'Tus documentos fueron rechazados. Mira el motivo y envíalos de nuevo.', resendDocs: 'Ver motivo y reenviar',
+    docLocked: 'Documento comprobado en la verificación. Para cambiarlo, contacta al soporte.',
     identityDesc: 'Envía tu documento de identidad y una selfie.',
     sendDocs: 'Enviar Documentos',
     imageError: 'Envía una imagen (PNG, JPEG o WebP).',
@@ -112,6 +116,11 @@ const TRANSLATIONS = {
     msgEmailError: 'No se pudo guardar la preferencia.',
   },
 };
+
+// Contas antigas guardam o nome do país; o campo usa a sigla. Sem converter, quem
+// tinha "Brasil" via a lista vazia e o CPF deixava de ser conferido.
+const SIGLAS: Record<string, string> = { brasil: 'BR', argentina: 'AR', paraguai: 'PY', uruguai: 'UY', bolivia: 'BO', 'bolívia': 'BO' };
+const siglaDoPais = (pais?: string | null) => (pais && (SIGLAS[pais.trim().toLowerCase()] || pais.trim().toUpperCase())) || 'BR';
 
 const profileSchema = z.object({
   name: z.string().min(2),
@@ -160,7 +169,11 @@ export function ProfileTab({ user }: { user: any }) {
     }
     setSalvandoAviso(false);
   };
+  // Último documento gravado: o prop `user` não muda depois de salvar.
+  const docGravado = useRef<string>(user.profile?.document_number || '');
   const [kycStatus] = useState<string | undefined>(user.profile?.kyc_status);
+  // Depois da aprovação o banco recusa troca de documento (guard_user_secrets_kyc_lock).
+  const docTravado = kycStatus === 'approved';
 
   // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): "Banner de
   // perfil" é vendido pro Premium (has_banner) mas nunca teve tela de
@@ -294,7 +307,7 @@ export function ProfileTab({ user }: { user: any }) {
         neighborhood: user.profile.neighborhood || '',
         city: user.profile.city || '',
         state: user.profile.state || '',
-        country: user.profile.country || 'BR',
+        country: siglaDoPais(user.profile.country),
         bio: user.profile.bio || '',
       });
     }
@@ -320,7 +333,7 @@ export function ProfileTab({ user }: { user: any }) {
     // Só confere quando o documento mudou: quem já tem um número antigo inválido
     // continua podendo salvar o resto do perfil. Fora do Brasil não há CPF/CNPJ.
     const doc = (data.document_number || '').replace(/\D/g, '');
-    const docSalvo = (user.profile?.document_number || '').replace(/\D/g, '');
+    const docSalvo = docGravado.current.replace(/\D/g, '');
     if (data.country === 'BR' && data.document_number && doc !== docSalvo && !documentoValido(doc)) {
       setError('document_number', { message: t.docInvalid }, { shouldFocus: true });
       return;
@@ -333,11 +346,15 @@ export function ProfileTab({ user }: { user: any }) {
       // "12345678900") passaria pela constraint UNIQUE do banco como se
       // fossem documentos diferentes. Normaliza pra só dígitos, mesmo
       // padrão já usado em VerificacaoClient.tsx e no checkout.
-      const payload = {
-        ...data,
-        document_number: data.document_number ? data.document_number.replace(/\D/g, '') : data.document_number,
-      };
+      const { document_number: _digitado, ...resto } = data;
+      const payload: Record<string, any> = { ...resto };
+      // Só envia o documento quando ele mudou: mandar '' para quem tem o campo
+      // vazio conta como troca, e o banco recusava o perfil inteiro.
+      const docNovo = data.country === 'BR' ? doc : (data.document_number || '').trim();
+      const docAntes = data.country === 'BR' ? docSalvo : docGravado.current.trim();
+      if (!docTravado && docNovo !== docAntes) payload.document_number = docNovo || null;
       await updateProfile(user.id, payload);
+      if ('document_number' in payload) docGravado.current = docNovo;
       showToast(t.saveSuccess, 'success');
     } catch (err: any) {
       if (err?.code === '23505') {
@@ -406,7 +423,7 @@ export function ProfileTab({ user }: { user: any }) {
           <p style={{ fontSize: '.75rem', fontWeight: 700, letterSpacing: '.06em', color: 'var(--clr-text-light)', textTransform: 'uppercase', marginBottom: '1rem' }}>{t.personalData}</p>
 
           <form onSubmit={handleSubmit(onSubmit)}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '1.25rem' }}>
+            <div className={styles.formGrid}>
               <div>
                 <label htmlFor="perfil-name" className={styles.formLabel}>{t.fullName}</label>
                 <input id="perfil-name" {...register('name')} placeholder={t.namePh} className={styles.formInput} />
@@ -420,7 +437,8 @@ export function ProfileTab({ user }: { user: any }) {
 
               <div>
                 <label htmlFor="perfil-document_number" className={styles.formLabel}>{t.document}</label>
-                <input id="perfil-document_number" {...register('document_number')} placeholder={t.documentPh} className={styles.formInput} aria-invalid={!!errors.document_number} aria-describedby={errors.document_number ? 'perfil-doc-erro' : undefined} />
+                <input id="perfil-document_number" {...register('document_number')} placeholder={docTravado ? '' : t.documentPh} readOnly={docTravado} className={styles.formInput} style={docTravado ? { background: 'var(--clr-bg-alt)' } : undefined} aria-invalid={!!errors.document_number} aria-describedby={errors.document_number ? 'perfil-doc-erro' : docTravado ? 'perfil-doc-travado' : undefined} />
+                {docTravado && <span id="perfil-doc-travado" style={{ display: 'block', fontSize: '.8rem', color: 'var(--clr-text-muted)', marginTop: '.25rem' }}>{t.docLocked}</span>}
                 {errors.document_number && <span id="perfil-doc-erro" role="alert" className={styles.formError}>{errors.document_number.message}</span>}
               </div>
 
@@ -566,10 +584,10 @@ export function ProfileTab({ user }: { user: any }) {
                   ) : (kycStatus === 'pending') ? (
                     <span className={`${styles.statusBadge} ${styles.statusPending}`}>{t.inReview}</span>
                   ) : (
-                    <span className={`${styles.statusBadge} ${styles.statusExpired}`}>{t.notSent}</span>
+                    <span className={`${styles.statusBadge} ${styles.statusExpired}`}>{kycStatus === 'rejected' ? t.rejected : t.notSent}</span>
                   )}
                 </div>
-                <p style={{ color: 'var(--clr-text-muted)', fontSize: '.9rem', marginBottom: '1rem' }}>{t.identityDesc}</p>
+                <p style={{ color: 'var(--clr-text-muted)', fontSize: '.9rem', marginBottom: '1rem' }}>{kycStatus === 'rejected' ? t.rejectedDesc : t.identityDesc}</p>
 
                 {/* BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25):
                     esta tela tinha seu PRÓPRIO formulário de envio de KYC,
@@ -585,7 +603,7 @@ export function ProfileTab({ user }: { user: any }) {
                     fim, este vira um link pro que já funciona. */}
                 {(!kycStatus || !['pending', 'approved'].includes(kycStatus)) && (
                   <a href="/painel/verificacao" className={styles.primaryButton} style={{ width: '100%', justifyContent: 'center', background: '#0f172a', textDecoration: 'none' }}>
-                    {t.sendDocs}
+                    {kycStatus === 'rejected' ? t.resendDocs : t.sendDocs}
                   </a>
                 )}
               </div>

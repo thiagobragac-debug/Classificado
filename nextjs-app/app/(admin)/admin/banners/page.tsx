@@ -463,13 +463,13 @@ export default function AdminBanners() {
             <div style={{ padding: '24px 32px', overflowY: 'auto', maxHeight: 'calc(90vh - 160px)' }}>
               <div className="adm-field">
                 <label>Nome da Campanha / Anunciante</label>
-                <input type="text" className="adm-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex: Sementes AgroMais" />
+                <input aria-label="Nome da Campanha / Anunciante" type="text" className="adm-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex: Sementes AgroMais" />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Posição do Banner</label>
-                  <select className="adm-select" value={form.position} onChange={e => setForm({ ...form, position: e.target.value })}>
+                  <select aria-label="Posição do Banner" className="adm-select" value={form.position} onChange={e => setForm({ ...form, position: e.target.value })}>
                     <option value="home_top">Home - Topo (Leaderboard)</option>
                     <option value="home_mid">Home - Meio (Leaderboard)</option>
                     <option value="listagem_sidebar">Listagem - Sidebar (Retângulo)</option>
@@ -484,7 +484,7 @@ export default function AdminBanners() {
                 </div>
                 <div className="adm-field">
                   <label>Status</label>
-                  <select className="adm-select" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
+                  <select aria-label="Status" className="adm-select" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
                     <option value="active">Ativo</option>
                     <option value="inactive">Inativo</option>
                   </select>
@@ -494,7 +494,7 @@ export default function AdminBanners() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--adm-border)' }}>
                 <div className="adm-field">
                   <label>Abrangência</label>
-                  <select
+                  <select aria-label="Abrangência"
                     className="adm-select"
                     value={form.target_type}
                     onChange={e => {
@@ -524,7 +524,7 @@ export default function AdminBanners() {
                 {form.target_type === 'country' && (
                   <div className="adm-field">
                     <label>País Alvo</label>
-                    <select className="adm-select" value={form.target_location} onChange={e => setForm({ ...form, target_location: e.target.value })}>
+                    <select aria-label="País Alvo" className="adm-select" value={form.target_location} onChange={e => setForm({ ...form, target_location: e.target.value })}>
                       <option value="">Selecione...</option>
                       {MERCOSUL_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
@@ -533,7 +533,7 @@ export default function AdminBanners() {
                 {form.target_type === 'state' && (
                   <div className="adm-field">
                     <label>Estado / Província Alvo</label>
-                    <select className="adm-select" value={form.target_location} onChange={e => setForm({ ...form, target_location: e.target.value })}>
+                    <select aria-label="Estado / Província Alvo" className="adm-select" value={form.target_location} onChange={e => setForm({ ...form, target_location: e.target.value })}>
                       <option value="">Selecione...</option>
                       {MERCOSUL_STATES.map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
@@ -550,7 +550,7 @@ export default function AdminBanners() {
                     </div>
                     <div className="adm-field" style={{ flex: 1 }}>
                       <label>UF</label>
-                      <input type="text" className="adm-input" maxLength={2} value={form.target_location.split('|')[1] || ''} onChange={e => setForm({ ...form, target_location: `${form.target_location.split('|')[0] || ''}|${e.target.value.toUpperCase()}` })} placeholder="SP" />
+                      <input aria-label="UF" type="text" className="adm-input" maxLength={2} value={form.target_location.split('|')[1] || ''} onChange={e => setForm({ ...form, target_location: `${form.target_location.split('|')[0] || ''}|${e.target.value.toUpperCase()}` })} placeholder="SP" />
                     </div>
                   </div>
                 )}
@@ -581,7 +581,7 @@ export default function AdminBanners() {
 
               <div className="adm-field">
                 <label>Link de Destino (Opcional)</label>
-                <input type="text" className="adm-input" value={form.link_url} onChange={e => setForm({ ...form, link_url: e.target.value })} placeholder="https://..." />
+                <input aria-label="Link de Destino (Opcional)" type="text" className="adm-input" value={form.link_url} onChange={e => setForm({ ...form, link_url: e.target.value })} placeholder="https://..." />
               </div>
 
               {form.image_url && (

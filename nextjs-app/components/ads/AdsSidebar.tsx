@@ -94,6 +94,20 @@ export default function AdsSidebar() {
 
   // Mobile FAB state
   const [mobileOpen, setMobileOpen] = useState(false);
+  // No celular o botão flutuante cobria preço e data dos cartões: some ao rolar para
+  // baixo e volta ao rolar para cima ou no topo.
+  const [escondido, setEscondido] = useState(false);
+  useEffect(() => {
+    let anterior = window.scrollY;
+    const aoRolar = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - anterior) < 12) return;
+      setEscondido(y > anterior && y > 200);
+      anterior = y;
+    };
+    window.addEventListener('scroll', aoRolar, { passive: true });
+    return () => window.removeEventListener('scroll', aoRolar);
+  }, []);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
   const fecharRef = useRef<HTMLButtonElement>(null);
@@ -394,7 +408,7 @@ export default function AdsSidebar() {
       {/* Mobile FAB (Floating Action Button) */}
       <button
         ref={abrirRef}
-        className="ads-sidebar-fab"
+        className={`ads-sidebar-fab${escondido ? ' ads-sidebar-fab--escondido' : ''}`}
         aria-label={t.filters}
         aria-expanded={mobileOpen}
         aria-controls="ads-sidebar-drawer"

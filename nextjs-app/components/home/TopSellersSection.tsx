@@ -12,6 +12,9 @@ export function TopSellersSection({ topSellers }: { topSellers: any[] }) {
   const { lang, t } = useLang();
   const tt = TRANSLATIONS[lang as 'pt' | 'es'];
 
+  // Lista vazia (ou que não carregou) não vira um bloco vazio na página inicial.
+  if (!topSellers?.length) return null;
+
   return (
     <section className="section" aria-labelledby="top-sellers-heading" style={{ background: '#f8fafc' }}>
       <div className="container">
@@ -25,9 +28,6 @@ export function TopSellersSection({ topSellers }: { topSellers: any[] }) {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </Link>
         </div>
-        {!topSellers || topSellers.length === 0 ? (
-          <p style={{ color: '#64748b', textAlign: 'center', padding: '2rem 0' }}>{t('top_sellers_empty')}</p>
-        ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem' }}>
           {topSellers.map((seller: any, index: number) => (
             <Link key={seller.id} href={`/vendedor/${seller.slug}`} className="top-seller-card glass-card">
@@ -60,7 +60,6 @@ export function TopSellersSection({ topSellers }: { topSellers: any[] }) {
             </Link>
           ))}
         </div>
-        )}
       </div>
     </section>
   );

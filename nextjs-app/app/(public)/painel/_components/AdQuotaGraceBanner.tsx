@@ -5,6 +5,7 @@ import useSWR, { mutate as mutateGlobal } from 'swr';
 import { getAdQuotaPending, getMyAds, applyAdQuotaGraceSelection } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/lang-context';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import styles from '../painel.module.css';
 
 // Banner da janela de graça de downgrade — ver
@@ -24,6 +25,8 @@ const TRANSLATIONS = {
     success: 'Seleção salva! Os anúncios fora da escolha foram pausados.',
     error: 'Erro ao salvar sua seleção.',
     tooMany: (max: number) => `Selecione no máximo ${max}.`,
+    pickOne: 'Marque pelo menos um anúncio para continuar ativo.',
+    confirmPause: (ficam: number, pausam: number) => `${ficam} anúncio${ficam === 1 ? ' continua ativo' : 's continuam ativos'} e ${pausam} ${pausam === 1 ? 'será pausado' : 'serão pausados'} agora. Confirmar?`,
   },
   es: {
     title: (max: number) => `Tu plan ahora permite ${max} anuncio${max === 1 ? '' : 's'} activo${max === 1 ? '' : 's'}`,
@@ -35,6 +38,8 @@ const TRANSLATIONS = {
     success: '¡Selección guardada! Los anuncios fuera de la elección fueron pausados.',
     error: 'Error al guardar tu selección.',
     tooMany: (max: number) => `Selecciona como máximo ${max}.`,
+    pickOne: 'Marca al menos un anuncio para que siga activo.',
+    confirmPause: (ficam: number, pausam: number) => `${ficam} anuncio${ficam === 1 ? ' sigue activo' : 's siguen activos'} y ${pausam} ${pausam === 1 ? 'se pausará' : 'se pausarán'} ahora. ¿Confirmar?`,
   },
 } as const;
 
@@ -49,6 +54,7 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  const { confirm } = useConfirm();
 
   const { data: pending, mutate: mutatePending } = useSWR(['adQuotaPending', userId], getAdQuotaPending);
   const { data: activeAdsData } = useSWR(
@@ -59,6 +65,7 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
   if (!pending) return null;
 
   const activeAds = activeAdsData?.data || [];
+  const totalAtivos = activeAdsData?.total ?? activeAds.length;
   const max = pending.max_ads;
 
   const toggle = (id: string) => {
@@ -78,13 +85,16 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
   };
 
   const handleConfirm = async () => {
+    // Lista vazia faria o banco pausar todos os anúncios.
+    if (selected.size === 0 && max > 0) { showToast(t.pickOne, 'warning'); return; }
+    if (!(await confirm(t.confirmPause(selected.size, Math.max(0, totalAtivos - selected.size))))) return;
     setSaving(true);
     try {
       await applyAdQuotaGraceSelection(Array.from(selected));
       showToast(t.success, 'success');
       await mutatePending();
-      mutateGlobal(['myAds']);
-      mutateGlobal(['adStats', userId]);
+      // As chaves reais levam filtro e página; compara só o nome.
+      mutateGlobal(chave => Array.isArray(chave) && ['myAds', 'adStats', 'adQuotaActiveAds'].includes(String(chave[0])));
     } catch (err: any) {
       showToast(err?.message || t.error, 'error');
     } finally {
@@ -101,7 +111,7 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
         {t.title(max)}
       </p>
       <p style={{ fontSize: '0.9rem', color: '#78350f', marginBottom: '1rem' }}>
-        {t.body(activeAds.length, max)} <strong>{fDeadline(pending.deadline, lang)}</strong>.
+        {t.body(totalAtivos, max)} <strong>{fDeadline(pending.deadline, lang)}</strong>.
         <br />
         <span style={{ fontSize: '0.82rem' }}>{t.autoNotice}</span>
       </p>
@@ -132,7 +142,7 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
         <button
           type="button"
           onClick={handleConfirm}
-          disabled={saving}
+          disabled={saving || !activeAdsData}
           className={styles.primaryButton}
         >
           {saving ? t.confirming : t.confirm}

@@ -15,7 +15,19 @@
 
 @media (max-width: 860px) {
   .container {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Campos do perfil: duas colunas só quando cabem */
+.formGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+}
+@media (max-width: 640px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -315,10 +327,16 @@
 
 .adCard {
   display: grid;
-  grid-template-columns: 110px 1fr auto;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
   gap: 1rem;
   align-items: center;
   padding: 1rem 1.25rem;
+}
+/* No celular os botões de editar/pausar/excluir saíam da tela: descem de linha. */
+@media (max-width: 640px) {
+  .adCard { grid-template-columns: 84px minmax(0, 1fr); padding: 1rem; }
+  .adCard .adCardImage { width: 84px; height: 64px; }
+  .adCard .adCardActions { grid-column: 1 / -1; justify-content: flex-end; }
 }
 
 .adCardImage {

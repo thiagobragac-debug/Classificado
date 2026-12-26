@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { showToast } from '@/lib/toast'
+import { normalizeCountry } from '@/lib/geo-utils'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { baixarCsv, montarCsv } from '../_lib/csv'
 
@@ -158,6 +159,12 @@ export default function AdminUsuarios() {
   // servidor antes de escrever com service_role.
   const handleVerifyToggle = async (userId: string, currentStatus: boolean) => {
     const newStatus = !currentStatus
+    const nome = users.find(u => u.id === userId)?.name || 'este usuário'
+    if (!(await confirm(
+      newStatus
+        ? 'O selo diz aos compradores que a identidade foi conferida. Um pedido de verificação pendente será aprovado junto. Confira os documentos em Verificações antes.'
+        : 'O selo some do perfil e dos anúncios, e a verificação passa a constar como recusada.',
+      newStatus ? `Dar o selo de verificado a ${nome}?` : `Retirar o selo de ${nome}?`))) return
     try {
       const res = await fetch('/api/admin/verify-user', {
         method: 'POST',
@@ -201,7 +208,7 @@ export default function AdminUsuarios() {
       const rows = exportUsers.map(u => [
         u.name || '',
         u.email || '',
-        u.country || '',
+        normalizeCountry(u.country) || u.country || '',
         u.plan || 'Grátis',
         u.is_blocked ? 'Bloqueado' : 'Ativo',
         new Date(u.created_at).toLocaleDateString('pt-BR')
@@ -313,21 +320,21 @@ export default function AdminUsuarios() {
         <div className="adm-filter-bar">
           <div className="adm-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input type="search" className="adm-search-input" placeholder="Buscar por nome ou e-mail..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input aria-label="Buscar por nome ou e-mail" type="search" className="adm-search-input" placeholder="Buscar por nome ou e-mail..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <select className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <select aria-label="Filtrar por status" className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option>Todos os status</option>
             <option>Ativo</option>
             <option>Bloqueado</option>
           </select>
-          <select className="adm-select" value={countryFilter} onChange={e => setCountryFilter(e.target.value)}>
+          <select aria-label="Filtrar por país" className="adm-select" value={countryFilter} onChange={e => setCountryFilter(e.target.value)}>
             <option>Todos os países</option>
             <option>Brasil</option>
             <option>Argentina</option>
             <option>Uruguai</option>
             <option>Paraguai</option>
           </select>
-          <select className="adm-select" value={planFilter} onChange={e => setPlanFilter(e.target.value)}>
+          <select aria-label="Filtrar por plano" className="adm-select" value={planFilter} onChange={e => setPlanFilter(e.target.value)}>
             <option>Todos os planos</option>
             <option>Premium</option>
             <option>Pro</option>
@@ -365,6 +372,7 @@ export default function AdminUsuarios() {
                   <tr key={user.id}>
                     <td>
                       <input type="checkbox" style={{ accentColor: 'var(--adm-accent)' }} 
+                             aria-label={`Selecionar ${user.name || 'usuário sem nome'}`}
                              checked={selectedIds.includes(user.id)}
                              onChange={() => toggleSelect(user.id)} />
                     </td>
@@ -383,7 +391,7 @@ export default function AdminUsuarios() {
                         </div>
                       </div>
                     </td>
-                    <td>{user.country || '-'}</td>
+                    <td>{normalizeCountry(user.country) || user.country || '-'}</td>
                     <td>
                       {plan === 'Premium' && <span className="adm-badge adm-badge--featured">⭐ Premium</span>}
                       {plan === 'Pro' && <span className="adm-badge adm-badge--verified">🔷 Pro</span>}
@@ -393,6 +401,7 @@ export default function AdminUsuarios() {
                       <button 
                         onClick={() => handleVerifyToggle(user.id, !!user.verified)}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', opacity: user.verified ? 1 : 0.3 }}
+                        aria-label={`${user.verified ? 'Remover selo de' : 'Dar selo de verificado a'} ${user.name || 'usuário sem nome'}`}
                         title={user.verified ? "Remover Selo" : "Dar Selo de Verificado"}
                       >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="#22c55e" stroke="white" strokeWidth="2">

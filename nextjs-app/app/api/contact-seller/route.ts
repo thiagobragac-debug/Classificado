@@ -23,6 +23,38 @@ if (redisUrl && redisToken) {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+// A rota abre numa aba do navegador: erro em JSON virava uma tela de código para quem
+// só tocou em "WhatsApp". O navegador recebe uma página simples; apps seguem com JSON.
+const PAGINA = {
+  pt: {
+    limite: ['Aguarde um momento', 'Você pediu muitos contatos em pouco tempo. Espere um minuto e tente de novo.'],
+    fora: ['Este anúncio não está mais no ar', 'O vendedor pode ter vendido, pausado ou retirado o anúncio.'],
+    semContato: ['Este vendedor não tem WhatsApp disponível', 'Volte ao anúncio e envie uma mensagem pelo próprio site.'],
+    email: ['Confirme o seu e-mail primeiro', 'Para ver o WhatsApp dos vendedores, abra o link de confirmação que enviamos para o seu e-mail.'],
+    erro: ['Não foi possível abrir o WhatsApp', 'Tente de novo em instantes. Você também pode enviar uma mensagem pelo próprio site.'],
+    anuncio: 'Voltar ao anúncio', lista: 'Ver outros anúncios', painel: 'Ir para o meu painel',
+  },
+  es: {
+    limite: ['Espera un momento', 'Pediste muchos contactos en poco tiempo. Espera un minuto e inténtalo de nuevo.'],
+    fora: ['Este anuncio ya no está disponible', 'El vendedor pudo haberlo vendido, pausado o retirado.'],
+    semContato: ['Este vendedor no tiene WhatsApp disponible', 'Vuelve al anuncio y envía un mensaje por el propio sitio.'],
+    email: ['Confirma tu correo primero', 'Para ver el WhatsApp de los vendedores, abre el enlace de confirmación que enviamos a tu correo.'],
+    erro: ['No se pudo abrir WhatsApp', 'Inténtalo de nuevo en unos instantes. También puedes enviar un mensaje por el propio sitio.'],
+    anuncio: 'Volver al anuncio', lista: 'Ver otros anuncios', painel: 'Ir a mi panel',
+  },
+} as const;
+
+async function paginaDeErro(tipo: 'limite' | 'fora' | 'semContato' | 'email' | 'erro', status: number, adId: string | null, headers: Record<string, string> = {}) {
+  const lang = await getRequestLang();
+  const t = PAGINA[lang];
+  const [titulo, texto] = t[tipo];
+  const [href, rotulo] = tipo === 'email' ? ['/painel', t.painel]
+    : tipo !== 'fora' && adId && UUID_REGEX.test(adId) ? [`/anuncio/${adId}`, t.anuncio] : ['/listagem', t.lista];
+  return new NextResponse(`<!doctype html><html lang="${lang === 'es' ? 'es' : 'pt-BR'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${titulo}</title></head>
+<body style="margin:0;font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;min-height:100vh;align-items:center;justify-content:center"><main style="max-width:420px;padding:32px 24px;text-align:center"><h1 style="font-size:1.5rem;margin:0 0 12px">${titulo}</h1><p style="font-size:1.05rem;line-height:1.6;color:#475569;margin:0 0 24px">${texto}</p><a href="${href}" style="display:inline-block;background:#166534;color:#fff;padding:14px 28px;border-radius:12px;font-weight:700;text-decoration:none">${rotulo}</a></main></body></html>`,
+    { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, no-cache, private', ...headers } });
+}
+
 export async function GET(request: NextRequest) {
   // ─── Verificação de Origin (CSRF protection) ─────────────────
   // BUG CORRIGIDO (achado ao vivo em produção, 2026-09-25, mesma causa do
@@ -108,19 +140,14 @@ export async function GET(request: NextRequest) {
     if (isNativeBearer) {
       return NextResponse.json({ error: 'Email not confirmed' }, { status: 403 });
     }
-    return NextResponse.redirect(new URL('/painel', resolveTrustedOrigin(request)), {
-      status: 302,
-      headers: {
-        'Cache-Control': 'no-store, no-cache, private',
-        'Pragma': 'no-cache',
-      },
-    });
+    return paginaDeErro('email', 403, adId);
   }
 
   // ─── Rate limiting por user_id (não por IP — mais preciso) ───
   if (ratelimit) {
     const { success, limit, remaining } = await ratelimit.limit(`contact_user_${user.id}`);
     if (!success) {
+      if (!isNativeBearer) return paginaDeErro('limite', 429, adId, { 'Retry-After': '60' });
       return NextResponse.json(
         { error: 'Too Many Requests', message: 'Você enviou muitas solicitações. Aguarde um momento.' },
         {
@@ -145,6 +172,7 @@ export async function GET(request: NextRequest) {
       logPrefix: 'contact-seller',
     });
     if (!permitido) {
+      if (!isNativeBearer) return paginaDeErro('limite', 429, adId, { 'Retry-After': '60' });
       return NextResponse.json(
         { error: 'Too Many Requests', message: 'Você enviou muitas solicitações. Aguarde um momento.' },
         { status: 429, headers: { 'Retry-After': '60' } }
@@ -153,6 +181,7 @@ export async function GET(request: NextRequest) {
   }
 
   // ─── Validação do adId ────────────────────────────────────────
+  if (!isNativeBearer && (!adId || !UUID_REGEX.test(adId))) return paginaDeErro('fora', 400, adId);
   if (!adId) {
     return NextResponse.json({ error: 'Missing adId parameter' }, { status: 400 });
   }
@@ -179,15 +208,18 @@ export async function GET(request: NextRequest) {
       .single();
 
     if (error || !ad) {
+      if (!isNativeBearer) return error && error.code !== 'PGRST116' ? paginaDeErro('erro', 500, adId) : paginaDeErro('fora', 404, adId);
       return NextResponse.json({ error: 'Ad not found or inactive' }, { status: 404 });
     }
 
     const { data: phone, error: phoneError } = await supabase.rpc('get_seller_phone', { p_ad_id: adId });
     if (phoneError) {
       console.error('[contact-seller] get_seller_phone falhou:', phoneError.message);
+      if (!isNativeBearer) return paginaDeErro('erro', 500, adId);
       return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
     if (!phone) {
+      if (!isNativeBearer) return paginaDeErro('semContato', 404, adId);
       return NextResponse.json({ error: 'Seller contact not available' }, { status: 404 });
     }
 
@@ -198,6 +230,7 @@ export async function GET(request: NextRequest) {
     // Celular brasileiro salvo sem o 55 abria o WhatsApp de um número de outro país.
     if (ad.country === 'Brasil' && (cleanPhone.length === 10 || cleanPhone.length === 11)) cleanPhone = `55${cleanPhone}`;
     if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+      if (!isNativeBearer) return paginaDeErro('semContato', 404, adId);
       return NextResponse.json({ error: 'Invalid seller phone number' }, { status: 404 });
     }
     const message = encodeURIComponent(lang === 'es' ? `¡Hola! Me interesa el anuncio: ${title}` : `Olá! Tenho interesse no anúncio: ${title}`);
@@ -217,6 +250,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(whatsappUrl, { status: 302, headers: cacheHeaders });
   } catch (err) {
     console.error('[contact-seller] Erro interno:', err);
+    if (!isNativeBearer) return paginaDeErro('erro', 500, adId);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

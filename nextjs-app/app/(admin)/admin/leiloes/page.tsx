@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
 import { imageUrl } from '@/lib/storage'
@@ -159,8 +159,10 @@ export default function AdminLeiloes() {
   // título/data/lance mínimo/comissão/capa depois de criado exigia mexer
   // direto no banco. Mesmo padrão de openEdit já usado em auction_lots
   // ([id]/page.tsx).
+  const statusAoAbrir = useRef('')
   const openEdit = (auc: any) => {
     setEditingId(auc.id)
+    statusAoAbrir.current = auc.status
     // datetime-local espera "YYYY-MM-DDTHH:mm" no horário local; auc.date
     // vem em ISO/UTC do banco.
     const d = new Date(auc.date)
@@ -213,7 +215,11 @@ export default function AdminLeiloes() {
     }
 
     if (editingId) {
-      const { data, error } = await supabase.from('auction_events').update(payload).eq('id', editingId).select()
+      // O status só vai se foi mudado aqui: com o formulário aberto, o banco pode ter
+      // passado o leilão para Ao Vivo, e salvar o voltava para Agendado.
+      const { status: statusForm, ...semStatus } = payload
+      const mudancas = statusForm !== statusAoAbrir.current ? payload : semStatus
+      const { data, error } = await supabase.from('auction_events').update(mudancas).eq('id', editingId).select()
       if (!error && data && data.length > 0) {
         setIsModalOpen(false)
         setEditingId(null)
@@ -358,9 +364,9 @@ export default function AdminLeiloes() {
         <div className="adm-filter-bar">
           <div className="adm-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input type="search" className="adm-search-input" placeholder="Buscar por título..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input aria-label="Buscar por título" type="search" className="adm-search-input" placeholder="Buscar por título..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <select className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <select aria-label="Filtrar por status" className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="">Todos os status</option>
             <option value="scheduled">Agendado</option>
             <option value="live">Ao Vivo</option>
@@ -376,7 +382,7 @@ export default function AdminLeiloes() {
             <thead>
               <tr>
                 <th style={{ width: '40px' }}>
-                  <input type="checkbox" style={{ accentColor: 'var(--adm-accent)' }}
+                  <input type="checkbox" aria-label="Selecionar todos nesta página" style={{ accentColor: 'var(--adm-accent)' }}
                          checked={auctions.length > 0 && selectedIds.length === auctions.length}
                          onChange={toggleSelectAll} />
                 </th>
@@ -393,7 +399,7 @@ export default function AdminLeiloes() {
               ) : auctions.map(auc => (
                 <tr key={auc.id} style={{ background: selectedIds.includes(auc.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
                   <td>
-                    <input type="checkbox" style={{ accentColor: 'var(--adm-accent)' }}
+                    <input type="checkbox" aria-label={`Selecionar "${auc.title}"`} style={{ accentColor: 'var(--adm-accent)' }}
                            checked={selectedIds.includes(auc.id)}
                            onChange={() => toggleSelect(auc.id)} />
                   </td>
@@ -506,17 +512,17 @@ export default function AdminLeiloes() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
                 <label>Título do Evento *</label>
-                <input type="text" className="adm-input" placeholder="Ex: Leilão Elite Virtual" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+                <input aria-label="Título do Evento" type="text" className="adm-input" placeholder="Ex: Leilão Elite Virtual" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
               </div>
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
                 <label>Título em espanhol (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Vazio: usa o título em português" value={form.title_es} onChange={e => setForm({ ...form, title_es: e.target.value })} />
+                <input aria-label="Título em espanhol (Opcional)" type="text" className="adm-input" placeholder="Vazio: usa o título em português" value={form.title_es} onChange={e => setForm({ ...form, title_es: e.target.value })} />
               </div>
               
               <div className="adm-field">
                 <label>Data e Hora *</label>
-                <input type="datetime-local" className="adm-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
+                <input aria-label="Data e Hora" type="datetime-local" className="adm-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
               </div>
               
               <div className="adm-field">
@@ -532,7 +538,7 @@ export default function AdminLeiloes() {
 
               <div className="adm-field">
                 <label>Vídeo do YouTube: endereço ou ID (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Ex: https://youtu.be/dQw4w9WgXcQ" value={form.youtube} onChange={e => setForm({ ...form, youtube: e.target.value })} />
+                <input aria-label="Vídeo do YouTube: endereço ou ID (Opcional)" type="text" className="adm-input" placeholder="Ex: https://youtu.be/dQw4w9WgXcQ" value={form.youtube} onChange={e => setForm({ ...form, youtube: e.target.value })} />
                 {form.youtube.trim() && !idDoYoutube(form.youtube) && (
                   <div role="alert" style={{ fontSize: '0.75rem', color: 'var(--adm-red)', marginTop: '6px' }}>Não reconheci um vídeo do YouTube neste endereço.</div>
                 )}
@@ -551,12 +557,12 @@ export default function AdminLeiloes() {
 
               <div className="adm-field">
                 <label>Lance Mínimo Padrão (R$)</label>
-                <input type="number" className="adm-input" min="0" step="50" value={form.min_bid} onChange={e => setForm({ ...form, min_bid: Number(e.target.value) })} />
+                <input aria-label="Lance Mínimo Padrão (R$)" type="number" className="adm-input" min="0" step="50" value={form.min_bid} onChange={e => setForm({ ...form, min_bid: Number(e.target.value) })} />
               </div>
 
               <div className="adm-field">
                 <label>Incremento de Lance (R$)</label>
-                <input type="number" className="adm-input" min="0" step="10" value={form.step} onChange={e => setForm({ ...form, step: Number(e.target.value) })} />
+                <input aria-label="Incremento de Lance (R$)" type="number" className="adm-input" min="0" step="10" value={form.step} onChange={e => setForm({ ...form, step: Number(e.target.value) })} />
                 <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Quanto cada lance precisa superar o anterior. O primeiro lance pode ser igual ao lance inicial. Com 0, basta superar em R$ 0,01.</div>
               </div>
 

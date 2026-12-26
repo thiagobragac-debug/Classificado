@@ -267,7 +267,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
 
       <div className={styles.wizardActions}>
         <button type="button" className={`${styles.btnOutline} btn--lg`} onClick={onPrev} style={{ padding: '0.8rem 2rem' }}>{tr.back}</button>
-        <button type="button" className="btn btn--accent btn--lg" onClick={handleNext}>{tr.nextStep}</button>
+        <button type="button" data-proxima-etapa className="btn btn--accent btn--lg" onClick={handleNext}>{tr.nextStep}</button>
       </div>
     </div>
   )

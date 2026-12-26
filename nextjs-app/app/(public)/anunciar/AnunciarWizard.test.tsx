@@ -19,12 +19,13 @@ vi.mock('@/lib/supabase', () => ({
   getSupabase: () => ({ auth: { getSession: async () => ({ data: { session: h.logado ? {} : null } }) } }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('next/dynamic', () => ({ default: () => ({ onNext }: any) => onNext ? <button type="button" data-proxima-etapa="" onClick={onNext}>avançar</button> : <button type="submit">publicar</button> }));
+vi.mock('@/components/ui/ConfirmProvider', () => ({ useConfirm: () => ({ confirm: async () => true }) }));
 vi.mock('framer-motion', () => { const P = ({ children }: any) => <>{children}</>; return { m: { div: P }, LazyMotion: P, AnimatePresence: P, domAnimation: {} }; });
 vi.mock('@/lib/toast', () => ({ showToast: vi.fn() }));
 vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('./_components/schema', async () => { const { z } = await import('zod'); return { createAnuncioSchema: () => z.any() }; });
-vi.mock('./_components/StepData', () => ({ StepData: () => { const { register } = useFormContext(); return <><input data-testid="titulo" {...register('titulo')} /><button type="submit">enviar</button></>; } }));
+vi.mock('./_components/StepData', () => ({ StepData: ({ onNext }: any) => { const { register } = useFormContext(); return <><input data-testid="titulo" {...register('titulo')} /><button type="button" data-proxima-etapa="" onClick={onNext}>avançar</button></>; } }));
 import { AnunciarWizard } from './AnunciarWizard';
 import '@/lib/sanitize'; // o assistente os importa sob demanda; aquecidos, os tempos do teste valem
 import '@/lib/supabase';
@@ -46,7 +47,8 @@ describe('rascunho automático', () => {
     digitar(r, 'Touro 1'); await passar(1700);
     digitar(r, 'Touro 12'); await passar(1700);
     expect(h.log).toEqual(['criar draft Touro 1']);
-    fireEvent.click(r.getByText('enviar')); await passar(100);
+    for (let i = 0; i < 2; i++) { fireEvent.click(r.getByText('avançar')); await passar(100); }
+    fireEvent.click(r.getByText('publicar')); await passar(100);
     expect(h.log).toHaveLength(1);
     await soltar(); await passar(100); await soltar();
     expect(h.log.filter(l => l.startsWith('criar'))).toHaveLength(1);
@@ -60,6 +62,14 @@ describe('rascunho automático', () => {
     digitar(r, 'Do visitante 2'); await passar(1700);
     expect(h.log[0]).toBe('criar draft Do visitante 2');
     expect(localStorage.getItem('tc_draft_ad')).toBeNull();
+  });
+  it('Enter nas primeiras etapas avança em vez de publicar', async () => {
+    h.lento = false;
+    const r = montar(); await passar(300);
+    digitar(r, 'Touro');
+    for (let i = 0; i < 2; i++) { fireEvent.submit(r.container.querySelector('form')!); await passar(100); }
+    expect(h.log.filter(l => l.includes('pending'))).toEqual([]);
+    expect(r.getByText('publicar')).toBeTruthy();
   });
   it('sem login guarda no navegador e não chama o banco', async () => {
     h.logado = false; rascunhoLocal();

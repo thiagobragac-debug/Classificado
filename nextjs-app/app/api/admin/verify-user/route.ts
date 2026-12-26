@@ -79,6 +79,24 @@ export async function POST(request: Request) {
     if (pending) requestId = pending.id
   }
 
+  // Aprovar trava o documento da conta (guard_user_secrets_kyc_lock). Se a conta
+  // ainda não tem um, grava o que foi conferido, antes de conceder o selo.
+  if (verified && typeof requestId === 'string' && requestId) {
+    const [{ data: pedido }, { data: segredos }] = await Promise.all([
+      admin.from('verification_requests').select('cpf_cnpj').eq('id', requestId).eq('user_id', userId).maybeSingle(),
+      admin.from('user_secrets').select('document_number').eq('id', userId).maybeSingle(),
+    ])
+    if (pedido?.cpf_cnpj && segredos && !segredos.document_number) {
+      const { error: docError } = await admin.from('user_secrets').update({ document_number: pedido.cpf_cnpj }).eq('id', userId)
+      if (docError) {
+        return NextResponse.json(
+          { error: docError.code === '23505' ? 'Este documento já está em outra conta. Confira antes de aprovar.' : docError.message },
+          { status: docError.code === '23505' ? 409 : 500 }
+        )
+      }
+    }
+  }
+
   // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): sem `.select()`, um
   // update que não afeta nenhuma linha (userId inexistente/já excluído,
   // corrida com outra ação) ainda respondia `{ success: true }` — o admin

@@ -64,6 +64,7 @@ const ERRORS = {
     couponInvalid: 'Cupom inválido, expirado ou com limite de usos esgotado.',
     couponAlreadyUsed: 'Você já usou este cupom. Cada cupom vale uma única vez por conta.',
     couponFullAnnual: 'Cupom de 100% de desconto não vale para o plano anual. Escolha o plano mensal.',
+    couponPlanSwitch: 'Este cupom não pode ser usado nesta troca de plano. Remova o cupom para continuar.',
     processingInProgress: 'Processamento em andamento. Aguarde alguns segundos.',
     priceChanged: (valor: string) => `O valor da assinatura mudou e agora é ${valor}. Confira o novo valor na tela e confirme novamente — nenhuma cobrança foi feita.`,
     creditChanged: 'Os dias que restam do seu plano atual mudaram. Confira a nova data da primeira cobrança na tela e confirme novamente — nenhuma cobrança foi feita.',
@@ -98,6 +99,7 @@ const ERRORS = {
     couponInvalid: 'Cupón inválido, vencido o con límite de usos agotado.',
     couponAlreadyUsed: 'Ya usaste este cupón. Cada cupón vale una sola vez por cuenta.',
     couponFullAnnual: 'El cupón de 100% de descuento no vale para el plan anual. Elige el plan mensual.',
+    couponPlanSwitch: 'Este cupón no se puede usar en este cambio de plan. Quita el cupón para continuar.',
     processingInProgress: 'Procesamiento en curso. Espera unos segundos.',
     priceChanged: (valor: string) => `El valor de la suscripción cambió y ahora es ${valor}. Revisa el nuevo valor en pantalla y confirma de nuevo — no se realizó ningún cobro.`,
     creditChanged: 'Los días que quedan de tu plan actual cambiaron. Revisa la nueva fecha del primer cobro en pantalla y confirma de nuevo — no se realizó ningún cobro.',
@@ -529,18 +531,28 @@ export async function POST(req: Request) {
     // Mesma função que /api/checkout/init usa para prever: previsão e decisão nunca
     // divergem. Em atraso não troca no lugar: a cobrança iria para o mesmo cartão
     // recusado. Preço zero (cupom de 100%) viraria o preço recorrente no gateway.
-    const trocaNoLugar = isPlanSwitch && !emAtraso && !!adapter.updateSubscriptionPlan && isNativePlanSwitchEligible({
-      existingSubGateway: existingActiveSub!.gateway,
-      existingSubGatewayId: existingActiveSub!.gateway_subscription_id,
-      existingSubPrice: existingActiveSub!.price,
-      existingSubCurrency: existingActiveSub!.currency,
-      existingSubBillingCycle: existingActiveSub!.billing_cycle,
+    const dadosDaTroca = {
+      existingSubGateway: existingActiveSub?.gateway,
+      existingSubGatewayId: existingActiveSub?.gateway_subscription_id,
+      existingSubPrice: existingActiveSub?.price,
+      existingSubCurrency: existingActiveSub?.currency,
+      existingSubBillingCycle: existingActiveSub?.billing_cycle,
       existingSubEmCredito: emCredito(existingActiveSub),
       targetBillingCycle: cycle,
       targetGatewayName: gatewayName,
       targetCurrency: currency,
       finalPrice,
-    })
+      basePrice,
+    }
+    const podeTrocarNoLugar = isPlanSwitch && !emAtraso && !!adapter.updateSubscriptionPlan
+    const trocaNoLugar = podeTrocarNoLugar && isNativePlanSwitchEligible(dadosDaTroca)
+    // A tela pula o cartão quando a troca é no lugar. Um cupom que deixa a subida
+    // mais barata que o plano atual tira a troca desse caminho: sem cartão não há
+    // como cobrar, então avisa em vez de falhar no gateway.
+    if (podeTrocarNoLugar && !trocaNoLugar && finalPrice > 0 && !gatewayToken
+      && isNativePlanSwitchEligible({ ...dadosDaTroca, finalPrice: basePrice })) {
+      return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
+    }
 
     // Dias já pagos do plano anterior viram dias deste (ver lib/gateways/credito.ts).
     // Um erro aqui interrompe a compra: cobrar sem saber seria tirar os dias do cliente.

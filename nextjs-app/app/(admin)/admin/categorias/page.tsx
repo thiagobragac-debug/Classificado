@@ -325,23 +325,23 @@ export default function AdminCategorias() {
             <div style={{ padding: '24px 32px', overflowY: 'auto', maxHeight: 'calc(90vh - 160px)' }}>
               <div className="adm-field">
                 <label>Nome (Português)</label>
-                <input type="text" className="adm-input" value={form.name_pt} onChange={e => setForm({ ...form, name_pt: e.target.value })} />
+                <input aria-label="Nome (Português)" type="text" className="adm-input" value={form.name_pt} onChange={e => setForm({ ...form, name_pt: e.target.value })} />
               </div>
               <div className="adm-field">
                 <label>Nome (Espanhol)</label>
-                <input type="text" className="adm-input" value={form.name_es} onChange={e => setForm({ ...form, name_es: e.target.value })} />
+                <input aria-label="Nome (Espanhol)" type="text" className="adm-input" value={form.name_es} onChange={e => setForm({ ...form, name_es: e.target.value })} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Ícone (Emoji)</label>
-                  <input type="text" className="adm-input" maxLength={2} style={{ fontSize: '1.2rem', textAlign: 'center' }} value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })} />
+                  <input aria-label="Ícone (Emoji)" type="text" className="adm-input" maxLength={2} style={{ fontSize: '1.2rem', textAlign: 'center' }} value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })} />
                   <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>
                     Cole um único emoji (ex: 🐐). Windows: <kbd>Win</kbd>+<kbd>.</kbd> · Mac: <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Espaço</kbd>
                   </div>
                 </div>
                 <div className="adm-field">
                   <label>Cor Principal</label>
-                  <input type="color" className="adm-input" style={{ padding: '4px 8px', height: '38px', cursor: 'pointer', width: '100%' }} value={form.color} onChange={e => setForm({ ...form, color: e.target.value })} />
+                  <input aria-label="Cor Principal" type="color" className="adm-input" style={{ padding: '4px 8px', height: '38px', cursor: 'pointer', width: '100%' }} value={form.color} onChange={e => setForm({ ...form, color: e.target.value })} />
                 </div>
               </div>
             </div>

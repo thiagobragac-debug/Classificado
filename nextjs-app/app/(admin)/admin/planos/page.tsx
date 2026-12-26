@@ -389,11 +389,11 @@ export default function AdminPlanos() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Nome do Plano</label>
-                  <input type="text" className="adm-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex: Produtor PRO" />
+                  <input aria-label="Nome do Plano" type="text" className="adm-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex: Produtor PRO" />
                 </div>
                 <div className="adm-field">
                   <label>Ícone (Emoji)</label>
-                  <input type="text" className="adm-input" maxLength={2} value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })} placeholder="🚀" />
+                  <input aria-label="Ícone (Emoji)" type="text" className="adm-input" maxLength={2} value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })} placeholder="🚀" />
                   <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>
                     Cole um único emoji (ex: 🚀). Windows: <kbd>Win</kbd>+<kbd>.</kbd> · Mac: <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Espaço</kbd>
                   </div>
@@ -402,21 +402,21 @@ export default function AdminPlanos() {
 
               <div className="adm-field">
                 <label>Descrição Curta</label>
-                <input type="text" className="adm-input" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Breve descrição..." />
+                <input aria-label="Descrição Curta" type="text" className="adm-input" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Breve descrição..." />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Preço Padrão (R$)</label>
-                  <input type="number" step="0.01" className="adm-input" value={form.price} onChange={e => { const n = parseFloat(e.target.value); setForm({ ...form, price: isNaN(n) ? 0 : n }) }} placeholder="79.00" />
+                  <input aria-label="Preço Padrão (R$)" type="number" step="0.01" className="adm-input" value={form.price} onChange={e => { const n = parseFloat(e.target.value); setForm({ ...form, price: isNaN(n) ? 0 : n }) }} placeholder="79.00" />
                 </div>
                 <div className="adm-field">
                   <label>Preço Promo (Opcional)</label>
-                  <input type="number" step="0.01" className="adm-input" value={form.promotional_price} onChange={e => setForm({ ...form, promotional_price: e.target.value })} placeholder="Ex: 59.00" />
+                  <input aria-label="Preço Promo (Opcional)" type="number" step="0.01" className="adm-input" value={form.promotional_price} onChange={e => setForm({ ...form, promotional_price: e.target.value })} placeholder="Ex: 59.00" />
                 </div>
                 <div className="adm-field">
                   <label>Status</label>
-                  <select className="adm-select" value={form.is_active.toString()} onChange={e => setForm({ ...form, is_active: e.target.value === 'true' })}>
+                  <select aria-label="Status" className="adm-select" value={form.is_active.toString()} onChange={e => setForm({ ...form, is_active: e.target.value === 'true' })}>
                     <option value="true">Ativo</option>
                     <option value="false">Inativo</option>
                   </select>
@@ -437,11 +437,11 @@ export default function AdminPlanos() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Preço Padrão (US$)</label>
-                  <input type="number" step="0.01" className="adm-input" value={form.price_usd} onChange={e => setForm({ ...form, price_usd: e.target.value })} placeholder="Ex: 15.00" />
+                  <input aria-label="Preço Padrão (US$)" type="number" step="0.01" className="adm-input" value={form.price_usd} onChange={e => setForm({ ...form, price_usd: e.target.value })} placeholder="Ex: 15.00" />
                 </div>
                 <div className="adm-field">
                   <label>Preço Promo (US$, Opcional)</label>
-                  <input type="number" step="0.01" className="adm-input" value={form.promotional_price_usd} onChange={e => setForm({ ...form, promotional_price_usd: e.target.value })} placeholder="Ex: 12.00" />
+                  <input aria-label="Preço Promo (US$, Opcional)" type="number" step="0.01" className="adm-input" value={form.promotional_price_usd} onChange={e => setForm({ ...form, promotional_price_usd: e.target.value })} placeholder="Ex: 12.00" />
                 </div>
               </div>
 
@@ -449,15 +449,15 @@ export default function AdminPlanos() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
                   <label>Max Anúncios</label>
-                  <input type="number" className="adm-input" value={form.max_ads} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_ads: isNaN(n) ? 0 : n }) }} />
+                  <input aria-label="Max Anúncios" type="number" className="adm-input" value={form.max_ads} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_ads: isNaN(n) ? 0 : n }) }} />
                 </div>
                 <div className="adm-field">
                   <label>Fotos/Anúncio</label>
-                  <input type="number" className="adm-input" value={form.max_photos} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_photos: isNaN(n) ? 0 : n }) }} />
+                  <input aria-label="Fotos/Anúncio" type="number" className="adm-input" value={form.max_photos} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_photos: isNaN(n) ? 0 : n }) }} />
                 </div>
                 <div className="adm-field">
                   <label>Destaques Home</label>
-                  <input type="number" className="adm-input" value={form.highlight_count} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, highlight_count: isNaN(n) ? 0 : n }) }} />
+                  <input aria-label="Destaques Home" type="number" className="adm-input" value={form.highlight_count} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, highlight_count: isNaN(n) ? 0 : n }) }} />
                 </div>
               </div>
 

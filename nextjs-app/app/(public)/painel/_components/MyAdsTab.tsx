@@ -163,6 +163,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
           </p>
         </div>
         <select
+          aria-label={t.allStatus}
           value={statusFilter}
           onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
           className={styles.inputSelect}

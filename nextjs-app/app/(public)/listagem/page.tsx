@@ -222,7 +222,7 @@ function buildItemListJsonLd(ads: any[], lang: 'pt' | 'es') {
 
 async function AdsBrowserWrapper({ parsedParams, geoContext, lang }: { parsedParams: any, geoContext: any, lang: 'pt' | 'es' }) {
   const [
-    { ads, total, nextCursor, geoFallback },
+    { ads, total, nextCursor, geoFallback, buscaAmpliada },
     categories
   ] = await Promise.all([
     getAdsListagemComFallbackGeografico(parsedParams, geoContext),
@@ -242,6 +242,7 @@ async function AdsBrowserWrapper({ parsedParams, geoContext, lang }: { parsedPar
         initialTotal={total}
         initialGeo={!geoContext.hasManualGeo && geoContext.geoCookie ? geoContext.geoCookie : undefined}
         geoFallback={geoFallback}
+        buscaAmpliada={buscaAmpliada}
         nextCursor={nextCursor}
         categories={categories}
       />

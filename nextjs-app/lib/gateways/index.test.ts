@@ -60,6 +60,12 @@ describe('isNativePlanSwitchEligible', () => {
     expect(isNativePlanSwitchEligible({ ...base, finalPrice: 19.9 })).toBe(true);
   });
 
+  it('cupom que deixa a subida mais barata que o plano atual não troca sem cobrar', () => {
+    expect(isNativePlanSwitchEligible({ ...base, basePrice: 149.9, finalPrice: 45 })).toBe(false);
+    expect(isNativePlanSwitchEligible({ ...base, basePrice: 149.9, finalPrice: 100 })).toBe(true);
+    expect(isNativePlanSwitchEligible({ ...base, basePrice: 19.9, finalPrice: 10 })).toBe(true);
+  });
+
   it('Mercado Pago/Pagar.me/Asaas só são elegíveis em downgrade (sem proração)', () => {
     for (const gw of ['mercadopago', 'pagarme', 'asaas'] as const) {
       expect(isNativePlanSwitchEligible({ ...base, existingSubGateway: gw, targetGatewayName: gw, finalPrice: 19.9 })).toBe(true);

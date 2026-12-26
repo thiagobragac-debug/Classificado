@@ -2661,6 +2661,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   line-height: 1.8;
   font-size: 1.05rem;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .sidebar-fixed-container {
@@ -2973,7 +2974,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
 /* DETAILS SECTION */
 .details-section { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--clr-border); }
 .details-section h3 { font-size: 1.5rem; font-weight: 800; margin-bottom: 1.5rem; color: var(--clr-text); }
-.desc-text { color: var(--clr-text-muted); line-height: 1.8; font-size: 1.05rem; white-space: pre-line; }
+.desc-text { color: var(--clr-text-muted); line-height: 1.8; font-size: 1.05rem; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* TAGS */
 .product-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
@@ -3360,9 +3361,11 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   border: none;
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(0,0,0,.18);
-  transition: background var(--transition-fast), transform 0.15s ease;
+  transition: background var(--transition-fast), transform 0.2s ease, opacity 0.2s ease;
 }
 .ads-sidebar-fab:hover { background: var(--clr-primary-mid); transform: translateY(-2px); }
+/* Com o foco do teclado nele, continua visível. */
+.ads-sidebar-fab--escondido:not(:focus-visible) { transform: translateY(150%); opacity: 0; pointer-events: none; }
 .ads-sidebar-fab-badge {
   position: absolute;
   top: 8px;

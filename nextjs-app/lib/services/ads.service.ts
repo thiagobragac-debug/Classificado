@@ -1,4 +1,4 @@
-import { consultaDeBusca } from '@/lib/busca-texto'
+import { consultaAmpla, consultaDeBusca } from '@/lib/busca-texto'
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase-server';
 import { logError } from '@/lib/monitoring';
@@ -124,7 +124,7 @@ export type AdValidated = z.infer<typeof adSchema>;
 // idsFilter é de uso INTERNO (busca por raio, ver
 // getAdsListagemComFallbackGeografico abaixo) — nunca vem direto de query
 // param do usuário, por isso não faz parte de AdsSearchParams/zod.
-export async function getAdsListagem(params: AdsSearchParams, geoContext: any, idsFilter?: string[]): Promise<{ ads: any[]; total: number; nextCursor: string | undefined }> {
+export async function getAdsListagem(params: AdsSearchParams, geoContext: any, idsFilter?: string[], ampla = false): Promise<{ ads: any[]; total: number; nextCursor: string | undefined }> {
   const sb = await createClient();
 
   let q = sb.from('ads')
@@ -179,7 +179,7 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
   
   // search_vector é gravado sem acentos e inclui cidade/estado (ver lib/busca-texto.ts)
   if (params.busca) {
-    q = q.textSearch('search_vector', consultaDeBusca(params.busca), { config: 'portuguese' });
+    q = q.textSearch('search_vector', ampla ? consultaAmpla(params.busca) : consultaDeBusca(params.busca), { config: 'portuguese' });
   }
 
   // Ordenação e Cursor Pagination
@@ -241,7 +241,7 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
       // pedida continua vazia (honesto), mas agora com total correto e
       // navegação de volta funcionando via ListagemPagination.
       if ((params.page ?? 1) !== 1) {
-        const { total: realTotal } = await getAdsListagem({ ...params, page: 1, cursor: undefined }, geoContext, idsFilter);
+        const { total: realTotal } = await getAdsListagem({ ...params, page: 1, cursor: undefined }, geoContext, idsFilter, ampla);
         return { ads: [], total: realTotal, nextCursor: undefined };
       }
       return { ads: [], total: count ?? 0, nextCursor: undefined };
@@ -369,5 +369,11 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
     ? { level: nivelEncontrado, fromLabel: rotuloOriginal, toLabel: rotuloEncontrado }
     : null;
 
-  return { ...resultado!, geoFallback };
+  // Nada com todas as palavras, em lugar nenhum: mostra parecidos, e a tela avisa.
+  if (resultado!.total === 0 && params.busca && consultaAmpla(params.busca)) {
+    const parecidos = await getAdsListagem({ ...params, pais: undefined, estado: undefined, cidade: undefined }, {}, undefined, true);
+    if (parecidos.total > 0) return { ...parecidos, geoFallback: null, buscaAmpliada: true };
+  }
+
+  return { ...resultado!, geoFallback, buscaAmpliada: false };
 }

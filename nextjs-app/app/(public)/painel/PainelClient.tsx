@@ -225,11 +225,10 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
 
   return (
     <>
-      <AvisoTermos />
       {/* Cancelled banner — user abandoned Stripe checkout */}
       {checkoutCancelled && (
         <div style={{
-          position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)',
+          position: 'fixed', top: 'calc(var(--header-h) + 12px)', left: '50%', width: 'max-content', maxWidth: 'calc(100vw - 2rem)', transform: 'translateX(-50%)',
           background: '#f59e0b', color: '#fff', padding: '12px 24px',
           borderRadius: 10, boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
           zIndex: 9999, fontWeight: 600, fontSize: '0.95rem',
@@ -245,7 +244,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
       )}
       {subscriptionSuccess && (
         <div style={{
-          position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)',
+          position: 'fixed', top: 'calc(var(--header-h) + 12px)', left: '50%', width: 'max-content', maxWidth: 'calc(100vw - 2rem)', transform: 'translateX(-50%)',
           background: '#10b981', color: '#fff', padding: '12px 24px',
           borderRadius: 10, boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
           zIndex: 9999, fontWeight: 600, fontSize: '0.95rem',
@@ -260,6 +259,8 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
         </div>
       )}
       <div className={styles.container}>
+        {/* Dentro do container: ele já compensa a altura do cabeçalho fixo. */}
+        <AvisoTermos />
         <aside className={styles.sidebar}>
           <div className={styles.sidebarHeader}>
             <div className={styles.sidebarAvatar}>{initials}</div>

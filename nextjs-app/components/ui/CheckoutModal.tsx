@@ -55,6 +55,8 @@ const TRANSLATIONS = {
     couponRemove: 'Remover',
     couponInvalid: 'Cupom inválido ou inativo.',
     couponError: 'Erro ao validar cupom.',
+    couponPending: 'Você digitou um cupom e não aplicou. Toque em "Aplicar" para ver o desconto, ou apague o código.',
+    couponRecurring: 'O desconto vale para este pagamento e para todas as renovações deste plano.',
     couponNotApplicableCurrency: 'Este cupom não se aplica a cobranças em dólar — o preço final não terá desconto.',
     billingIntro: 'Precisamos de alguns dados extras para emitir sua fatura.',
     fullName: 'Nome Completo',
@@ -127,6 +129,8 @@ const TRANSLATIONS = {
     couponRemove: 'Quitar',
     couponInvalid: 'Cupón inválido o inactivo.',
     couponError: 'Error al validar el cupón.',
+    couponPending: 'Escribiste un cupón y no lo aplicaste. Toca "Aplicar" para ver el descuento, o borra el código.',
+    couponRecurring: 'El descuento vale para este pago y para todas las renovaciones de este plan.',
     couponNotApplicableCurrency: 'Este cupón no se aplica a cobros en dólares — el precio final no tendrá descuento.',
     billingIntro: 'Necesitamos algunos datos adicionales para emitir tu factura.',
     fullName: 'Nombre Completo',
@@ -505,6 +509,14 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     setLoadingCoupon(false)
   }
 
+  // Código digitado sem tocar em "Aplicar" era ignorado e a pessoa pagava cheio.
+  const cupomSemAplicar = () => {
+    if (coupon || !couponCode.trim()) return false
+    setCouponError(t.couponPending)
+    document.getElementById('coupon')?.focus()
+    return true
+  }
+
   // --- Step 1: billing data ---
   // BUG CORRIGIDO (feature aprovada pelo usuário): chamava /api/checkout/init
   // aqui, no submit — agora essa chamada acontece no mount do modal (ver
@@ -524,6 +536,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       setError(t.errPhoneInvalid)
       return
     }
+    if (cupomSemAplicar()) return
     setError('')
     setStep(2)
   }
@@ -534,6 +547,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       setError(t.errNotLoggedIn)
       return
     }
+    if (isNativePlanSwitch && cupomSemAplicar()) return
     setLoading(true)
     setError('')
     try {
@@ -897,6 +911,9 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                       <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
                         {t.couponDiscount} {coupon.discount_type === 'percentage' ? `${coupon.discount_value}%` : `${currencySymbol} ${formatAmount(displayCurrency === 'BRL' ? coupon.discount_value : (couponFixedUsdAmount ?? coupon.discount_value), lang)}`}
                       </div>
+                    )}
+                    {!couponInapplicable && finalPrice > 0 && !promoVenceu && (
+                      <div style={{ fontSize: '0.8rem', color: '#64748b' }}>{t.couponRecurring}</div>
                     )}
                   </div>
                   <button type="button" onClick={() => { setCoupon(null); setCouponCode('') }}

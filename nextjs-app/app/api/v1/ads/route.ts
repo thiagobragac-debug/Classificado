@@ -1,5 +1,6 @@
 import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { consultaDeBusca } from '@/lib/busca-texto'
+import { normalizeCountry } from '@/lib/geo-utils'
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
     .range(from, from + limit - 1)
 
   if (category) q = q.eq('category_id', category)
-  if (country)  q = q.eq('country', country)
+  if (country)  q = q.eq('country', normalizeCountry(country.trim().length === 2 ? country.trim().toUpperCase() : country.trim()) || country)
   if (state)    q = q.eq('state', state)
   if (city)     q = q.eq('city', city)
   if (featured) q = q.eq('featured', true)
@@ -185,6 +186,12 @@ export async function POST(request: NextRequest) {
     ? body.tags_pt.slice(0, 20).map((t: unknown) => String(t))
     : []
 
+  // O site filtra pelo nome do país: "BR" gravado aqui deixava o anúncio fora da
+  // busca por país.
+  const paisEnviado = String(body.country).trim()
+  const pais = normalizeCountry(paisEnviado.length === 2 ? paisEnviado.toUpperCase() : paisEnviado)
+  if (!pais) return apiError('Invalid country: use BR, AR, UY or PY', 400)
+
   const payload = {
     title_pt:      String(body.title_pt).slice(0, 200),
     title_es:      body.title_es ? String(body.title_es).slice(0, 200) : null,
@@ -198,7 +205,7 @@ export async function POST(request: NextRequest) {
     negotiable:    Boolean(body.negotiable ?? false),
     condition:     body.condition ? String(body.condition).slice(0, 50) : null,
     category_id:   String(body.category_id).slice(0, 100),
-    country:       String(body.country).slice(0, 2).toUpperCase(),
+    country:       pais,
     state:         body.state ? String(body.state).slice(0, 50) : null,
     city:          body.city ? String(body.city).slice(0, 100) : null,
     location_text: body.location_text ? String(body.location_text).slice(0, 200) : null,
