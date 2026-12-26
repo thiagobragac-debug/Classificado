@@ -655,38 +655,11 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // Lookup plan UUID from plans table
       const { data: planData } = await supabase.from('plans').select('id').eq('name', sub.plan).maybeSingle()
 
-      // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): a tela de
-      // verificação promete "assinantes dos planos pagos com pagamento via
-      // cartão de crédito aprovado ganham o selo automaticamente" — mas
-      // este handler nunca tocava em profiles.verified. Hoje cartão é o
-      // único método de pagamento realmente oferecido em qualquer gateway
-      // (sem Pix/boleto no checkout), então toda assinatura paga aprovada
-      // aqui É, na prática, via cartão. Roda como service_role, então
-      // passa por guard_profile_verification sem problema.
-      //
-      // BUG CORRIGIDO (validação de 2026-08-26): `verified: true` rodava
-      // incondicionalmente em TODA renovação (evento mensal recorrente),
-      // sem checar o valor atual — se um admin revogasse o selo de um
-      // assinante pago (fraude, etc.) via "Remover Selo", a próxima
-      // cobrança automática desfazia isso silenciosamente. O selo agora
-      // só é concedido na PRIMEIRA ativação, cumprindo a promessa
-      // ("ganha o selo automaticamente" ao assinar) sem brigar com uma
-      // decisão manual de moderação depois.
+      // Assinar NÃO concede o selo: profiles.verified e kyc_status só mudam pela
+      // conferência de identidade (/api/admin/verify-user).
       const profileUpdate: Record<string, any> = {
         subscription_status: 'active',
         plan_expires_at: updateData.current_period_end || null,
-      }
-      if (effectiveType === 'subscription.activated') {
-        profileUpdate.verified = true
-        // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): grava
-        // verified=true mas nunca kyc_status — a tela de verificação usa
-        // 'verified' pra mensagem de sucesso, mas ProfileTab.tsx e o selo
-        // dourado de AdSidebar.tsx usam 'kyc_status' pra decidir o que
-        // mostrar. Sem isso, o assinante via "identidade verificada" na
-        // própria tela de verificação, mas o selo no anúncio e o card do
-        // painel continuavam mostrando "não enviado". Mesmo padrão que o
-        // fluxo manual do admin (verify-user) já grava os dois juntos.
-        profileUpdate.kyc_status = 'approved'
       }
       const { error: profErr } = await comNovaTentativa(() => supabase
         .from('profiles')

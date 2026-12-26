@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { documentoValido } from '@/lib/documento'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { showToast } from '@/lib/toast'
 import { useLang } from '@/lib/lang-context'
 
@@ -18,9 +17,6 @@ const TRANSLATIONS = {
     govbrSoon: '(em breve)',
     govbrDesc: 'A verificação automática por conta Ouro ou Prata do Gov.br ainda está em desenvolvimento. Por enquanto, use o envio de documentos.',
     govbrBtn: 'Entrar com gov.br',
-    planBadgeTitle: 'Selo via Plano Pro/Premium',
-    planBadgeDesc: 'Assinantes dos planos pagos com pagamento via Cartão de Crédito aprovado ganham o selo automaticamente.',
-    seePlans: 'Ver Planos',
     manualTitle: 'Envio Manual de Documentos',
     manualDesc: 'Não quer usar o Gov.br? Envie fotos da sua CNH ou RG e uma Selfie. A análise demora até 2 dias úteis.',
     collapse: 'Recolher', attach: 'Anexar Documentos',
@@ -55,9 +51,6 @@ const TRANSLATIONS = {
     govbrSoon: '(próximamente)',
     govbrDesc: 'La verificación automática por cuenta Oro o Plata de Gov.br todavía está en desarrollo. Por ahora, usa el envío de documentos.',
     govbrBtn: 'Ingresar con gov.br',
-    planBadgeTitle: 'Sello vía Plan Pro/Premium',
-    planBadgeDesc: 'Los suscriptores de planes pagos con pago aprobado por Tarjeta de Crédito obtienen el sello automáticamente.',
-    seePlans: 'Ver Planes',
     manualTitle: 'Envío Manual de Documentos',
     manualDesc: '¿No quieres usar Gov.br? Envía fotos de tu documento de identidad y una selfie. El análisis demora hasta 2 días hábiles.',
     collapse: 'Contraer', attach: 'Adjuntar Documentos',
@@ -336,26 +329,7 @@ export default function VerificacaoClient() {
             </button>
           </div>
 
-          {/* Opção 2: Pagamento */}
-          <div style={{ background: 'white', border: '1px solid #e2e8f0', padding: '24px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#eab308" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
-                {t.planBadgeTitle}
-              </h3>
-              <p style={{ color: '#64748b', margin: 0, fontSize: '0.95rem' }}>
-                {t.planBadgeDesc}
-              </p>
-            </div>
-            <Link
-              href="/planos"
-              style={{ background: 'transparent', color: '#1e293b', border: '1px solid #cbd5e1', padding: '12px 24px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', textDecoration: 'none', whiteSpace: 'nowrap' }}
-            >
-              {t.seePlans}
-            </Link>
-          </div>
-
-          {/* Opção 3: Manual */}
+          {/* Opção 2: Manual */}
           <div id="verificacao-manual-card" style={{ background: 'white', border: '1px solid #e2e8f0', padding: '24px', borderRadius: '12px', scrollMarginTop: '90px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: showManual ? '20px' : '0' }}>
               <div>

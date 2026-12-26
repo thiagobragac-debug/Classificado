@@ -473,7 +473,7 @@ export default function AdminPlanos() {
               </div>
 
               <h4 style={{ margin: '20px 0 10px', fontSize: '1rem', color: 'var(--adm-text)' }}>Regras (Features) — Português</h4>
-              <p style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginBottom: '12px' }}>Adicione as regras textuais que aparecem na tela (Ex: Suporte WhatsApp, Selo Verificado).</p>
+              <p style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginBottom: '12px' }}>Adicione as regras textuais que aparecem na tela (Ex: Suporte por email, Vídeo no anúncio).</p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {form.features.map((feat, i) => (

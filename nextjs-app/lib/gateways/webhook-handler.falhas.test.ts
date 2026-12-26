@@ -106,6 +106,16 @@ describe('falha do banco não perde o pagamento', () => {
   });
 });
 
+describe('selo de verificado', () => {
+  it('assinar libera o plano mas não mexe no selo nem na conferência de identidade', async () => {
+    expect((await enviar('s1')).status).toBe(200);
+    const perfil = tocou('profiles')[0].dados;
+    expect(perfil.subscription_status).toBe('active');
+    expect(perfil).not.toHaveProperty('verified');
+    expect(perfil).not.toHaveProperty('kyc_status');
+  });
+});
+
 describe('assinatura que nunca foi ativada não derruba o plano vigente', () => {
   it.each(['pending', 'expired'])('cobrança recusada com status %s', async (status) => {
     e.sub.status = status;

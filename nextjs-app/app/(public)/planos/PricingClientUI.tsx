@@ -93,8 +93,6 @@ const TRANSLATIONS = {
     rowPhotos: 'Fotos por anúncio',
     rowVideo: 'Vídeo no anúncio',
     rowVideoDesc: 'Upload de vídeo demonstração',
-    rowSelo: 'Selo Verificado',
-    rowSeloDesc: 'Aumenta a confiança do comprador',
     rowHighlights: 'Destaques na Home',
     rowHighlightsDesc: 'Anúncios em posição privilegiada',
     rowBanner: 'Banner de perfil',
@@ -162,8 +160,6 @@ const TRANSLATIONS = {
     rowPhotos: 'Fotos por anuncio',
     rowVideo: 'Video en el anuncio',
     rowVideoDesc: 'Carga de video de demostración',
-    rowSelo: 'Sello Verificado',
-    rowSeloDesc: 'Aumenta la confianza del comprador',
     rowHighlights: 'Destacados en el Inicio',
     rowHighlightsDesc: 'Anuncios en posición privilegiada',
     rowBanner: 'Banner de perfil',
@@ -422,10 +418,6 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   const planDescription = (p: Plan) => (lang === 'es' && p.description_es) ? p.description_es : (p.description || '')
   const planFeatures = (p: Plan) => (lang === 'es' && p.featuresListEs && p.featuresListEs.length > 0) ? p.featuresListEs : p.featuresList
 
-  const hasSelo = (p: Plan) => {
-    return planFeatures(p)?.some(feat => feat.toLowerCase().includes('selo') || feat.toLowerCase().includes('sello')) || false
-  }
-
   const getSuporte = (p: Plan) => {
     const feats = planFeatures(p)
     if (!feats) return t.supportEmail
@@ -670,15 +662,6 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
                   <td>{free.has_video ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
                   <td>{pro.has_video ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
                   <td>{premium.has_video ? <span className={styles.tblGold} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                </tr>
-                <tr>
-                  <td>
-                    <span className={styles.featName}>{t.rowSelo}</span>
-                    <span className={styles.featDesc}>{t.rowSeloDesc}</span>
-                  </td>
-                  <td>{hasSelo(free) ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                  <td>{hasSelo(pro) ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                  <td>{hasSelo(premium) ? <span className={styles.tblGold} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
                 </tr>
                 <tr>
                   <td>
