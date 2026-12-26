@@ -3,6 +3,10 @@ const MESES: Record<string, number> = {
   jul: 6, ago: 7, set: 8, out: 9, nov: 10, dez: 11,
 };
 
+// 0h em Brasília. new Date(ano, mes, dia) usava o fuso do servidor (UTC no
+// Render) e a agenda mostrava um dia a menos: 12 de Novembro virava 11.
+const meiaNoiteBrasilia = (ano: number, mes: number, dia: number) => Date.UTC(ano, mes, dia, 3);
+
 // Extraído de app/(public)/eventos/page.tsx (2026-08-25) para ser
 // compartilhado com EventCard.tsx — antes existiam 2 regexes independentes
 // pra achar dia+mês num texto livre (um pra ordenação aqui, outro mais
@@ -43,12 +47,37 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
   const currentYear = new Date(now).getFullYear();
   const year = yearMatch ? parseInt(yearMatch[1], 10) : currentYear;
 
-  let parsed = new Date(year, month, day).getTime();
+  let parsed = meiaNoiteBrasilia(year, month, day);
   // Sem ano explícito no texto e a data "já passou" há mais de 6 meses:
   // provavelmente é do ano seguinte (ex.: em dezembro, "12 de Janeiro" é
   // do ano que vem, não já ocorrido há quase um ano).
   if (!yearMatch && parsed < now - 180 * 86400000) {
-    parsed = new Date(year + 1, month, day).getTime();
+    parsed = meiaNoiteBrasilia(year + 1, month, day);
   }
   return parsed;
+}
+
+/**
+ * Se o evento já terminou. Feiras (texto livre) valem até o fim do último dia do
+ * intervalo; leilões (data ISO) terminam pelo status, então um 'live' nunca é passado.
+ * Data que não dá para interpretar não é tratada como passada.
+ */
+export function eventoEncerrado(dateStr: string, now: number = Date.now(), status?: string): boolean {
+  if (status === 'live') return false;
+  const inicio = parseEventDate(dateStr, now);
+  if (isNaN(inicio)) return false;
+  if (!isNaN(new Date(dateStr).getTime())) return inicio < now;
+
+  let fim = inicio;
+  const ultimo = [...dateStr.matchAll(/(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/gi)]
+    .filter(m => MESES[m[2].toLowerCase().slice(0, 3)] !== undefined)
+    .at(-1);
+  if (ultimo) {
+    const dia = parseInt(ultimo[1], 10);
+    const mes = MESES[ultimo[2].toLowerCase().slice(0, 3)];
+    const ano = new Date(inicio).getUTCFullYear();
+    fim = meiaNoiteBrasilia(ano, mes, dia);
+    if (fim < inicio) fim = meiaNoiteBrasilia(ano + 1, mes, dia);
+  }
+  return fim + 86400000 <= now;
 }

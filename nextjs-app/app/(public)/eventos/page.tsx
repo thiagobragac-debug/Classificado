@@ -2,7 +2,7 @@ import React from 'react'
 import type { Metadata } from 'next'
 import { createAnonClient } from '@/lib/supabase-server'
 import { t as _t } from '@/lib/constants'
-import { parseEventDate } from '@/lib/event-date'
+import { parseEventDate, eventoEncerrado } from '@/lib/event-date'
 import { escapeJsonLd } from '@/lib/json-ld'
 import EventCard, { AuctionEvent } from './EventCard'
 import EventSearch from './EventSearch'
@@ -262,10 +262,7 @@ export default async function EventosPage({
       const validB = !isNaN(timeB) ? timeB : now + 86400000;
       return validA - validB;
     };
-    const isPast = (ev: AuctionEvent) => {
-      const t = parseEventDate(ev.date, now);
-      return !isNaN(t) && t < now;
-    };
+    const isPast = (ev: AuctionEvent) => eventoEncerrado(ev.date, now, ev.status);
     const upcoming = events.filter(e => !isPast(e)).sort(byDate);
     const past = events.filter(isPast).sort(byDate);
     // Já realizados: do mais recente para o mais antigo, em seção própria.

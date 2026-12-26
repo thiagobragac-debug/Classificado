@@ -4,7 +4,7 @@ import { createClient as createJsClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { unstable_cache } from 'next/cache';
 import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
-import { parseEventDate } from './event-date';
+import { parseEventDate, eventoEncerrado } from './event-date';
 import { createAdminClient } from './supabase-admin';
 
 // Tempo de cache curto pra dado que o dono/admin muda e precisa aparecer
@@ -304,10 +304,7 @@ async function getUpcomingEventsUncached(city?: string, state?: string, country?
   // texto livre parseável) e já no passado é descartada; datas que não dá
   // pra parsear não são tratadas como passadas (ficam, e vão pro fim via
   // fallback na ordenação abaixo).
-  const isPastEvento = (dateStr: string) => {
-    const t = parseEventDate(dateStr, now);
-    return !isNaN(t) && t < now;
-  };
+  const isPastEvento = (dateStr: string) => eventoEncerrado(dateStr, now);
 
   const normalizedEventos = (eventosData || [])
     .filter(e => !isPastEvento(e.date))

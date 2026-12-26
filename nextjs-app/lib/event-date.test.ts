@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseEventDate } from './event-date';
+import { parseEventDate, eventoEncerrado } from './event-date';
 
 // Cobertura de regressão pros bugs documentados nos comentários de
 // event-date.ts — nenhum destes tinha teste automatizado antes (achado numa
@@ -86,5 +86,24 @@ describe('parseEventDate', () => {
     const t2 = parseEventDate('12 de novembro 2026', 0);
     expect(t1).toBe(t2);
     expect(new Date(t1).getMonth()).toBe(10);
+  });
+});
+
+describe('fuso e encerramento', () => {
+  const dia = (s: string) => new Date(parseEventDate(s)).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  it('mostra em Brasília o dia escrito, qualquer que seja o fuso do servidor', () => {
+    expect(new Date(parseEventDate('12 de Novembro 2026')).toISOString()).toBe('2026-11-12T03:00:00.000Z');
+    expect(dia('28 abr - 2 mai 2026')).toBe('28/04/2026');
+    expect(dia('2 - 6 fev 2026')).toBe('02/02/2026');
+  });
+  const em = (iso: string) => new Date(iso).getTime();
+  it.each([['28 abr - 2 mai 2026', '2026-05-02T20:00:00-03:00', '2026-05-03T00:01:00-03:00'], ['15 a 18 de Agosto', '2026-08-18T23:00:00-03:00', '2026-08-19T00:01:00-03:00'], ['30 ago - 7 set 2026', '2026-09-07T12:00:00-03:00', '2026-09-08T00:01:00-03:00'], ['28 dez - 3 jan 2026', '2027-01-03T12:00:00-03:00', '2027-01-04T00:01:00-03:00']])('%s só encerra depois do último dia', (d, durante, depois) => {
+    expect(eventoEncerrado(d, em(durante))).toBe(false);
+    expect(eventoEncerrado(d, em(depois))).toBe(true);
+  });
+  it('leilão ao vivo não aparece como encerrado', () => {
+    expect(eventoEncerrado('2026-09-15T19:00:00Z', em('2026-09-15T20:00:00Z'), 'live')).toBe(false);
+    expect(eventoEncerrado('2026-09-15T19:00:00Z', em('2026-09-18T20:00:00Z'), 'closed')).toBe(true);
+    expect(eventoEncerrado('em breve')).toBe(false);
   });
 });
