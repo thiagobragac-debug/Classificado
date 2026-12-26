@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { updateProfile, getSupabase, safeFileExt } from '@/lib/supabase';
 import { resendVerificationEmail } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
+import { documentoValido } from '@/lib/documento';
 import { useLang } from '@/lib/lang-context';
 import styles from '../painel.module.css';
 import { Lock } from 'lucide-react';
@@ -56,6 +57,7 @@ const TRANSLATIONS = {
     resendSuccess: 'E-mail de confirmação reenviado!',
     resendError: 'Erro ao reenviar e-mail.',
     nameTooShort: 'Nome muito curto',
+    docInvalid: 'CPF ou CNPJ inválido. Confira os números.',
     msgEmailLabel: 'Avisar por e-mail quando eu receber uma mensagem',
     msgEmailHint: 'No máximo um aviso por conversa a cada 30 minutos.',
     msgEmailError: 'Não foi possível salvar a preferência.',
@@ -104,6 +106,7 @@ const TRANSLATIONS = {
     resendSuccess: '¡Correo de confirmación reenviado!',
     resendError: 'Error al reenviar el correo.',
     nameTooShort: 'Nombre muy corto',
+    docInvalid: 'CPF o CNPJ inválido. Revisa los números.',
     msgEmailLabel: 'Avisarme por correo cuando reciba un mensaje',
     msgEmailHint: 'Como máximo un aviso por conversación cada 30 minutos.',
     msgEmailError: 'No se pudo guardar la preferencia.',
@@ -270,7 +273,7 @@ export function ProfileTab({ user }: { user: any }) {
     }
   };
 
-  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<ProfileFormValues>({
+  const { register, handleSubmit, reset, setValue, setError, watch, formState: { errors } } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: { country: 'BR' }
   });
@@ -314,6 +317,14 @@ export function ProfileTab({ user }: { user: any }) {
   };
 
   const onSubmit = async (data: ProfileFormValues) => {
+    // Só confere quando o documento mudou: quem já tem um número antigo inválido
+    // continua podendo salvar o resto do perfil. Fora do Brasil não há CPF/CNPJ.
+    const doc = (data.document_number || '').replace(/\D/g, '');
+    const docSalvo = (user.profile?.document_number || '').replace(/\D/g, '');
+    if (data.country === 'BR' && data.document_number && doc !== docSalvo && !documentoValido(doc)) {
+      setError('document_number', { message: t.docInvalid }, { shouldFocus: true });
+      return;
+    }
     setSaving(true);
     try {
       // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): salvava o
@@ -397,64 +408,65 @@ export function ProfileTab({ user }: { user: any }) {
           <form onSubmit={handleSubmit(onSubmit)}>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '1.25rem' }}>
               <div>
-                <label className={styles.formLabel}>{t.fullName}</label>
-                <input {...register('name')} placeholder={t.namePh} className={styles.formInput} />
+                <label htmlFor="perfil-name" className={styles.formLabel}>{t.fullName}</label>
+                <input id="perfil-name" {...register('name')} placeholder={t.namePh} className={styles.formInput} />
                 {errors.name && <span className={styles.formError}>{t.nameTooShort}</span>}
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.displayName}</label>
-                <input {...register('display_name')} placeholder={t.displayNamePh} className={styles.formInput} />
+                <label htmlFor="perfil-display_name" className={styles.formLabel}>{t.displayName}</label>
+                <input id="perfil-display_name" {...register('display_name')} placeholder={t.displayNamePh} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.document}</label>
-                <input {...register('document_number')} placeholder={t.documentPh} className={styles.formInput} />
+                <label htmlFor="perfil-document_number" className={styles.formLabel}>{t.document}</label>
+                <input id="perfil-document_number" {...register('document_number')} placeholder={t.documentPh} className={styles.formInput} aria-invalid={!!errors.document_number} aria-describedby={errors.document_number ? 'perfil-doc-erro' : undefined} />
+                {errors.document_number && <span id="perfil-doc-erro" role="alert" className={styles.formError}>{errors.document_number.message}</span>}
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.whatsapp}</label>
-                <input {...register('phone_whatsapp')} placeholder={t.whatsappPh} type="tel" className={styles.formInput} />
+                <label htmlFor="perfil-phone_whatsapp" className={styles.formLabel}>{t.whatsapp}</label>
+                <input id="perfil-phone_whatsapp" {...register('phone_whatsapp')} placeholder={t.whatsappPh} type="tel" className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{country === 'BR' ? t.zip : t.zipOther}</label>
-                <input {...register('zip_code')} onBlur={handleCep} placeholder={t.zipPh} className={styles.formInput} />
+                <label htmlFor="perfil-zip_code" className={styles.formLabel}>{country === 'BR' ? t.zip : t.zipOther}</label>
+                <input id="perfil-zip_code" {...register('zip_code')} onBlur={handleCep} placeholder={t.zipPh} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.street}</label>
-                <input {...register('street')} placeholder={t.streetPh} className={styles.formInput} />
+                <label htmlFor="perfil-street" className={styles.formLabel}>{t.street}</label>
+                <input id="perfil-street" {...register('street')} placeholder={t.streetPh} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.number}</label>
-                <input {...register('number')} placeholder={t.numberPh} className={styles.formInput} />
+                <label htmlFor="perfil-number" className={styles.formLabel}>{t.number}</label>
+                <input id="perfil-number" {...register('number')} placeholder={t.numberPh} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.complement}</label>
-                <input {...register('complement')} placeholder={t.complementPh} className={styles.formInput} />
+                <label htmlFor="perfil-complement" className={styles.formLabel}>{t.complement}</label>
+                <input id="perfil-complement" {...register('complement')} placeholder={t.complementPh} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.neighborhood}</label>
-                <input {...register('neighborhood')} placeholder={t.neighborhoodPh} className={styles.formInput} />
+                <label htmlFor="perfil-neighborhood" className={styles.formLabel}>{t.neighborhood}</label>
+                <input id="perfil-neighborhood" {...register('neighborhood')} placeholder={t.neighborhoodPh} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.city}</label>
-                <input {...register('city')} placeholder={t.cityPh} className={styles.formInput} />
+                <label htmlFor="perfil-city" className={styles.formLabel}>{t.city}</label>
+                <input id="perfil-city" {...register('city')} placeholder={t.cityPh} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{country === 'BR' ? t.state : t.province}</label>
-                <input {...register('state')} placeholder={country === 'BR' ? t.statePh : ''} className={styles.formInput} />
+                <label htmlFor="perfil-state" className={styles.formLabel}>{country === 'BR' ? t.state : t.province}</label>
+                <input id="perfil-state" {...register('state')} placeholder={country === 'BR' ? t.statePh : ''} className={styles.formInput} />
               </div>
 
               <div>
-                <label className={styles.formLabel}>{t.country}</label>
-                <select {...register('country')} className={styles.formInput} style={{ cursor: 'pointer' }}>
+                <label htmlFor="perfil-country" className={styles.formLabel}>{t.country}</label>
+                <select id="perfil-country" {...register('country')} className={styles.formInput} style={{ cursor: 'pointer' }}>
                   <option value="BR">{t.countries.BR}</option>
                   <option value="AR">{t.countries.AR}</option>
                   <option value="PY">{t.countries.PY}</option>
@@ -464,8 +476,8 @@ export function ProfileTab({ user }: { user: any }) {
               </div>
 
               <div style={{ gridColumn: '1 / -1' }}>
-                <label className={styles.formLabel}>{t.bio}</label>
-                <textarea {...register('bio')} rows={3} placeholder={t.bioPh} className={styles.formInput} style={{ resize: 'vertical' }} />
+                <label htmlFor="perfil-bio" className={styles.formLabel}>{t.bio}</label>
+                <textarea id="perfil-bio" {...register('bio')} rows={3} placeholder={t.bioPh} className={styles.formInput} style={{ resize: 'vertical' }} />
               </div>
             </div>
 
