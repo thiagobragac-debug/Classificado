@@ -20,7 +20,10 @@ interface StepPhotosProps {
 const TRANSLATIONS = {
   pt: {
     header: 'Fotos do Anúncio',
-    headerDesc: (max: number) => `Adicione até ${max} fotos. Anúncios com fotos recebem 5x mais contatos.`,
+    headerDesc: (max: number) => `Adicione até ${max} fotos.`,
+    declaration: 'Declaro que posso anunciar este item, que as informações são verdadeiras, que ele não é proibido e que sou o único responsável pelo anúncio e pela negociação, conforme os',
+    terms: 'Termos de Uso',
+    declarationError: 'Marque a declaração para publicar.',
     dropZoneAria: 'Clique ou arraste fotos aqui',
     uploadingPhotos: (n: number) => `Enviando ${n} foto(s)...`,
     clickToSelect: 'Clique para selecionar',
@@ -54,7 +57,10 @@ const TRANSLATIONS = {
   },
   es: {
     header: 'Fotos del Anuncio',
-    headerDesc: (max: number) => `Agrega hasta ${max} fotos. Los anuncios con fotos reciben 5 veces más contactos.`,
+    headerDesc: (max: number) => `Agrega hasta ${max} fotos.`,
+    declaration: 'Declaro que puedo anunciar este artículo, que la información es verdadera, que no está prohibido y que soy el único responsable del anuncio y de la negociación, según los',
+    terms: 'Términos de Uso',
+    declarationError: 'Marca la declaración para publicar.',
     dropZoneAria: 'Haz clic o arrastra fotos aquí',
     uploadingPhotos: (n: number) => `Subiendo ${n} foto(s)...`,
     clickToSelect: 'Haz clic para seleccionar',
@@ -151,6 +157,8 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const aceiteRef = useRef<HTMLInputElement>(null)
+  const [faltaAceite, setFaltaAceite] = useState(false)
   const videoInputRef = useRef<HTMLInputElement>(null)
 
   const fotos = watch('fotos') || []
@@ -468,9 +476,37 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
         )}
       </div>
 
+      <div style={{ marginTop: '1.5rem' }}>
+        <label style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', cursor: 'pointer', fontSize: '0.9rem', lineHeight: 1.5 }}>
+          <input
+            ref={aceiteRef}
+            type="checkbox"
+            aria-invalid={faltaAceite}
+            aria-describedby={faltaAceite ? 'erro-declaracao' : undefined}
+            onChange={e => { if (e.target.checked) setFaltaAceite(false) }}
+            style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0 }}
+          />
+          <span>
+            {tr.declaration}{' '}
+            <a href="/institucional?page=termos" target="_blank" rel="noopener" style={{ color: 'var(--clr-primary)', textDecoration: 'underline' }}>{tr.terms}</a>.
+          </span>
+        </label>
+        {faltaAceite && <span id="erro-declaracao" role="alert" className={styles.errorText}>{tr.declarationError}</span>}
+      </div>
+
       <div className={styles.wizardActions}>
         <button type="button" className={`${styles.btnOutline} btn--lg`} onClick={onPrev} style={{ padding: '0.8rem 2rem' }} disabled={isBusy}>{tr.back}</button>
-        <button type="submit" className="btn btn--accent btn--lg" disabled={isBusy}>
+        <button
+          type="submit"
+          className="btn btn--accent btn--lg"
+          disabled={isBusy}
+          onClick={e => {
+            if (aceiteRef.current?.checked) return
+            e.preventDefault()
+            setFaltaAceite(true)
+            aceiteRef.current?.focus()
+          }}
+        >
           {isSubmitting ? tr.publishing : tr.publish}
         </button>
       </div>

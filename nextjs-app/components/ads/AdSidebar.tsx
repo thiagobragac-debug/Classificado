@@ -32,6 +32,8 @@ const TRANSLATIONS = {
     report: 'Denunciar',
     securityTipTitle: 'Dica de Segurança:',
     securityTipBody: 'Nunca faça depósitos antecipados sem ver o produto pessoalmente. Desconfie de preços muito abaixo do mercado.',
+    responsibility: 'Este anúncio é de responsabilidade do anunciante. O Tauze Class não participa da negociação.',
+    badgeNote: 'O selo indica que conferimos a identidade do anunciante. Ele não garante o produto nem o negócio.',
     defaultSeller: 'Vendedor',
     justNow: 'agora',
     minAgo: (n: number) => `${n} min atrás`,
@@ -56,6 +58,8 @@ const TRANSLATIONS = {
     report: 'Denunciar',
     securityTipTitle: 'Consejo de Seguridad:',
     securityTipBody: 'Nunca hagas depósitos por adelantado sin ver el producto en persona. Desconfía de precios muy por debajo del mercado.',
+    responsibility: 'Este anuncio es responsabilidad del anunciante. Tauze Class no participa en la negociación.',
+    badgeNote: 'La insignia indica que comprobamos la identidad del anunciante. No garantiza el producto ni el negocio.',
     defaultSeller: 'Vendedor',
     justNow: 'ahora',
     minAgo: (n: number) => `hace ${n} min`,
@@ -276,6 +280,10 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
             );
           })()}
 
+          {ad.profiles?.kyc_status === 'approved' && (
+            <p style={{ margin: 0, fontSize: '0.8rem', lineHeight: 1.5, color: 'var(--clr-text-muted)' }}>{tr.badgeNote}</p>
+          )}
+
           {/* Action buttons */}
           <div className="action-column" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {hasWhatsapp ? (
@@ -323,6 +331,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
           <div className="security-tip-box" style={{ padding: '1rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '0.8rem', color: '#991b1b', fontSize: '0.875rem', lineHeight: 1.5 }}>
             <strong>🔒 {tr.securityTipTitle}</strong> {tr.securityTipBody}
           </div>
+          <p style={{ margin: 0, fontSize: '0.8rem', lineHeight: 1.5, color: 'var(--clr-text-muted)' }}>{tr.responsibility}</p>
         </div>
       </div>
 

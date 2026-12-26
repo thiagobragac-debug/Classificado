@@ -5,6 +5,7 @@ import { useLang } from '@/lib/lang-context';
 import { FOOTER_LINKS } from '@/lib/constants';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
+import AvisoClassificado from '@/components/AvisoClassificado';
 import { stripLocale } from '@/lib/locale';
 import { abrirPreferenciasDeCookies } from '@/lib/cookie-consent';
 
@@ -93,6 +94,7 @@ export default function Footer() {
   if (isSimplified) {
     return (
       <footer style={{ background: '#020617', padding: '1.25rem 0', color: '#94a3b8', fontSize: '.85rem' }}>
+        <div className="container"><AvisoClassificado /></div>
         <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem' }}>
             <strong style={{ color: '#fff', fontSize: '.95rem' }}>Tauze Class</strong>
@@ -188,6 +190,7 @@ export default function Footer() {
 
         </div>
 
+        <AvisoClassificado />
         <div className="footer-bottom">
           <span>{t('footer_copy')}</span>
           <div style={{ display: 'flex', gap: 'var(--sp-4)' }}>

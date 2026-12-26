@@ -13,6 +13,7 @@ import { MessagesTab } from './_components/MessagesTab';
 import { FavoritesTab } from './_components/FavoritesTab';
 import { ProfileTab } from './_components/ProfileTab';
 import { BillingTab } from './_components/BillingTab';
+import AvisoTermos from '@/components/AvisoTermos';
 
 type Tab = 'ads' | 'messages' | 'favorites' | 'profile' | 'billing';
 
@@ -224,6 +225,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
 
   return (
     <>
+      <AvisoTermos />
       {/* Cancelled banner — user abandoned Stripe checkout */}
       {checkoutCancelled && (
         <div style={{
