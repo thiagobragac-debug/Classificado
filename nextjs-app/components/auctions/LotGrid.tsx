@@ -10,6 +10,7 @@ import { getSupabase } from '@/lib/supabase';
 import { estaVencendo } from '@/lib/vencedores-leilao';
 import { useLang } from '@/lib/lang-context';
 import { formatPrice } from '@/lib/currency';
+import { rotuloLote } from '@/lib/rotulo-lote';
 import { LotData } from './LotBiddingModal';
 import LotBiddingModal from './LotBiddingModal';
 
@@ -22,9 +23,9 @@ import LotBiddingModal from './LotBiddingModal';
 const TRANSLATIONS = {
   pt: {
     empty: 'Nenhum lote cadastrado para este leilão.',
-    lot: 'LOTE',
     winning: 'Você está vencendo!',
     currentBid: 'LANCE ATUAL',
+    lastBid: 'ÚLTIMO LANCE',
     initialBid: 'LANCE INICIAL',
     placeBid: 'Dar Lance',
     viewLot: 'Ver Lote',
@@ -32,9 +33,9 @@ const TRANSLATIONS = {
   },
   es: {
     empty: 'Ningún lote registrado para este remate.',
-    lot: 'LOTE',
     winning: '¡Estás ganando!',
     currentBid: 'PUJA ACTUAL',
+    lastBid: 'ÚLTIMA PUJA',
     initialBid: 'PUJA INICIAL',
     placeBid: 'Pujar',
     viewLot: 'Ver Lote',
@@ -46,6 +47,8 @@ interface LotGridProps {
   lots: LotData[];
   isLive: boolean;
   isCancelled?: boolean;
+  // false = só vitrine: o banco recusa qualquer lance neste leilão.
+  aceitaLances?: boolean;
   // BUG CORRIGIDO (varredura cruzada de cenários): sem isso, um leilão
   // encerrado (status='closed') caía no mesmo branch !isLive de um leilão
   // AGENDADO no modal de lance, mostrando "ainda não está ao vivo" pra um
@@ -60,7 +63,7 @@ interface LotGridProps {
   auctionId?: string;
 }
 
-export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = false, userId, step = 0, auctionId }: LotGridProps) {
+export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = false, aceitaLances = true, userId, step = 0, auctionId }: LotGridProps) {
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [selectedLot, setSelectedLot] = useState<LotData | null>(null);
@@ -171,7 +174,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
             <article key={lot.id} className="ad-card" style={{ display: 'flex', flexDirection: 'column' }}>
               <div className="ad-card__image" style={{ position: 'relative', height: '200px' }}>
                 <div style={{ position: 'absolute', top: '1rem', left: '1rem', background: '#020617', color: '#fff', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 700, zIndex: 10 }}>
-                  {T.lot} {lot.lot_number}
+                  {rotuloLote(lot.lot_number)}
                 </div>
                 {isWinning && (
                   <div style={{ position: 'absolute', top: '1rem', right: '1rem', background: '#22c55e', color: '#000', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700, zIndex: 10 }}>
@@ -201,7 +204,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                         "LANCE INICIAL" sobre um valor que na verdade é o
                         último lance de verdade. Depende de existir lance
                         real, não do status do leilão. */}
-                    {lot.current_bid ? T.currentBid : T.initialBid}
+                    {lot.current_bid ? (isClosed || isCancelled ? T.lastBid : T.currentBid) : T.initialBid}
                   </div>
                   <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#22c55e' }}>
                     {formatPrice(currentBid, 'BRL', lang as 'pt' | 'es')}
@@ -214,7 +217,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                     className="btn btn--accent"
                     style={{ flex: 1, justifyContent: 'center' }}
                   >
-                    {isLive ? T.placeBid : T.viewLot}
+                    {isLive && aceitaLances ? T.placeBid : T.viewLot}
                   </button>
                 </div>
               </div>
@@ -230,6 +233,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           isWinning={estaVencendo(selectedLot, meusLances, userId)}
           onBidPlaced={registrarLance}
           isLive={isLive}
+          aceitaLances={aceitaLances}
           isCancelled={isCancelled}
           isClosed={isClosed}
           step={step}

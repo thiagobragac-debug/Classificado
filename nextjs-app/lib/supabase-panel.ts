@@ -22,7 +22,7 @@ export async function deleteAd(adId: string) {
   if (error) throw error;
 }
 
-export async function resendVerificationEmail(email: string) {
-  const { error } = await getSupabase().auth.resend({ type: 'signup', email });
+export async function resendVerificationEmail(email: string, captchaToken?: string) {
+  const { error } = await getSupabase().auth.resend({ type: 'signup', email, ...(captchaToken ? { options: { captchaToken } } : {}) });
   if (error) throw error;
 }

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { cookies } from 'next/headers';
+import { getLocale } from '@/lib/locale-server';
 import { t as _t } from '@/lib/constants';
 
 const TRANSLATIONS = {
@@ -27,8 +27,7 @@ const TRANSLATIONS = {
 } as const;
 
 export async function MercosulSection() {
-  const cookieStore = await cookies();
-  const lang = (cookieStore.get('tc_lang')?.value || 'pt') as 'pt' | 'es';
+  const lang = await getLocale();
   const t = (key: string) => _t(key, lang);
   const tt = TRANSLATIONS[lang];
 

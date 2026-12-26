@@ -1,3 +1,4 @@
+import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils';
@@ -33,7 +34,7 @@ export async function POST(request: NextRequest) {
 
   let body: any;
   try {
-    body = await request.json();
+    body = await lerJsonLimitado(request);
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }

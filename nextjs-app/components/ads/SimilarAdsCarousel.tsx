@@ -10,7 +10,7 @@ import { AppImage as Image } from '@/components/AppImage';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { imageUrl } from '@/lib/storage';
 import { useLang } from '@/lib/lang-context';
-import { getCurrencySymbol, formatCurrencyAmount } from '@/lib/currency';
+import { formatPrecoAnuncio } from '@/lib/currency';
 
 // BUG CORRIGIDO (validação do zero, rodada 6): componente inteiro (título da
 // seção, aria-labels de navegação, "Sem título", "Sob consulta", badge de
@@ -128,7 +128,7 @@ export function SimilarAdsCarousel({ ads }: { ads: any[] }) {
                 </h3>
                 <div className="ad-card__price" style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--clr-primary)', marginTop: 'auto', marginBottom: '0.5rem' }}>
                   {ad.price != null
-                    ? `${getCurrencySymbol(ad.currency)} ${formatCurrencyAmount(ad.price, lang === 'es' ? 'es' : 'pt', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+                    ? formatPrecoAnuncio(ad.price, ad.currency, lang === 'es' ? 'es' : 'pt')
                     : T.priceOnRequest}
                   {priceUnit && <small style={{ fontSize: '0.75rem', color: 'var(--clr-text-muted)', fontWeight: 400 }}> / {priceUnit}</small>}
                 </div>

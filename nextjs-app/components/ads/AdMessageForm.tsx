@@ -47,6 +47,7 @@ interface AdMessageFormProps {
 
 export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
   const { lang } = useLang();
+  const pathname = usePathname();
   const tr = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [msgText, setMsgText] = useState('');
   const [msgStatus, setMsgStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -58,7 +59,6 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
   // lugar do textarea pra quem não está logado.
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
 
-  const pathname = usePathname();
 
   useEffect(() => {
     let active = true;

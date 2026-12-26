@@ -15,7 +15,7 @@ import { logWebhookFailure } from './webhook-failure-log'
 import { tentarReajustarPrimeiroCiclo } from './promo-reajuste'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { lerCorpoLimitado } from '@/lib/read-limited-body'
-import { montarEmailConfirmacao, enviarSemBloquear, idiomaPorPais } from '@/lib/subscription-emails'
+import { montarEmailConfirmacao, enviarSemBloquear, avisarCliente, idiomaPorPais } from '@/lib/subscription-emails'
 
 const MAX_CORPO_WEBHOOK = 1024 * 1024 // 1 MB
 
@@ -323,6 +323,18 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       console.warn(`[Webhook:${gateway}] Proration invoice failed for sub ${sub.id} — plan switch not applied, current plan unaffected`)
     }
 
+    // Aviso de falha entregue DEPOIS de o pagamento já ter passado: o período já
+    // avançou, então a falha é de uma cobrança resolvida. Uma cobrança que falha
+    // de verdade acontece perto do vencimento (5 dias de folga: há gateway que
+    // cobra um pouco antes).
+    if (
+      event.type === 'payment.failed' && !isProrationFailure && sub.status === 'active' &&
+      sub.current_period_end && new Date(sub.current_period_end).getTime() > now.getTime() + 5 * 86400000
+    ) {
+      console.info(`[Webhook:${gateway}] Falha de cobrança atrasada na sub ${sub.id}, já em dia -- ignorada.`)
+      return NextResponse.json({ received: true, handled: true, ignored: 'stale_payment_failure', eventType: event.type })
+    }
+
     // Smart activation vs renewal:
     // Asaas and MP send the same event for first payment and recurring payments.
     // If subscription is already 'active', treat 'activated' as 'renewed' to extend period correctly.
@@ -352,12 +364,16 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       (effectiveType === 'subscription.activated' || effectiveType === 'subscription.renewed') &&
       (sub.status === 'cancelled' || sub.status === 'expired')
     ) {
+      // Só conta como substituta a que chegou a VALER (tem período). Uma tentativa
+      // de compra abandonada também é mais nova, e por causa dela a renovação
+      // paga era descartada: cliente cobrado e sem plano.
       const { data: substituta } = await supabase
         .from('subscriptions')
         .select('id, current_period_end')
         .eq('user_id', sub.user_id)
         .neq('id', sub.id)
         .neq('status', 'switch_applied')
+        .not('current_period_end', 'is', null)
         .gt('created_at', sub.created_at)
         .limit(1)
         .maybeSingle()
@@ -367,9 +383,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         // Este evento é um PAGAMENTO, ou seja, o gateway ainda cobra uma
         // assinatura que o cliente já trocou por outra: sem cancelá-la, ele
         // paga duas todo mês. cancelSubscription é idempotente (404 = sucesso).
-        // Só quando a substituta chegou a valer: se ela ainda está pendente (nova
-        // tentativa de compra em andamento), esta pode ser a única paga.
-        if (sub.gateway_subscription_id && sub.gateway === gateway && (canceladaDeImediato || substituta?.current_period_end)) {
+        if (sub.gateway_subscription_id && sub.gateway === gateway) {
           try {
             await adapter.cancelSubscription(sub.gateway_subscription_id)
           } catch (err: any) {
@@ -394,6 +408,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         console.info(`[Webhook:${gateway}] Sinal de ativação (não é pagamento) em sub ${sub.id} já ativa -- sem extensão de período.`)
         return NextResponse.json({ received: true, handled: true, ignored: 'activation_signal_on_active_subscription', eventType: event.type })
       }
+      const chaveSinal = `${gateway}:sinal:${sub.id}`
       if (event.paymentId) {
         const { error: payKeyError } = await supabase
           .from('webhook_events')
@@ -410,6 +425,33 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
           return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
         }
         marcas.push(`${gateway}:pay:${event.paymentId}`)
+
+        // O sinal de ativação já abriu o 1º período; o pagamento que chega logo
+        // depois é o DESSE período, não uma renovação (eram 2 meses por 1 pagamento).
+        if (effectiveType === 'subscription.renewed') {
+          const { data: sinal, error: sinalErr } = await supabase
+            .from('webhook_events')
+            .delete()
+            .eq('id', chaveSinal)
+            .gt('created_at', new Date(now.getTime() - 10 * 86400000).toISOString())
+            .select('id')
+          if (sinalErr) {
+            await desfazerMarcas()
+            return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
+          }
+          if (sinal && sinal.length > 0) {
+            return NextResponse.json({ received: true, handled: true, ignored: 'first_payment_of_signaled_activation', eventType: event.type })
+          }
+        }
+      } else if (event.activationSignalOnly) {
+        const { error: sinalErr } = await supabase
+          .from('webhook_events')
+          .insert({ id: chaveSinal, gateway, event_type: 'activation_signal' })
+        if (sinalErr && sinalErr.code !== '23505') {
+          await desfazerMarcas()
+          return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
+        }
+        if (!sinalErr) marcas.push(chaveSinal)
       }
     }
 
@@ -598,6 +640,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
       }
       assinaturaAlterada = true
+      if (updateData.status === 'past_due') await avisarCliente(supabase, sub, 'falha')
+      // Cancelada pelo próprio site já foi avisada lá (o status já era 'cancelled').
+      if (updateData.status === 'cancelled' && (sub.status === 'active' || sub.status === 'past_due')) await avisarCliente(supabase, sub, 'cancelada')
     }
 
     // --- Update user's plan in profiles table ---
@@ -668,6 +713,12 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // Só na ATIVAÇÃO: a renovação mensal não deve, como efeito colateral de um
       // pagamento aprovado, começar a pausar anúncios de quem está acima do teto
       // porque o admin reduziu max_ads.
+      // Exceção: a renovação que RECUPERA uma assinatura vencida ou em atraso. O
+      // rebaixamento já agendou a pausa pelo teto do Grátis, e sem reavaliar aqui
+      // os anúncios de quem acabou de pagar eram pausados dias depois.
+      if (effectiveType === 'subscription.renewed' && sub.status !== 'active') {
+        await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
+      }
       if (effectiveType === 'subscription.activated') {
         await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
 
@@ -857,15 +908,17 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // assíncrona), o downgrade abaixo sobrescreveria o entitlement da
       // assinatura nova com 'free', mesmo o cliente pagando em dia. Descarta
       // se já existe uma assinatura mais recente pra este usuário.
-      const { data: subMaisRecente } = await supabase
+      // Tentativa abandonada não conta; a pendente conta, porque pode estar sendo
+      // ativada neste instante e o rebaixamento passaria por cima dela.
+      const { data: maisRecentes } = await supabase
         .from('subscriptions')
-        .select('id')
+        .select('id, status, current_period_end')
         .eq('user_id', sub.user_id)
         .neq('id', sub.id)
         .neq('status', 'switch_applied')
         .gt('created_at', sub.created_at)
-        .limit(1)
-        .maybeSingle()
+        .limit(20)
+      const subMaisRecente = (maisRecentes || []).find((r: any) => r.current_period_end || r.status === 'pending')
 
       if (subMaisRecente) {
         console.warn(`[Webhook:${gateway}] Descartando downgrade de ${effectiveType} pra sub ${sub.id} — usuário ${sub.user_id} já tem a assinatura mais recente ${subMaisRecente.id} (provavelmente substituída por uma troca de plano)`)
@@ -939,13 +992,14 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
   aoAlterar: () => void
 }): Promise<NextResponse> {
   // Estorno de um ciclo que já passou (cortesia, por exemplo) não tira o ciclo
-  // atual, que continua pago. 3 dias de folga: a renovação pode ser cobrada
-  // pouco antes da virada. Sem a data do pagamento, considera o ciclo atual.
+  // atual, que continua pago. 7 dias de folga: a renovação pode ser cobrada
+  // pouco antes da virada, e somar/subtrair um mês não volta ao mesmo dia no fim
+  // do mês (31/jan + 1 mês = 3/mar; - 1 mês = 3/fev, depois da compra). Sem a data do pagamento, considera o ciclo atual.
   if (event.paidAt && sub.current_period_end) {
     const inicio = new Date(sub.current_period_end)
     if (sub.billing_cycle === 'annual') inicio.setFullYear(inicio.getFullYear() - 1)
     else inicio.setMonth(inicio.getMonth() - 1)
-    if (new Date(event.paidAt).getTime() < inicio.getTime() - 3 * 86400000) {
+    if (new Date(event.paidAt).getTime() < inicio.getTime() - 7 * 86400000) {
       console.info(`[Webhook:${gateway}] Estorno de ciclo anterior na sub ${sub.id} -- plano atual preservado.`)
       return NextResponse.json({ received: true, handled: true, ignored: 'refund_of_past_cycle', eventType: event.type })
     }
@@ -997,6 +1051,7 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
       await logWebhookFailure(supabase, gateway, event.type, 'entitlement_update_failed', { subscriptionId: sub.id })
     }
     await reavaliarCotaAnuncios(supabase, sub.user_id, 'GRATIS')
+    await avisarCliente(supabase, sub, 'estorno')
   }
   return NextResponse.json({ received: true, handled: true, eventType: event.type })
 }

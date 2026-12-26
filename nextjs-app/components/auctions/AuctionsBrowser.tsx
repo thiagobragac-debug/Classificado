@@ -12,6 +12,7 @@ import { useLang } from '@/lib/lang-context';
 import { showToast } from '@/lib/toast';
 import { imageUrl } from '@/lib/storage';
 import { isSafeExternalUrl } from '@/lib/safe-url';
+import { baixarIcs } from '@/lib/calendario';
 import Countdown from './Countdown';
 import styles from '@/app/(public)/leiloes/leiloes.module.css';
 
@@ -64,11 +65,8 @@ const TRANSLATIONS = {
     actionResults: 'Ver Resultados',
     actionJoin: 'Participar',
     actionViewLots: 'Ver Lotes',
-    remindMe: 'Lembrar-me',
-    reminderOn: 'Lembrete ativado!',
-    reminderDenied: 'Permissão de notificação negada.',
-    reminderAlreadyOn: 'Lembrete já está ativado para este evento!',
-    reminderBlocked: 'Você bloqueou as notificações. Habilite nas configurações do navegador.',
+    remindMe: 'Adicionar à agenda',
+    reminderOn: 'Baixamos o evento: abra o arquivo para pôr na sua agenda, com aviso 30 minutos antes.',
     // BUG CORRIGIDO (achado de usabilidade, leilões): mesmo padrão de
     // resumo de filtros ativos já usado em components/ads/ActiveFiltersList.tsx.
     activeFilters: 'FILTROS ATIVOS:',
@@ -103,11 +101,8 @@ const TRANSLATIONS = {
     actionResults: 'Ver Resultados',
     actionJoin: 'Participar',
     actionViewLots: 'Ver Lotes',
-    remindMe: 'Recordarme',
-    reminderOn: '¡Recordatorio activado!',
-    reminderDenied: 'Permiso de notificación denegado.',
-    reminderAlreadyOn: '¡El recordatorio ya está activado para este evento!',
-    reminderBlocked: 'Bloqueaste las notificaciones. Habilitalas en la configuración del navegador.',
+    remindMe: 'Agregar al calendario',
+    reminderOn: 'Descargamos el evento: abre el archivo para agregarlo a tu calendario, con aviso 30 minutos antes.',
     activeFilters: 'FILTROS ACTIVOS:',
     removeFilter: (label: string) => `Quitar filtro de ${label}`,
     clearAll: 'Limpiar Todos',
@@ -454,21 +449,12 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
                       <button
                         className="btn btn--outline"
                         aria-label={T.remindMe}
+                        title={T.remindMe}
                         style={{ padding: '0 1rem' }}
                         onClick={(e) => {
                           e.preventDefault();
-                          if (typeof Notification !== 'undefined') {
-                            if (Notification.permission === 'default') {
-                              Notification.requestPermission().then(p => {
-                                if (p === 'granted') showToast(T.reminderOn, 'success');
-                                else showToast(T.reminderDenied, 'warning');
-                              });
-                            } else if (Notification.permission === 'granted') {
-                              showToast(T.reminderAlreadyOn, 'info');
-                            } else {
-                              showToast(T.reminderBlocked, 'warning');
-                            }
-                          }
+                          baixarIcs({ id: ev.id, titulo: evTitle, inicio: dateObj, url: `${window.location.origin}/leiloes/${ev.slug}` });
+                          showToast(T.reminderOn, 'success');
                         }}
                       >
                         <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>

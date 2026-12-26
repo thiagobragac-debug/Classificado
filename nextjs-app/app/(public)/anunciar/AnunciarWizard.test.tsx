@@ -1,0 +1,70 @@
+// @vitest-environment happy-dom
+import React from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import { useFormContext } from 'react-hook-form';
+
+// Rascunho automático x publicação: gravações lentas não podem duplicar o
+// anúncio nem devolvê-lo a 'draft' depois de enviado.
+const h = vi.hoisted(() => ({ log: [] as string[], logado: true, soltar: [] as Array<() => void>, lento: true }));
+const gravar = (nome: string, ret?: any) => new Promise(ok => {
+  h.log.push(nome);
+  const fim = () => { h.log.push('fim ' + nome); ok(ret); };
+  if (h.lento) h.soltar.push(fim); else fim();
+});
+vi.mock('@/lib/supabase', () => ({
+  createAd: (p: any) => gravar('criar ' + p.status + ' ' + p.title_pt, { id: 'novo' }),
+  updateAd: (id: string, p: any) => gravar('atualizar ' + id + ' ' + p.status),
+  deleteAdImages: vi.fn(), deleteAdVideo: vi.fn(),
+  getSupabase: () => ({ auth: { getSession: async () => ({ data: { session: h.logado ? {} : null } }) } }),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/dynamic', () => ({ default: () => () => null }));
+vi.mock('framer-motion', () => { const P = ({ children }: any) => <>{children}</>; return { m: { div: P }, LazyMotion: P, AnimatePresence: P, domAnimation: {} }; });
+vi.mock('@/lib/toast', () => ({ showToast: vi.fn() }));
+vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
+vi.mock('./_components/schema', async () => { const { z } = await import('zod'); return { createAnuncioSchema: () => z.any() }; });
+vi.mock('./_components/StepData', () => ({ StepData: () => { const { register } = useFormContext(); return <><input data-testid="titulo" {...register('titulo')} /><button type="submit">enviar</button></>; } }));
+import { AnunciarWizard } from './AnunciarWizard';
+import '@/lib/sanitize'; // o assistente os importa sob demanda; aquecidos, os tempos do teste valem
+import '@/lib/supabase';
+
+const base = { category_id: 'c', title_pt: '', images: [] };
+const montar = (props: any = {}) => render(<AnunciarWizard initialData={null} userProfile={null} {...props} />);
+const digitar = (r: any, v: string) => fireEvent.input(r.getByTestId('titulo'), { target: { value: v } });
+const passar = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const soltar = () => act(async () => { h.soltar.shift()?.(); await vi.advanceTimersByTimeAsync(50); });
+
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); localStorage.clear(); Object.assign(h, { log: [], logado: true, soltar: [], lento: true }); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+const rascunhoLocal = (extra = {}) => localStorage.setItem('tc_draft_ad', JSON.stringify({ expires: Date.now() + 1e6, data: { ...base, title_pt: 'Do visitante', ...extra } }));
+
+describe('rascunho automático', () => {
+  it('dois salvamentos seguidos criam um só rascunho, e publicar espera e usa o mesmo', async () => {
+    rascunhoLocal();
+    const r = montar(); await passar(300);
+    digitar(r, 'Touro 1'); await passar(1700);
+    digitar(r, 'Touro 12'); await passar(1700);
+    expect(h.log).toEqual(['criar draft Touro 1']);
+    fireEvent.click(r.getByText('enviar')); await passar(100);
+    expect(h.log).toHaveLength(1);
+    await soltar(); await passar(100); await soltar();
+    expect(h.log.filter(l => l.startsWith('criar'))).toHaveLength(1);
+    expect(h.log.filter(l => !l.startsWith('fim')).at(-1)).toBe('atualizar novo pending');
+  });
+  it('rascunho de visitante vale mais que o antigo da conta e não grava por cima dele', async () => {
+    h.lento = false; rascunhoLocal();
+    const r = montar({ initialData: { ...base, id: 'antigo', status: 'draft', title_pt: 'Antigo' } }); await passar(300);
+    expect((r.getByTestId('titulo') as HTMLInputElement).value).toBe('Do visitante');
+    expect(localStorage.getItem('tc_draft_ad')).not.toBeNull();
+    digitar(r, 'Do visitante 2'); await passar(1700);
+    expect(h.log[0]).toBe('criar draft Do visitante 2');
+    expect(localStorage.getItem('tc_draft_ad')).toBeNull();
+  });
+  it('sem login guarda no navegador e não chama o banco', async () => {
+    h.logado = false; rascunhoLocal();
+    const r = montar(); await passar(300);
+    digitar(r, 'Sem conta'); await passar(1700);
+    expect([h.log, JSON.parse(localStorage.getItem('tc_draft_ad')!).data.title_pt]).toEqual([[], 'Sem conta']);
+  });
+});

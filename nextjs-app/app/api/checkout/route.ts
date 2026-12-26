@@ -1,3 +1,4 @@
+import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { NextResponse } from 'next/server'
 import { documentoValido } from '@/lib/documento'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
@@ -110,11 +111,11 @@ export async function POST(req: Request) {
   const lang = await getRequestLang()
   const tx = ERRORS[lang]
   try {
-    const body = await req.json()
+    const body = await lerJsonLimitado(req)
     // finalPrice = valor que o CLIENTE exibiu (CheckoutModal envia). Nunca é usado
     // para cobrar -- o servidor recalcula tudo --, só para detectar divergência
     // (guard "price_changed" abaixo). Ausente (app antigo/Android) = sem guard.
-    const { checkoutId, planId, billingCycle, billingData, paymentMethod, creditCard, billingAddress, gatewayToken, couponCode, finalPrice: precoExibidoCliente } = body
+    const { checkoutId, planId, billingCycle, billingData, paymentMethod, creditCard, billingAddress, gatewayToken, couponCode, finalPrice: precoExibidoCliente, displayCurrency: moedaExibidaCliente } = body
 
     if (!checkoutId) {
       return NextResponse.json({ error: tx.checkoutIdRequired }, { status: 400 })
@@ -237,7 +238,7 @@ export async function POST(req: Request) {
     // sucesso depois, o cliente é cobrado duas vezes. app/api/subscriptions/
     // cancel/route.ts já trata 'past_due' como assinatura real pelo mesmo
     // motivo — só esta query tinha ficado pra trás.
-    const { data: existingActiveSub } = await supabase
+    const { data: existingActiveSub, error: existingSubErr } = await supabase
       .from('subscriptions')
       .select('id, status, gateway, gateway_subscription_id, plan, price, currency, billing_cycle, current_period_end')
       .eq('user_id', user.id)
@@ -245,6 +246,12 @@ export async function POST(req: Request) {
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
+
+    // Sem saber se já existe assinatura, seguir criaria uma segunda cobrança.
+    if (existingSubErr) {
+      console.error('[Checkout] Falha ao ler a assinatura atual:', existingSubErr.message)
+      return NextResponse.json({ error: tx.internal }, { status: 500 })
+    }
 
     // BUG CORRIGIDO (validação de 2026-08-26): só comparava plan.name —
     // trocar SÓ o ciclo de cobrança (mensal↔anual) no mesmo plano tinha
@@ -259,9 +266,10 @@ export async function POST(req: Request) {
     // só alteram o PREÇO do item (nunca o intervalo) e não creditam o período
     // anual já pago. Premium ANUAL -> PRO MENSAL ficava cobrando R$79 por ANO
     // (troca nativa) e, forçado para cancelar-e-recriar, perderia os meses
-    // pagos. Nenhum dos dois é aceitável: bloqueia com instrução clara. Stripe
-    // e Asaas trocam o ciclo no lugar e seguem o fluxo normal.
-    if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && cycleForCompare === 'monthly' && (existingActiveSub!.gateway === 'pagarme' || existingActiveSub!.gateway === 'mercadopago')) {
+    // pagos. Nenhum dos dois é aceitável: bloqueia com instrução clara. Vale para
+    // todos (26/dez/2026): Stripe e Asaas trocam o ciclo no lugar, mas sem
+    // creditar os meses anuais já pagos.
+    if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && cycleForCompare === 'monthly') {
       return NextResponse.json({ error: tx.annualToMonthlyBlocked }, { status: 409 })
     }
 
@@ -272,7 +280,11 @@ export async function POST(req: Request) {
     // cancelar-e-recriar) e caía direto em adapter.createSubscription sem
     // checagem nenhuma. Confirmado ao vivo: cobrança real duplicada, 2ª
     // assinatura Stripe ativa em paralelo à primeira.
-    if (existingActiveSub && !isPlanSwitch) {
+    // Em atraso é diferente: o cartão atual falhou, e assinar de novo com outro é a
+    // saída. Vira uma assinatura nova, e a atrasada é cancelada no gateway.
+    const emAtraso = existingActiveSub?.status === 'past_due'
+    const substituiAtual = isPlanSwitch || emAtraso
+    if (existingActiveSub && !substituiAtual) {
       return NextResponse.json({ error: tx.alreadyHasPlan }, { status: 409 })
     }
 
@@ -397,7 +409,7 @@ export async function POST(req: Request) {
     // Desconto usa sempre o maior desconto dos dois (ver lib/pricing/
     // first-cycle-promo.ts para a regra de desempate).
     const planElegivelPromo = planElegivelParaPromo(plan.name)
-    let promoAtiva = !isPlanSwitch && settings['promo_primeiro_ciclo_ativo'] === '1'
+    let promoAtiva = !substituiAtual && settings['promo_primeiro_ciclo_ativo'] === '1'
     // F01 (auditoria 12/out/2026): a promoção é de aquisição -- vale UMA vez por
     // usuário. Quem já teve assinatura paga (mesmo cancelada/expirada) paga o
     // preço cheio. Ver lib/pricing/promo-elegibilidade.ts.
@@ -425,7 +437,10 @@ export async function POST(req: Request) {
     // novo valor e pede nova confirmação. Cobrar MENOS que o exibido nunca é
     // bloqueado (o app Android ainda mostra o preço cheio sem a promoção).
     // Cliente que não envia o valor (integrações antigas) fica sem o guard.
-    if (typeof precoExibidoCliente === 'number' && Number.isFinite(precoExibidoCliente) && finalPrice > precoExibidoCliente + TOLERANCIA_PRECO) {
+    // Moeda diferente da exibida (o país detectado mudou) também conta: US$ 15 é
+    // "menor" que R$ 39,50 só no número.
+    const moedaMudou = typeof moedaExibidaCliente === 'string' && moedaExibidaCliente !== currency
+    if (typeof precoExibidoCliente === 'number' && Number.isFinite(precoExibidoCliente) && (moedaMudou || finalPrice > precoExibidoCliente + TOLERANCIA_PRECO)) {
       return NextResponse.json(
         { error: tx.priceChanged(formatarValor(finalPrice, currency, lang)), code: 'price_changed', finalPrice, currency },
         { status: 409 }
@@ -648,7 +663,8 @@ export async function POST(req: Request) {
     // Product novos na moeda certa), então basta excluir esse caso da
     // elegibilidade nativa em vez de tentar e falhar.
     const mesmaMoeda = existingActiveSub?.currency === currency
-    if (isPlanSwitch && finalPrice > 0 && existingActiveSub!.gateway_subscription_id && existingActiveSub!.gateway === gatewayName && gatewaySuportaTrocaNativaOk && mesmaMoeda && adapter.updateSubscriptionPlan) {
+    // Em atraso não troca no lugar: a cobrança iria para o mesmo cartão recusado.
+    if (isPlanSwitch && !emAtraso && finalPrice > 0 && existingActiveSub!.gateway_subscription_id && existingActiveSub!.gateway === gatewayName && gatewaySuportaTrocaNativaOk && mesmaMoeda && adapter.updateSubscriptionPlan) {
       try {
         if (appliedCoupon) {
           const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
@@ -876,14 +892,18 @@ export async function POST(req: Request) {
     // o cancelamento da antiga falhar NAQUELE momento, a nova já existe e
     // está paga — o pior caso vira "assinatura antiga esquecida, precisa de
     // limpeza manual" em vez de "cliente sem plano nenhum".
-    let oldAdapterParaTrocaFallback: GatewayAdapter | null = null
-    if (isPlanSwitch && existingActiveSub!.gateway_subscription_id) {
-      switch (existingActiveSub!.gateway) {
-        case 'stripe': if (settings['stripe_secret_key']) oldAdapterParaTrocaFallback = stripeAdapter(settings['stripe_secret_key']); break
-        case 'mercadopago': if (settings['mp_access_token']) oldAdapterParaTrocaFallback = mercadoPagoAdapter(settings['mp_access_token']); break
-        case 'pagarme': if (settings['pagarme_api_key']) oldAdapterParaTrocaFallback = pagarmeAdapter(settings['pagarme_api_key']); break
-        case 'asaas': if (settings['asaas_api_key']) oldAdapterParaTrocaFallback = asaasAdapter(settings['asaas_api_key'], (settings['asaas_environment'] as 'sandbox' | 'production') || 'sandbox'); break
+    const adapterDaAssinatura = (gateway: string | null): GatewayAdapter | null => {
+      switch (gateway) {
+        case 'stripe': return settings['stripe_secret_key'] ? stripeAdapter(settings['stripe_secret_key']) : null
+        case 'mercadopago': return settings['mp_access_token'] ? mercadoPagoAdapter(settings['mp_access_token']) : null
+        case 'pagarme': return settings['pagarme_api_key'] ? pagarmeAdapter(settings['pagarme_api_key']) : null
+        case 'asaas': return settings['asaas_api_key'] ? asaasAdapter(settings['asaas_api_key'], (settings['asaas_environment'] as 'sandbox' | 'production') || 'sandbox') : null
+        default: return null
       }
+    }
+    let oldAdapterParaTrocaFallback: GatewayAdapter | null = null
+    if (substituiAtual && existingActiveSub!.gateway_subscription_id) {
+      oldAdapterParaTrocaFallback = adapterDaAssinatura(existingActiveSub!.gateway)
       if (!oldAdapterParaTrocaFallback) {
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
         return NextResponse.json({ error: tx.cannotVerifyCurrentSub }, { status: 503 })
@@ -894,8 +914,36 @@ export async function POST(req: Request) {
     // isto é chamado — cancela a antiga só agora. Nunca lança: uma falha aqui
     // é logada pra revisão manual, mas não desfaz a assinatura nova (que já
     // está paga/ativa).
+    //
+    // Assinatura vencida aqui dentro pode continuar viva no gateway (o vencimento
+    // local não a cancela, porque um pagamento atrasado ainda pode salvá-la). Quem
+    // assina de novo não pode acabar cobrado pelas duas.
+    const encerrarVencidasNoGateway = async () => {
+      try {
+        const { data: vencidas, error } = await supabase
+          .from('subscriptions')
+          .select('id, gateway, gateway_subscription_id')
+          .eq('user_id', user.id)
+          .eq('status', 'expired')
+          .neq('id', phantomSub.id)
+          .not('gateway_subscription_id', 'is', null)
+          .not('current_period_end', 'is', null)
+        if (error) throw error
+        for (const v of vencidas || []) {
+          const a = adapterDaAssinatura(v.gateway)
+          if (!a) continue
+          await a.cancelSubscription(v.gateway_subscription_id!)
+          await supabase.from('subscriptions')
+            .update({ status: 'cancelled', cancel_at_period_end: false, updated_at: new Date().toISOString() })
+            .eq('id', v.id).eq('status', 'expired')
+        }
+      } catch (err: any) {
+        console.error('[Checkout] Falha ao encerrar no gateway uma assinatura vencida (revisão manual necessária):', err?.message || err)
+      }
+    }
     const finalizarCancelamentoAntigo = async () => {
-      if (!isPlanSwitch) return
+      await encerrarVencidasNoGateway()
+      if (!substituiAtual) return
       try {
         if (oldAdapterParaTrocaFallback) {
           await oldAdapterParaTrocaFallback.cancelSubscription(existingActiveSub!.gateway_subscription_id!)

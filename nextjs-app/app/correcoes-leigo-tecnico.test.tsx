@@ -75,7 +75,7 @@ describe('/sucesso', () => {
 
 describe('cadastro', () => {
   const cadastrar = async () => {
-    m.signup.mockResolvedValue({ user: { id: 'u' } });
+    m.signup.mockResolvedValue({ user: { id: 'u' }, session: {} });
     const pronto = vi.fn();
     const { container } = render(<RegisterForm onSetAlert={() => {}} onSuccess={pronto} />);
     const v: Record<string, string> = { name: 'Jose Teste', display: 'Fazenda', doc: '52998224725', phone: '31999998888', cep: '30130-010', email: 'a@b.com', password: 'Senha123!', 'confirm-password': 'Senha123!' };

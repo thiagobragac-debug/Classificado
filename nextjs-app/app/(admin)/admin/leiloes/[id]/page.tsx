@@ -8,6 +8,12 @@ import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { normalizarVideoDoLote } from '../../_lib/video'
+
+const FORM_VAZIO = {
+  lot_number: '', title: '', title_es: '', min_bid: 0, image: '', video: '',
+  sire: '', sire_es: '', dam: '', dam_es: '', description: '', description_es: '',
+}
 
 export default function AdminAuctionLots() {
   const { confirm } = useConfirm()
@@ -22,16 +28,7 @@ export default function AdminAuctionLots() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState({
-    lot_number: '',
-    title: '',
-    min_bid: 0,
-    image: '',
-    video: '',
-    sire: '',
-    dam: '',
-    description: ''
-  })
+  const [form, setForm] = useState(FORM_VAZIO)
   const [uploading, setUploading] = useState(false)
 
   useEffect(() => {
@@ -87,7 +84,7 @@ export default function AdminAuctionLots() {
 
   const openNew = () => {
     setEditingId(null)
-    setForm({ lot_number: '', title: '', min_bid: 0, image: '', video: '', sire: '', dam: '', description: '' })
+    setForm(FORM_VAZIO)
     setIsModalOpen(true)
   }
 
@@ -101,12 +98,16 @@ export default function AdminAuctionLots() {
     setForm({
       lot_number: lot.lot_number,
       title: lot.title,
+      title_es: lot.title_es || '',
       min_bid: lot.min_bid || 0,
       image: lot.image || '',
       video: lot.video || '',
       sire: lot.sire || '',
+      sire_es: lot.sire_es || '',
       dam: lot.dam || '',
-      description: lot.description || ''
+      dam_es: lot.dam_es || '',
+      description: lot.description || '',
+      description_es: lot.description_es || ''
     })
     setIsModalOpen(true)
   }
@@ -115,16 +116,24 @@ export default function AdminAuctionLots() {
     if (!form.lot_number || !form.title) {
       return showToast('Preencha o número do lote e o título', 'error')
     }
+    const video = normalizarVideoDoLote(form.video)
+    if (form.video.trim() && !video) {
+      return showToast('Vídeo inválido: use o endereço ou ID do YouTube, ou o link direto de um arquivo .mp4 ou .webm.', 'error')
+    }
     const supabase = getSupabase()
     const payload = {
       lot_number: form.lot_number,
       title: form.title,
+      title_es: form.title_es.trim() || null,
       min_bid: Number(form.min_bid) || 0,
       image: form.image || null,
-      video: form.video || null,
+      video,
       sire: form.sire || null,
+      sire_es: form.sire_es.trim() || null,
       dam: form.dam || null,
-      description: form.description || null
+      dam_es: form.dam_es.trim() || null,
+      description: form.description || null,
+      description_es: form.description_es.trim() || null
     }
 
     if (editingId) {
@@ -147,7 +156,7 @@ export default function AdminAuctionLots() {
     if (!error && data) {
       setLots([...lots, data[0]])
       setIsModalOpen(false)
-      setForm({ lot_number: '', title: '', min_bid: 0, image: '', video: '', sire: '', dam: '', description: '' })
+      setForm(FORM_VAZIO)
       showToast('Lote inserido com sucesso!', 'success')
       loadData() // Reload to fix sorting
     } else {
@@ -327,6 +336,21 @@ export default function AdminAuctionLots() {
               </div>
 
               <div className="adm-field">
+                <label>Título em espanhol (Opcional)</label>
+                <input type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.title_es} onChange={e => setForm({ ...form, title_es: e.target.value })} />
+              </div>
+
+              <div className="adm-field">
+                <label>Pai em espanhol (Opcional)</label>
+                <input type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.sire_es} onChange={e => setForm({ ...form, sire_es: e.target.value })} />
+              </div>
+
+              <div className="adm-field">
+                <label>Mãe em espanhol (Opcional)</label>
+                <input type="text" className="adm-input" placeholder="Vazio: usa o português" value={form.dam_es} onChange={e => setForm({ ...form, dam_es: e.target.value })} />
+              </div>
+
+              <div className="adm-field">
                 <label>Foto (URL ou Arquivo) (Opcional)</label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input type="text" className="adm-input" placeholder="https://..." value={form.image} onChange={e => setForm({ ...form, image: e.target.value })} style={{ flex: 1 }} />
@@ -338,8 +362,11 @@ export default function AdminAuctionLots() {
               </div>
 
               <div className="adm-field">
-                <label>Link do Vídeo (YouTube/Vimeo) (Opcional)</label>
+                <label>Vídeo: endereço ou ID do YouTube, ou arquivo .mp4 (Opcional)</label>
                 <input type="text" className="adm-input" placeholder="https://..." value={form.video} onChange={e => setForm({ ...form, video: e.target.value })} />
+                {form.video.trim() && !normalizarVideoDoLote(form.video) && (
+                  <div role="alert" style={{ fontSize: '0.75rem', color: 'var(--adm-red)', marginTop: '6px' }}>O site não consegue tocar este endereço.</div>
+                )}
               </div>
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
@@ -350,6 +377,11 @@ export default function AdminAuctionLots() {
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
                 <label>Descrição do Lote (Opcional)</label>
                 <textarea className="adm-textarea" rows={3} placeholder="Informações adicionais sobre o lote..." value={form.description} onChange={e => setForm({ ...form, description: e.target.value })}></textarea>
+              </div>
+
+              <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
+                <label>Descrição em espanhol (Opcional)</label>
+                <textarea className="adm-textarea" rows={3} placeholder="Vazio: usa o português" value={form.description_es} onChange={e => setForm({ ...form, description_es: e.target.value })}></textarea>
               </div>
             </div>
             </div>

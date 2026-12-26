@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { loginWithEmail, loginWithGoogleIdToken, loginWithGoogle } from '@/lib/supabase'
 import { signInWithGooglePrompt, GoogleSignInCancelled, GoogleIdentityUnavailable } from '@/lib/google-identity'
+import { resendVerificationEmail } from '@/lib/supabase-panel'
 import { useLang } from '@/lib/lang-context'
 import { getSafeRedirect } from '@/lib/safe-redirect'
 import { TurnstileWidget } from '@/components/TurnstileWidget'
@@ -23,6 +24,10 @@ interface LoginFormProps {
 const TRANSLATIONS = {
   pt: {
     loginError: 'Erro ao fazer login.',
+    notConfirmed: 'Confirme seu e-mail antes de entrar: abra o link que enviamos. Não achou? Veja no spam ou peça outro abaixo.',
+    resend: 'Reenviar e-mail de confirmação',
+    resent: 'E-mail reenviado. Verifique sua caixa de entrada e o spam.',
+    resendError: 'Não foi possível reenviar agora. Aguarde um minuto e tente de novo.',
     googleError: 'Erro ao conectar com Google.',
     hidePassword: 'Ocultar senha',
     showPassword: 'Mostrar senha',
@@ -33,6 +38,10 @@ const TRANSLATIONS = {
   },
   es: {
     loginError: 'Error al iniciar sesión.',
+    notConfirmed: 'Confirma tu correo antes de ingresar: abre el enlace que te enviamos. ¿No lo encuentras? Revisa el correo no deseado o pide otro abajo.',
+    resend: 'Reenviar correo de confirmación',
+    resent: 'Correo reenviado. Revisa tu bandeja de entrada y el correo no deseado.',
+    resendError: 'No fue posible reenviar ahora. Espera un minuto e intenta de nuevo.',
     googleError: 'Error al conectar con Google.',
     hidePassword: 'Ocultar contraseña',
     showPassword: 'Mostrar contraseña',
@@ -53,6 +62,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [naoConfirmado, setNaoConfirmado] = useState('')
   // captchaToken é single-use — captchaKey força o TurnstileWidget a
   // remontar (novo desafio) depois de cada tentativa de submit.
   const [captchaToken, setCaptchaToken] = useState<string | undefined>()
@@ -93,12 +103,31 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
       // desabilitado) mostrava err.message cru em inglês pro usuário PT/ES.
       // O detalhe original ainda vai pro console pra depuração.
       console.error('[Login] Erro de autenticação:', err.message)
-      const msg = err.message === 'Invalid login credentials'
-        ? t('err_invalid_credentials')
-        : tr.loginError
+      const faltaConfirmar = err.code === 'email_not_confirmed' || err.message === 'Email not confirmed'
+      setNaoConfirmado(faltaConfirmar ? data.email : '')
+      const msg = faltaConfirmar
+        ? tr.notConfirmed
+        : err.message === 'Invalid login credentials'
+          ? t('err_invalid_credentials')
+          : tr.loginError
       onSetAlert(msg, 'error')
       setLoading(false)
       // Token do Turnstile é single-use — remonta o widget pra gerar um novo
+      setCaptchaToken(undefined)
+      setCaptchaKey(k => k + 1)
+    }
+  }
+
+  // O captcha também vale para o reenvio; o token é de uso único.
+  const reenviarConfirmacao = async () => {
+    try {
+      await resendVerificationEmail(naoConfirmado, captchaToken)
+      onSetAlert(tr.resent, 'success')
+      setNaoConfirmado('')
+    } catch (err: any) {
+      console.error('[Login] Erro ao reenviar confirmação:', err.message)
+      onSetAlert(tr.resendError, 'error')
+    } finally {
       setCaptchaToken(undefined)
       setCaptchaKey(k => k + 1)
     }
@@ -235,6 +264,12 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
         </div>
 
         <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />
+
+        {naoConfirmado && (
+          <button type="button" className="btn btn--outline" onClick={reenviarConfirmacao} style={{ width: '100%', justifyContent: 'center', marginBottom: '0.75rem' }}>
+            {tr.resend}
+          </button>
+        )}
 
         <button type="submit" className="btn btn--accent btn--lg" style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '0.5rem' }} disabled={loading} aria-disabled={loading}>
           {loading ? <><Loader2 size={20} className="animate-spin" /> {t('auth_login_ing')}</> : t('auth_login_btn')}

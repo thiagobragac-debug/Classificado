@@ -1,8 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
+import { getLocale } from '@/lib/locale-server';
 import EventCard, { AuctionEvent } from '@/app/(public)/eventos/EventCard';
-import type { Lang } from '@/lib/constants';
 
 interface EventsAuctionsSectionProps {
   events: AuctionEvent[];
@@ -26,8 +25,7 @@ const TRANSLATIONS = {
 export async function EventsAuctionsSection({ events }: EventsAuctionsSectionProps) {
   if (!events || events.length === 0) return null;
 
-  const cookieStore = await cookies();
-  const lang = ((cookieStore.get('tc_lang')?.value === 'es' ? 'es' : 'pt') as Lang);
+  const lang = await getLocale();
   const tt = TRANSLATIONS[lang];
 
   return (

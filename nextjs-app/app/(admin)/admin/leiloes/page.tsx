@@ -7,6 +7,22 @@ import { imageUrl } from '@/lib/storage'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { idDoYoutube } from '@/lib/youtube'
+import { intervaloPagina } from '../_lib/listagem'
+
+const STATUS_LABEL: Record<string, string> = {
+  scheduled: 'Agendado', live: 'Ao Vivo', closed: 'Finalizado', cancelled: 'Cancelado', draft: 'Rascunho',
+  active: 'Ativo (antigo, fora da lista de leilões)',
+}
+
+// O que acontece de fato em cada mudança de status (ver place_lot_bid_atomic e
+// advance_scheduled_auctions nas migrations).
+const EFEITO_STATUS: Record<string, string> = {
+  live: 'Aparece como Ao Vivo no site e, com "Permitir lances" ligado, passa a aceitar lances na hora.',
+  closed: 'Os lances param na hora e o maior lance de cada lote fica como resultado.',
+  scheduled: 'Os lances param e os já registrados são mantidos. Se a data do leilão passou há menos de 48 h, ele volta ao vivo sozinho em até 5 minutos; se passou há mais de 48 h, é finalizado de novo. Para remarcar, edite a data antes.',
+  cancelled: 'Os lances param na hora e o leilão aparece como Cancelado no site.',
+}
 
 export default function AdminLeiloes() {
   const { confirm } = useConfirm()
@@ -29,6 +45,7 @@ export default function AdminLeiloes() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({
     title: '', 
+    title_es: '',
     date: '', 
     status: 'scheduled',
     youtube: '',
@@ -111,10 +128,12 @@ export default function AdminLeiloes() {
   }
 
   const handleStatusUpdate = async (id: string, newStatus: string) => {
+    const leilao = auctions.find(a => a.id === id)
+    if (!(await confirm(EFEITO_STATUS[newStatus], `Mudar "${leilao?.title}" para ${STATUS_LABEL[newStatus]}?`))) return
     const supabase = getSupabase()
     const { data, error } = await supabase.from('auction_events').update({ status: newStatus }).eq('id', id).select()
     if (!error && data && data.length > 0) {
-      showToast(`Status do leilão atualizado para ${newStatus}!`, 'success')
+      showToast(`Status do leilão atualizado para ${STATUS_LABEL[newStatus]}!`, 'success')
       // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
       // local deixava o leilão visível mesmo depois de deixar de bater com
       // o filtro de status atual. Recarrega de verdade.
@@ -127,7 +146,7 @@ export default function AdminLeiloes() {
     }
   }
 
-  const emptyForm = { title: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, commission: 0, accepts_bids: true }
+  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, commission: 0, accepts_bids: true }
 
   const openNew = () => {
     setEditingId(null)
@@ -148,6 +167,7 @@ export default function AdminLeiloes() {
     const localDateTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
     setForm({
       title: auc.title || '',
+      title_es: auc.title_es || '',
       date: localDateTime,
       status: auc.status,
       youtube: auc.youtube || '',
@@ -165,12 +185,17 @@ export default function AdminLeiloes() {
     if (!form.title || !form.date) {
       return showToast('Preencha o título e a data', 'error')
     }
+    const youtubeId = idDoYoutube(form.youtube)
+    if (form.youtube.trim() && !youtubeId) {
+      return showToast('Vídeo inválido: cole o endereço do YouTube ou o ID de 11 caracteres.', 'error')
+    }
     const supabase = getSupabase()
     const payload = {
       title: form.title,
+      title_es: form.title_es.trim() || null,
       date: new Date(form.date).toISOString(),
       status: form.status,
-      youtube: form.youtube || null,
+      youtube: youtubeId,
       cover: form.cover || null,
       catalog: form.catalog || null,
       min_bid: Number(form.min_bid) || 0,
@@ -252,16 +277,11 @@ export default function AdminLeiloes() {
   const handleBulkStatusUpdate = async (newStatus: string) => {
     if (selectedIds.length === 0) return
 
-    // GAP CORRIGIDO: "Cancelar Todos" cancelava leilões de verdade sem
-    // nenhuma confirmação, a poucos pixels do botão que só limpa a seleção
-    // — fácil de clicar no errado. Confirma e avisa se algum selecionado
-    // está Ao Vivo.
-    if (newStatus === 'cancelled') {
-      const selecionados = auctions.filter(a => selectedIds.includes(a.id))
-      const temAoVivo = selecionados.some(a => a.status === 'live')
-      const mensagem = `Cancelar ${selectedIds.length} ${selectedIds.length === 1 ? 'leilão selecionado' : 'leilões selecionados'}?${temAoVivo ? ' Atenção: pelo menos um está Ao Vivo no momento.' : ''}`
-      if (!(await confirm(mensagem, 'Cancelar leilões'))) return
-    }
+    // Toda mudança em massa confirma: os botões ficam a poucos pixels do que
+    // só limpa a seleção. Avisa se algum selecionado está Ao Vivo.
+    const temAoVivo = newStatus !== 'live' && auctions.some(a => selectedIds.includes(a.id) && a.status === 'live')
+    const titulo = `Mudar ${selectedIds.length} ${selectedIds.length === 1 ? 'leilão' : 'leilões'} para ${STATUS_LABEL[newStatus]}?`
+    if (!(await confirm(`${temAoVivo ? 'Atenção: pelo menos um está Ao Vivo no momento. ' : ''}${EFEITO_STATUS[newStatus]}`, titulo))) return
 
     const supabase = getSupabase()
 
@@ -271,7 +291,7 @@ export default function AdminLeiloes() {
       .select()
 
     if (!error && data && data.length > 0) {
-      showToast(`${data.length} leilões atualizados para ${newStatus}!`, 'success')
+      showToast(`${data.length} leilões atualizados para ${STATUS_LABEL[newStatus]}!`, 'success')
       setSelectedIds([])
       loadAuctions()
       loadCounts()
@@ -283,6 +303,7 @@ export default function AdminLeiloes() {
   }
 
   const totalPages = Math.ceil(totalFiltered / pageSize)
+  const intervalo = intervaloPagina(currentPage, pageSize, totalFiltered)
 
   // KPIs: globais, vindos de loadCounts() — não dependem do filtro/busca atual
   const { total, emAndamento, agendados, finalizados, cancelados } = counts
@@ -337,7 +358,7 @@ export default function AdminLeiloes() {
             <option value="live">Ao Vivo</option>
             <option value="closed">Finalizado</option>
             <option value="cancelled">Cancelado</option>
-            <option value="active">Ativo (Genérico)</option>
+            <option value="active">{STATUS_LABEL.active}</option>
             <option value="draft">Rascunho</option>
           </select>
         </div>
@@ -383,7 +404,7 @@ export default function AdminLeiloes() {
                     {auc.status === 'scheduled' && <span className="adm-badge adm-badge--amber">Agendado</span>}
                     {auc.status === 'closed' && <span className="adm-badge" style={{ background: 'var(--adm-surface-3)' }}>Finalizado</span>}
                     {auc.status === 'cancelled' && <span className="adm-badge adm-badge--blocked">Cancelado</span>}
-                    {auc.status === 'active' && <span className="adm-badge adm-badge--green">Ativo</span>}
+                    {auc.status === 'active' && <span className="adm-badge " title="Status antigo: não aparece na lista de leilões do site">Ativo (antigo)</span>}
                     {auc.status === 'draft' && <span className="adm-badge" style={{ background: 'var(--adm-surface-2)' }}>Rascunho</span>}
                     {!['live', 'scheduled', 'closed', 'cancelled', 'active', 'draft'].includes(auc.status) && <span className="adm-badge">{auc.status}</span>}
                   </td>
@@ -419,7 +440,7 @@ export default function AdminLeiloes() {
         </div>
         <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
             <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalFiltered)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
+              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{intervalo.de}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{intervalo.ate}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
             </div>
             <div style={{ display: 'flex', gap: '6px' }}>
               <button 
@@ -452,7 +473,7 @@ export default function AdminLeiloes() {
 
               <button 
                 className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === totalPages}
+                disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               >
                 Próxima
@@ -479,6 +500,11 @@ export default function AdminLeiloes() {
                 <label>Título do Evento *</label>
                 <input type="text" className="adm-input" placeholder="Ex: Leilão Elite Virtual" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
               </div>
+
+              <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
+                <label>Título em espanhol (Opcional)</label>
+                <input type="text" className="adm-input" placeholder="Vazio: usa o título em português" value={form.title_es} onChange={e => setForm({ ...form, title_es: e.target.value })} />
+              </div>
               
               <div className="adm-field">
                 <label>Data e Hora *</label>
@@ -486,17 +512,22 @@ export default function AdminLeiloes() {
               </div>
               
               <div className="adm-field">
-                <label>Status Inicial *</label>
+                <label>{editingId ? 'Status *' : 'Status Inicial *'}</label>
                 <select className="adm-select" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
-                  <option value="scheduled">Agendado</option>
-                  <option value="active">Ativo (Público)</option>
-                  <option value="draft">Rascunho</option>
+                  {/* Ao Vivo, Finalizado e Cancelado só mudam pelos botões da lista, que confirmam o efeito. */}
+                  {!['scheduled', 'draft'].includes(form.status) && <option value={form.status}>{STATUS_LABEL[form.status] || form.status}</option>}
+                  <option value="scheduled">Agendado (público)</option>
+                  <option value="draft">Rascunho (não aparece no site)</option>
                 </select>
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Agendado entra ao vivo sozinho na data marcada.</div>
               </div>
 
               <div className="adm-field">
-                <label>ID do Vídeo YouTube (Opcional)</label>
-                <input type="text" className="adm-input" placeholder="Ex: dQw4w9WgXcQ" value={form.youtube} onChange={e => setForm({ ...form, youtube: e.target.value })} />
+                <label>Vídeo do YouTube: endereço ou ID (Opcional)</label>
+                <input type="text" className="adm-input" placeholder="Ex: https://youtu.be/dQw4w9WgXcQ" value={form.youtube} onChange={e => setForm({ ...form, youtube: e.target.value })} />
+                {form.youtube.trim() && !idDoYoutube(form.youtube) && (
+                  <div role="alert" style={{ fontSize: '0.75rem', color: 'var(--adm-red)', marginTop: '6px' }}>Não reconheci um vídeo do YouTube neste endereço.</div>
+                )}
               </div>
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
@@ -518,6 +549,7 @@ export default function AdminLeiloes() {
               <div className="adm-field">
                 <label>Incremento de Lance (R$)</label>
                 <input type="number" className="adm-input" min="0" step="10" value={form.step} onChange={e => setForm({ ...form, step: Number(e.target.value) })} />
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Quanto cada lance precisa superar o anterior. Com 0, vale o mínimo de R$ 0,01.</div>
               </div>
 
               <div className="adm-field">
@@ -529,6 +561,11 @@ export default function AdminLeiloes() {
                 <input type="checkbox" id="accepts_bids" checked={form.accepts_bids} onChange={e => setForm({ ...form, accepts_bids: e.target.checked })} style={{ width: '20px', height: '20px', accentColor: 'var(--adm-accent)' }} />
                 <label htmlFor="accepts_bids" style={{ margin: 0, cursor: 'pointer', fontWeight: 600 }}>Permitir Lances no Evento</label>
               </div>
+              {!form.accepts_bids && (
+                <div role="alert" style={{ gridColumn: '1 / -1', fontSize: '0.8rem', color: 'var(--adm-amber)' }}>
+                  Desligado: o leilão continua no site, inclusive ao vivo, mas todo lance é recusado.
+                </div>
+              )}
             </div>
             </div>
 

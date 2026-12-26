@@ -73,7 +73,7 @@ export async function LoginBanner({ logoUrl }: LoginBannerProps) {
         )}
         <div className="logo-text">
           <span className="logo-name" style={{ fontSize: '1.4rem' }}>Tauze Class</span>
-          <span className="logo-tagline" style={{ color: 'rgba(255,255,255,0.7)' }}>CLASSIFICADOS AGRO</span>
+          <span className="logo-tagline" style={{ color: 'rgba(255,255,255,0.7)' }}>{lang === 'es' ? 'CLASIFICADOS AGRO' : 'CLASSIFICADOS AGRO'}</span>
         </div>
       </Link>
 

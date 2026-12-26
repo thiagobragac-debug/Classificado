@@ -1,14 +1,13 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { cookies } from 'next/headers';
+import { getLocale } from '@/lib/locale-server';
 import { CATEGORIES, POPULAR_TAGS, t as _t } from '@/lib/constants';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { HeroSearchBar } from './HeroSearchBar';
 import { getServerCategories } from '@/lib/supabase-server';
 
 export async function HeroSection({ stats }: { stats: any }) {
-  const cookieStore = await cookies();
-  const lang = (cookieStore.get('tc_lang')?.value || 'pt') as 'pt' | 'es';
+  const lang = await getLocale();
   const t = (key: string) => _t(key, lang);
   const categories = await getServerCategories();
 

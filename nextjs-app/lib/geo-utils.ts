@@ -11,8 +11,8 @@
 export function normalizeCountry(country: string | undefined | null): string | undefined {
   if (!country) return undefined;
   if (country.includes('Brasil') || country === 'Brazil' || country === 'BR') return 'Brasil';
-  if (country.includes('Argentina')) return 'Argentina';
-  if (country.includes('Uruguai') || country.includes('Uruguay')) return 'Uruguai';
-  if (country.includes('Paraguai') || country.includes('Paraguay')) return 'Paraguai';
+  if (country.includes('Argentina') || country === 'AR') return 'Argentina';
+  if (country.includes('Uruguai') || country.includes('Uruguay') || country === 'UY') return 'Uruguai';
+  if (country.includes('Paraguai') || country.includes('Paraguay') || country === 'PY') return 'Paraguai';
   return undefined;
 }

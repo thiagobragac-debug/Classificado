@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
+import { contemParaOr } from '../_lib/listagem'
 
 export default function AdminMensagensContato() {
   const [messages, setMessages] = useState<any[]>([])
@@ -50,7 +51,7 @@ export default function AdminMensagensContato() {
 
     let q = supabase.from('contact_messages').select('*', { count: 'exact' })
     if (debouncedSearch) {
-      const term = `%${debouncedSearch}%`
+      const term = contemParaOr(debouncedSearch)
       q = q.or(`name.ilike.${term},email.ilike.${term},subject.ilike.${term}`)
     }
     if (statusFilter) q = q.eq('status', statusFilter)

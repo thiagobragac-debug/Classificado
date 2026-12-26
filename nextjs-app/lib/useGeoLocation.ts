@@ -94,6 +94,9 @@ export function writeGeoCookie(loc: GeoLoc, opts?: { force?: boolean }) {
   } catch { /* ignore */ }
 }
 
+/** O visitante limpou a localização nesta página: não reaplicar sozinho. */
+export const geoFoiLimpo = () => geoCookieSuppressed;
+
 export function clearGeoCookie() {
   geoCookieSuppressed = true;
   try {

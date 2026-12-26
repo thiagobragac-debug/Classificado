@@ -1,3 +1,4 @@
+import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { selectGateway, asaasAdapter, GatewayAdapter } from '@/lib/gateways'
@@ -84,7 +85,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.tooManyAttempts }, { status: 429 })
     }
 
-    const body = await req.json()
+    const body = await lerJsonLimitado(req)
     const { creditCard, billingAddress, doc, phone } = body
 
     if (!creditCard?.number || !creditCard?.holderName || !creditCard?.expMonth || !creditCard?.expYear || !creditCard?.cvv) {

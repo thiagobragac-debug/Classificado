@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { avisarCliente } from '@/lib/subscription-emails'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import {
   stripeAdapter,
@@ -104,11 +105,11 @@ export async function POST(req: Request) {
     // transitória em vez da assinatura ativa. A prioridade correta é por
     // classe de status (active/past_due sempre vence), não por recência —
     // por isso duas buscas sequenciais em vez de uma só com .or()+.order().
-    let sub: { id: string; gateway: string; gateway_subscription_id: string | null; status: string; billing_cycle: string; plan: string } | null = null
+    let sub: { id: string; gateway: string; gateway_subscription_id: string | null; status: string; billing_cycle: string; plan: string; user_id: string; current_period_end: string | null } | null = null
     {
       const { data: ativa, error: ativaError } = await supabase
         .from('subscriptions')
-        .select('id, gateway, gateway_subscription_id, status, billing_cycle, plan')
+        .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end')
         .eq('user_id', user.id)
         .in('status', ['active', 'past_due'])
         .order('created_at', { ascending: false })
@@ -125,7 +126,7 @@ export async function POST(req: Request) {
       } else {
         const { data: pendente, error: pendenteError } = await supabase
           .from('subscriptions')
-          .select('id, gateway, gateway_subscription_id, status, billing_cycle, plan')
+          .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end')
           .eq('user_id', user.id)
           .eq('status', 'pending')
           .not('gateway_subscription_id', 'is', null)
@@ -235,6 +236,7 @@ export async function POST(req: Request) {
     // Do NOT downgrade plan to 'free' yet. The user has paid for the current period.
     // The dynamic expiry check will downgrade them when plan_expires_at is reached.
     await supabase.from('profiles').update({ subscription_status: 'cancelled' }).eq('id', user.id)
+    if (sub.status !== 'pending') await avisarCliente(supabase, sub, 'cancelada')
 
     return NextResponse.json({ success: true, message: tx.cancelSuccess })
 

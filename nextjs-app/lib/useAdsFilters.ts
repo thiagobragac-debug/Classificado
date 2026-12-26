@@ -63,7 +63,7 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
   const ordem = searchParams.get('ordem') || 'recent';
   const destaque = searchParams.get('destaque') === 'true';
   const negociavel = searchParams.get('negociavel') === 'true';
-  const page = Number(searchParams.get('page')) || 1;
+  const page = Math.max(1, Math.floor(Number(searchParams.get('page'))) || 1);
 
   // Derivando filtros
   const filters = useMemo<AdsFilters>(() => ({

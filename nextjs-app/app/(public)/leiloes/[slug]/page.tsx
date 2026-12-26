@@ -10,6 +10,7 @@ import { AdBanner } from '@/components/AdBanner';
 import LotGrid from '@/components/auctions/LotGrid';
 import { LotData } from '@/components/auctions/LotBiddingModal';
 import { imageUrl } from '@/lib/storage';
+import { idDoYoutube } from '@/lib/youtube';
 import { escapeJsonLd } from '@/lib/json-ld';
 import { getLocale } from '@/lib/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
@@ -209,7 +210,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // (place_lot_bid_atomic: lance >= currentBid + step) nunca chegava à
     // UI, que calculava os "lances rápidos" só a partir do current_bid.
     // title_es: coluna nova (auditoria de i18n, 2026-08-26/27), fallback pra title.
-    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step')
+    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids')
     .eq('slug', slugParam)
     .maybeSingle();
 
@@ -264,12 +265,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
   const isClosed = auction.status === 'closed';
 
   // Extrai ID do YouTube com validação mais rigorosa
-  const isYoutube = auction.youtube &&
-    (auction.youtube.includes('youtube.com') || auction.youtube.includes('youtu.be'));
-  const ytMatch = isYoutube
-    ? auction.youtube.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
-    : null;
-  const ytId = ytMatch ? ytMatch[1] : null;
+  const ytId = idDoYoutube(auction.youtube);
 
   // JSON-LD Event — mesmo padrão @graph já usado em /leiloes (listagem, ver
   // app/(public)/leiloes/page.tsx), adaptado pra um item só. eventAttendanceMode
@@ -374,7 +370,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
           </div>
 
           {/* Player ou Capa */}
-          {isLive && isYoutube && ytId ? (
+          {isLive && ytId ? (
             <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: '8px', background: '#000' }}>
               <iframe
                 src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1`}
@@ -412,6 +408,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
           <LotGrid
             lots={((lots || []) as unknown as LotData[])}
             isLive={isLive}
+            aceitaLances={auction.accepts_bids !== false}
             isCancelled={isCancelled}
             isClosed={isClosed}
             userId={userId}

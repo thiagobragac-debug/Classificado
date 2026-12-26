@@ -100,10 +100,11 @@ export async function GET(request: Request) {
   let count = 0
   try {
     if (isExport) {
-      for (let inicio = 0; inicio < 20000; inicio += POR_LOTE) {
+      for (let inicio = 0; ; inicio += POR_LOTE) {
         const lote = await buscarLote(POR_LOTE, inicio)
         data.push(...lote.linhas)
-        if (lote.linhas.length < POR_LOTE) break
+        // Pelo total, não pelo tamanho do lote: um perfil a menos encerrava a exportação antes do fim.
+        if (inicio + POR_LOTE >= lote.total) break
       }
       count = data.length
     } else {

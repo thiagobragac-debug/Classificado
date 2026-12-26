@@ -43,3 +43,21 @@ export function formatCurrencyAmount(amount: number, lang: 'pt' | 'es' = 'pt', o
 export function formatPrice(amount: number, currency?: string | null, lang: 'pt' | 'es' = 'pt'): string {
   return `${getCurrencySymbol(currency)} ${formatCurrencyAmount(amount, lang)}`;
 }
+
+/** Preço de anúncio: sem centavos quando é redondo, com centavos quando tem. */
+export function formatPrecoAnuncio(amount: number, currency?: string | null, lang: 'pt' | 'es' = 'pt'): string {
+  // Compara em centavos: 10.004 aparece como 10, não como 10,00.
+  const casas = Math.round(amount * 100) % 100 === 0 ? 0 : 2;
+  return `${getCurrencySymbol(currency)} ${formatCurrencyAmount(amount, lang, { minimumFractionDigits: casas, maximumFractionDigits: casas })}`;
+}
+
+// Unidades oferecidas no formulário (price_unit_es quase nunca é preenchido).
+const UNIDADES_ES: Record<string, string> = {
+  'por cabeça': 'por cabeza', 'por unidade': 'por unidad', 'por saca (60kg)': 'por bolsa (60kg)',
+  'por hectare': 'por hectárea', 'por arroba': 'por arroba', 'por kg': 'por kg',
+};
+
+export function unidadeDePreco(pt: string | null | undefined, es: string | null | undefined, lang: string): string {
+  if (lang !== 'es') return pt || '';
+  return es || UNIDADES_ES[(pt || '').trim().toLowerCase()] || pt || '';
+}

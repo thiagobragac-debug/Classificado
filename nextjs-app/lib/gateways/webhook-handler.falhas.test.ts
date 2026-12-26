@@ -17,7 +17,7 @@ function banco() {
   return {
     auth: { admin: { getUserById: async () => ({ data: { user: null } }) } },
     from(tabela: string) {
-      let op = 'select', dados: any = null, ehSubstituta = false;
+      let op = 'select', dados: any = null, ehSubstituta = false, soValidas = false;
       const f: Linha = {};
       const resolver = () => {
         if (op === 'update') {
@@ -30,7 +30,7 @@ function banco() {
         return { data: null, error: null };
       };
       const q: any = {
-        select: () => q, neq: () => q, lt: () => q, is: () => q, not: () => q, or: () => q, order: () => q, limit: () => q,
+        select: () => q, neq: () => q, lt: () => q, is: () => q, not: (c: string) => { if (c === 'current_period_end') soValidas = true; return q; }, or: () => q, order: () => q, limit: () => q,
         gt: () => { ehSubstituta = true; return q; },
         eq: (c: string, v: any) => { f[c] = v; return q; },
         in: (_c: string, v: any) => { f.in = v; return q; },
@@ -42,7 +42,7 @@ function banco() {
         },
         maybeSingle: async () => {
           if (tabela === 'webhook_events') return { data: e.eventos.has(f.id) ? { id: f.id } : null, error: null };
-          if (tabela === 'subscriptions') return { data: ehSubstituta ? e.substituta : { ...e.sub }, error: null };
+          if (tabela === 'subscriptions') return { data: ehSubstituta ? (soValidas && !e.substituta?.current_period_end ? null : e.substituta) : { ...e.sub }, error: null };
           return { data: null, error: null };
         },
         then: (ok: any, err: any) => Promise.resolve(resolver()).then(ok, err),

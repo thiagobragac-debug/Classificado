@@ -1,3 +1,4 @@
+import { lerCorpoLimitado } from '@/lib/read-limited-body';
 import { NextRequest, NextResponse } from 'next/server';
 import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
@@ -40,15 +41,9 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Recusa pelo tamanho declarado antes de ler o corpo inteiro para a memória.
-  const declarado = Number(request.headers.get('content-length') ?? 0);
-  if (declarado > MAX_BYTES) {
-    return NextResponse.json({ success: false, error: 'Payload muito grande' }, { status: 413 });
-  }
-
-  const raw = await request.text();
-
-  if (raw.length > MAX_BYTES) {
+  // Para de ler assim que passa do teto (vale também sem content-length).
+  const raw = await lerCorpoLimitado(request, MAX_BYTES);
+  if (raw === null) {
     return NextResponse.json({ success: false, error: 'Payload muito grande' }, { status: 413 });
   }
 

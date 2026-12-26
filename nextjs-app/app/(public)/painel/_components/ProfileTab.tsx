@@ -41,7 +41,7 @@ const TRANSLATIONS = {
     saving: 'Salvando...', save: 'Salvar Perfil',
     kycTitle: 'Verificação KYC',
     kycDesc: 'Complete as verificações abaixo para ganhar o selo de Vendedor Ouro e aumentar suas vendas.',
-    email: 'E-mail', verified: 'Verificado', pending: 'Pendente',
+    email: 'E-mail', verified: 'Verificado', informed: 'Informado', pending: 'Pendente',
     emailDesc: 'Verifique seu e-mail para receber notificações.',
     resendEmail: 'Reenviar e-mail',
     whatsappTitle: 'WhatsApp',
@@ -90,7 +90,7 @@ const TRANSLATIONS = {
     saving: 'Guardando...', save: 'Guardar Perfil',
     kycTitle: 'Verificación KYC',
     kycDesc: 'Completa las verificaciones a continuación para ganar el sello de Vendedor Oro y aumentar tus ventas.',
-    email: 'Correo Electrónico', verified: 'Verificado', pending: 'Pendiente',
+    email: 'Correo Electrónico', verified: 'Verificado', informed: 'Informado', pending: 'Pendiente',
     emailDesc: 'Verifica tu correo electrónico para recibir notificaciones.',
     resendEmail: 'Reenviar correo',
     whatsappTitle: 'WhatsApp',
@@ -539,7 +539,7 @@ export function ProfileTab({ user }: { user: any }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.25rem' }}>
                   <h3 style={{ fontWeight: 700, margin: 0, fontSize: '1rem' }}>{t.whatsappTitle}</h3>
                   {user.profile?.phone_whatsapp ? (
-                    <span className={`${styles.statusBadge} ${styles.statusActive}`}>{t.verified}</span>
+                    <span className={`${styles.statusBadge} ${styles.statusActive}`}>{t.informed}</span>
                   ) : (
                     <span className={`${styles.statusBadge} ${styles.statusPending}`}>{t.pending}</span>
                   )}

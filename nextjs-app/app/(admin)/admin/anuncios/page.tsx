@@ -1,13 +1,16 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { Plus, Search, Filter, MoreVertical, Edit2, Trash2, Eye, ExternalLink } from 'lucide-react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { imageUrl } from '@/lib/storage'
 import { showToast } from '@/lib/toast'
 import { getCurrencySymbol } from '@/lib/currency'
+import { baixarCsv, montarCsv } from '../_lib/csv'
+import { buscarTudo, contemParaOr, emLotes } from '../_lib/listagem'
+import AnuncioDetalheModal from '../_components/AnuncioDetalheModal'
+import RecusaModal from '../_components/RecusaModal'
 
 export default function AdminAnuncios() {
   const [ads, setAds] = useState<any[]>([])
@@ -31,10 +34,18 @@ export default function AdminAnuncios() {
 
   const [categories, setCategories] = useState<any[]>([])
 
+  const [detalhe, setDetalhe] = useState<any>(null)
+  const [recusaIds, setRecusaIds] = useState<string[] | null>(null)
+  const [recusando, setRecusando] = useState(false)
+  const [exportando, setExportando] = useState(false)
+
   // KPIs: contagens reais e globais (não afetadas pelo filtro/busca atual)
   const [counts, setCounts] = useState({ total: 0, ativos: 0, pendentes: 0, rejeitados: 0 })
 
   useEffect(() => {
+    // Cartões do Dashboard linkam com ?status=... (lido do window para não exigir Suspense).
+    const status = new URLSearchParams(window.location.search).get('status')
+    if (status && ['active', 'pending', 'rejected'].includes(status)) setStatusFilter(status)
     loadCategories()
     loadCounts()
   }, [])
@@ -50,30 +61,38 @@ export default function AdminAnuncios() {
     setCurrentPage(1)
   }, [debouncedSearch, statusFilter, categoryFilter, countryFilter])
 
+  // Filtros da tela, usados pela lista e pela exportação.
+  async function montarFiltro() {
+    const supabase = getSupabase()
+    // Busca cruza duas tabelas (título do anúncio, nome do vendedor) — o
+    // PostgREST não faz OR entre colunas de tabelas diferentes numa query
+    // só, então resolvemos os IDs de vendedor que batem primeiro (mesma
+    // técnica já usada em /admin/denuncias e /admin/usuarios).
+    let busca = ''
+    if (debouncedSearch) {
+      const { data: sellerMatch } = await supabase.from('profiles').select('id').ilike('name', `%${debouncedSearch}%`).limit(500)
+      const sellerIds = (sellerMatch || []).map((p: any) => p.id)
+      const orParts = [`title_pt.ilike.${contemParaOr(debouncedSearch)}`]
+      if (sellerIds.length) orParts.push(`user_id.in.(${sellerIds.join(',')})`)
+      busca = orParts.join(',')
+    }
+    return (q: any) => {
+      if (statusFilter) q = q.eq('status', statusFilter)
+      if (categoryFilter) q = q.eq('category_id', categoryFilter)
+      if (countryFilter) q = q.ilike('country', `%${countryFilter}%`)
+      if (busca) q = q.or(busca)
+      return q
+    }
+  }
+
   async function loadAds() {
     setLoading(true)
     const supabase = getSupabase()
     const from = (currentPage - 1) * pageSize
     const to = from + pageSize - 1
 
-    let q = supabase.from('ads').select('*, profiles(name)', { count: 'exact' })
-    if (statusFilter) q = q.eq('status', statusFilter)
-    if (categoryFilter) q = q.eq('category_id', categoryFilter)
-    if (countryFilter) q = q.ilike('country', `%${countryFilter}%`)
-
-    // Busca cruza duas tabelas (título do anúncio, nome do vendedor) — o
-    // PostgREST não faz OR entre colunas de tabelas diferentes numa query
-    // só, então resolvemos os IDs de vendedor que batem primeiro (mesma
-    // técnica já usada em /admin/denuncias e /admin/usuarios).
-    if (debouncedSearch) {
-      const term = `%${debouncedSearch}%`
-      const { data: sellerMatch } = await supabase.from('profiles').select('id').ilike('name', term).limit(500)
-      const sellerIds = (sellerMatch || []).map((p: any) => p.id)
-      const orParts = [`title_pt.ilike.${term}`]
-      if (sellerIds.length) orParts.push(`user_id.in.(${sellerIds.join(',')})`)
-      q = q.or(orParts.join(','))
-    }
-
+    const aplicarFiltro = await montarFiltro()
+    const q = aplicarFiltro(supabase.from('ads').select('*, profiles(name)', { count: 'exact' }))
     const { data, count, error } = await q.order('created_at', { ascending: false }).range(from, to)
 
     if (!error && data) {
@@ -105,6 +124,48 @@ export default function AdminAnuncios() {
     const { data, error } = await supabase.from('categories').select('id, name_pt').order('sort_order', { ascending: true })
     if (data) setCategories(data)
     else if (error) showToast('Erro ao carregar categorias: ' + error.message, 'error')
+  }
+
+  const handleRecusar = async (motivo: string) => {
+    if (!recusaIds || recusando) return
+    setRecusando(true)
+    const supabase = getSupabase()
+    const results = await Promise.all(recusaIds.map(async id => {
+      const { data, error } = await supabase.from('ads')
+        .update({ status: 'rejected', rejection_reason: motivo })
+        .eq('id', id).neq('status', 'deleted').select('id')
+      const erro = error?.message ?? (data?.length ? null : 'anúncio não encontrado, já excluído ou sem permissão')
+      return { id, erro }
+    }))
+    const recusados = results.filter(r => !r.erro).map(r => r.id)
+    const falhas = results.filter(r => r.erro)
+
+    if (falhas.length === 0) showToast(recusados.length === 1 ? 'Anúncio recusado.' : `${recusados.length} anúncios recusados.`, 'success')
+    else showToast(`${recusados.length} recusados, ${falhas.length} falharam: ${falhas[0].erro}`, 'error')
+
+    setSelectedIds(prev => prev.filter(id => !recusados.includes(id)))
+    setRecusando(false)
+    setRecusaIds(null)
+    loadAds()
+    loadCounts()
+
+    // A recusa já está gravada: falha no e-mail só gera aviso.
+    let semEmail = 0
+    for (const lote of emLotes(recusados, 50)) {
+      try {
+        const res = await fetch('/api/admin/notify-rejection', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ adIds: lote }),
+        })
+        const corpo = await res.json().catch(() => null)
+        semEmail += res.ok ? (corpo?.falhas || 0) : lote.length
+      } catch {
+        semEmail += lote.length
+      }
+    }
+    if (semEmail > 0) showToast(`A recusa foi gravada, mas o e-mail de aviso não saiu (${semEmail}). O motivo aparece no painel do vendedor.`, 'warning', 7000)
   }
 
   const handleStatusUpdate = async (adId: string, newStatus: string) => {
@@ -207,51 +268,26 @@ export default function AdminAnuncios() {
   // página atual em memória. Busca de novo no servidor com os mesmos
   // filtros, sem paginação, pra exportar TODOS os resultados filtrados.
   const handleExport = async () => {
-    const supabase = getSupabase()
-    let q = supabase.from('ads').select('*, profiles(name)')
-    if (statusFilter) q = q.eq('status', statusFilter)
-    if (categoryFilter) q = q.eq('category_id', categoryFilter)
-    if (countryFilter) q = q.ilike('country', `%${countryFilter}%`)
-    if (debouncedSearch) {
-      const term = `%${debouncedSearch}%`
-      const { data: sellerMatch } = await supabase.from('profiles').select('id').ilike('name', term).limit(500)
-      const sellerIds = (sellerMatch || []).map((p: any) => p.id)
-      const orParts = [`title_pt.ilike.${term}`]
-      if (sellerIds.length) orParts.push(`user_id.in.(${sellerIds.join(',')})`)
-      q = q.or(orParts.join(','))
-    }
-    const { data: exportAds, error: exportError } = await q.order('created_at', { ascending: false }).limit(20000)
-    if (exportError) {
-      showToast('Erro ao exportar: ' + exportError.message, 'error')
-      return
-    }
+    setExportando(true)
+    try {
+      const supabase = getSupabase()
+      const aplicarFiltro = await montarFiltro()
+      const exportAds = await buscarTudo<any>((de, ate) =>
+        aplicarFiltro(supabase.from('ads').select('id, title_pt, category_id, price, country, status, created_at, profiles(name)'))
+          .order('created_at', { ascending: false }).order('id').range(de, ate))
 
-    const headers = ['ID', 'Título', 'Vendedor', 'Categoria', 'Preço', 'País', 'Status', 'Data']
-    const rows = (exportAds || []).map((a: any) => [
-      a.id,
-      a.title_pt || '',
-      a.profiles?.name || '',
-      a.category_id || '',
-      a.price || 0,
-      a.country || '',
-      a.status || '',
-      new Date(a.created_at).toLocaleDateString()
-    ])
-    
-    // BUG CORRIGIDO: campos concatenados com ',' sem escaping quebravam a
-    // coluna com título/vendedor contendo vírgula. RFC 4180.
-    const csvEscape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
-    const csvContent = "data:text/csv;charset=utf-8,"
-      + headers.map(csvEscape).join(",") + "\n"
-      + rows.map((row: (string | number)[]) => row.map(csvEscape).join(",")).join("\n");
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "anuncios_export.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      baixarCsv('anuncios_export.csv', montarCsv(
+        ['ID', 'Título', 'Vendedor', 'Categoria', 'Preço', 'País', 'Status', 'Data'],
+        exportAds.map(a => [
+          a.id, a.title_pt, a.profiles?.name, a.category_id, a.price || 0, a.country, a.status,
+          new Date(a.created_at).toLocaleDateString('pt-BR'),
+        ]),
+      ))
+    } catch (err) {
+      showToast('Erro ao exportar: ' + (err as Error).message, 'error')
+    } finally {
+      setExportando(false)
+    }
   }
 
   // Pagination logic
@@ -274,9 +310,9 @@ export default function AdminAnuncios() {
           <p className="adm-page-sub">Aprove, rejeite, pause ou destaque anúncios do portal.</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button className="adm-btn adm-btn--outline" onClick={handleExport}>
+          <button className="adm-btn adm-btn--outline" onClick={handleExport} disabled={exportando}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Exportar CSV
+            {exportando ? 'Exportando...' : 'Exportar CSV'}
           </button>
         </div>
       </div>
@@ -363,9 +399,9 @@ export default function AdminAnuncios() {
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <img src={imageUrl((ad.images && ad.images.length > 0) ? ad.images[0] : null, 'https://placehold.co/100x100?text=Sem+Foto')} alt="" style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover' }} />
-                      <Link href={`/anuncio/${ad.slug}`} target="_blank" style={{ fontWeight: 600, color: 'var(--adm-text)', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'none' }} title="Visualizar Anúncio">
-                        {ad.title_pt}
-                      </Link>
+                      <button type="button" onClick={() => setDetalhe(ad)} style={{ fontWeight: 600, color: 'var(--adm-text)', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: 'none', border: 'none', padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }} title="Ver detalhes do anúncio">
+                        <strong>{ad.title_pt}</strong>
+                      </button>
                     </div>
                   </td>
                   <td style={{ whiteSpace: 'nowrap', maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ad.profiles?.name || 'Desconhecido'}>
@@ -390,8 +426,8 @@ export default function AdminAnuncios() {
                       {ad.status !== 'active' && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(ad.id, 'active')} title="Aprovar">Aprovar</button>
                       )}
-                      {ad.status !== 'rejected' && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => handleStatusUpdate(ad.id, 'rejected')} title="Rejeitar">Rejeitar</button>
+                      {!['rejected', 'deleted'].includes(ad.status) && (
+                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setRecusaIds([ad.id])} title="Recusar com motivo">Rejeitar</button>
                       )}
                       {ad.status === 'active' && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleStatusUpdate(ad.id, 'paused')} title="Pausar">Pausar</button>
@@ -406,9 +442,7 @@ export default function AdminAnuncios() {
                           {ad.featured ? '★ Remover' : '☆ Destacar'}
                         </button>
                       )}
-                      <Link href={`/anuncio/${ad.slug}`} target="_blank" className="adm-btn adm-btn--sm adm-btn--outline" style={{ display: 'grid', placeItems: 'center', padding: '0 8px' }} title="Visualizar Anúncio na Loja">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                      </Link>
+                      <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setDetalhe(ad)} title="Ver detalhes do anúncio">Ver</button>
                     </div>
                   </td>
                 </tr>
@@ -454,7 +488,7 @@ export default function AdminAnuncios() {
 
               <button 
                 className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === totalPages}
+                disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               >
                 Próxima
@@ -482,11 +516,25 @@ export default function AdminAnuncios() {
             <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleBulkStatusUpdate('active')}>
               Aprovar Todos
             </button>
-            <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => handleBulkStatusUpdate('rejected')}>
+            <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setRecusaIds(selectedIds)}>
               Rejeitar Todos
             </button>
           </div>
         </div>
+      )}
+
+      {detalhe && (
+        <AnuncioDetalheModal
+          ad={detalhe}
+          categoria={categories.find(c => c.id === detalhe.category_id)?.name_pt || detalhe.category_id || 'Sem categoria'}
+          onAprovar={() => { handleStatusUpdate(detalhe.id, 'active'); setDetalhe(null) }}
+          onRecusar={() => { setRecusaIds([detalhe.id]); setDetalhe(null) }}
+          onFechar={() => setDetalhe(null)}
+        />
+      )}
+
+      {recusaIds && (
+        <RecusaModal quantidade={recusaIds.length} enviando={recusando} onRecusar={handleRecusar} onFechar={() => setRecusaIds(null)} />
       )}
     </>
   )

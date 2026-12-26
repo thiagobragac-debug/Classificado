@@ -13,8 +13,12 @@ export function getSafeRedirect(raw: string | null, fallback = '/painel'): strin
   if (!raw) return fallback;
   try {
     const url = new URL(raw, window.location.origin);
-    if (url.origin === window.location.origin) {
-      return url.pathname + url.search + url.hash;
+    // "/.//evil.com" tem a origem certa, mas o caminho normalizado vira
+    // "//evil.com", que o navegador abre como outro site. Por isso o que é
+    // devolvido também é conferido (2026-12-26).
+    const destino = url.pathname + url.search + url.hash;
+    if (url.origin === window.location.origin && new URL(destino, window.location.origin).origin === window.location.origin) {
+      return destino;
     }
   } catch { /* raw inválido, cai no fallback */ }
   return fallback;

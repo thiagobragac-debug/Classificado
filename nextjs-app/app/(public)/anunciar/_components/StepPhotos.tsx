@@ -45,6 +45,7 @@ const TRANSLATIONS = {
     publish: 'Publicar Anúncio',
     videoTypeError: 'Envie um arquivo de vídeo (mp4 ou webm).',
     videoSizeError: 'O vídeo deve ter no máximo 50 MB.',
+    photoTypeError: (n: number) => `${n === 1 ? 'Um arquivo não foi aceito' : `${n} arquivos não foram aceitos`}. Use fotos JPG, PNG ou WebP.`,
     photoSizeError: (name: string) => `A imagem ${name} deve ter no máximo 10 MB.`,
     loginRequiredForMedia: 'Você precisa estar logado para enviar fotos ou vídeo. Faça login e continue de onde parou.',
     photoUploadError: (name: string) => `Erro ao fazer upload da imagem ${name}. Tente novamente.`,
@@ -78,6 +79,7 @@ const TRANSLATIONS = {
     publish: 'Publicar Anuncio',
     videoTypeError: 'Envía un archivo de video (mp4 o webm).',
     videoSizeError: 'El video debe tener un máximo de 50 MB.',
+    photoTypeError: (n: number) => `${n === 1 ? 'Un archivo no fue aceptado' : `${n} archivos no fueron aceptados`}. Usa fotos JPG, PNG o WebP.`,
     photoSizeError: (name: string) => `La imagen ${name} debe tener un máximo de 10 MB.`,
     loginRequiredForMedia: 'Necesitas iniciar sesión para subir fotos o video. Inicia sesión y continúa donde lo dejaste.',
     photoUploadError: (name: string) => `Error al subir la imagen ${name}. Inténtalo de nuevo.`,
@@ -233,6 +235,10 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
       return
     }
     const valid = Array.from(files).filter(f => ACCEPTED_IMAGE_TYPES.includes(f.type))
+
+    // HEIC do iPhone, PDF etc. sumiam sem explicação.
+    const recusados = files.length - valid.length
+    if (recusados > 0) showToast(tr.photoTypeError(recusados), 'error')
 
     const oversized = valid.filter(f => f.size > MAX_PHOTO_SIZE)
     oversized.forEach(f => showToast(tr.photoSizeError(f.name), 'error'))

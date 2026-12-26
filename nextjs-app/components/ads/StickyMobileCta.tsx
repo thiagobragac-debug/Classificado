@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getCurrencySymbol, formatCurrencyAmount } from '@/lib/currency';
+import { formatPrecoAnuncio } from '@/lib/currency';
 import { MobileMessageCtaButton } from './MobileMessageCtaButton';
 
 // BUG CORRIGIDO (usuário reportou duplicação ao vivo, 2 prints diferentes):
@@ -72,7 +72,7 @@ export function StickyMobileCta({
           <span className="ad-mobile-cta-price-label">{priceLabel}</span>
           <strong className="ad-mobile-cta-price-value">
             {price
-              ? `${getCurrencySymbol(currency)} ${formatCurrencyAmount(price, lang === 'es' ? 'es' : 'pt')}`
+              ? formatPrecoAnuncio(price, currency, lang === 'es' ? 'es' : 'pt')
               : priceOnRequest}
           </strong>
         </div>

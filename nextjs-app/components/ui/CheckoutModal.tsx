@@ -558,6 +558,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           paymentMethod,
           couponCode: coupon?.code || null,
           finalPrice,
+          displayCurrency,
           billingData: isNativePlanSwitch || !exigeDadosBrasil ? undefined : { name, doc: docClean, phone: phoneClean },
           billingAddress,
           ...paymentData

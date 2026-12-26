@@ -2,7 +2,7 @@ import React from 'react'
 import type { Metadata } from 'next'
 import { createAnonClient } from '@/lib/supabase-server'
 import { t as _t } from '@/lib/constants'
-import { parseEventDate, eventoEncerrado } from '@/lib/event-date'
+import { parseEventDate, periodoIso, eventoEncerrado } from '@/lib/event-date'
 import { escapeJsonLd } from '@/lib/json-ld'
 import EventCard, { AuctionEvent } from './EventCard'
 import EventSearch from './EventSearch'
@@ -284,25 +284,7 @@ export default async function EventosPage({
   const jsonLdGraph = {
     '@context': 'https://schema.org',
     '@graph': events.map(ev => {
-      let startDateStr = ev.date;
-      let endDateStr = ev.date;
-      // BUG CORRIGIDO (3ª varredura pré-lançamento): `new Date(ev.date)` cru
-      // não parseia o texto livre em português da tabela `eventos` (ex: "2 -
-      // 6 fev 2026"), então caía sempre no fallback "hoje" pra 8 de 10
-      // registros — quebrando os rich results do Google. parseEventDate é a
-      // mesma função já usada acima (linhas 129-139) pra ordenar a lista.
-      const parsedTime = parseEventDate(ev.date, now);
-
-      if (!isNaN(parsedTime)) {
-        const parsedDate = new Date(parsedTime);
-        startDateStr = parsedDate.toISOString();
-        endDateStr = new Date(parsedDate.getTime() + 4 * 60 * 60 * 1000).toISOString();
-      } else {
-        // Se a data for texto, usa fallback pra hoje (necessário para o JSON-LD ser válido)
-        const fallback = new Date();
-        startDateStr = fallback.toISOString();
-        endDateStr = new Date(fallback.getTime() + 86400000).toISOString();
-      }
+      const periodo = periodoIso(ev.date, now);
 
       const isOnline = !ev.location || ev.location.toLowerCase().includes('online');
       // MIGRAÇÃO UUID→SLUG (auditoria de SEO, 2026-09-26): mesmo branch por
@@ -312,8 +294,7 @@ export default async function EventosPage({
       return {
         '@type': 'Event',
         name: ev.title,
-        startDate: startDateStr,
-        endDate: endDateStr,
+        ...(periodo ? { startDate: periodo.inicio, endDate: periodo.fim } : {}),
         url: evUrl,
         eventAttendanceMode: isOnline
           ? 'https://schema.org/OnlineEventAttendanceMode'

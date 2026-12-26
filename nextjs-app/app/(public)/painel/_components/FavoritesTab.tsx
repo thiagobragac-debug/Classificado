@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { getMyFavorites, rpcToggleFav } from '@/lib/supabase';
+import { definirFavorito } from '@/lib/useFavorites';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/lang-context';
 import { formatPrice } from '@/lib/currency';
@@ -77,19 +78,11 @@ export function FavoritesTab({ userId }: { userId: string }) {
     try {
       // Optimistic update
       mutate(favs.filter((a: any) => a.id !== adId), false);
-      await rpcToggleFav(adId);
+      // A função do banco alterna: se outro aparelho já tinha removido, ela
+      // marcou de novo, e é preciso desfazer.
+      if (await rpcToggleFav(adId)) await rpcToggleFav(adId);
       mutate();
-
-      // Sincroniza com o localStorage global (usado pelos cards na Home)
-      try {
-        const stored = localStorage.getItem('tc_favorites');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            localStorage.setItem('tc_favorites', JSON.stringify(parsed.filter(id => id !== adId)));
-          }
-        }
-      } catch (e) {}
+      definirFavorito(adId, false);
     } catch {
       // BUG CORRIGIDO (validação adversarial final): `mutate()` sem
       // argumento REVALIDA (busca de novo no servidor) — não "reverte" pro
