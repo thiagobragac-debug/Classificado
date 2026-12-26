@@ -9,7 +9,7 @@ on:
 
 jobs:
   daily-jobs:
-    name: expire-stale-subscriptions + enforce-ad-quota-deadlines + reconcile-promo-pricing + enforce-plan-expiration
+    name: expire-stale-subscriptions + enforce-ad-quota-deadlines + reconcile-promo-pricing + enforce-plan-expiration + archive-old-ads
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -84,6 +84,8 @@ jobs:
           chamar "Rebaixar planos pagos com período vencido" /api/internal/enforce-plan-expiration
           # F11: avisa por e-mail ANTES da 1ª cobrança cheia de quem assinou com a promoção.
           chamar "Avisar renovações cheias próximas (promoção do 1º ciclo)" /api/internal/notify-upcoming-renewals
+          # Tira de "ads" o que está parado há mais de 180 dias, preservando conversas.
+          chamar "Arquivar anúncios antigos" /api/internal/archive-old-ads
 
           if [ "$FALHOU" != "0" ]; then
             echo "::error::Um ou mais jobs internos falharam -- ver os grupos acima."
