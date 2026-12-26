@@ -317,8 +317,8 @@ export const CAT_SVG_PATHS: Record<string, string> = {
 // ─── POPULAR TAGS ────────────────────────────────────────────────
 
 export const POPULAR_TAGS: Record<string, string[]> = {
-  pt: ['Nelore', 'Angus', 'Trator New Holland', 'Soja Semente', 'Fazenda MT', 'Cavalo QM'],
-  es: ['Nelore', 'Angus', 'Tractor New Holland', 'Semilla Soja', 'Estancia MT', 'Caballo QM'],
+  pt: ['Nelore', 'Angus', 'Trator New Holland', 'Soja Semente', 'Fazenda MT', 'Quarto de Milha'],
+  es: ['Nelore', 'Angus', 'Tractor New Holland', 'Semilla Soja', 'Estancia MT', 'Cuarto de Milla'],
 };
 
 // ─── FOOTER LINKS ────────────────────────────────────────────────
