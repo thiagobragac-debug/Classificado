@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import { imageUrl } from '@/lib/storage';
 import { getSupabase } from '@/lib/supabase';
+import { estaVencendo } from '@/lib/vencedores-leilao';
 import { useLang } from '@/lib/lang-context';
 import { formatPrice } from '@/lib/currency';
 import { LotData } from './LotBiddingModal';
@@ -64,12 +65,36 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [selectedLot, setSelectedLot] = useState<LotData | null>(null);
   // BUG CORRIGIDO (3ª varredura): a página é Server Component (ISR de 30s) —
-  // sem estado local aqui, current_bid/winner_id só atualizavam com um F5
+  // sem estado local aqui, current_bid só atualizavam com um F5
   // manual ou com o router.refresh() disparado por quem acabou de dar
   // lance. Um espectador com a aba aberta não via lances de OUTROS
   // usuários (confirmado ao vivo: aba travada no valor antigo enquanto
   // outro lance real avançava em outra sessão).
   const [lotsState, setLotsState] = useState<LotData[]>(lots);
+
+  // Quem deu cada lance não é público (2026-12-26): a pessoa só enxerga os
+  // próprios lances. Todo lance precisa superar o anterior, então ela está
+  // vencendo quando o maior lance dela é igual ao lance atual do lote.
+  const [meusLances, setMeusLances] = useState<Record<string, number>>({});
+  const registrarLance = useCallback((lotId: string, amount: number) => {
+    setMeusLances(prev => ({ ...prev, [lotId]: Math.max(prev[lotId] ?? 0, amount) }));
+  }, []);
+  const idsDosLotes = lots.map(l => l.id).join(',');
+  useEffect(() => {
+    if (!userId || !idsDosLotes) return;
+    let ativo = true;
+    getSupabase()
+      .from('auction_lot_bids')
+      .select('lot_id, amount')
+      .eq('user_id', userId)
+      .in('lot_id', idsDosLotes.split(','))
+      .order('amount', { ascending: false })
+      .then(({ data, error }: { data: { lot_id: string; amount: number }[] | null; error: { message: string } | null }) => {
+        if (error) console.error('[LotGrid] Falha ao carregar os próprios lances:', error.message);
+        if (ativo) data?.forEach(b => registrarLance(b.lot_id, Number(b.amount)));
+      });
+    return () => { ativo = false; };
+  }, [userId, idsDosLotes, registrarLance]);
 
   // Mantém lotsState em sincronia quando o Server Component reenvia props
   // novas (ex.: depois de um router.refresh() do próprio usuário).
@@ -78,7 +103,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
   }, [lots]);
 
   // Supabase Realtime: assina UPDATE em auction_lots filtrado pelo leilão
-  // atual e atualiza current_bid/winner_id na tela pra todos os
+  // atual e atualiza current_bid na tela pra todos os
   // espectadores, sem precisar de F5.
   useEffect(() => {
     if (!auctionId) return;
@@ -93,12 +118,12 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           table: 'auction_lots',
           filter: `auction_id=eq.${auctionId}`,
         },
-        (payload: { new: { id: string; current_bid: number | null; winner_id: string | null } }) => {
+        (payload: { new: { id: string; current_bid: number | null } }) => {
           const updated = payload.new;
           setLotsState(prev =>
             prev.map(l =>
               l.id === updated.id
-                ? { ...l, current_bid: updated.current_bid ?? undefined, winner_id: updated.winner_id }
+                ? { ...l, current_bid: updated.current_bid ?? undefined }
                 : l
             )
           );
@@ -117,7 +142,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
     setSelectedLot(prev => {
       if (!prev) return prev;
       const fresh = lotsState.find(l => l.id === prev.id);
-      if (fresh && (fresh.current_bid !== prev.current_bid || fresh.winner_id !== prev.winner_id)) {
+      if (fresh && fresh.current_bid !== prev.current_bid) {
         return fresh;
       }
       return prev;
@@ -138,9 +163,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
         {lotsState.map(lot => {
           const currentBid = lot.current_bid || lot.min_bid || 0;
           const imgFilter = !isLive ? 'grayscale(80%) opacity(0.85)' : 'none';
-          // BUG CORRIGIDO (3ª varredura): winner_id nunca era comparado com
-          // o usuário logado no lado público — só o admin mostrava vencedor.
-          const isWinning = !!(userId && lot.winner_id && lot.winner_id === userId);
+          const isWinning = estaVencendo(lot, meusLances, userId);
           // Coluna nova (auditoria de i18n, 2026-08-26/27) — fallback pra title.
           const lotTitle = lang === 'es' && lot.title_es ? lot.title_es : lot.title;
 
@@ -203,6 +226,8 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
         <LotBiddingModal
           lot={selectedLot}
           userId={userId}
+          isWinning={estaVencendo(selectedLot, meusLances, userId)}
+          onBidPlaced={registrarLance}
           isLive={isLive}
           isCancelled={isCancelled}
           isClosed={isClosed}

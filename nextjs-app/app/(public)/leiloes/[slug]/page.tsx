@@ -234,13 +234,10 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // vinha vazio e a página mostrava "Nenhum lote cadastrado" mesmo
     // quando existiam lotes reais — o erro nem era logado, só a
     // desestruturação `{ data: lots }` descartava o error.
-    // BUG CORRIGIDO (3ª varredura): não buscava winner_id — a coluna já
-    // existe e é populada por place_lot_bid_atomic, mas o lado público
-    // nunca mostrava "você está vencendo" (só o admin usava essa coluna).
     // title_es/description_es/sire_es/dam_es: colunas novas (auditoria de
     // i18n, 2026-08-26/27) — LotGrid/LotBiddingModal (client) escolhem a
     // coluna certa sozinhos via useLang(), com fallback pras colunas _pt.
-    .select('id, lot_number, title, title_es, description, description_es, image, video, sire, sire_es, dam, dam_es, min_bid, current_bid, winner_id, auction_id')
+    .select('id, lot_number, title, title_es, description, description_es, image, video, sire, sire_es, dam, dam_es, min_bid, current_bid, auction_id')
     .eq('auction_id', auctionId)
     .order('lot_number', { ascending: true });
 

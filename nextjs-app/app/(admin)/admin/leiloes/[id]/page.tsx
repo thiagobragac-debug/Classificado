@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
 import { imageUrl } from '@/lib/storage'
+import { carregarVencedores } from '@/lib/vencedores-leilao'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -61,15 +62,16 @@ export default function AdminAuctionLots() {
     // BUG CORRIGIDO (teste completo do site, 2026-08-24): o admin nunca
     // mostrava lance atual/vencedor de um lote (só o lance inicial estático),
     // mesmo com lances reais já registrados em auction_lot_bids — não dava
-    // pra acompanhar um leilão ao vivo pelo próprio painel. current_bid/
-    // winner_id já são colunas reais de auction_lots (só faltava exibir).
+    // pra acompanhar um leilão ao vivo pelo próprio painel.
     const { data: lotsData } = await supabase
       .from('auction_lots')
-      .select('*, winner:profiles!winner_id(name, display_name)')
+      .select('*')
       .eq('auction_id', auctionId)
       .order('lot_number', { ascending: true }) // You might want to order numerically if possible, but alphabetically works for now if mixed with letters
     
     if (lotsData) {
+      const vencedores = await carregarVencedores(supabase, lotsData)
+      for (const lot of lotsData as any[]) lot.winner = vencedores[lot.id]
       // Try to sort numerically if it's purely numbers
       const sortedLots = lotsData.sort((a: any, b: any) => {
         const numA = parseInt(a.lot_number)

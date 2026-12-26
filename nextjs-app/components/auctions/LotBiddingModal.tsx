@@ -27,16 +27,14 @@ export interface LotData {
   description_es?: string | null;
   // Computed fields (if we have bid tracking later)
   current_bid?: number;
-  // BUG CORRIGIDO (3ª varredura): winner_id já existe em auction_lots
-  // (populado por place_lot_bid_atomic) mas nunca era buscado/exibido no
-  // lado público — só o admin mostrava quem estava vencendo.
-  winner_id?: string | null;
 }
 
 interface LotBiddingModalProps {
   lot: LotData | null;
   onClose: () => void;
   userId?: string; // from session
+  isWinning?: boolean;
+  onBidPlaced?: (lotId: string, amount: number) => void;
   isLive?: boolean;
   isCancelled?: boolean;
   isClosed?: boolean;
@@ -181,7 +179,7 @@ function stripLabelPrefix(value: string | null | undefined): string {
   return value.replace(/^\s*(pai|m[aã]e|padre|madre)\s*:\s*/i, '').trim();
 }
 
-export default function LotBiddingModal({ lot, onClose, userId, isLive = true, isCancelled = false, isClosed = false, step = 0 }: LotBiddingModalProps) {
+export default function LotBiddingModal({ lot, onClose, userId, isWinning = false, onBidPlaced, isLive = true, isCancelled = false, isClosed = false, step = 0 }: LotBiddingModalProps) {
   const router = useRouter();
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
@@ -200,7 +198,6 @@ export default function LotBiddingModal({ lot, onClose, userId, isLive = true, i
   const currentBid = lot ? (lot.current_bid || lot.min_bid || 0) : 0;
   // Mesmo cálculo do RPC (v_min_valid): coalesce(current_bid, min_bid, 0) + coalesce(step, 0).
   const minValidBid = currentBid + (step > 0 ? step : 0);
-  const isWinning = !!(userId && lot?.winner_id && lot.winner_id === userId);
 
   // ─── Focus trap ────────────────────────────────────────────────
   useEffect(() => {
@@ -295,6 +292,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isLive = true, i
       // anúncio individual) — todo lance falhava com "Leilão não
       // encontrado". Ver lib/supabase.ts:placeLotBid.
       await placeLotBid(lot.id, pendingBid);
+      onBidPlaced?.(lot.id, pendingBid);
       showToast(T.bidSuccess(BRL.format(pendingBid)), 'success');
       setPendingBid(null);
       setManualBid(undefined);
@@ -314,7 +312,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isLive = true, i
     } finally {
       setBidding(false);
     }
-  }, [pendingBid, userId, lot, onClose, T, BRL, lang]);
+  }, [pendingBid, userId, lot, onClose, onBidPlaced, T, BRL, lang]);
 
   const cancelBid = useCallback(() => setPendingBid(null), []);
 
@@ -393,9 +391,6 @@ export default function LotBiddingModal({ lot, onClose, userId, isLive = true, i
             <div style={{ background: 'rgba(255,255,255,0.03)', padding: '1rem', borderRadius: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
                 <div style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{T.currentBid}</div>
-                {/* BUG CORRIGIDO (3ª varredura): winner_id nunca era comparado
-                    com o usuário logado na UI pública — nenhum indicador de
-                    "você está vencendo". */}
                 {isWinning && (
                   <span style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.4)', borderRadius: '20px', padding: '0.15rem 0.6rem', fontSize: '0.75rem', fontWeight: 700 }}>
                     {T.winning}
