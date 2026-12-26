@@ -422,7 +422,7 @@ export default function AdminAnuncios() {
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{new Date(ad.created_at).toLocaleDateString()}</td>
                   <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'center' }}>
                       {ad.status !== 'active' && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(ad.id, 'active')} title="Aprovar">Aprovar</button>
                       )}

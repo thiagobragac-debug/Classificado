@@ -253,7 +253,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                   </div>
                   {ad.status === 'rejected' && (
                     <p style={{ margin: '0 0 .35rem', fontSize: '.8rem', color: '#b91c1c' }}>
-                      {ad.rejection_reason && <><strong>{t.reason}</strong>{ad.rejection_reason} </>}{t.fixAd}
+                      {ad.rejection_reason && <><strong>{t.reason}</strong>{ad.rejection_reason.replace(/([^.!?])$/, '$1.')} </>}{t.fixAd}
                     </p>
                   )}
                   <div className={styles.adCardMeta}>

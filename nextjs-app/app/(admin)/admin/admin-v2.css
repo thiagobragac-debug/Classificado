@@ -169,6 +169,7 @@ img { display: block; max-width: 100%; }
 .adm-main {
   margin-left: var(--adm-sidebar-w);
   flex: 1;
+  min-width: 0; /* sem isto uma tabela larga empurrava a página toda para fora da tela */
   display: flex;
   flex-direction: column;
   min-height: 100svh;
