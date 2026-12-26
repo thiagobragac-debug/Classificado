@@ -490,7 +490,7 @@ export default function AdminDenuncias() {
                   </td>
                   <td>{new Date(rep.created_at).toLocaleDateString()}</td>
                   <td style={{ textAlign: 'center' }}>
-                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'center' }}>
                       {rep.status === 'pending' ? (
                         <>
                           <button className="adm-btn adm-btn--sm adm-btn--outline" disabled={processingId === rep.id} onClick={() => handleDismiss(rep.id)} title="Falso positivo: encerra a denúncia sem mexer no anúncio">Dispensar</button>

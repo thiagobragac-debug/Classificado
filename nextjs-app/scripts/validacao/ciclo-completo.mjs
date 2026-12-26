@@ -179,7 +179,10 @@ async function ciclo(nome) {
       check(P + '.1', 'compra ativa o plano e cobra o valor certo', ['active', 'pro', G.preco['Produtor PRO'], true], [row.status, await plano(u), s.valor, s.viva]);
       check(P + '.1b', 'primeiro período é de 1 mês', true, dias(new Date(), row.current_period_end) >= 27 && dias(new Date(), row.current_period_end) <= 31);
       await G.renovar(row); await sleep(500); const r2 = await subRow(row.id); const d = dias(row.current_period_end, r2.current_period_end); check(P + '.2', 'renovação paga soma exatamente 1 mês', true, d >= 28 && d <= 31);
-      await G.falhar(row); await sleep(500); const r3 = await subRow(row.id); check(P + '.3', 'cobrança da renovação recusada: fica em atraso e mantém o que já foi pago', ['past_due', 'pro', r2.current_period_end], [r3.status, await plano(u), r3.current_period_end]);
+      // A recusa de verdade chega no vencimento; com meses pagos à frente ela é aviso atrasado e deve ser ignorada.
+      await G.falhar(row); await sleep(500); check(P + '.3a', 'aviso atrasado de recusa não derruba quem está em dia', 'active', (await subRow(row.id)).status);
+      const venc = new Date(Date.now() + 864e5).toISOString(); await recuar(row.id, { current_period_end: venc });
+      await G.falhar(row); await sleep(500); const r3 = await subRow(row.id); check(P + '.3', 'cobrança da renovação recusada: fica em atraso e mantém o que já foi pago', ['past_due', 'pro', true], [r3.status, await plano(u), new Date(r3.current_period_end).getTime() === new Date(venc).getTime()]);
       await G.renovar(row); await sleep(500); check(P + '.4', 'pagou depois do atraso: volta a ativo', ['active', 'pro'], [(await subRow(row.id)).status, await plano(u)]); },
     troca: async () => { const { u, row } = await pronto('tro'); await sleep(16000);
       const up = await G.comprar(u, 'Premium'); const alvo = async () => (await ativaDe(u))[0] || up.row; await G.aposTroca(up.row?.gateway_subscription_id ? up.row : await alvo()); await sleep(800);
