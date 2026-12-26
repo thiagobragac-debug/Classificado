@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { getSupabase } from '@/lib/supabase'
+import { documentoValido } from '@/lib/documento'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { showToast } from '@/lib/toast'
@@ -33,7 +34,9 @@ const TRANSLATIONS = {
     selfieLabel: 'Selfie (Você segurando o documento)',
     sending: 'Enviando arquivos de forma segura...', submit: 'Enviar para Análise Manual',
     govbrToast: 'Integração com o Gov.br ainda não disponível. Use o envio de documentos abaixo.',
-    fillDocument: 'Por favor, informe o CPF ou CNPJ.',
+    fillDocument: 'Informe um CPF ou CNPJ válido.',
+    fillDocumentOther: 'Informe o número do seu documento.',
+    docLabelOther: 'Documento (CUIT, RUC, RUT ou CI)', docPhOther: 'Número do documento',
     attach3Files: 'Por favor, anexe os 3 arquivos.',
     sendSuccess: 'Documentos enviados com sucesso! Aguarde a análise.',
     sendError: 'Erro ao enviar os documentos. Tente novamente em instantes.',
@@ -68,7 +71,9 @@ const TRANSLATIONS = {
     selfieLabel: 'Selfie (Sosteniendo el documento)',
     sending: 'Enviando archivos de forma segura...', submit: 'Enviar para Análisis Manual',
     govbrToast: 'La integración con Gov.br aún no está disponible. Usa el envío de documentos a continuación.',
-    fillDocument: 'Por favor, indica tu documento de identidad.',
+    fillDocument: 'Indica un CPF o CNPJ válido.',
+    fillDocumentOther: 'Indica el número de tu documento.',
+    docLabelOther: 'Documento (CUIT, RUC, RUT o CI)', docPhOther: 'Número de documento',
     attach3Files: 'Por favor, adjunta los 3 archivos.',
     sendSuccess: '¡Documentos enviados con éxito! Espera el análisis.',
     sendError: 'Error al enviar los documentos. Intentá de nuevo en unos instantes.',
@@ -96,6 +101,8 @@ export default function VerificacaoClient() {
   const [docBack, setDocBack] = useState<File | null>(null)
   const [selfie, setSelfie] = useState<File | null>(null)
   const [cpfCnpj, setCpfCnpj] = useState('')
+
+  const noBrasil = !user?.country || user.country === 'BR' || user.country === 'Brasil'
 
   // Detecta tipo pelo número de dígitos do CPF/CNPJ
   const docType = cpfCnpj.replace(/\D/g, '').length <= 11 ? 'pessoa_fisica' : 'pessoa_juridica'
@@ -133,7 +140,7 @@ export default function VerificacaoClient() {
       // select('*') quebrava aqui: is_admin/is_blocked deixaram de ter grant
       // público (achado de segurança 2026-08-24) e um select com * exige
       // acesso a toda coluna, mesmo que o valor nunca seja usado no render.
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('id, name, verified, kyc_status').eq('id', session.user.id).single()
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('id, name, verified, kyc_status, country').eq('id', session.user.id).single()
       // supabase-js devolve { error } em vez de lançar: sem checar, uma falha
       // de leitura virava 'nunca enviou nada' e a pessoa mandava os documentos
       // de novo. Agora cai na tela de erro de carregamento (catch abaixo).
@@ -200,10 +207,10 @@ export default function VerificacaoClient() {
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    // CPF tem 11 dígitos e CNPJ 14: 'abc' passava e gravava o campo vazio.
-    const digitos = cpfCnpj.replace(/\D/g, '')
-    if (digitos.length !== 11 && digitos.length !== 14) {
-      showToast(t.fillDocument, 'error')
+    // Fora do Brasil o documento é CUIT, RUC, RUT ou CI, com outros tamanhos.
+    const documento = noBrasil ? cpfCnpj.replace(/\D/g, '') : cpfCnpj.trim().replace(/[^A-Za-z0-9-]/g, '')
+    if (noBrasil ? !documentoValido(documento) : documento.length < 5 || documento.length > 20) {
+      showToast(noBrasil ? t.fillDocument : t.fillDocumentOther, 'error')
       return
     }
     // Já existe uma análise em andamento: reenviar duplicava a fila do admin
@@ -255,7 +262,7 @@ export default function VerificacaoClient() {
         document_back: backPath,
         selfie: selfiePath,
         status: 'pending',
-        cpf_cnpj: cpfCnpj.replace(/\D/g, ''),
+        cpf_cnpj: documento,
         type: docType,
       })
 
@@ -385,17 +392,17 @@ export default function VerificacaoClient() {
                 {/* CPF / CNPJ */}
                 <div>
                   <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>
-                    {t.docLabel} <span style={{ color: '#ef4444' }}>*</span>
+                    {noBrasil ? t.docLabel : t.docLabelOther} <span style={{ color: '#ef4444' }}>*</span>
                   </label>
                   <input
                     type="text"
-                    placeholder={t.docPh}
+                    placeholder={noBrasil ? t.docPh : t.docPhOther}
                     value={cpfCnpj}
                     onChange={e => setCpfCnpj(e.target.value)}
                     maxLength={18}
                     style={{ display: 'block', width: '100%', padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.95rem', boxSizing: 'border-box' }}
                   />
-                  {cpfCnpj.replace(/\D/g, '').length > 0 && (
+                  {noBrasil && cpfCnpj.replace(/\D/g, '').length > 0 && (
                     <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
                       {t.typeDetected}<strong>{docType === 'pessoa_fisica' ? t.pessoaFisica : t.pessoaJuridica}</strong>
                     </p>

@@ -1,3 +1,4 @@
+import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { consultaDeBusca } from '@/lib/busca-texto'
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest) {
   // Parse body
   let body: Record<string, unknown>
   try {
-    body = await request.json()
+    body = await lerJsonLimitado(request, 256 * 1024)
   } catch {
     return apiError('Invalid JSON body', 400)
   }

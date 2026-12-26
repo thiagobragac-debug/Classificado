@@ -57,6 +57,31 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
   return parsed;
 }
 
+/** Meia-noite (Brasília) do ÚLTIMO dia do evento; igual ao início quando é um dia só. */
+export function ultimoDiaDoEvento(dateStr: string, now: number = Date.now()): number {
+  const inicio = parseEventDate(dateStr, now);
+  if (isNaN(inicio) || !isNaN(new Date(dateStr).getTime())) return inicio;
+  const ultimo = [...dateStr.matchAll(/(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/gi)]
+    .filter(m => MESES[m[2].toLowerCase().slice(0, 3)] !== undefined)
+    .at(-1);
+  if (!ultimo) return inicio;
+  const dia = parseInt(ultimo[1], 10);
+  const mes = MESES[ultimo[2].toLowerCase().slice(0, 3)];
+  const ano = new Date(inicio).getUTCFullYear();
+  const fim = meiaNoiteBrasilia(ano, mes, dia);
+  return fim < inicio ? meiaNoiteBrasilia(ano + 1, mes, dia) : fim;
+}
+
+/** Datas de início e fim para o dado estruturado (schema.org). */
+export function periodoIso(dateStr: string, now: number = Date.now()): { inicio: string; fim: string } | null {
+  const inicio = parseEventDate(dateStr, now);
+  if (isNaN(inicio)) return null;
+  const dataComHora = !isNaN(new Date(dateStr).getTime());
+  // Leilão (data e hora): 4 h. Feira: até o fim do último dia.
+  const fim = dataComHora ? inicio + 4 * 3600000 : ultimoDiaDoEvento(dateStr, now) + 86400000 - 1000;
+  return { inicio: new Date(inicio).toISOString(), fim: new Date(fim).toISOString() };
+}
+
 /**
  * Se o evento já terminou. Feiras (texto livre) valem até o fim do último dia do
  * intervalo; leilões (data ISO) terminam pelo status, então um 'live' nunca é passado.
@@ -68,16 +93,5 @@ export function eventoEncerrado(dateStr: string, now: number = Date.now(), statu
   if (isNaN(inicio)) return false;
   if (!isNaN(new Date(dateStr).getTime())) return inicio < now;
 
-  let fim = inicio;
-  const ultimo = [...dateStr.matchAll(/(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/gi)]
-    .filter(m => MESES[m[2].toLowerCase().slice(0, 3)] !== undefined)
-    .at(-1);
-  if (ultimo) {
-    const dia = parseInt(ultimo[1], 10);
-    const mes = MESES[ultimo[2].toLowerCase().slice(0, 3)];
-    const ano = new Date(inicio).getUTCFullYear();
-    fim = meiaNoiteBrasilia(ano, mes, dia);
-    if (fim < inicio) fim = meiaNoiteBrasilia(ano + 1, mes, dia);
-  }
-  return fim + 86400000 <= now;
+  return ultimoDiaDoEvento(dateStr, now) + 86400000 <= now;
 }

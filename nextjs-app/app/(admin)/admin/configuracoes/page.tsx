@@ -6,13 +6,12 @@ import { showToast } from '@/lib/toast'
 /* ─── Mapeamento correto de chaves (UI → banco) ─────────────────── */
 // Chaves existentes no banco: stripe_pub_key, stripe_secret_key, stripe_webhook_secret,
 // mp_access_token, mp_public_key, pagarme_api_key, pagarme_pub_key, payment_gateway,
-// tc_logo_url, tc_feat_auctions, tc_feat_plans, tc_feat_social_login
+// tc_logo_url
 
 type Settings = Record<string, string>
 
 const TABS = [
   { id: 'brand',    icon: '🎨', label: 'Aparência da Marca' },
-  { id: 'home',     icon: '🏠', label: 'Página Inicial' },
   { id: 'features', icon: '⚙️', label: 'Recursos Extras' },
   { id: 'gateways', icon: '💳', label: 'Gateways de Pagamento' },
   { id: 'email',    icon: '✉️', label: 'E-mail' },
@@ -178,10 +177,12 @@ export default function AdminConfiguracoes() {
     e.preventDefault()
     setSaving(true)
     try {
+      // Só o que mudou: chave sem campo na tela não é regravada.
+      const alteradas = Object.fromEntries(Object.entries(settings).filter(([k, v]) => v !== initialSettings[k]))
       const res = await fetch('/api/admin/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings }),
+        body: JSON.stringify({ settings: alteradas }),
       })
       const payload = await res.json()
       if (!res.ok) throw new Error(payload.error || 'Falha ao salvar')
@@ -503,19 +504,6 @@ export default function AdminConfiguracoes() {
                     </div>
                   </FieldGroup>
 
-                  {/* Dark mode */}
-                  <FieldGroup label="Modo Escuro (padrão para visitantes)">
-                    <select
-                      className="adm-select"
-                      value={get('dark_mode', 'auto')}
-                      onChange={e => set('dark_mode', e.target.value)}
-                    >
-                      <option value="auto">Automático (segue o sistema do usuário)</option>
-                      <option value="dark">Sempre Escuro</option>
-                      <option value="light">Sempre Claro</option>
-                    </select>
-                  </FieldGroup>
-
                   {/* GAP CORRIGIDO (achado ao vivo pelo usuário): os 3 ícones
                       sociais no rodapé (Footer.tsx) foram removidos antes por
                       apontarem pra href="#" — reintroduzidos aqui, condicionados
@@ -561,85 +549,16 @@ export default function AdminConfiguracoes() {
                 </div>
               )}
 
-              {/* ══ ABA: PÁGINA INICIAL ══════════════════════════════════ */}
-              {activeTab === 'home' && (
-                <div className="cfg-fields">
-                  <p className="cfg-section-title">🏠 Hero Banner</p>
-
-                  <FieldGroup label="Título Principal do Banner">
-                    <input
-                      type="text"
-                      className="adm-input"
-                      value={get('hero_title')}
-                      onChange={e => set('hero_title', e.target.value)}
-                      placeholder="Ex: Compre e Venda com Segurança"
-                    />
-                  </FieldGroup>
-
-                  <FieldGroup label="Subtítulo do Banner">
-                    <input
-                      type="text"
-                      className="adm-input"
-                      value={get('hero_subtitle')}
-                      onChange={e => set('hero_subtitle', e.target.value)}
-                      placeholder="Ex: O maior classificado do Brasil"
-                    />
-                  </FieldGroup>
-
-                  <Toggle
-                    checked={getBool('show_hero')}
-                    onChange={v => setBool('show_hero', v)}
-                    label="Exibir Banner no Topo"
-                    description="Ativa o bloco hero na página inicial do site público."
-                  />
-                </div>
-              )}
-
               {/* ══ ABA: RECURSOS EXTRAS ═════════════════════════════════ */}
               {activeTab === 'features' && (
                 <div className="cfg-fields">
                   <p className="cfg-section-title">⚙️ Funcionalidades do Portal</p>
 
                   <Toggle
-                    checked={getBool('tc_feat_auctions')}
-                    onChange={v => setBool('tc_feat_auctions', v)}
-                    label="Leilões e Remates"
-                    description="Habilita a aba de leilões ao vivo no site público."
-                  />
-
-                  <Toggle
-                    checked={getBool('tc_feat_plans')}
-                    onChange={v => setBool('tc_feat_plans', v)}
-                    label="Planos de Assinatura"
-                    description="Exibe e ativa os planos pagos para anunciantes."
-                  />
-
-                  <Toggle
                     checked={getBool('promo_primeiro_ciclo_ativo')}
                     onChange={v => setBool('promo_primeiro_ciclo_ativo', v)}
                     label="Promoção: 50% OFF no primeiro ciclo"
                     description="Produtor PRO e Premium ficam com 50% de desconto no 1º mês (ou 1º ano, se anual) — o preço volta ao normal automaticamente depois. Quem já assinou com a promoção ativa continua com o reajuste garantido mesmo se você desligar isto depois."
-                  />
-
-                  <Toggle
-                    checked={getBool('tc_feat_social_login')}
-                    onChange={v => setBool('tc_feat_social_login', v)}
-                    label="Login Social (Google / Facebook)"
-                    description="Permite autenticação via provedores externos."
-                  />
-
-                  <Toggle
-                    checked={getBool('feature_chat')}
-                    onChange={v => setBool('feature_chat', v)}
-                    label="Chat Integrado"
-                    description="Mensagens internas entre compradores e vendedores."
-                  />
-
-                  <Toggle
-                    checked={getBool('feature_kyc')}
-                    onChange={v => setBool('feature_kyc', v)}
-                    label="Verificação KYC (Selo Azul)"
-                    description="Permite envio de documentos para verificação de identidade."
                   />
                 </div>
               )}

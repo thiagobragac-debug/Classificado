@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { baixarCsv, montarCsv } from '../_lib/csv'
 
 // Mapeia os rótulos exibidos na UI para os valores reais aceitos por
 // /api/admin/users (status/plan) — ver STATUS_MAP/PLAN_MAP abaixo.
@@ -203,25 +204,10 @@ export default function AdminUsuarios() {
         u.country || '',
         u.plan || 'Grátis',
         u.is_blocked ? 'Bloqueado' : 'Ativo',
-        new Date(u.created_at).toLocaleDateString()
+        new Date(u.created_at).toLocaleDateString('pt-BR')
       ])
 
-      // BUG CORRIGIDO: campos concatenados com ',' sem escaping — um nome ou
-      // e-mail com vírgula (raro, mas legítimo, ex. "Silva, João") deslocava
-      // as colunas do CSV gerado a partir dali. RFC 4180: envolve em aspas
-      // duplas e duplica aspas internas.
-      const csvEscape = (v: string) => `"${String(v).replace(/"/g, '""')}"`
-      const csvContent = "data:text/csv;charset=utf-8,"
-        + headers.map(csvEscape).join(",") + "\n"
-        + rows.map(row => row.map(csvEscape).join(",")).join("\n");
-
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", "usuarios_export.csv");
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      baixarCsv('usuarios_export.csv', montarCsv(headers, rows))
     } finally {
       setExporting(false)
     }
@@ -471,7 +457,7 @@ export default function AdminUsuarios() {
 
               <button 
                 className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === totalPages}
+                disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               >
                 Próxima

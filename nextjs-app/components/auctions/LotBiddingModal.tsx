@@ -7,6 +7,8 @@ import { placeLotBid } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/lang-context';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
+import { rotuloLote } from '@/lib/rotulo-lote';
+import { idDoYoutube } from '@/lib/youtube';
 
 export interface LotData {
   id: string;
@@ -36,6 +38,7 @@ interface LotBiddingModalProps {
   isWinning?: boolean;
   onBidPlaced?: (lotId: string, amount: number) => void;
   isLive?: boolean;
+  aceitaLances?: boolean;
   isCancelled?: boolean;
   isClosed?: boolean;
   // BUG CORRIGIDO (3ª varredura): auction_events.step nunca era buscado nem
@@ -76,6 +79,8 @@ const TRANSLATIONS = {
     closeModal: 'Fechar modal',
     noMedia: 'Sem mídia',
     currentBid: 'LANCE ATUAL',
+    lastBid: 'ÚLTIMO LANCE',
+    initialBid: 'LANCE INICIAL',
     winning: 'Você está vencendo!',
     notInformed: 'Não informado',
     confirmBidQuestion: (amount: string) => `Confirmar lance de ${amount}?`,
@@ -83,6 +88,7 @@ const TRANSLATIONS = {
     confirm: 'Confirmar',
     cancel: 'Cancelar',
     cancelledNotice: 'Este leilão foi cancelado. Não é possível dar lances.',
+    noBidsNotice: 'Este leilão não recebe lances pelo site.',
     notLiveNotice: 'Este leilão ainda não está ao vivo. Lances abrem quando a transmissão iniciar.',
     closedNotice: 'Este leilão já foi encerrado. Não é mais possível dar lances.',
     quickBids: 'Lances Rápidos',
@@ -91,7 +97,7 @@ const TRANSLATIONS = {
     minLabel: (amount: string) => `Mínimo: ${amount}`,
     placeBid: 'Dar Lance',
     minValidBid: (amount: string) => `Lance mínimo válido: ${amount}`,
-    lotTitle: (num: string, title: string) => `LOTE ${num} — ${title}`,
+    lotTitle: (num: string, title: string) => `${rotuloLote(num)} — ${title}`,
     lotVideoTitle: (num: string) => `Vídeo do lote ${num}`,
     lotPhotoAlt: (num: string, title: string) => `Foto do lote ${num}: ${title}`,
     sire: 'Pai',
@@ -109,6 +115,8 @@ const TRANSLATIONS = {
     closeModal: 'Cerrar modal',
     noMedia: 'Sin contenido multimedia',
     currentBid: 'PUJA ACTUAL',
+    lastBid: 'ÚLTIMA PUJA',
+    initialBid: 'PUJA INICIAL',
     winning: '¡Estás ganando!',
     notInformed: 'No informado',
     confirmBidQuestion: (amount: string) => `¿Confirmar puja de ${amount}?`,
@@ -116,6 +124,7 @@ const TRANSLATIONS = {
     confirm: 'Confirmar',
     cancel: 'Cancelar',
     cancelledNotice: 'Este remate fue cancelado. No es posible pujar.',
+    noBidsNotice: 'Este remate no recibe pujas por el sitio.',
     notLiveNotice: 'Este remate todavía no está en vivo. Las pujas abren cuando comience la transmisión.',
     closedNotice: 'Este remate ya fue finalizado. Ya no es posible pujar.',
     quickBids: 'Pujas Rápidas',
@@ -124,7 +133,7 @@ const TRANSLATIONS = {
     minLabel: (amount: string) => `Mínimo: ${amount}`,
     placeBid: 'Pujar',
     minValidBid: (amount: string) => `Puja mínima válida: ${amount}`,
-    lotTitle: (num: string, title: string) => `LOTE ${num} — ${title}`,
+    lotTitle: (num: string, title: string) => `${rotuloLote(num)} — ${title}`,
     lotVideoTitle: (num: string) => `Video del lote ${num}`,
     lotPhotoAlt: (num: string, title: string) => `Foto del lote ${num}: ${title}`,
     sire: 'Padre',
@@ -179,7 +188,7 @@ function stripLabelPrefix(value: string | null | undefined): string {
   return value.replace(/^\s*(pai|m[aã]e|padre|madre)\s*:\s*/i, '').trim();
 }
 
-export default function LotBiddingModal({ lot, onClose, userId, isWinning = false, onBidPlaced, isLive = true, isCancelled = false, isClosed = false, step = 0 }: LotBiddingModalProps) {
+export default function LotBiddingModal({ lot, onClose, userId, isWinning = false, onBidPlaced, isLive = true, aceitaLances = true, isCancelled = false, isClosed = false, step = 0 }: LotBiddingModalProps) {
   const router = useRouter();
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
@@ -196,8 +205,8 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
   const titleId = 'lot-modal-title';
 
   const currentBid = lot ? (lot.current_bid || lot.min_bid || 0) : 0;
-  // Mesmo cálculo do RPC (v_min_valid): coalesce(current_bid, min_bid, 0) + coalesce(step, 0).
-  const minValidBid = currentBid + (step > 0 ? step : 0);
+  // Mesmo cálculo do RPC (v_min_valid): coalesce(current_bid, min_bid, 0) + greatest(step, 0.01).
+  const minValidBid = Math.round((currentBid + Math.max(step, 0.01)) * 100) / 100;
 
   // ─── Focus trap ────────────────────────────────────────────────
   useEffect(() => {
@@ -251,6 +260,10 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
       showToast(T.cancelledToast, 'error');
       return;
     }
+    if (isLive && !aceitaLances) {
+      showToast(T.noBidsNotice, 'warning');
+      return;
+    }
     if (!isLive) {
       showToast(T.notLiveToast, 'warning');
       return;
@@ -269,7 +282,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
       return;
     }
     setPendingBid(amount);
-  }, [userId, minValidBid, isLive, isCancelled, T, BRL]);
+  }, [userId, minValidBid, isLive, aceitaLances, isCancelled, T, BRL]);
 
   // BUG CORRIGIDO (3ª varredura): não existia nenhum campo de valor manual —
   // só os 4 botões de lance rápido. Um lote com step alto relativo ao
@@ -318,9 +331,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
   if (!lot) return null;
 
-  const isYoutube = lot.video && (lot.video.includes('youtube.com') || lot.video.includes('youtu.be'));
-  const ytMatch = isYoutube ? lot.video?.match(/(?:v=|youtu\.be\/)([^&]+)/) : null;
-  const ytId = ytMatch ? ytMatch[1] : null;
+  const ytId = idDoYoutube(lot.video);
 
   const increments = getBidIncrements(currentBid, step);
 
@@ -360,7 +371,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
           {/* Media Section */}
           <div style={{ flex: '1 1 500px', background: '#000', minHeight: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {lot.video ? (
-              isYoutube && ytId ? (
+              ytId ? (
                 // BUG CORRIGIDO (achado de usabilidade, leilões): faltava
                 // &mute=1 — as políticas de autoplay do navegador bloqueiam
                 // vídeo com áudio ligado (page.tsx:326 já usava mute=1 no
@@ -390,7 +401,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
             <div style={{ background: 'rgba(255,255,255,0.03)', padding: '1rem', borderRadius: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                <div style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{T.currentBid}</div>
+                <div style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{lot.current_bid ? (isClosed || isCancelled ? T.lastBid : T.currentBid) : T.initialBid}</div>
                 {isWinning && (
                   <span style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.4)', borderRadius: '20px', padding: '0.15rem 0.6rem', fontSize: '0.75rem', fontWeight: 700 }}>
                     {T.winning}
@@ -451,6 +462,10 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
               ) : isClosed ? (
                 <div style={{ background: 'rgba(107,114,128,0.1)', border: '1px solid rgba(107,114,128,0.3)', borderRadius: '8px', padding: '1rem', color: '#9ca3af', fontSize: '0.9rem' }}>
                   {T.closedNotice}
+                </div>
+              ) : isLive && !aceitaLances ? (
+                <div style={{ background: 'rgba(107,114,128,0.1)', border: '1px solid rgba(107,114,128,0.3)', borderRadius: '8px', padding: '1rem', color: '#9ca3af', fontSize: '0.9rem' }}>
+                  {T.noBidsNotice}
                 </div>
               ) : !isLive ? (
                 <div style={{ background: 'rgba(234,179,8,0.08)', border: '1px solid rgba(234,179,8,0.3)', borderRadius: '8px', padding: '1rem', color: '#fbbf24', fontSize: '0.9rem' }}>

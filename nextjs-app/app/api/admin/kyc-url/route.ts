@@ -89,8 +89,9 @@ export async function POST(request: Request) {
     const path = extrairPath(bruto)
 
     if (!path) {
-      // Valor que não é do nosso storage (legado/placeholder): devolve como veio.
-      urls[campo] = bruto && bruto.startsWith('http') ? bruto : null
+      // Endereço de fora do nosso storage não é devolvido: quem envia o pedido
+      // poderia fazer o admin abrir uma página falsa em "Abrir original".
+      urls[campo] = null
       continue
     }
 

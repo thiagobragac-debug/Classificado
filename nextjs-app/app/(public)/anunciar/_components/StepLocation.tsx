@@ -7,6 +7,7 @@ import styles from '../page.module.css'
 import { AnuncioFormValues } from './schema'
 import { useLang } from '@/lib/lang-context'
 import { showToast } from '@/lib/toast'
+import { STATE_OPTIONS, acharEstado } from '@/lib/estados'
 
 // Strings exclusivas deste passo do wizard — padrão local de TRANSLATIONS,
 // igual components/ads/AdsSidebar.tsx. Os `value` dos países permanecem em
@@ -58,90 +59,6 @@ interface StepLocationProps {
   onPrev: () => void;
 }
 
-const BR_STATES: Record<string, string> = {
-  'Acre': 'AC', 'AC': 'Acre',
-  'Alagoas': 'AL', 'AL': 'Alagoas',
-  'Amapá': 'AP', 'AP': 'Amapá',
-  'Amazonas': 'AM', 'AM': 'Amazonas',
-  'Bahia': 'BA', 'BA': 'Bahia',
-  'Ceará': 'CE', 'CE': 'Ceará',
-  'Distrito Federal': 'DF', 'DF': 'Distrito Federal',
-  'Espírito Santo': 'ES', 'ES': 'Espírito Santo',
-  'Goiás': 'GO', 'GO': 'Goiás',
-  'Maranhão': 'MA', 'MA': 'Maranhão',
-  'Mato Grosso': 'MT', 'MT': 'Mato Grosso',
-  'Mato Grosso do Sul': 'MS', 'MS': 'Mato Grosso do Sul',
-  'Minas Gerais': 'MG', 'MG': 'Minas Gerais',
-  'Pará': 'PA', 'PA': 'Pará',
-  'Paraíba': 'PB', 'PB': 'Paraíba',
-  'Paraná': 'PR', 'PR': 'Paraná',
-  'Pernambuco': 'PE', 'PE': 'Pernambuco',
-  'Piauí': 'PI', 'PI': 'Piauí',
-  'Rio de Janeiro': 'RJ', 'RJ': 'Rio de Janeiro',
-  'Rio Grande do Norte': 'RN', 'RN': 'Rio Grande do Norte',
-  'Rio Grande do Sul': 'RS', 'RS': 'Rio Grande do Sul',
-  'Rondônia': 'RO', 'RO': 'Rondônia',
-  'Roraima': 'RR', 'RR': 'Roraima',
-  'Santa Catarina': 'SC', 'SC': 'Santa Catarina',
-  'São Paulo': 'SP', 'SP': 'São Paulo',
-  'Sergipe': 'SE', 'SE': 'Sergipe',
-  'Tocantins': 'TO', 'TO': 'Tocantins',
-}
-
-// Nomes completos dos estados brasileiros, extraídos do mapa bidirecional
-// acima (as chaves cujo valor tem 2 caracteres são sempre os nomes
-// completos — o valor é a sigla correspondente).
-const BR_STATE_NAMES = Object.keys(BR_STATES).filter((k) => BR_STATES[k].length === 2)
-
-// GAP CORRIGIDO (achado de usabilidade #1): "Estado" era texto livre no
-// wizard, mas o filtro público (AdsSidebar.tsx) é um <select> alimentado
-// pelos valores já gravados no banco — grafias que não batessem
-// exatamente (acentuação, abreviação, digitação livre) deixavam o
-// anúncio invisível pra quem filtra por estado. Listas fixas por país
-// garantem que todo anúncio novo grava um valor normalizado e consistente.
-const AR_PROVINCES = [
-  'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut',
-  'Ciudad Autónoma de Buenos Aires', 'Córdoba', 'Corrientes', 'Entre Ríos',
-  'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones',
-  'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz',
-  'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán',
-]
-
-const UY_DEPARTMENTS = [
-  'Artigas', 'Canelones', 'Cerro Largo', 'Colonia', 'Durazno', 'Flores',
-  'Florida', 'Lavalleja', 'Maldonado', 'Montevideo', 'Paysandú',
-  'Río Negro', 'Rivera', 'Rocha', 'Salto', 'San José', 'Soriano',
-  'Tacuarembó', 'Treinta y Tres',
-]
-
-const PY_DEPARTMENTS = [
-  'Concepción', 'San Pedro', 'Cordillera', 'Guairá', 'Caaguazú', 'Caazapá',
-  'Itapúa', 'Misiones', 'Paraguarí', 'Alto Paraná', 'Central', 'Ñeembucú',
-  'Amambay', 'Canindeyú', 'Presidente Hayes', 'Boquerón', 'Alto Paraguay',
-  'Asunción',
-]
-
-// Mapeia o `value` do <select> de país (ver JSX abaixo — mantido em PT,
-// canônico no banco) para a lista de estados/províncias correspondente.
-const STATE_OPTIONS: Record<string, string[]> = {
-  'Brasil': BR_STATE_NAMES,
-  'Argentina': AR_PROVINCES,
-  'Uruguai': UY_DEPARTMENTS,
-  'Paraguai': PY_DEPARTMENTS,
-}
-
-// Nomes de estado variam por provedor ('Departamento Central', 'Provincia de
-// Córdoba', sem acento...). Devolve a opção da lista que corresponde, ou null.
-export function acharEstado(opcoes: string[], nome: string | undefined): string | null {
-  const limpo = (nome || '').trim()
-  if (!limpo) return null
-  const cheio = limpo.length === 2 ? (BR_STATES[limpo.toUpperCase()] || limpo) : limpo
-  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/^(departamento|provincia|estado|state|province|department)\s+((de|do|da|del|of)\s+)?/, '')
-    .replace(/\s+(department|province|state)$/, '').trim()
-  return opcoes.find(o => o === cheio) || opcoes.find(o => norm(o) === norm(cheio)) || null
-}
-
 export function StepLocation({ onNext, onPrev }: StepLocationProps) {
   const methods = useFormContext<AnuncioFormValues>()
   const { register, trigger, setValue, getValues, setFocus, watch, formState: { errors } } = methods
@@ -156,6 +73,12 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
   // do mount — mesmo padrão do efeito de categoria em StepData.tsx. No
   // mount, `pais` pode já vir de um rascunho/anúncio existente (com estado
   // correspondente), que não pode ser apagado.
+  // As coordenadas são da cidade detectada: trocar o lugar à mão e mantê-las
+  // fazia o anúncio aparecer na busca por raio da cidade antiga.
+  const limparCoordenadas = () => {
+    setValue('lat', null, { shouldValidate: false })
+    setValue('lng', null, { shouldValidate: false })
+  }
   const prevPaisRef = useRef<string | undefined>(undefined)
   const estadoPendenteRef = useRef<string | null>(null)
   useEffect(() => {
@@ -168,6 +91,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
     } else if (prevPaisRef.current !== undefined && prevPaisRef.current !== pais) {
       setValue('estado', '', { shouldValidate: false })
       setValue('cidade', '', { shouldValidate: false })
+      limparCoordenadas()
     }
     prevPaisRef.current = pais
   }, [pais, setValue])
@@ -328,7 +252,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
         </div>
         <div>
           <label htmlFor="step-estado" className={styles.inputLabel}>{tr.stateLabel} <span>*</span></label>
-          <select id="step-estado" className={styles.formInput} disabled={!pais} {...register('estado')}>
+          <select id="step-estado" className={styles.formInput} disabled={!pais} {...register('estado', { onChange: limparCoordenadas })}>
             <option value="">{pais ? tr.selectPlaceholder : tr.selectCountryFirst}</option>
             {stateOptions.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
@@ -336,7 +260,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
         </div>
         <div>
           <label htmlFor="step-cidade" className={styles.inputLabel}>{tr.cityLabel} <span>*</span></label>
-          <input id="step-cidade" type="text" className={styles.formInput} placeholder={tr.cityPh} {...register('cidade')} />
+          <input id="step-cidade" type="text" className={styles.formInput} placeholder={tr.cityPh} {...register('cidade', { onChange: limparCoordenadas })} />
           {errors.cidade && <span className={styles.errorText}>{errors.cidade.message}</span>}
         </div>
       </div>

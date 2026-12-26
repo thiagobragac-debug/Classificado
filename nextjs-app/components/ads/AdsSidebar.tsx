@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useDebouncedCallback } from 'use-debounce';
@@ -96,6 +96,15 @@ export default function AdsSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const fecharRef = useRef<HTMLButtonElement>(null);
+  const abrirRef = useRef<HTMLButtonElement>(null);
+  // Quem usa teclado entra na gaveta ao abrir e volta ao botão ao fechar.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const abrir = abrirRef.current;
+    fecharRef.current?.focus();
+    return () => abrir?.focus();
+  }, [mobileOpen]);
 
   // Close on Escape key
   useEffect(() => {
@@ -384,6 +393,7 @@ export default function AdsSidebar() {
 
       {/* Mobile FAB (Floating Action Button) */}
       <button
+        ref={abrirRef}
         className="ads-sidebar-fab"
         aria-label={t.filters}
         aria-expanded={mobileOpen}
@@ -415,6 +425,7 @@ export default function AdsSidebar() {
         <div className="ads-sidebar-drawer-header">
           <span className="ads-sidebar-drawer-title">{t.filters}</span>
           <button
+            ref={fecharRef}
             className="ads-sidebar-drawer-close"
             aria-label={t.closeFilters}
             onClick={closeMobile}

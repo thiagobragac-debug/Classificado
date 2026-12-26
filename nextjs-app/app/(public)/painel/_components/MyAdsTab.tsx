@@ -10,7 +10,6 @@ import useSWR, { mutate as mutateGlobal } from 'swr';
 import { getMyAds, toggleAdStatus } from '@/lib/supabase';
 import { deleteAd } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
-import { usePushNotifications } from './usePush';
 import { AdQuotaGraceBanner } from './AdQuotaGraceBanner';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { imageUrl } from '@/lib/storage';
@@ -20,7 +19,7 @@ import styles from '../painel.module.css';
 
 const TRANSLATIONS = {
   pt: {
-    title: 'Meus Anúncios', notify: '🔔 Ativar Notificações', activating: 'Ativando...',
+    title: 'Meus Anúncios', rejected: 'Recusados', reason: 'Motivo da recusa: ', fixAd: 'Corrija e envie de novo pelo lápis.',
     loading: 'Carregando...', noAds: 'Nenhum anúncio encontrado',
     ad: 'anúncio', ads: 'anúncios',
     allStatus: 'Todos os Status', active: 'Ativos', pending: 'Pendentes', paused: 'Pausados', expired: 'Expirados', draft: 'Rascunhos',
@@ -42,7 +41,7 @@ const TRANSLATIONS = {
     noAdsStatus: 'Nenhum anúncio {status} no momento',
   },
   es: {
-    title: 'Mis Anuncios', notify: '🔔 Activar Notificaciones', activating: 'Activando...',
+    title: 'Mis Anuncios', rejected: 'Rechazados', reason: 'Motivo del rechazo: ', fixAd: 'Corrígelo y envíalo de nuevo con el lápiz.',
     loading: 'Cargando...', noAds: 'Ningún anuncio encontrado',
     ad: 'anuncio', ads: 'anuncios',
     allStatus: 'Todos los Estados', active: 'Activos', pending: 'Pendientes', paused: 'Pausados', expired: 'Expirados', draft: 'Borradores',
@@ -102,7 +101,6 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
   };
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('all');
-  const { subscribe, loading: pushLoading } = usePushNotifications();
 
   // SWR for data fetching
   const { data, error, isLoading, mutate } = useSWR(
@@ -160,14 +158,6 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       <div className={styles.flexBetween}>
         <div>
           <h1 className={styles.headerTitle}>{t.title}</h1>
-          <button
-            onClick={subscribe}
-            disabled={pushLoading}
-            className={styles.secondaryButton}
-            style={{ marginTop: '0.5rem' }}
-          >
-            {pushLoading ? t.activating : t.notify}
-          </button>
           <p className={styles.headerSubtitle}>
             {isLoading ? t.loading : total === 0 ? t.noAds : `${total} ${total > 1 ? t.ads : t.ad}`}
           </p>
@@ -183,6 +173,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
           <option value="paused">{t.paused}</option>
           <option value="expired">{t.expired}</option>
           <option value="draft">{t.draft}</option>
+          <option value="rejected">{t.rejected}</option>
         </select>
       </div>
 
@@ -260,6 +251,11 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                   <div className={styles.adCardTitle}>
                     {lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt}
                   </div>
+                  {ad.status === 'rejected' && (
+                    <p style={{ margin: '0 0 .35rem', fontSize: '.8rem', color: '#b91c1c' }}>
+                      {ad.rejection_reason && <><strong>{t.reason}</strong>{ad.rejection_reason} </>}{t.fixAd}
+                    </p>
+                  )}
                   <div className={styles.adCardMeta}>
                     <span className={styles.adCardPrice}>{fMoney(ad.price, ad.currency, lang)}</span>
                     {ad.city && <span>{ad.city}{ad.state ? `, ${ad.state}` : ''}</span>}

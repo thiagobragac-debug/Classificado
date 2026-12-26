@@ -1,3 +1,4 @@
+import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { selectGateway, isNativePlanSwitchEligible } from '@/lib/gateways'
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
     let planId: string | undefined
     let billingCycle: 'monthly' | 'annual' | undefined
     try {
-      const body = await req.json()
+      const body = await lerJsonLimitado(req)
       planId = body?.planId
       billingCycle = body?.billingCycle === 'annual' ? 'annual' : 'monthly'
     } catch {
@@ -151,7 +152,7 @@ export async function POST(req: Request) {
         // divergir se a promoção automática se aplicaria ou não.
         const { data: existingActiveSub } = await supabase
           .from('subscriptions')
-          .select('gateway, gateway_subscription_id, plan, price, currency, billing_cycle')
+          .select('status, gateway, gateway_subscription_id, plan, price, currency, billing_cycle')
           .eq('user_id', user.id)
           .in('status', ['active', 'past_due'])
           .order('created_at', { ascending: false })
@@ -163,7 +164,7 @@ export async function POST(req: Request) {
         // F101 (auditoria 12/out/2026): /api/checkout bloqueia anual -> mensal no Pagar.me e no
         // Mercado Pago (409), mas o preview não avisava: o usuário preenchia cartão, CPF e
         // endereço para só então receber o erro. Mesma regra, agora antes do formulário.
-        if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && billingCycle === 'monthly' && (existingActiveSub!.gateway === 'pagarme' || existingActiveSub!.gateway === 'mercadopago')) {
+        if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && billingCycle === 'monthly') {
           return NextResponse.json({ error: tx.annualToMonthlyBlocked }, { status: 409 })
         }
 
@@ -171,7 +172,8 @@ export async function POST(req: Request) {
           let finalPrice = unitPrice
           if (billingCycle === 'annual') finalPrice = (finalPrice * 0.8) * 12
 
-          isNativePlanSwitch = isNativePlanSwitchEligible({
+          // Em atraso, o checkout cria uma assinatura nova e precisa de outro cartão.
+          isNativePlanSwitch = existingActiveSub!.status !== 'past_due' && isNativePlanSwitchEligible({
             existingSubGateway: existingActiveSub!.gateway,
             existingSubGatewayId: existingActiveSub!.gateway_subscription_id,
             existingSubPrice: existingActiveSub!.price,
@@ -184,7 +186,7 @@ export async function POST(req: Request) {
           })
         }
 
-        promoAtiva = !isPlanSwitch && settings['promo_primeiro_ciclo_ativo'] === '1' && planElegivelParaPromo(plan.name)
+        promoAtiva = !existingActiveSub && settings['promo_primeiro_ciclo_ativo'] === '1' && planElegivelParaPromo(plan.name)
         // F01: a promoção vale uma vez por usuário (mesma regra de /api/checkout) --
         // o preview não pode prometer 50% a quem o checkout vai cobrar cheio.
         if (promoAtiva && await usuarioJaConsumiuPromo(supabase, user.id)) promoAtiva = false

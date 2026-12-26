@@ -9,7 +9,7 @@ import { isSafeExternalUrl } from '@/lib/sanitize'
 import type { Metadata } from 'next'
 import { imageUrl } from '@/lib/storage'
 import { t as _t } from '@/lib/constants'
-import { eventoEncerrado, parseEventDate } from '@/lib/event-date'
+import { eventoEncerrado, periodoIso } from '@/lib/event-date'
 import { escapeJsonLd } from '@/lib/json-ld'
 import { getLocale } from '@/lib/locale-server'
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale'
@@ -299,11 +299,7 @@ export default async function EventDetailPage({
   // contendo "online", trata como evento online — nunca inventa um Place
   // que não existe no banco.
   const isOnline = !event.location || event.location.toLowerCase().includes('online');
-  const parsedTime = parseEventDate(event.date);
-  const startDateStr = !isNaN(parsedTime) ? new Date(parsedTime).toISOString() : new Date().toISOString();
-  const endDateStr = !isNaN(parsedTime)
-    ? new Date(parsedTime + 4 * 60 * 60 * 1000).toISOString()
-    : new Date(Date.now() + 86400000).toISOString();
+  const periodo = periodoIso(event.date);
   // BUG CORRIGIDO (auditoria de SEO): breadcrumb visual real já existe
   // (Início > Eventos > Detalhes, ver <nav className="breadcrumb"> abaixo)
   // mas nunca tinha o schema.org BreadcrumbList correspondente — mesmo
@@ -324,8 +320,8 @@ export default async function EventDetailPage({
       {
         '@type': 'Event',
         name: event.title,
-        startDate: startDateStr,
-        endDate: endDateStr,
+        // Sem data reconhecível, melhor omitir do que inventar "hoje".
+        ...(periodo ? { startDate: periodo.inicio, endDate: periodo.fim } : {}),
         url: eventoUrl,
         eventAttendanceMode: isOnline
           ? 'https://schema.org/OnlineEventAttendanceMode'
@@ -348,7 +344,9 @@ export default async function EventDetailPage({
             ? event.cover
             : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${event.cover}`
           : FALLBACK_IMG_ABSOLUTE,
-        organizer: { '@type': 'Organization', name: 'Tauze Class', url: SITE_URL },
+        organizer: event.organizer
+          ? { '@type': 'Organization', name: event.organizer }
+          : { '@type': 'Organization', name: 'Tauze Class', url: SITE_URL },
       },
       breadcrumbJsonLd,
     ],

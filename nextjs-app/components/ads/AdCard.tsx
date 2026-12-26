@@ -7,7 +7,7 @@ import { LinkPendingOverlay } from './LinkPendingOverlay';
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import { imageUrl } from '@/lib/storage';
-import { getCurrencySymbol, formatCurrencyAmount } from '@/lib/currency';
+import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
 export interface Category { id: string; name_pt: string; name_es: string; icon: string; color: string; active: boolean; sort_order: number; }
 export interface Ad { id: string; slug: string; title_pt: string; title_es: string; price: number; currency: string; price_unit_pt: string; price_unit_es?: string | null; negotiable: boolean; country: string; state: string; city: string; location_text: string; images: string[]; tags_pt: string[]; tags_es?: string[] | null; status: string; featured: boolean; created_at: string; category_id: string; }
@@ -43,7 +43,7 @@ const TRANSLATIONS = {
 // símbolo de BRL no CLDR, mostrava "BRL 160.000,00" cru em vez de "R$
 // 160.000,00" em /listagem para usuários em espanhol (ver lib/currency.ts).
 function fmtPrice(price: number, currency = 'BRL', lang = 'pt') {
-  return `${getCurrencySymbol(currency)} ${formatCurrencyAmount(price, lang === 'es' ? 'es' : 'pt')}`;
+  return formatPrecoAnuncio(price, currency, lang === 'es' ? 'es' : 'pt');
 }
 
 function timeAgo(iso: string, lang: string) {
@@ -77,7 +77,7 @@ interface AdCardProps {
 function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: AdCardProps) {
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const title = lang === 'es' ? (ad.title_es || ad.title_pt) : ad.title_pt;
-  const priceUnit = lang === 'es' && ad.price_unit_es ? ad.price_unit_es : ad.price_unit_pt;
+  const priceUnit = unidadeDePreco(ad.price_unit_pt, ad.price_unit_es, lang);
   const tags = lang === 'es' && ad.tags_es && ad.tags_es.length > 0 ? ad.tags_es : ad.tags_pt;
   // imageUrl() já garante que qualquer host externo aqui está na allowlist
   // de next.config.ts (ou cai no fallback local) — não precisa mais marcar

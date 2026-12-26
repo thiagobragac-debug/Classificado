@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { createClient } from '@/lib/supabase-server';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
+import { lerBytesLimitados } from '@/lib/read-limited-body';
 import { isForbiddenOrigin } from '@/lib/csrf-origin';
 import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/ad-image-variants';
 
@@ -51,7 +52,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
   }
 
-  const form = await request.formData();
+  // formData() guardaria o corpo inteiro na memória antes de conferir o tamanho.
+  const corpo = await lerBytesLimitados(request, MAX_PHOTO_SIZE + 64 * 1024);
+  if (corpo === null) {
+    return NextResponse.json({ error: 'File too large' }, { status: 413 });
+  }
+  let form: FormData;
+  try {
+    form = await new Response(corpo, { headers: { 'Content-Type': request.headers.get('content-type') ?? '' } }).formData();
+  } catch {
+    return NextResponse.json({ error: 'Missing file' }, { status: 400 });
+  }
   const file = form.get('file');
   const folderRaw = form.get('folder');
 

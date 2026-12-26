@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useGeoLocation, normalizeStr, clearGeoCache, geoToFilter, writeGeoCookie, type GeoLoc } from './useGeoLocation';
+import { useGeoLocation, normalizeStr, clearGeoCache, geoFoiLimpo, geoToFilter, writeGeoCookie, type GeoLoc } from './useGeoLocation';
 
 const TRANSLATIONS = {
   pt: {
@@ -141,7 +141,9 @@ export function useAutoGeo(
       setGeoReady(true);
       return;
     }
-    if (suppressedRef.current) {
+    // geoFoiLimpo(): o "Limpar" da barra lateral não passa por este hook, e a
+    // região voltava sozinha ("trator" > Limpar > só 5 anúncios da cidade).
+    if (suppressedRef.current || (geoFoiLimpo() && !initialGeo)) {
       setGeoReady(true);
       return;
     }

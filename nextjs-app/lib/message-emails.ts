@@ -31,7 +31,7 @@ export const JANELA_RAJADA_MS = 30 * 60 * 1000
 /** Se o destinatário respondeu há menos que isso, ele está com o chat aberto: não precisa de e-mail. */
 export const JANELA_DESTINATARIO_ATIVO_MS = 10 * 60 * 1000
 
-const PAISES_ES = new Set(['argentina', 'uruguai', 'uruguay', 'paraguai', 'paraguay', 'ar', 'uy', 'py'])
+const PAISES_ES = new Set(['argentina', 'uruguai', 'uruguay', 'paraguai', 'paraguay', 'bolivia', 'bolívia', 'ar', 'uy', 'py', 'bo'])
 
 /** profiles.country guarda o NOME do país (ver normalizeCountry). Português por padrão. */
 export function idiomaDoDestinatario(country?: string | null): Idioma {

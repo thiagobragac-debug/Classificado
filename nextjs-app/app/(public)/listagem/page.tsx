@@ -57,6 +57,7 @@ export async function generateMetadata({
     pais: parsedParams.pais,
     estado: parsedParams.estado,
     cidade: parsedParams.cidade,
+    // Sem isto o título dizia "em <cidade do visitante>" numa busca que é do país todo.
     busca: parsedParams.busca,
   });
 

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { AnunciarWizard } from './AnunciarWizard';
 import { normalizeCountry } from '@/lib/geo-utils';
+import { acharEstado, STATE_OPTIONS } from '@/lib/estados';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { getLocale } from '@/lib/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
@@ -160,6 +161,12 @@ export default async function AnunciarPage({
   if (userProfile?.country) {
     userProfile.country = normalizeCountry(userProfile.country);
   }
+  // O perfil guarda a sigla ("MG", vinda do CEP) e o formulário usa o nome: o
+  // campo parecia vazio e o anúncio saía com um estado que o filtro não acha.
+  const nomeDoEstado = (pais?: string | null, estado?: string | null) =>
+    estado ? acharEstado(STATE_OPTIONS[pais || 'Brasil'] || [], estado) : estado;
+  if (userProfile) userProfile.state = nomeDoEstado(userProfile.country, userProfile.state);
+  if (initialData) initialData = { ...initialData, state: nomeDoEstado(initialData.country, initialData.state) };
 
   // Limpa a descrição aqui, no servidor: feito dentro do wizard, levava a
   // biblioteca sanitize-html inteira para o navegador.

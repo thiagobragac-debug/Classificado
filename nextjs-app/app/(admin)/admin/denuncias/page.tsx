@@ -6,6 +6,10 @@ import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { logAdminAction } from '@/lib/admin-audit'
+import { buscarTudo, emLotes, intervaloPagina } from '../_lib/listagem'
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 export default function AdminDenuncias() {
   const { confirm } = useConfirm()
@@ -129,10 +133,12 @@ export default function AdminDenuncias() {
   }
 
   const handleDismiss = async (id: string) => {
+    if (!(await confirm('Dispensar esta denúncia como falso positivo? O anúncio continua como está.', 'Dispensar denúncia'))) return
     const supabase = getSupabase()
     const { data, error } = await supabase.from('reports').update({ status: 'dismissed', resolved_at: new Date().toISOString() }).eq('id', id).select()
     if (!error && data && data.length > 0) {
-      showToast('Denúncia marcada como falso positivo.', 'success')
+      logAdminAction(supabase, 'report_dismiss', 'report', id)
+      showToast('Denúncia dispensada como falso positivo. O anúncio não foi alterado.', 'success')
       // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
       // local deixava a denúncia visível mesmo depois de deixar de bater
       // com o filtro de status atual. Recarrega de verdade.
@@ -145,55 +151,63 @@ export default function AdminDenuncias() {
     }
   }
 
-  const handleBanAd = async (reportId: string, adId: string) => {
+  // Encerra denúncias sem mexer nos anúncios. Devolve quantas mudaram.
+  async function encerrarDenuncias(ids: string[], status: 'resolved' | 'dismissed') {
+    const supabase = getSupabase()
+    let total = 0
+    // Em lotes: os IDs vão na URL, que tem tamanho limitado.
+    for (const lote of emLotes(ids, 100)) {
+      const { data, error } = await supabase.from('reports')
+        .update({ status, resolved_at: new Date().toISOString() })
+        .in('id', lote).eq('status', 'pending').select('id')
+      if (error) throw new Error(error.message)
+      total += data?.length || 0
+    }
+    return total
+  }
+
+  // Remove do ar os anúncios denunciados e encerra as denúncias. Usado pela
+  // ação individual e pela em massa.
+  async function removerAnuncios(denuncias: { id: string; ad_id: string }[]) {
     if (processingId) return
-    if (!(await confirm('Tem certeza que deseja banir/rejeitar este anúncio permanentemente?'))) return
-    setProcessingId(reportId)
+    const adIds = [...new Set(denuncias.map(d => d.ad_id))]
+    const mensagem = `Remover do ar ${plural(adIds.length, 'anúncio', 'anúncios')} e encerrar ${plural(denuncias.length, 'denúncia', 'denúncias')}? Os anúncios ficam como Recusado e deixam de aparecer no site. Dá para desfazer em "Reverter", que devolve o anúncio para revisão.`
+    if (!(await confirm(mensagem, 'Remover anúncio do ar'))) return
+    setProcessingId(denuncias[0].id)
     try {
       const supabase = getSupabase()
-
-      // Primeiro banimos o anúncio (mudamos status para rejected)
-      const { data: adData, error: adError } = await supabase.from('ads').update({ status: 'rejected' }).eq('id', adId).select()
-
-      if (adError) {
-        return showToast('Erro ao banir anúncio: ' + adError.message, 'error')
+      // Anúncio já excluído pelo dono fica como está: 'rejected' permitiria ressuscitá-lo.
+      const { data: removidos, error: adError } = await supabase.from('ads')
+        .update({ status: 'rejected', rejection_reason: 'Removido após análise de denúncia. Revise as fotos, a descrição e o preço antes de reenviar, ou fale com o suporte.' }).in('id', adIds).neq('status', 'deleted').select('id')
+      if (adError) return showToast('Erro ao remover anúncio: ' + adError.message, 'error')
+      if (!removidos || removidos.length === 0) {
+        return showToast('Nenhum anúncio foi alterado: já excluído pelo dono ou sem permissão. Use "Encerrar sem remover".', 'error')
       }
-      if (!adData || adData.length === 0) {
-        return showToast('Nenhum anúncio foi alterado — verifique permissões ou se o registro ainda existe.', 'error')
-      }
+      const idsRemovidos = new Set(removidos.map((a: any) => a.id))
+      const reportIds = denuncias.filter(d => idsRemovidos.has(d.ad_id)).map(d => d.id)
+      logAdminAction(supabase, 'ban_ad', 'ad', [...idsRemovidos].join(','), { reportIds })
 
-      // Depois, resolvemos automaticamente a denúncia
-      const { data: reportData, error: reportError } = await supabase.from('reports').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', reportId).select()
-
-      if (!reportError && reportData && reportData.length > 0) {
-        // BUG CORRIGIDO (achado ao vivo via workflow de auditoria,
-        // 2026-09-25): esta ação muta direto do client (sem rota de API no
-        // meio) — nenhuma ação admin registrava quem fez o quê. Chamada
-        // via RPC (log_admin_action, migration 20260925232000): admin_id
-        // vem de auth.uid() internamente, não pode ser forjado.
-        supabase.rpc('log_admin_action', {
-          p_action: 'ban_ad',
-          p_target_type: 'ad',
-          p_target_id: adId,
-          p_details: { reportId },
-        }).then(({ error }: { error: any }) => {
-          if (error) console.error('[admin-audit] Falha ao registrar ban_ad:', error.message)
-        })
-        showToast('Anúncio banido e denúncia resolvida com sucesso!', 'success')
-        loadReports()
-        loadCounts()
-      } else if (!reportError) {
-        showToast('Anúncio banido, mas a denúncia não foi encontrada para ser fechada — verifique permissões.', 'error')
-      } else {
-        showToast('Anúncio banido, mas houve erro ao fechar a denúncia.', 'error')
+      // Aviso ao vendedor: a remoção já está gravada, então falha aqui não a desfaz.
+      for (const lote of emLotes([...idsRemovidos], 50)) {
+        void fetch('/api/admin/notify-rejection', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adIds: lote }),
+        }).then(r => r.json()).then(c => { if (c?.error || c?.falhas) throw new Error() })
+          .catch(() => showToast('O anúncio foi removido, mas o e-mail de aviso ao vendedor não saiu.', 'warning'))
       }
+      const encerradas = await encerrarDenuncias(reportIds, 'resolved')
+      showToast(`${plural(removidos.length, 'anúncio removido', 'anúncios removidos')} do ar e ${plural(encerradas, 'denúncia encerrada', 'denúncias encerradas')}.`, 'success')
+    } catch (err) {
+      showToast('Anúncio removido, mas houve erro ao encerrar a denúncia: ' + (err as Error).message, 'error')
     } finally {
       setProcessingId(null)
+      setSelectedIds([])
+      loadReports()
+      loadCounts()
     }
   }
 
   const handleRevert = async (id: string, adId: string | null) => {
-    if (!(await confirm('Deseja reverter esta denúncia para pendente? (O anúncio voltará para revisão caso tenha sido banido)'))) return
+    if (!(await confirm('Reabrir esta denúncia como pendente? Se o anúncio estiver recusado, ele volta para revisão (Pendente), ainda fora do ar.', 'Reverter decisão'))) return
     const supabase = getSupabase()
     
     if (adId) {
@@ -210,6 +224,7 @@ export default function AdminDenuncias() {
     const { data, error } = await supabase.from('reports').update({ status: 'pending', resolved_at: null }).eq('id', id).select()
 
     if (!error && data && data.length > 0) {
+      logAdminAction(supabase, 'report_revert', 'report', id, { adId })
       showToast('Decisão revertida! Denúncia de volta para análise.', 'success')
       loadReports()
       loadCounts()
@@ -233,8 +248,7 @@ export default function AdminDenuncias() {
     // BUG CORRIGIDO (mantido): com paginação real, `reports` só tem a página
     // atual — "resolver todas as filtradas" precisa buscar os IDs no
     // servidor, não só os que já estão carregados na tela.
-    let idsQuery = supabase.from('reports').select('id').eq('status', 'pending')
-    if (severityFilter) idsQuery = idsQuery.eq('severity', severityFilter)
+    let filtroBusca = ''
     if (debouncedSearch) {
       const term = `%${debouncedSearch}%`
       const [adsMatch, profilesMatch] = await Promise.all([
@@ -247,26 +261,39 @@ export default function AdminDenuncias() {
       const orParts: string[] = []
       if (adIds.length) orParts.push(`ad_id.in.(${adIds.join(',')})`)
       if (reporterIds.length) orParts.push(`reporter_id.in.(${reporterIds.join(',')})`)
-      idsQuery = idsQuery.or(orParts.join(','))
+      filtroBusca = orParts.join(',')
     }
-    const { data: pendingIds, error: idsError } = await idsQuery.limit(5000)
-    if (idsError) return showToast('Erro ao buscar denúncias pendentes: ' + idsError.message, 'error')
-    const idsToResolve = (pendingIds || []).map((r: any) => r.id)
-    if (idsToResolve.length === 0) return showToast('Nenhuma denúncia pendente nos filtros atuais.', 'success')
+    let ids: string[]
+    try {
+      const pendentes = await buscarTudo<{ id: string }>((de, ate) => {
+        let q = supabase.from('reports').select('id').eq('status', 'pending')
+        if (severityFilter) q = q.eq('severity', severityFilter)
+        if (filtroBusca) q = q.or(filtroBusca)
+        return q.order('id').range(de, ate)
+      })
+      ids = pendentes.map(r => r.id)
+    } catch (err) {
+      return showToast('Erro ao buscar denúncias pendentes: ' + (err as Error).message, 'error')
+    }
+    if (ids.length === 0) return showToast('Nenhuma denúncia pendente nos filtros atuais.', 'success')
 
-    const count = idsToResolve.length
-    const confirmMsg = `Tem certeza que deseja resolver ${count} denúncia${count > 1 ? 's' : ''} pendente${count > 1 ? 's' : ''} que bate${count > 1 ? 'm' : ''} com o filtro atual (não só as desta página)?`
-    if (!(await confirm(confirmMsg))) return
+    const mensagem = `Encerrar ${plural(ids.length, 'denúncia pendente', 'denúncias pendentes')} do filtro atual, em todas as páginas? Os anúncios denunciados NÃO são removidos: continuam no ar.`
+    if (!(await confirm(mensagem, 'Encerrar sem remover anúncios'))) return
+    await encerrarEAvisar(ids, 'resolved')
+  }
 
-    const { data, error } = await supabase.from('reports').update({ status: 'resolved', resolved_at: new Date().toISOString() }).in('id', idsToResolve).select()
-    if (!error && data && data.length > 0) {
-      showToast(`${data.length} denúncias resolvidas!`, 'success')
+  async function encerrarEAvisar(ids: string[], status: 'resolved' | 'dismissed') {
+    try {
+      const n = await encerrarDenuncias(ids, status)
+      if (n === 0) return showToast('Nenhuma denúncia foi atualizada — verifique permissões ou se os registros ainda existem.', 'error')
+      logAdminAction(getSupabase(), status === 'resolved' ? 'report_resolve' : 'report_dismiss', 'report', null, { reportIds: ids })
+      showToast(`${plural(n, 'denúncia encerrada', 'denúncias encerradas')}. Nenhum anúncio foi alterado.`, 'success')
+    } catch (err) {
+      showToast('Erro ao atualizar denúncias: ' + (err as Error).message, 'error')
+    } finally {
+      setSelectedIds([])
       loadReports()
       loadCounts()
-    } else if (!error) {
-      showToast('Nenhuma denúncia foi atualizada — verifique permissões ou se os registros ainda existem.', 'error')
-    } else {
-      showToast('Erro ao atualizar denúncia: ' + error.message, 'error')
     }
   }
 
@@ -286,57 +313,26 @@ export default function AdminDenuncias() {
     }
   }
 
-  // BUG ALTO CORRIGIDO (reteste do site, 2026-08-25): "Marcar como Resolvidas"
-  // só gravava reports.status='resolved' sem nunca banir o anúncio nem setar
-  // resolved_at — mas a UI rotula QUALQUER report resolved como "Banido (Ação
-  // Tomada)" (mesma badge da ação individual "Banir"), e handleRevert() acima
-  // assume que reverter um report resolved com ad_id sempre significa
-  // devolver um anúncio banido pra pending. Resultado: usar essa ação em
-  // massa e depois "Reverter" derrubava (pending) um anúncio ativo legítimo
-  // que nunca tinha sido banido. Corrigido banindo de fato os anúncios das
-  // denúncias selecionadas quando newStatus='resolved' — mesmo efeito da
-  // ação individual "Banir", só que em lote — pra badge e Reverter ficarem
-  // consistentes com a realidade. "Ignorar" (dismissed) continua sem tocar
-  // no anúncio, igual à ação individual equivalente.
-  const handleBulkStatusUpdate = async (newStatus: string) => {
-    if (selectedIds.length === 0) return
-    const supabase = getSupabase()
+  // Ações em massa: só as pendentes da seleção; as já encerradas ficam como estão.
+  const handleBulk = async (acao: 'remover' | 'encerrar' | 'dispensar') => {
+    const pendentes = reports.filter(r => selectedIds.includes(r.id) && r.status === 'pending')
+    if (pendentes.length === 0) return showToast('Nenhuma denúncia pendente na seleção.', 'error')
 
-    if (newStatus === 'resolved') {
-      const selectedReports = reports.filter(r => selectedIds.includes(r.id))
-      const adIds = selectedReports.map(r => r.ad_id).filter(Boolean)
-      if (adIds.length > 0) {
-        const { data: adsData, error: adsError } = await supabase.from('ads').update({ status: 'rejected' }).in('id', adIds).select()
-        if (adsError) {
-          return showToast('Erro ao banir anúncios em massa: ' + adsError.message, 'error')
-        }
-        if (!adsData || adsData.length === 0) {
-          return showToast('Nenhum anúncio foi banido — verifique permissões ou se os registros ainda existem.', 'error')
-        }
-      }
+    if (acao === 'remover') {
+      const comAnuncio = pendentes.filter(r => r.ad_id)
+      if (comAnuncio.length === 0) return showToast('As denúncias selecionadas não têm anúncio para remover.', 'error')
+      return removerAnuncios(comAnuncio)
     }
-
-    const updates: Record<string, any> = { status: newStatus }
-    if (newStatus === 'resolved') updates.resolved_at = new Date().toISOString()
-
-    const { data, error } = await supabase.from('reports')
-      .update(updates)
-      .in('id', selectedIds)
-      .select()
-
-    if (!error && data && data.length > 0) {
-      showToast(`${data.length} denúncias marcadas como ${newStatus}!`, 'success')
-      setSelectedIds([])
-      loadReports()
-      loadCounts()
-    } else if (!error) {
-      showToast('Nenhuma denúncia foi atualizada — verifique permissões ou se os registros ainda existem.', 'error')
-    } else {
-      showToast('Erro ao atualizar denúncias: ' + error.message, 'error')
-    }
+    const qtd = plural(pendentes.length, 'denúncia pendente', 'denúncias pendentes')
+    const ok = acao === 'encerrar'
+      ? await confirm(`Encerrar ${qtd} como Resolvida? Os anúncios NÃO são removidos: continuam no ar.`, 'Encerrar sem remover anúncios')
+      : await confirm(`Dispensar ${qtd} como falso positivo? Os anúncios continuam como estão.`, 'Dispensar denúncias')
+    if (!ok) return
+    await encerrarEAvisar(pendentes.map(r => r.id), acao === 'encerrar' ? 'resolved' : 'dismissed')
   }
 
   const totalPages = Math.ceil(totalFiltered / pageSize)
+  const intervalo = intervaloPagina(currentPage, pageSize, totalFiltered)
 
   // KPIs: globais, vindos de loadCounts() — não dependem do filtro/busca atual
   const { total, pendentes, altaGravidade, resolvidas } = counts
@@ -432,7 +428,7 @@ export default function AdminDenuncias() {
           </select>
           <button className="adm-btn adm-btn--danger adm-btn--sm" onClick={handleResolveAll}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            Resolver todas
+            Encerrar pendentes sem remover anúncios
           </button>
         </div>
 
@@ -497,9 +493,9 @@ export default function AdminDenuncias() {
                     <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
                       {rep.status === 'pending' ? (
                         <>
-                          <button className="adm-btn adm-btn--sm adm-btn--outline" disabled={processingId === rep.id} onClick={() => handleDismiss(rep.id)} title="Marcar como falso positivo e ignorar">Ignorar (Falso)</button>
+                          <button className="adm-btn adm-btn--sm adm-btn--outline" disabled={processingId === rep.id} onClick={() => handleDismiss(rep.id)} title="Falso positivo: encerra a denúncia sem mexer no anúncio">Dispensar</button>
                           {rep.ad_id && (
-                            <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} disabled={processingId === rep.id} onClick={() => handleBanAd(rep.id, rep.ad_id)} title="Banir Anúncio e fechar denúncia">Banir</button>
+                            <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} disabled={processingId === rep.id} onClick={() => removerAnuncios([{ id: rep.id, ad_id: rep.ad_id }])} title="Tira o anúncio do ar e encerra a denúncia">Remover anúncio</button>
                           )}
                         </>
                       ) : (
@@ -515,7 +511,7 @@ export default function AdminDenuncias() {
         {/* PAGINATION FOOTER */}
         <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
             <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalFiltered)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
+              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{intervalo.de}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{intervalo.ate}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
             </div>
             <div style={{ display: 'flex', gap: '6px' }}>
               <button 
@@ -548,7 +544,7 @@ export default function AdminDenuncias() {
 
               <button 
                 className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === totalPages}
+                disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               >
                 Próxima
@@ -570,8 +566,9 @@ export default function AdminDenuncias() {
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', borderLeft: '1px solid var(--adm-border)', paddingLeft: '20px' }}>
             <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setSelectedIds([])}>Cancelar</button>
-            <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-accent)', borderColor: 'var(--adm-accent)', color: '#fff' }} onClick={() => handleBulkStatusUpdate('resolved')}>Marcar como Resolvidas</button>
-            <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleBulkStatusUpdate('dismissed')}>Ignorar (Falso Positivo)</button>
+            <button className="adm-btn adm-btn--sm adm-btn--danger" onClick={() => handleBulk('remover')}>Remover anúncios</button>
+            <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleBulk('encerrar')}>Encerrar sem remover</button>
+            <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleBulk('dispensar')}>Dispensar (falso positivo)</button>
           </div>
         </div>
       )}

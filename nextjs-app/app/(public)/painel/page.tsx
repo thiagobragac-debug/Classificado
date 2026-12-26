@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { cookies } from 'next/headers';
+import { getLocale } from '@/lib/locale-server';
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { PLAN_META } from '@/lib/supabase';
@@ -11,10 +11,9 @@ import type { Metadata } from 'next';
 // caía no default herdado do layout raiz ("Tauze Class" — igual a todo
 // mundo). Sem efeito em ranking (já é noindex), só ajuda quem tem várias
 // abas abertas a achar a certa. generateMetadata (não um objeto estático)
-// pra usar o mesmo cookie tc_lang já lido no corpo da página.
+// pra usar o mesmo idioma do corpo da página.
 export async function generateMetadata(): Promise<Metadata> {
-  const cookieStore = await cookies();
-  const lang = cookieStore.get('tc_lang')?.value === 'es' ? 'es' : 'pt';
+  const lang = await getLocale();
   return {
     title: lang === 'es' ? 'Mi Panel' : 'Meu Painel',
     robots: { index: false, follow: false },
@@ -26,8 +25,7 @@ export default async function PainelPage() {
   // Suspense abaixo hardcoded em PT, sem nenhuma lógica de idioma — esse
   // fallback é alcançável de verdade via navegação client-side pro /painel
   // (Header.tsx e CtaSection.tsx usam next/link).
-  const cookieStore = await cookies();
-  const lang = cookieStore.get('tc_lang')?.value === 'es' ? 'es' : 'pt';
+  const lang = await getLocale();
   const loadingText = lang === 'es' ? 'Cargando panel...' : 'Carregando painel...';
 
   // Uma única chamada getUser() — o proxy já validou a autenticação
@@ -113,7 +111,7 @@ export default async function PainelPage() {
       // email_verified e phone_verified — ProfileTab usa esses campos pros
       // badges de verificação, que por isso sempre mostravam "Não Enviado"/
       // "Pendente" mesmo com o status real já atualizado no banco.
-      .select('id, name, display_name, avatar_url, bio, city, state, country, kyc_status, email_verified, phone_verified')
+      .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, kyc_status, email_verified, phone_verified')
       .eq('id', user.id)
       .single(),
     supabase
@@ -160,7 +158,7 @@ export default async function PainelPage() {
       // email_verified e phone_verified — ProfileTab usa esses campos pros
       // badges de verificação, que por isso sempre mostravam "Não Enviado"/
       // "Pendente" mesmo com o status real já atualizado no banco.
-      .select('id, name, display_name, avatar_url, bio, city, state, country, kyc_status, email_verified, phone_verified')
+      .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, kyc_status, email_verified, phone_verified')
       .single();
 
     if (newProfileRaw) {

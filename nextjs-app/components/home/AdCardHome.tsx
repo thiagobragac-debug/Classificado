@@ -10,7 +10,7 @@ import { AppImage as Image } from '@/components/AppImage';
 import { CAT_COLORS } from '@/lib/constants';
 import { useCategories } from '@/lib/categories-context';
 import { imageUrl } from '@/lib/storage';
-import { getCurrencySymbol, formatCurrencyAmount } from '@/lib/currency';
+import { formatPrecoAnuncio } from '@/lib/currency';
 
 const TRANSLATIONS = {
   pt: { now: 'agora', favorite: 'Favoritar', noTitle: 'Sem título' },
@@ -37,7 +37,7 @@ const NO_PRICE_LABEL: Record<string, string> = { pt: 'Consultar', es: 'A tratar'
 function formatPrice(price: number | null, currency = 'BRL', lang: string): string {
   if (!price || price === 0) return NO_PRICE_LABEL[lang] ?? 'Consultar';
   const langCode = lang === 'es' ? 'es' : 'pt';
-  return `${getCurrencySymbol(currency)} ${formatCurrencyAmount(price, langCode, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+  return formatPrecoAnuncio(price, currency, langCode);
 }
 
 // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
@@ -86,6 +86,7 @@ function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: 
             className="ad-card__category-badge"
             style={{ background: colors.bg, color: colors.clr }}
           >
+            {/* c.id tem o prefixo 'cat-': comparar sem ele mostrava "MAQUINAS", sem acento */}
             {categories.find((c: any) => c.id === ad.category_id)?.[lang === 'es' ? 'name_es' : 'name_pt'] || categories.find((c: any) => c.id === ad.category_id)?.name_pt || cat}
           </div>
         )}

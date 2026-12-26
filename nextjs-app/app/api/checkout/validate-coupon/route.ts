@@ -1,3 +1,4 @@
+import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
   const lang = await getRequestLang()
   const tx = ERRORS[lang]
   try {
-    const { code, billingCycle } = await req.json()
+    const { code, billingCycle } = await lerJsonLimitado(req)
     if (!code || typeof code !== 'string') {
       return NextResponse.json({ valid: false, error: tx.codeRequired }, { status: 400 })
     }

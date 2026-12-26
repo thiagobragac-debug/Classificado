@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
+import { getCurrencySymbol } from '@/lib/currency'
 
 const BUCKET_LABELS: Record<string, string> = {
   'ad-images': 'Fotos de Anúncios',
@@ -38,10 +39,13 @@ export default function AdminDashboard() {
     adsCount: 0,
     newToday: 0,
     activeUsers: 0,
-    pendingAuth: 0,
+    pendingAds: 0,
+    pendingKyc: 0,
     reports: 0,
-    revenue: 0
   })
+  // null = não carregou; nunca mostrar isso como R$ 0.
+  const [mrr, setMrr] = useState<Record<string, number> | null>(null)
+  const [mrrLoading, setMrrLoading] = useState(true)
   // BUG CORRIGIDO (achado de usabilidade, 2026-08-29): os KPIs nasciam
   // zerados e só eram atualizados depois de loadRealStats() terminar, sem
   // nenhum estado de carregamento — um admin abrindo o dashboard via
@@ -57,8 +61,22 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadRealStats()
+    loadMrr()
     loadResourceUsage()
   }, [])
+
+  // Mesma fonte do cartão "Receita (MRR)" de /admin/assinaturas.
+  async function loadMrr() {
+    try {
+      const res = await fetch('/api/admin/subscriptions?counts=true')
+      const payload = await res.json()
+      if (!res.ok) throw new Error(payload.error || 'Falha ao carregar receita')
+      setMrr(payload.mrrByCurrency || {})
+    } catch (err) {
+      showToast('Erro ao carregar receita: ' + (err as Error).message, 'error')
+    }
+    setMrrLoading(false)
+  }
 
   async function loadResourceUsage() {
     setUsageLoading(true)
@@ -93,10 +111,12 @@ export default function AdminDashboard() {
     // 2026-08-24) e um select com * exige acesso a toda coluna da
     // tabela mesmo num count com head:true, que não devolve linha nenhuma.
     try {
-      const [adsRes, usersRes, pendingRes, reportsRes] = await Promise.all([
+      const [adsRes, usersRes, pendingAdsRes, pendingKycRes, reportsRes] = await Promise.all([
         supabase.from('ads').select('*', { count: 'exact', head: true }),
         supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('kyc_status', 'pending'),
+        supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        // Mesma fila contada em /admin/verificacoes.
+        supabase.from('verification_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
         // BUG CORRIGIDO (validação de 2026-08-26): 'open' não é um valor real
         // do enum de reports.status (pending/resolved/dismissed) — o KPI
         // sempre mostrava 0, mesmo com denúncia pendente de verdade.
@@ -107,13 +127,17 @@ export default function AdminDashboard() {
       today.setHours(0, 0, 0, 0)
       const newTodayRes = await supabase.from('ads').select('*', { count: 'exact', head: true }).gte('created_at', today.toISOString())
 
+      // supabase-js devolve o erro em vez de lançar: sem isto, falha vira 0 na tela.
+      const erro = [adsRes, usersRes, pendingAdsRes, pendingKycRes, reportsRes, newTodayRes].find(r => r.error)?.error
+      if (erro) showToast('Erro ao carregar estatísticas: ' + erro.message, 'error')
+
       setStats({
         adsCount: adsRes.count || 0,
         newToday: newTodayRes.count || 0,
         activeUsers: usersRes.count || 0,
-        pendingAuth: pendingRes.count || 0,
+        pendingAds: pendingAdsRes.count || 0,
+        pendingKyc: pendingKycRes.count || 0,
         reports: reportsRes.error ? 0 : (reportsRes.count || 0),
-        revenue: 0 // Keep 0 for now until payment integration is done
       })
     } catch (err) {
       // GAP CORRIGIDO: sem try/catch, uma falha de rede deixava o dashboard
@@ -155,8 +179,28 @@ export default function AdminDashboard() {
         </Link>
         <Link href="/admin/assinaturas" className="adm-stat-card adm-stat-card--link">
           <div>
-            {loading ? <div className="adm-skel-val" /> : <div className="adm-stat-val" style={{ fontSize: '1.4rem', color: 'var(--adm-green)' }}>R$ {stats.revenue}</div>}
-            <div className="adm-stat-lbl">Receita do Mês</div>
+            {mrrLoading ? <div className="adm-skel-val" /> : (
+              <div className="adm-stat-val" style={{ fontSize: '1.4rem', color: 'var(--adm-green)' }}>
+                {mrr
+                  ? ['BRL', ...Object.keys(mrr).filter(c => c !== 'BRL')]
+                      .map(c => `${getCurrencySymbol(c)} ${(mrr[c] || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+                      .join(' + ')
+                  : '—'}
+              </div>
+            )}
+            <div className="adm-stat-lbl">Receita recorrente por mês (MRR)</div>
+          </div>
+        </Link>
+        <Link href="/admin/anuncios?status=pending" className="adm-stat-card adm-stat-card--link">
+          <div>
+            {loading ? <div className="adm-skel-val" /> : <div className="adm-stat-val" style={{ color: 'var(--adm-amber)' }}>{stats.pendingAds}</div>}
+            <div className="adm-stat-lbl">Anúncios Pendentes</div>
+          </div>
+        </Link>
+        <Link href="/admin/verificacoes" className="adm-stat-card adm-stat-card--link">
+          <div>
+            {loading ? <div className="adm-skel-val" /> : <div className="adm-stat-val" style={{ color: 'var(--adm-amber)' }}>{stats.pendingKyc}</div>}
+            <div className="adm-stat-lbl">Verificações Pendentes</div>
           </div>
         </Link>
         <Link href="/admin/denuncias?status=pending" className="adm-stat-card adm-stat-card--link">

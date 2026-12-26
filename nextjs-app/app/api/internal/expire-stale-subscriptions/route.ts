@@ -183,5 +183,6 @@ export async function GET(req: Request) {
     results.push({ id: sub.id, gatewayCancelled, error: errorMsg })
   }
 
-  return NextResponse.json({ processed: results.length, results })
+  // 'falhas' é o que faz o cron diário acusar o problema (daily-cron.yml).
+  return NextResponse.json({ processed: results.length, falhas: results.filter(r => r.error).length, results })
 }

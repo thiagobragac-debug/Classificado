@@ -134,15 +134,11 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
     // em espanhol (mesmo padrão já usado pra title_es) — mas este select
     // explícito nunca as buscava, então a listagem sempre caía no fallback
     // _pt, mesmo pra anúncios com tradução real preenchida.
-    // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24):
-    // count:'exact' força o Postgres a contar TODAS as linhas que casam com
-    // o filtro completo em toda chamada — caro combinado com os filtros
-    // ILIKE não-sargáveis logo abaixo (viram Seq Scan). 'estimated' usa as
-    // estatísticas do planner (bem mais barato) quando o total é grande o
-    // bastante pra PostgREST decidir que vale a pena; cai pro exato quando
-    // a tabela é pequena. Total aproximado é aceitável numa listagem
-    // paginada (não é usado pra nenhuma decisão financeira/de negócio).
-    .select('id, slug, title_pt, title_es, price, currency, price_unit_pt, price_unit_es, negotiable, country, state, city, location_text, images, tags_pt, tags_es, status, featured, created_at, category_id', { count: 'estimated' })
+    // count 'exact' (2026-12-26): com 'estimated', acima de 1.000 anúncios o
+    // total vinha de uma estimativa ("1001 encontrados" com 1.206 no ar) e as
+    // últimas páginas ficavam inalcançáveis. Contar poucos milhares de linhas
+    // leva milissegundos; reavaliar se a tabela passar de ~50 mil.
+    .select('id, slug, title_pt, title_es, price, currency, price_unit_pt, price_unit_es, negotiable, country, state, city, location_text, images, tags_pt, tags_es, status, featured, created_at, category_id', { count: 'exact' })
     .eq('status', 'active');
 
   // Busca por raio em KM (ver getAdsListagemComFallbackGeografico) — os ids

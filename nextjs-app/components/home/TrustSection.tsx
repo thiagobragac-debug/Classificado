@@ -1,9 +1,8 @@
-import { cookies } from 'next/headers';
+import { getLocale } from '@/lib/locale-server';
 import { TRUST_ITEMS, t as _t } from '@/lib/constants';
 
 export async function TrustSection() {
-  const cookieStore = await cookies();
-  const lang = (cookieStore.get('tc_lang')?.value || 'pt') as 'pt' | 'es';
+  const lang = await getLocale();
   const t = (key: string) => _t(key, lang);
 
   return (

@@ -1,11 +1,10 @@
 import Link from 'next/link';
-import { cookies } from 'next/headers';
+import { getLocale } from '@/lib/locale-server';
 import { t as _t } from '@/lib/constants';
 import { createClient } from '@/lib/supabase-server';
 
 export async function CtaSection() {
-  const cookieStore = await cookies();
-  const lang = (cookieStore.get('tc_lang')?.value || 'pt') as 'pt' | 'es';
+  const lang = await getLocale();
   const t = (key: string) => _t(key, lang);
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

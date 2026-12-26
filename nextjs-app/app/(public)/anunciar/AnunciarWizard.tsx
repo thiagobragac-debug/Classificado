@@ -96,7 +96,14 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const [direction, setDirection] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [saveStatus, setSaveStatus] = useState<string>('idle')
-  const [draftId, setDraftId] = useState<string | null>(initialData?.id || null)
+  // Ref, e não estado: dois salvamentos próximos liam o valor antigo (null) e
+  // cada um criava um rascunho.
+  const draftIdRef = useRef<string | null>(initialData?.id || null)
+  // Uma gravação por vez, em fila: publicar espera o rascunho que está no ar,
+  // senão ele terminava depois e devolvia o anúncio a 'draft' (ou duplicava).
+  const filaRef = useRef<Promise<unknown>>(Promise.resolve())
+  const enviadoRef = useRef(false)
+  const restauradoRef = useRef(false)
   const draftTimer = useRef<NodeJS.Timeout | null>(null)
   // Liga no início do envio final: o salvamento automático de rascunho não
   // pode mais rodar (ver onSubmit).
@@ -155,11 +162,13 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     }
   })
 
-  const { handleSubmit, watch, getValues, reset } = methods
+  const { handleSubmit, watch, getValues, reset, formState: { isDirty } } = methods
 
   useEffect(() => {
     // Progressive Profiling: check for local draft if no initialData
-    if (initialData || isEditMode) return;
+    // O que a pessoa acabou de escrever sem login vem antes do rascunho antigo da conta.
+    // Uma vez só: repetir (troca de idioma, por exemplo) desfaria o que já foi digitado.
+    if (isEditMode || restauradoRef.current) return;
     let cancelado = false;
     const restaurar = async () => {
       const localDraft = localStorage.getItem('tc_draft_ad');
@@ -174,6 +183,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           return;
         }
         if (cancelado) return;
+        restauradoRef.current = true;
         try {
           const stored = JSON.parse(localDraft);
           // Verificar expiração: rascunho dura no máximo 24h em dispositivos compartilhados
@@ -202,8 +212,11 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             fotos: parsed.images || [],
             video: parsed.video_url || '',
           });
-          // Após carregar, remover para não recarregar se o usuário começar novamente
-          localStorage.removeItem('tc_draft_ad');
+          // É um anúncio novo: não gravar por cima do rascunho antigo da conta.
+          // O rascunho local só é apagado depois de salvo na conta.
+          draftIdRef.current = null
+          persistedImagesRef.current = []
+          persistedVideoRef.current = null
           showToast(tr.draftRestored, 'info');
         } catch(e) {
           // Draft corrompido — limpar
@@ -219,7 +232,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   // Prevent accidental tab closing when saving or submitting
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isSubmitting || saveStatus === 'saving') {
+      // Ao editar um anúncio publicado não há rascunho automático: sair perde tudo.
+      const semSalvar = isDirty && saveStatus !== 'saved'
+      if (!enviadoRef.current && (isSubmitting || saveStatus === 'saving' || semSalvar)) {
         e.preventDefault()
         e.returnValue = '' // Required for legacy browsers
         return ''
@@ -227,7 +242,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isSubmitting, saveStatus])
+  }, [isSubmitting, saveStatus, isDirty])
 
   // Watch for form changes to trigger debounced auto-save
   useEffect(() => {
@@ -260,13 +275,19 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
               return;
             }
 
-            if (draftId) {
-              await updateAd(draftId, payload)
-            } else {
-              const newDraft = await createAd(payload)
-              setDraftId(newDraft.id)
-            }
-            await cleanupRemovedMedia(payload.images, payload.video_url ?? null)
+            const gravacao = filaRef.current.then(async () => {
+              // O envio final pode ter começado enquanto esta esperava a vez.
+              if (submittingRef.current) return
+              if (draftIdRef.current) {
+                await updateAd(draftIdRef.current, payload)
+              } else {
+                draftIdRef.current = (await createAd(payload)).id
+              }
+              await cleanupRemovedMedia(payload.images, payload.video_url ?? null)
+              localStorage.removeItem('tc_draft_ad')
+            })
+            filaRef.current = gravacao.catch(() => {})
+            await gravacao
             setSaveStatus('saved')
           } else {
             setSaveStatus('idle')
@@ -283,7 +304,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
           // Prevenção contra spoofing/falha RLS: se não tem permissão para alterar este draft, limpa o ID
           if (e.code === '403' || e.message?.includes('RLS') || e.code === '42501') {
-            setDraftId(null)
+            draftIdRef.current = null
             showToast(tr.draftPermError, 'error')
           }
         }
@@ -293,7 +314,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       subscription.unsubscribe()
       if (draftTimer.current) clearTimeout(draftTimer.current)
     }
-  }, [watch, draftId, isEditMode, initialData, getValues, tr])
+  }, [watch, isEditMode, initialData, getValues, tr])
 
 
   const preparePayload = (data: AnuncioFormValues, status: InsertAdDTO['status']): InsertAdDTO => {
@@ -357,13 +378,15 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           expires: Date.now() + 24 * 60 * 60 * 1000, // 24 horas
         };
         localStorage.setItem('tc_draft_ad', JSON.stringify(draftWithExpiry));
+        enviadoRef.current = true
         showToast(tr.almostThere, 'info');
         router.push('/login?redirectTo=/anunciar');
         return;
       }
 
-      if (draftId || isEditMode) {
-        await updateAd(draftId || (initialData?.id), payload)
+      await filaRef.current
+      if (draftIdRef.current || isEditMode) {
+        await updateAd(draftIdRef.current || (initialData?.id), payload)
       } else {
         await createAd(payload)
       }
@@ -377,6 +400,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       // quanto remover algo entre dois autosaves de um mesmo rascunho.
       await cleanupRemovedMedia(payload.images, payload.video_url ?? null)
 
+      localStorage.removeItem('tc_draft_ad')
+      enviadoRef.current = true
       showToast(tr.submitSuccess, 'success')
       router.push('/painel?success=1')
     } catch (err: any) {

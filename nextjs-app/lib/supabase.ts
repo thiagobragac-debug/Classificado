@@ -524,10 +524,10 @@ export async function rpcToggleFav(adId: string) {
 
   if (existing) {
     await getSupabase().from('favorites').delete().eq('id', existing.id);
-    return { status: 'removed' };
+    return false;
   } else {
     await getSupabase().from('favorites').insert({ user_id: session.user.id, ad_id: adId });
-    return { status: 'added' };
+    return true;
   }
 }
 
@@ -546,7 +546,19 @@ export async function getMyFavorites() {
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) throw error;
-  return (data || []).map((f: any) => f.ads);
+  // O anúncio pode ter saído do ar: a regra do banco não o devolve e vinha null,
+  // o que derrubava a aba inteira.
+  return (data || []).map((f: any) => f.ads).filter(Boolean);
+}
+
+/** Só os identificadores, para pintar os corações em qualquer aparelho. */
+export async function getMyFavoriteIds(): Promise<string[]> {
+  const session = await getSession();
+  if (!session) return [];
+  const { data, error } = await getSupabase()
+    .from('favorites').select('ad_id').eq('user_id', session.user.id).limit(1000);
+  if (error) throw error;
+  return (data || []).map((f: { ad_id: string }) => f.ad_id);
 }
 
 // ─── MENSAGENS ─────────────────────────────────────────────────
@@ -891,7 +903,7 @@ export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): P
   const from = (page - 1) * limit;
   let q = getSupabase()
     .from('ads')
-    .select('id, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at', { count: 'exact' })
+    .select('id, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, rejection_reason', { count: 'exact' })
     .eq('user_id', session.user.id)
     // BUG CORRIGIDO (achado ao vivo, varredura de segurança/confiabilidade,
     // 2026-09-24): sem este filtro, um anúncio excluído (status='deleted')
@@ -987,9 +999,11 @@ export async function toggleAdStatus(adId: string, currentStatus: string) {
 export async function getMyBilling(): Promise<any[]> {
   const session = await getSession();
   if (!session) return [];
-  const { data } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from('subscriptions').select('*').eq('user_id', session.user.id)
     .order('created_at', { ascending: false }).limit(50);
+  // Engolir o erro fazia uma falha de rede parecer "você não tem assinaturas".
+  if (error) throw error;
   return data || [];
 }
 

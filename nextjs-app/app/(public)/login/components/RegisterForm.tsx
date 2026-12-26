@@ -3,6 +3,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { signupWithEmail, updateProfile } from '@/lib/supabase'
+import { documentoValido } from '@/lib/documento'
+import { guardarCadastroPendente } from '@/lib/cadastro-pendente'
 import { useLang } from '@/lib/lang-context'
 import { TurnstileWidget } from '@/components/TurnstileWidget'
 
@@ -24,6 +26,15 @@ async function enderecoDoCep(cep: string): Promise<Record<string, string>> {
   }
 }
 
+// Mesmos valores do perfil (ProfileTab).
+const PAISES = [
+  { id: 'BR', pt: 'Brasil', es: 'Brasil' },
+  { id: 'AR', pt: 'Argentina', es: 'Argentina' },
+  { id: 'PY', pt: 'Paraguai', es: 'Paraguay' },
+  { id: 'UY', pt: 'Uruguai', es: 'Uruguay' },
+  { id: 'BO', pt: 'Bolívia', es: 'Bolivia' },
+] as const
+
 interface RegisterFormProps {
   onSetAlert: (msg: string, type: 'success' | 'error') => void
   onSuccess: (email?: string) => void
@@ -35,6 +46,11 @@ interface RegisterFormProps {
 const TRANSLATIONS = {
   pt: {
     successCreated: 'Conta criada com sucesso! Você já pode fazer login.',
+    confirmEmail: 'Conta criada! Enviamos um link para o seu e-mail: abra-o para confirmar e depois entre. Se não chegar em alguns minutos, olhe a caixa de spam.',
+    country: 'País',
+    docOther: 'Documento (CUIT, RUC, RUT ou CI)',
+    docOtherPh: 'Número do documento',
+    zipOther: 'Código postal (opcional)',
     createError: 'Não foi possível criar a conta. Verifique os dados e tente novamente.',
     // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): auth.signUp
     // já sucedeu antes deste erro (só o CPF/CNPJ falha, por índice único) —
@@ -54,6 +70,11 @@ const TRANSLATIONS = {
   },
   es: {
     successCreated: '¡Cuenta creada con éxito! Ya puedes iniciar sesión.',
+    confirmEmail: '¡Cuenta creada! Enviamos un enlace a tu correo: ábrelo para confirmar y luego ingresa. Si no llega en unos minutos, revisa el correo no deseado.',
+    country: 'País',
+    docOther: 'Documento (CUIT, RUC, RUT o CI)',
+    docOtherPh: 'Número de documento',
+    zipOther: 'Código postal (opcional)',
     createError: 'No fue posible crear la cuenta. Verifica los datos e intenta de nuevo.',
     docExists: 'Este documento ya está registrado en otra cuenta. Tu cuenta fue creada — ya puedes iniciar sesión y completar el documento después, en tu perfil.',
     hidePassword: 'Ocultar contraseña',
@@ -81,9 +102,11 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
   const registerSchema = useMemo(() => z.object({
     name: z.string().min(3, t('err_name')),
     displayName: z.string().min(2, t('err_display')),
-    doc: z.string().min(11, t('err_doc')).max(20, t('err_doc')),
-    phone: z.string().min(10, t('err_phone')),
-    cep: z.string().min(8, t('err_cep')),
+    country: z.enum(['BR', 'AR', 'PY', 'UY', 'BO']),
+    doc: z.string().max(20, t('err_doc')),
+    // Conta dígitos: "+598 9..." do Uruguai e do Paraguai tem menos que o do Brasil.
+    phone: z.string().refine(v => { const n = v.replace(/\D/g, '').length; return n >= 8 && n <= 15 }, t('err_phone')),
+    cep: z.string().max(12, t('err_cep')),
     email: z.string().email(t('err_email')),
     // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
     // só exigia min(8), sem nenhuma regra de complexidade — 'aaaaaaaa' ou
@@ -96,14 +119,23 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
   }).refine(data => data.password === data.confirmPassword, {
     message: t('err_pass_mismatch'),
     path: ['confirmPassword'],
+  }).superRefine((d, ctx) => {
+    // Exigir CPF e CEP de todos impedia o cadastro de argentinos, paraguaios e uruguaios.
+    const doc = d.doc.trim()
+    const docOk = d.country === 'BR' ? documentoValido(doc) : /^[A-Za-z0-9.\-/ ]+$/.test(doc) && doc.replace(/[^A-Za-z0-9]/g, '').length >= 5
+    if (!docOk) ctx.addIssue({ code: 'custom', path: ['doc'], message: t('err_doc') })
+    const digitosFone = d.phone.replace(/\D/g, '').length
+    if (d.country === 'BR' && digitosFone < 10) ctx.addIssue({ code: 'custom', path: ['phone'], message: t('err_phone') })
+    if (d.country === 'BR' && d.cep.replace(/\D/g, '').length !== 8) ctx.addIssue({ code: 'custom', path: ['cep'], message: t('err_cep') })
   }), [t, tr])
 
   type RegisterData = z.infer<typeof registerSchema>
 
-  const { register, handleSubmit, formState: { errors } } = useForm<RegisterData>({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterData>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { terms: false },
+    defaultValues: { country: 'BR', terms: false },
   })
+  const noBrasil = watch('country') === 'BR'
 
   const onSubmit = async (data: RegisterData) => {
     onSetAlert('', 'success')
@@ -111,7 +143,24 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
     try {
       const authData = await signupWithEmail(data.email, data.password, data.name, captchaToken)
 
-      if (authData && authData.user) {
+      const perfil: Record<string, string> = {
+        display_name: data.displayName,
+        phone_whatsapp: data.phone,
+        country: data.country,
+        ...(data.cep.trim() ? { zip_code: data.cep.trim() } : {}),
+        ...(data.country === 'BR' ? await enderecoDoCep(data.cep) : {}),
+      }
+
+      // Com confirmação de e-mail ligada não há sessão ainda (e, para e-mail já
+      // cadastrado, a resposta é a mesma, de propósito).
+      if (!authData?.session) {
+        guardarCadastroPendente(data.email, perfil)
+        onSuccess(data.email)
+        onSetAlert(tr.confirmEmail, 'success')
+        return
+      }
+
+      if (authData.user) {
         // BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): este
         // update ia direto pra 'profiles' com o campo 'zip_code' — coluna que
         // nunca existiu ali (CEP é dado sensível, roteado para user_secrets).
@@ -120,13 +169,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
         // tela ainda mostrava "Conta criada com sucesso!". updateProfile()
         // já sabe rotear cada campo para a tabela certa (SECRET_KEYS) e agora
         // lança se qualquer uma das duas gravações falhar.
-        await updateProfile(authData.user.id, {
-          display_name: data.displayName,
-          phone_whatsapp: data.phone,
-          zip_code: data.cep,
-          document_number: data.doc,
-          ...(await enderecoDoCep(data.cep)),
-        })
+        await updateProfile(authData.user.id, { ...perfil, document_number: data.doc.replace(/\D/g, '') })
       }
 
       onSetAlert(tr.successCreated, 'success')
@@ -197,14 +240,21 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
       </div>
 
       <div className="form-group">
-        <label htmlFor="reg-doc" className="form-label">{t('auth_doc')}</label>
+        <label htmlFor="reg-country" className="form-label">{tr.country}</label>
+        <select id="reg-country" className="form-input" {...register('country')}>
+          {PAISES.map(p => <option key={p.id} value={p.id}>{p[lang]}</option>)}
+        </select>
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="reg-doc" className="form-label">{noBrasil ? 'CPF / CNPJ' : tr.docOther}</label>
         <div className="input-with-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           <input 
             id="reg-doc"
             type="text" 
             className={`form-input ${errors.doc ? 'is-invalid' : ''}`} 
-            placeholder={t('auth_doc_ph')}
+            placeholder={noBrasil ? '000.000.000-00' : tr.docOtherPh}
             maxLength={20}
             aria-invalid={!!errors.doc}
             aria-describedby={errors.doc ? "reg-doc-error reg-doc-hint" : "reg-doc-hint"}
@@ -218,7 +268,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
             de acessibilidade (aria-describedby aponta pra cá; placeholder
             some ao digitar e nem todo leitor de tela anuncia esse atributo)
             sem duplicar o texto na tela pra quem enxerga. */}
-        <small id="reg-doc-hint" className="sr-only">{t('auth_doc_ph')}</small>
+        <small id="reg-doc-hint" className="sr-only">{noBrasil ? '000.000.000-00' : tr.docOtherPh}</small>
         {errors.doc && <span id="reg-doc-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.doc.message}</span>}
       </div>
 
@@ -242,7 +292,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
       </div>
 
       <div className="form-group">
-        <label htmlFor="reg-cep" className="form-label">{t('auth_cep')}</label>
+        <label htmlFor="reg-cep" className="form-label">{noBrasil ? 'CEP' : tr.zipOther}</label>
         <div className="input-with-icon">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
           <input 
@@ -250,13 +300,13 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
             autoComplete="postal-code"
             type="text" 
             className={`form-input ${errors.cep ? 'is-invalid' : ''}`} 
-            placeholder={t('auth_cep_ph')}
+            placeholder={noBrasil ? '00000-000' : ''}
             aria-invalid={!!errors.cep}
             aria-describedby={errors.cep ? "reg-cep-error reg-cep-hint" : "reg-cep-hint"}
             {...register('cep')}
           />
         </div>
-        <small id="reg-cep-hint" className="sr-only">{t('auth_cep_ph')}</small>
+        <small id="reg-cep-hint" className="sr-only">{noBrasil ? '00000-000' : tr.zipOther}</small>
         {errors.cep && <span id="reg-cep-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.cep.message}</span>}
       </div>
 
@@ -356,6 +406,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
       </div>
 
       <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />
+
 
       <button type="submit" className="btn btn--primary btn--lg" style={{ width: '100%', justifyContent: 'center', marginTop: '1.5rem' }} disabled={loading}>
         {loading ? t('auth_register_ing') : t('auth_register_btn')}

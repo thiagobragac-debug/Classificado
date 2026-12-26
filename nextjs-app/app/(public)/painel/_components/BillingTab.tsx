@@ -42,6 +42,7 @@ const TRANSLATIONS = {
     cancelError: 'Erro ao cancelar assinatura',
     cancelSuccess: 'Assinatura cancelada com sucesso.',
     unexpectedError: 'Erro inesperado',
+    loadError: 'Não foi possível carregar suas assinaturas. Verifique a conexão e recarregue a página.',
   },
   es: {
     title: 'Suscripción y Facturas', subtitle: 'Gestiona tu plan e historial financiero.',
@@ -69,6 +70,7 @@ const TRANSLATIONS = {
     cancelError: 'Error al cancelar la suscripción',
     cancelSuccess: 'Suscripción cancelada con éxito.',
     unexpectedError: 'Error inesperado',
+    loadError: 'No fue posible cargar tus suscripciones. Verifica la conexión y recarga la página.',
   },
 };
 
@@ -196,12 +198,18 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
     }
   }, []);
 
-  const { data: billing = [], isLoading } = useSWR(
+  const { data: billing = [], isLoading, error: billingError } = useSWR(
     userId ? ['myBilling', userId] : null,
     () => getMyBilling(),
     // A confirmação chega por webhook: enquanto houver algo pendente, atualiza sozinho.
     { refreshInterval: (dados?: any[]) => (dados?.some(s => s.status === 'pending') ? 10_000 : 0) }
   );
+
+  // Com o pagamento atrasado o plano volta ao gratuito, mas a assinatura segue
+  // viva no gateway e pode cobrar: o botão de cancelar precisa continuar aqui.
+  // Já agendada para cancelar, não há o que cancelar de novo.
+  const viva = billing.find((s: any) => ['active', 'past_due'].includes(s.status));
+  const podeCancelar = viva ? !viva.cancel_at_period_end : plan !== 'free' && isLoading;
 
   // BUG CORRIGIDO (validação adversarial final): 'switch_applied' é o
   // marcador terminal deixado pelo lock de checkout depois de uma troca
@@ -244,7 +252,7 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
           <div style={{ fontSize: '.85rem', opacity: .85 }}>{planDesc}</div>
         </div>
         <div style={{ zIndex: 1, position: 'relative', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', flex: '2 1 400px' }}>
-          {plan !== 'free' && (
+          {podeCancelar && (
             <button 
               onClick={handleCancelSubscription} 
               disabled={isCancelling || cancelMessage?.type === 'success'}
@@ -289,6 +297,8 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
 
         {isLoading ? (
           <div className={styles.spinner} />
+        ) : billingError ? (
+          <div className={styles.emptyState}>{t.loadError}</div>
         ) : paged.length === 0 ? (
           <div className={styles.emptyState}>{t.noInvoices}</div>
         ) : (

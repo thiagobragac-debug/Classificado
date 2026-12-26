@@ -1,3 +1,4 @@
+import type { createAdminClient } from '@/lib/supabase-admin'
 import { sendEmail } from '@/lib/send-email'
 import { formatPrice } from '@/lib/currency'
 import { SITE_URL } from '@/lib/locale'
@@ -13,7 +14,7 @@ export type Idioma = 'pt' | 'es'
 
 // profiles.country guarda o NOME do país ('Argentina'), não a sigla: só com as
 // siglas, todo cliente hispânico recebia os e-mails de assinatura em português.
-const PAISES_ES = new Set(['ARGENTINA', 'URUGUAI', 'URUGUAY', 'PARAGUAI', 'PARAGUAY', 'AR', 'UY', 'PY', 'CL', 'BO', 'PE', 'CO', 'EC', 'VE', 'MX', 'ES'])
+const PAISES_ES = new Set(['ARGENTINA', 'URUGUAI', 'URUGUAY', 'PARAGUAI', 'PARAGUAY', 'AR', 'UY', 'PY', 'BOLIVIA', 'BOLÍVIA', 'CL', 'BO', 'PE', 'CO', 'EC', 'VE', 'MX', 'ES'])
 
 /** Português por padrão (Brasil/desconhecido); espanhol para os países hispânicos atendidos. */
 export function idiomaPorPais(country?: string | null): Idioma {
@@ -146,5 +147,88 @@ export async function enviarSemBloquear(to: string, mensagem: { subject: string;
   } catch (err: any) {
     console.warn(`[subscription-emails] ${contexto}: e-mail NÃO enviado (${err?.message || err}) -- o fluxo de pagamento continua normalmente.`)
     return false
+  }
+}
+
+export type AvisoAssinatura = 'falha' | 'cancelada' | 'estorno'
+
+/** Cobrança recusada, assinatura cancelada ou valor devolvido. */
+export function montarEmailAviso(tipo: AvisoAssinatura, d: { plano: string; validoAte?: Date | null; idioma: Idioma }): { subject: string; text: string } {
+  const es = d.idioma === 'es'
+  const ate = d.validoAte && d.validoAte.getTime() > Date.now() ? dataLocal(d.validoAte, d.idioma) : null
+  const painel = LINK_PAINEL()
+  const textos: Record<AvisoAssinatura, { subject: string; linhas: string[] }> = es ? {
+    falha: {
+      subject: `No pudimos cobrar tu suscripción ${d.plano}`,
+      linhas: [
+        `El cobro de tu suscripción al plan ${d.plano} fue rechazado por la tarjeta.`,
+        ate ? `Tu plan sigue activo hasta el ${ate}. El cobro puede intentarse de nuevo automáticamente.` : 'El cobro puede intentarse de nuevo automáticamente. Sin el pago, tu cuenta pasa al plan Gratis.',
+        `Verifica el límite y la validez de la tarjeta, o administra tu suscripción en: ${painel}`,
+      ],
+    },
+    cancelada: {
+      subject: `Tu suscripción ${d.plano} fue cancelada`,
+      linhas: [
+        `La suscripción al plan ${d.plano} fue cancelada y no habrá nuevos cobros.`,
+        ate ? `El plan sigue activo hasta el ${ate}. Después, tu cuenta pasa al plan Gratis.` : 'Tu cuenta pasa al plan Gratis.',
+        `Los detalles están en: ${painel}`,
+      ],
+    },
+    estorno: {
+      subject: `Pago devuelto: plan ${d.plano} finalizado`,
+      linhas: [
+        `El pago de tu suscripción al plan ${d.plano} fue devuelto o disputado. El plan finalizó y no habrá nuevos cobros.`,
+        'El plazo para que el valor aparezca en la factura depende del emisor de la tarjeta.',
+        `Los detalles están en: ${painel}`,
+      ],
+    },
+  } : {
+    falha: {
+      subject: `Não conseguimos cobrar sua assinatura ${d.plano}`,
+      linhas: [
+        `A cobrança da sua assinatura do plano ${d.plano} foi recusada pelo cartão.`,
+        ate ? `Seu plano continua ativo até ${ate}. A cobrança pode ser tentada de novo automaticamente.` : 'A cobrança pode ser tentada de novo automaticamente. Sem o pagamento, sua conta passa para o plano Grátis.',
+        `Confira o limite e a validade do cartão, ou gerencie sua assinatura em: ${painel}`,
+      ],
+    },
+    cancelada: {
+      subject: `Sua assinatura ${d.plano} foi cancelada`,
+      linhas: [
+        `A assinatura do plano ${d.plano} foi cancelada e não haverá novas cobranças.`,
+        ate ? `O plano continua ativo até ${ate}. Depois disso, sua conta passa para o plano Grátis.` : 'Sua conta passa para o plano Grátis.',
+        `Os detalhes estão em: ${painel}`,
+      ],
+    },
+    estorno: {
+      subject: `Pagamento devolvido: plano ${d.plano} encerrado`,
+      linhas: [
+        `O pagamento da sua assinatura do plano ${d.plano} foi devolvido ou contestado. O plano foi encerrado e não haverá novas cobranças.`,
+        'O prazo para o valor aparecer na fatura depende da operadora do cartão.',
+        `Os detalhes estão em: ${painel}`,
+      ],
+    },
+  }
+  const { subject, linhas } = textos[tipo]
+  return { subject, text: [es ? 'Hola,' : 'Olá,', '', ...linhas, '', 'Tauze Class'].join('\n') }
+}
+
+/** Busca o e-mail e o país do cliente e envia o aviso. Nunca lança. */
+export async function avisarCliente(
+  supabase: ReturnType<typeof createAdminClient>,
+  sub: { id: string; user_id: string; plan: string; current_period_end?: string | null },
+  tipo: AvisoAssinatura,
+): Promise<void> {
+  try {
+    const { data: conta } = await supabase.auth.admin.getUserById(sub.user_id)
+    const email = conta?.user?.email
+    if (!email) return
+    const { data: perfil } = await supabase.from('profiles').select('country').eq('id', sub.user_id).maybeSingle()
+    await enviarSemBloquear(email, montarEmailAviso(tipo, {
+      plano: sub.plan,
+      validoAte: sub.current_period_end ? new Date(sub.current_period_end) : null,
+      idioma: idiomaPorPais(perfil?.country),
+    }), `aviso '${tipo}' da assinatura ${sub.id}`)
+  } catch (err: any) {
+    console.warn(`[subscription-emails] aviso '${tipo}' da assinatura ${sub.id} não enviado: ${err?.message || err}`)
   }
 }

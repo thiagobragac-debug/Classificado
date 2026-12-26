@@ -437,7 +437,7 @@ export default function AdminBanners() {
 
               <button 
                 className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === totalPages}
+                disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               >
                 Próxima

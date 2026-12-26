@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { getMyMessages, sendMessage, getSupabase, SendMessageError, marcarConversaLida, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
@@ -12,7 +12,7 @@ const TRANSLATIONS = {
     title: 'Mensagens', subtitle: 'Conversas sobre seus anúncios',
     search: 'Buscar conversas...',
     user: 'Usuário', ad: 'Anúncio',
-    typeMessage: 'Digite sua mensagem…',
+    typeMessage: 'Digite sua mensagem…', send: 'Enviar',
     sendError: 'Erro ao enviar mensagem.',
     rateLimited: 'Muitas mensagens em pouco tempo. Aguarde um momento.',
     noMessages: 'Nenhuma mensagem', noConversations: 'Você ainda não tem conversas.',
@@ -25,7 +25,7 @@ const TRANSLATIONS = {
     title: 'Mensajes', subtitle: 'Conversaciones sobre tus anuncios',
     search: 'Buscar conversaciones...',
     user: 'Usuario', ad: 'Anuncio',
-    typeMessage: 'Escribe tu mensaje…',
+    typeMessage: 'Escribe tu mensaje…', send: 'Enviar',
     sendError: 'Error al enviar el mensaje.',
     rateLimited: 'Demasiados mensajes en poco tiempo. Espera un momento.',
     noMessages: 'Ningún mensaje', noConversations: 'Todavía no tienes conversaciones.',
@@ -52,8 +52,14 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [inputMsg, setInputMsg] = useState('');
+  // Um rascunho por conversa: antes o texto digitado para uma pessoa aparecia
+  // (e podia ser enviado) na conversa de outra.
+  const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
+  const inputMsg = activeKey ? rascunhos[activeKey] ?? '' : '';
+  const setInputMsg = (v: string) => { if (activeKey) setRascunhos(r => ({ ...r, [activeKey]: v })); };
   const [sending, setSending] = useState(false);
+  const enviandoRef = useRef(false);
+  const fimRef = useRef<HTMLDivElement>(null);
   const { mutate: mutarGlobal } = useSWRConfig();
 
   // BUG CORRIGIDO (varredura cruzada de cenários): `error` do useSWR não
@@ -134,18 +140,23 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
 
   const sendMsg = async () => {
     const txt = inputMsg.trim();
-    if (!txt || !activeKey) return;
-    
-    const conv = conversations[activeKey];
+    // O ref trava na hora; o estado só valeria no próximo desenho e o Enter
+    // duplo mandava duas vezes.
+    if (!txt || !activeKey || enviandoRef.current) return;
+    enviandoRef.current = true;
+    const chave = activeKey;
+    const conv = conversations[chave];
     setSending(true);
     
     try {
       await sendMessage(conv.adId, conv.otherId, txt);
       mutate(); // Trigger a refetch
-      setInputMsg('');
+      // Só limpa se a pessoa não começou outra mensagem enquanto esta saía.
+      setRascunhos(r => (r[chave]?.trim() === txt ? { ...r, [chave]: '' } : r));
     } catch (err) {
       showToast(err instanceof SendMessageError && err.reason === 'rate_limited' ? t.rateLimited : t.sendError, 'error');
     } finally {
+      enviandoRef.current = false;
       setSending(false);
     }
   };
@@ -155,6 +166,12 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
     .sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 
   const activeConv = activeKey ? conversations[activeKey] : null;
+
+  // Conversa longa abria no começo; o que interessa é a última mensagem.
+  const totalAbertas = activeConv?.messages.length ?? 0;
+  useEffect(() => {
+    if (activeKey && totalAbertas) fimRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeKey, totalAbertas]);
 
   // Abrir a conversa (ou receber mensagem com ela aberta) marca como lida e
   // atualiza o contador do cabeçalho. A aba do painel fica sempre montada, por
@@ -221,6 +238,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
                 </div>
               );
             })}
+            <div ref={fimRef} />
           </div>
           <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', padding: '.75rem 1.25rem', borderTop: '1px solid var(--clr-border-light)', background: 'var(--clr-bg)' }}>
             <textarea
@@ -233,7 +251,8 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
               style={{ flex: 1, resize: 'none' }}
             />
             <button 
-              onClick={sendMsg} 
+              onClick={sendMsg}
+              aria-label={t.send}
               disabled={sending || !inputMsg.trim()}
               style={{ 
                 width: 42, height: 42, borderRadius: '50%', background: 'var(--clr-primary-mid)', color: '#fff', 
@@ -278,7 +297,10 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
             return (
               <div 
                 key={conv.key} 
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveKey(conv.key)}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveKey(conv.key); } }}
                 className={styles.card}
                 style={{ display: 'grid', gridTemplateColumns: '48px 1fr auto', gap: '1rem', alignItems: 'center', padding: '1rem 1.25rem', cursor: 'pointer' }}
               >

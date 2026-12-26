@@ -8,7 +8,7 @@ import { AdReportModal } from './AdReportModal';
 import { AdBanner } from '@/components/AdBanner';
 import { useFavorites } from '@/lib/useFavorites';
 import { useLang } from '@/lib/lang-context';
-import { getCurrencySymbol, formatCurrencyAmount } from '@/lib/currency';
+import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
 // Traduções locais deste componente (padrão de components/ads/AdsSidebar.tsx)
 // — este painel nunca importava useLang, então tudo aqui ficava sempre em
@@ -168,7 +168,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
   const sellerInitial = sellerName.charAt(0).toUpperCase();
   const locationParts = [ad.city, ad.state, ad.country].filter(Boolean);
   // Mesmo padrão já correto de components/ads/AdCard.tsx pra price_unit_es
-  const priceUnit = lang === 'es' && ad.price_unit_es ? ad.price_unit_es : ad.price_unit_pt;
+  const priceUnit = unidadeDePreco(ad.price_unit_pt, ad.price_unit_es, lang);
 
   return (
     <div className="sidebar-fixed-container">
@@ -207,7 +207,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
                         moeda via Intl.NumberFormat variava com o locale de
                         exibição — es-AR não tem símbolo de BRL no CLDR,
                         mostrava "BRL" cru em vez de "R$" (ver lib/currency.ts). */}
-                    {getCurrencySymbol(ad.currency)} {formatCurrencyAmount(ad.price, lang as 'pt' | 'es', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                    {formatPrecoAnuncio(ad.price, ad.currency, lang as 'pt' | 'es')}
                   </span>
                   {priceUnit && <span className="product-price-unit" style={{ color: 'var(--clr-text-muted)', fontWeight: 500 }}>/ {priceUnit}</span>}
                 </div>
@@ -305,7 +305,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
             {msgOpen && <AdMessageForm adId={ad.id} receiverId={ad.user_id} />}
 
             {/* Discreet actions */}
-            <div className="discreet-actions-row" style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', marginTop: '0.5rem', borderTop: 'none', borderBottom: 'none' }}>
+            <div className="discreet-actions-row" style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem 1.5rem', marginTop: '0.5rem', borderTop: 'none', borderBottom: 'none' }}>
               <button onClick={share} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>
                 <Share2 className="w-4 h-4" /> {copied ? tr.copied : tr.share}
               </button>

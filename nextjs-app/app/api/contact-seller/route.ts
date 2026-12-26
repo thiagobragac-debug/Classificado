@@ -3,6 +3,7 @@ import { createClient, createClientForToken } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
+import { getRequestLang } from '@/lib/api-lang';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
 import { isForbiddenOrigin, resolveTrustedOrigin } from '@/lib/csrf-origin';
 
@@ -172,7 +173,7 @@ export async function GET(request: NextRequest) {
   try {
     const { data: ad, error } = await supabase
       .from('ads')
-      .select('title_pt, title_es, status')
+      .select('title_pt, title_es, status, country')
       .eq('id', adId)
       .eq('status', 'active') // apenas anúncios ativos
       .single();
@@ -190,13 +191,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Seller contact not available' }, { status: 404 });
     }
 
-    const title = ad.title_pt || ad.title_es || 'Anúncio';
+    const lang = await getRequestLang();
+    const title = (lang === 'es' && ad.title_es) || ad.title_pt || ad.title_es || 'Anúncio';
     // Garantir que o número tenha apenas dígitos e código de país
-    const cleanPhone = phone.replace(/\D/g, '');
+    let cleanPhone = phone.replace(/\D/g, '').replace(/^0+/, '');
+    // Celular brasileiro salvo sem o 55 abria o WhatsApp de um número de outro país.
+    if (ad.country === 'Brasil' && (cleanPhone.length === 10 || cleanPhone.length === 11)) cleanPhone = `55${cleanPhone}`;
     if (cleanPhone.length < 10 || cleanPhone.length > 15) {
       return NextResponse.json({ error: 'Invalid seller phone number' }, { status: 404 });
     }
-    const message = encodeURIComponent(`Olá! Tenho interesse no anúncio: ${title}`);
+    const message = encodeURIComponent(lang === 'es' ? `¡Hola! Me interesa el anuncio: ${title}` : `Olá! Tenho interesse no anúncio: ${title}`);
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${message}`;
 
     // Cache-Control: private + no-store para evitar que CDNs cacheiem a resposta/redirecionamento pessoal
