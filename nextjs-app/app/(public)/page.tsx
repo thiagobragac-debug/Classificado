@@ -21,10 +21,10 @@ import { localizedPath, SITE_URL } from '@/lib/locale';
 // Descrição-base por idioma (mesmo texto do fallback em app/(public)/layout.tsx).
 const HOME_METADATA_I18N = {
   pt: {
-    description: 'O maior portal de classificados do agronegócio do Mercosul. Compre e venda animais, insumos, máquinas e imóveis rurais no Brasil, Argentina, Paraguai e Uruguai.',
+    description: 'Portal de classificados do agronegócio do Mercosul. Compre e venda animais, insumos, máquinas e imóveis rurais no Brasil, Argentina, Paraguai e Uruguai.',
   },
   es: {
-    description: 'El mayor portal de clasificados del agronegocio del Mercosur. Compra y vende animales, insumos, maquinaria e inmuebles rurales en Brasil, Argentina, Paraguay y Uruguay.',
+    description: 'Portal de clasificados del agronegocio del Mercosur. Compra y vende animales, insumos, maquinaria e inmuebles rurales en Brasil, Argentina, Paraguay y Uruguay.',
   },
 } as const;
 
@@ -146,14 +146,14 @@ export default async function Home() {
   // categoria alinhados com lib/constants.ts (CATEGORIES / FOOTER_LINKS).
   const JSONLD_I18N = {
     pt: {
-      websiteDescription: 'O maior portal de classificados do agronegócio do Mercosul.',
+      websiteDescription: 'Portal de classificados do agronegócio do Mercosul.',
       featuredCategories: 'Categorias em Destaque',
       bovinos: 'Bovinos',
       maquinas: 'Máquinas',
       imoveis: 'Imóveis',
     },
     es: {
-      websiteDescription: 'El mayor portal de clasificados del agronegocio del Mercosur.',
+      websiteDescription: 'Portal de clasificados del agronegocio del Mercosur.',
       featuredCategories: 'Categorías Destacadas',
       bovinos: 'Bovinos',
       maquinas: 'Maquinaria',

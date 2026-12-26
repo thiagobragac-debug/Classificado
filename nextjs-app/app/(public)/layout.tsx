@@ -236,27 +236,43 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           strategy="afterInteractive"
           nonce={nonce}
           dangerouslySetInnerHTML={{
+            // Comentários ficam aqui, fora do texto: dentro dele iam no HTML de toda página.
+            // BUG CORRIGIDO (achado ao vivo pelo usuário em produção,
+            // 2026-09-02): depois de um deploy, uma aba que já estava
+            // aberta continua rodando o JS/HTML da versão ANTERIOR —
+            // navegação (Link, window.location.href) tentava buscar
+            // pedaços de uma build que a Vercel não serve mais,
+            // aparecendo como ERR_FAILED, obrigando o usuário a
+            // descobrir sozinho que precisava dar um hard refresh.
+            // 'controllerchange' dispara quando o Service Worker ATIVO
+            // desta aba é substituído por um novo (skipWaiting +
+            // clients.claim, já configurados em sw.js, fazem isso
+            // acontecer assim que o novo SW termina de instalar) — o
+            // sinal mais confiável de "existe uma build mais nova no
+            // ar" sem precisar de polling. 'hadController' evita
+            // recarregar na PRIMEIRA ativação de uma aba nova (toda
+            // aba nova ganha um controller pela primeira vez via
+            // clients.claim(), o que também dispara este evento —
+            // recarregar aí seria um refresh inútil pra quem acabou
+            // de abrir o site).
+            // strategy="afterInteractive" pode executar DEPOIS do evento
+            // load. Nesse caso o listener nunca dispararia e o service
+            // worker jamais era registrado — era o que acontecia aqui.
+            // BUG CORRIGIDO (achado ao vivo depurando o seletor de
+            // idioma): sw.js cacheia /_next/static/* em cache-first,
+            // assumindo nome de arquivo com hash e conteúdo imutável —
+            // premissa válida em produção (next build), mas NÃO em
+            // next dev (Turbopack pode reusar a mesma URL de chunk
+            // entre edições). Resultado: qualquer visitante que já
+            // tivesse o SW registrado de uma sessão de dev anterior
+            // continuava recebendo JS ANTIGO depois de uma correção de
+            // código, mesmo com o servidor já recompilado — mascarando
+            // o próprio fix sem erro nenhum visível. Fora de produção,
+            // desregistra qualquer SW remanescente em vez de registrar
+            // um novo.
             __html: `
               if ('serviceWorker' in navigator) {
                 if (${process.env.NODE_ENV === 'production'}) {
-                  // BUG CORRIGIDO (achado ao vivo pelo usuário em produção,
-                  // 2026-09-02): depois de um deploy, uma aba que já estava
-                  // aberta continua rodando o JS/HTML da versão ANTERIOR —
-                  // navegação (Link, window.location.href) tentava buscar
-                  // pedaços de uma build que a Vercel não serve mais,
-                  // aparecendo como ERR_FAILED, obrigando o usuário a
-                  // descobrir sozinho que precisava dar um hard refresh.
-                  // 'controllerchange' dispara quando o Service Worker ATIVO
-                  // desta aba é substituído por um novo (skipWaiting +
-                  // clients.claim, já configurados em sw.js, fazem isso
-                  // acontecer assim que o novo SW termina de instalar) — o
-                  // sinal mais confiável de "existe uma build mais nova no
-                  // ar" sem precisar de polling. 'hadController' evita
-                  // recarregar na PRIMEIRA ativação de uma aba nova (toda
-                  // aba nova ganha um controller pela primeira vez via
-                  // clients.claim(), o que também dispara este evento —
-                  // recarregar aí seria um refresh inútil pra quem acabou
-                  // de abrir o site).
                   var hadController = !!navigator.serviceWorker.controller;
                   var recarregandoPorSW = false;
                   navigator.serviceWorker.addEventListener('controllerchange', function() {
@@ -270,24 +286,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       .then(function(r) { console.log('[SW] Registrado:', r.scope); })
                       .catch(function(e) { console.warn('[SW] Falha:', e); });
                   };
-                  // strategy="afterInteractive" pode executar DEPOIS do evento
-                  // load. Nesse caso o listener nunca dispararia e o service
-                  // worker jamais era registrado — era o que acontecia aqui.
                   if (document.readyState === 'complete') registrarSW();
                   else window.addEventListener('load', registrarSW);
                 } else {
-                  // BUG CORRIGIDO (achado ao vivo depurando o seletor de
-                  // idioma): sw.js cacheia /_next/static/* em cache-first,
-                  // assumindo nome de arquivo com hash e conteúdo imutável —
-                  // premissa válida em produção (next build), mas NÃO em
-                  // next dev (Turbopack pode reusar a mesma URL de chunk
-                  // entre edições). Resultado: qualquer visitante que já
-                  // tivesse o SW registrado de uma sessão de dev anterior
-                  // continuava recebendo JS ANTIGO depois de uma correção de
-                  // código, mesmo com o servidor já recompilado — mascarando
-                  // o próprio fix sem erro nenhum visível. Fora de produção,
-                  // desregistra qualquer SW remanescente em vez de registrar
-                  // um novo.
                   navigator.serviceWorker.getRegistrations().then(function(regs) {
                     regs.forEach(function(r) { r.unregister(); });
                   });
