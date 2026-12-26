@@ -41,7 +41,7 @@ export function FeaturedAdsSection({ featuredAds }: { featuredAds: any[] }) {
           </Link>
         </div>
         <LazyMotion features={domAnimation}>
-          <div className="ads-grid" id="featured-ads" role="list" aria-label={tt.gridAria}>
+          <div className="ads-grid" id="featured-ads" role="group" aria-label={tt.gridAria}>
             {featuredAds.length === 0 ? (
               <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3rem', background: 'white', borderRadius: 16, border: '1px dashed var(--clr-border)' }}>
                 <p style={{ color: 'var(--clr-text-muted)', marginBottom: '1rem' }}>{tt.empty}</p>

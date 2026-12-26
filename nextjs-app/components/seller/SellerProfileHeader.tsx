@@ -134,14 +134,18 @@ export default function SellerProfileHeader({
               </div>
 
               <div className={styles.statsGrid}>
-                <div className={styles.statItem}>
-                  <span className={styles.statValue}>{avg.toFixed(1)}</span>
-                  <span className={styles.statLabel}>{tr.stars}</span>
-                </div>
-                <div className={styles.statItem}>
-                  <span className={styles.statValue}>{total}</span>
-                  <span className={styles.statLabel}>{tr.reviews}</span>
-                </div>
+                {total > 0 && (
+                  <>
+                    <div className={styles.statItem}>
+                      <span className={styles.statValue}>{avg.toFixed(1)}</span>
+                      <span className={styles.statLabel}>{tr.stars}</span>
+                    </div>
+                    <div className={styles.statItem}>
+                      <span className={styles.statValue}>{total}</span>
+                      <span className={styles.statLabel}>{tr.reviews}</span>
+                    </div>
+                  </>
+                )}
                 <div className={styles.statItem}>
                   <span className={styles.statValue}>
                     {yearsActive !== null ? (yearsActive > 0 ? `${yearsActive}+` : '<1') : '—'}

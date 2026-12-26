@@ -148,7 +148,7 @@ function cachedPublic<A extends unknown[], R>(
 
 const EMPTY_STATS = {
   total_ads: 0, total_sellers: 0, total_bovinos: 0, total_machines: 0,
-  total_auctions: 0, total_imoveis: 0, total_cities: 0, total_countries: 4,
+  total_auctions: 0, total_imoveis: 0, total_cities: 0, total_countries: 0,
 };
 
 // Server version of fetchPlatformStats
@@ -157,7 +157,7 @@ export const getServerPlatformStats = cachedPublic(async () => {
 
   // All 6 count queries run in parallel
   const today = new Date().toISOString();
-  const [adsResult, usersResult, bovinosResult, maquinasResult, auctionsResult, imoveisResult, cidadesResult] = await Promise.all([
+  const [adsResult, usersResult, bovinosResult, maquinasResult, auctionsResult, imoveisResult, cidadesResult, paisesResult] = await Promise.all([
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active'),
     // select('id', ...): profiles.is_admin/is_blocked deixaram de ter grant
     // público (achado de segurança 2026-08-24) — select('*') quebra até num
@@ -174,6 +174,7 @@ export const getServerPlatformStats = cachedPublic(async () => {
     // 'cat-imoveis', mesmo padrão de prefixo das duas linhas acima.
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active').eq('category_id', 'cat-imoveis'),
     supabase.rpc('contar_cidades_com_anuncio'),
+    supabase.rpc('get_country_counts'),
   ]);
 
   // Só contagens reais (decisão do dono, 2026-12-26). Os pisos `tc_cnt_*` do
@@ -187,7 +188,7 @@ export const getServerPlatformStats = cachedPublic(async () => {
     total_auctions:  auctionsResult.count || 0,
     total_imoveis:   imoveisResult.count || 0,
     total_cities:    Number(cidadesResult.data) || 0,
-    total_countries: 4, // Mercosul atendido pelo site
+    total_countries: paisesResult.data?.length || 0,
   };
 }, 'home-platform-stats', EMPTY_STATS, ['platform-settings']);
 

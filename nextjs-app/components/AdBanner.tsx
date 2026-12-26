@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGeoLocation } from '@/lib/useGeoLocation';
 import { getBanners } from '@/lib/supabase';
 import { useLang } from '@/lib/lang-context';
+import { aoMudarConsentimento, lerConsentimento } from '@/lib/cookie-consent';
 
 const FALLBACK_NAME = { pt: 'Anuncie Aqui', es: 'Anúnciese Aquí' } as const;
 
@@ -27,7 +28,11 @@ function useAdsenseConfig(position: string) {
     // de gateway/e-mail.
     const clientId = localStorage.getItem('adsense_client_id');
     const slotId = localStorage.getItem(`adsense_slot_${position}`);
-    if (clientId && slotId) setConfig({ clientId, slotId });
+    // Sem aceite de cookies o script do Google não carrega (CookieConsent).
+    const atualizar = () =>
+      setConfig(clientId && slotId && lerConsentimento() === 'todos' ? { clientId, slotId } : null);
+    atualizar();
+    return aoMudarConsentimento(atualizar);
   }, [position]);
   return config;
 }

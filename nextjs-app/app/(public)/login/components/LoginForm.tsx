@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -25,12 +26,20 @@ const TRANSLATIONS = {
     googleError: 'Erro ao conectar com Google.',
     hidePassword: 'Ocultar senha',
     showPassword: 'Mostrar senha',
+    googleTermsPre: 'Ao entrar com o Google, você aceita os',
+    terms: 'Termos de Uso',
+    termsAnd: 'e a',
+    privacy: 'Política de Privacidade',
   },
   es: {
     loginError: 'Error al iniciar sesión.',
     googleError: 'Error al conectar con Google.',
     hidePassword: 'Ocultar contraseña',
     showPassword: 'Mostrar contraseña',
+    googleTermsPre: 'Al ingresar con Google, aceptas los',
+    terms: 'Términos de Uso',
+    termsAnd: 'y la',
+    privacy: 'Política de Privacidad',
   },
 } as const
 
@@ -162,6 +171,10 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
         </button>
       </div>
 
+      <p style={{ fontSize: '0.78rem', color: 'var(--clr-text-muted)', textAlign: 'center', margin: '0.6rem 0 0' }}>
+        {tr.googleTermsPre} <Link href="/institucional?page=termos" style={{ textDecoration: 'underline' }}>{tr.terms}</Link> {tr.termsAnd} <Link href="/institucional?page=privacidade" style={{ textDecoration: 'underline' }}>{tr.privacy}</Link>.
+      </p>
+
       <div className="divider">{t('auth_or_email')}</div>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -171,6 +184,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
             <Mail size={18} aria-hidden="true" style={{ position: 'absolute', left: '1rem', color: 'var(--clr-muted)' }} />
             <input 
               id="login-email"
+              autoComplete="email"
               type="email" 
               className={`form-input ${errors.email ? 'is-invalid' : ''}`} 
               placeholder={t('auth_email_ph')}
@@ -188,6 +202,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
             <Lock size={18} aria-hidden="true" style={{ position: 'absolute', left: '1rem', color: 'var(--clr-muted)' }} />
             <input 
               id="login-password"
+              autoComplete="current-password"
               type={showPassword ? "text" : "password"} 
               className={`form-input ${errors.password ? 'is-invalid' : ''}`} 
               placeholder={t('auth_pass_ph')}
@@ -213,7 +228,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
           <button 
             type="button"
             onClick={() => onNavigateToForgot(emailValue || '')} 
-            style={{ color: 'var(--clr-accent)', fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+            style={{ color: 'var(--clr-primary)', fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
           >
             {t('auth_forgot')}
           </button>

@@ -57,7 +57,7 @@ export async function HeroSection({ stats }: { stats: any }) {
               {[
                 { id: 'stat-ads',     target: stats?.total_ads ?? 0, lbl: t('stats_0') },
                 { id: 'stat-users',   target: stats?.total_sellers ?? 0, lbl: t('stats_3') },
-                { id: 'stat-paises',  target: stats?.total_countries ?? 0, lbl: t('stats_2') },
+                { id: 'stat-paises',  target: (stats?.total_countries ?? 0) > 1 ? stats.total_countries : 0, lbl: t('stats_2') },
                 { id: 'stat-cidades', target: stats?.total_cities ?? 0, lbl: t('stats_1') },
               ].filter(s => s.target > 0).map(s => (
                 <div key={s.id} className="hero-mini-stat">

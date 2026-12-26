@@ -90,7 +90,7 @@ function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: 
             className="ad-card__category-badge"
             style={{ background: colors.bg, color: colors.clr }}
           >
-            {categories.find((c: any) => c.id === cat)?.[lang === 'es' ? 'name_es' : 'name_pt'] || categories.find((c: any) => c.id === cat)?.name_pt || cat}
+            {categories.find((c: any) => c.id === ad.category_id)?.[lang === 'es' ? 'name_es' : 'name_pt'] || categories.find((c: any) => c.id === ad.category_id)?.name_pt || cat}
           </div>
         )}
       </div>

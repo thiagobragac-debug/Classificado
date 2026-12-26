@@ -9,7 +9,7 @@ import { isSafeExternalUrl } from '@/lib/sanitize'
 import type { Metadata } from 'next'
 import { imageUrl } from '@/lib/storage'
 import { t as _t } from '@/lib/constants'
-import { parseEventDate } from '@/lib/event-date'
+import { eventoEncerrado, parseEventDate } from '@/lib/event-date'
 import { escapeJsonLd } from '@/lib/json-ld'
 import { getLocale } from '@/lib/locale-server'
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale'
@@ -41,6 +41,7 @@ const TRANSLATIONS = {
     online: 'Online',
     organization: 'Organização:',
     officialSite: 'Site oficial do evento →',
+    ended: 'Evento encerrado',
   },
   es: {
     notFound: 'Evento no encontrado',
@@ -52,6 +53,7 @@ const TRANSLATIONS = {
     online: 'Online',
     organization: 'Organización:',
     officialSite: 'Sitio oficial del evento →',
+    ended: 'Evento finalizado',
   },
 } as const;
 
@@ -370,6 +372,11 @@ export default async function EventDetailPage({
                 <span aria-current="page">{tt.breadcrumbDetails}</span>
               </nav>
               <h1 className="list-hero-title">{event.title}</h1>
+              {eventoEncerrado(event.date) && (
+                <span style={{ display: 'inline-block', background: '#fff', color: '#334155', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700, marginTop: '0.75rem' }}>
+                  {tt.ended}
+                </span>
+              )}
             </div>
           </div>
         </div>

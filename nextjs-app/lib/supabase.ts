@@ -78,9 +78,10 @@ export async function loginWithEmail(email: string, password: string, captchaTok
 }
 
 export async function signupWithEmail(email: string, password: string, name: string, captchaToken?: string) {
+  // Só chega aqui com a caixa dos Termos marcada; a data fica como registro do aceite.
   const { data, error } = await getSupabase().auth.signUp({
     email, password,
-    options: { data: { name }, ...(captchaToken ? { captchaToken } : {}) }
+    options: { data: { name, terms_accepted_at: new Date().toISOString() }, ...(captchaToken ? { captchaToken } : {}) }
   });
   if (error) throw error;
   return data;

@@ -100,10 +100,6 @@ const TRANSLATIONS = {
     rowBanner: 'Banner de perfil',
     rowBannerDesc: 'Sua marca em destaque no perfil',
     rowSupport: 'Suporte',
-    rowAnalytics: 'Análise de desempenho',
-    rowAnalyticsDesc: 'Visualizações, cliques, conversões',
-    basic: 'Básica',
-    advanced: 'Avançada',
     rowAuction: 'Participação em Leilões',
     rowPrice: 'Preço',
     unlimited: 'Ilimitado',
@@ -117,7 +113,7 @@ const TRANSLATIONS = {
     faqChangeQ: 'Posso mudar de plano no meio do mês?',
     faqChangeA: 'Sim! Você pode fazer upgrade ou downgrade a qualquer momento — a troca é aplicada imediatamente. No upgrade, a cobrança do plano novo pode ser proporcional aos dias restantes (dependendo do seu método de pagamento) e a diferença aparece no seu histórico de faturas. No downgrade, nada é cobrado agora — o preço novo só vale a partir da próxima renovação.',
     faqPaymentQ: 'Quais formas de pagamento são aceitas?',
-    faqPaymentA: 'Aceitamos cartão de crédito e débito.',
+    faqPaymentA: 'Aceitamos cartão de crédito.',
     faqAdsQ: 'Meus anúncios somem se eu cancelar?',
     faqAdsA: 'Não. Seus anúncios continuam visíveis, mas o limite volta ao do plano Grátis (3 ativos). Os que excederem esse limite ficam pausados depois de um prazo de 7 dias, para você escolher quais manter.',
     confirmTitle: 'Confirmação',
@@ -173,10 +169,6 @@ const TRANSLATIONS = {
     rowBanner: 'Banner de perfil',
     rowBannerDesc: 'Tu marca destacada en el perfil',
     rowSupport: 'Soporte',
-    rowAnalytics: 'Análisis de rendimiento',
-    rowAnalyticsDesc: 'Visualizaciones, clics, conversiones',
-    basic: 'Básico',
-    advanced: 'Avanzado',
     rowAuction: 'Participación en Remates',
     rowPrice: 'Precio',
     unlimited: 'Ilimitado',
@@ -190,7 +182,7 @@ const TRANSLATIONS = {
     faqChangeQ: '¿Puedo cambiar de plan a mitad de mes?',
     faqChangeA: '¡Sí! Puedes hacer upgrade o downgrade en cualquier momento — el cambio se aplica de inmediato. En el upgrade, el cobro del plan nuevo puede ser proporcional a los días restantes (según tu método de pago) y la diferencia aparece en tu historial de facturas. En el downgrade, no se cobra nada ahora — el precio nuevo solo vale a partir de la próxima renovación.',
     faqPaymentQ: '¿Qué formas de pago se aceptan?',
-    faqPaymentA: 'Aceptamos tarjeta de crédito y débito.',
+    faqPaymentA: 'Aceptamos tarjeta de crédito.',
     faqAdsQ: '¿Mis anuncios desaparecen si cancelo?',
     faqAdsA: 'No. Tus anuncios siguen visibles, pero el límite vuelve al del plan Gratis (3 activos). Los que excedan ese límite quedan pausados después de un plazo de 7 días, para que elijas cuáles mantener.',
     confirmTitle: 'Confirmación',
@@ -434,21 +426,6 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     return planFeatures(p)?.some(feat => feat.toLowerCase().includes('selo') || feat.toLowerCase().includes('sello')) || false
   }
 
-  // GAP CORRIGIDO (achado ao vivo pelo usuário): a linha "Análise de
-  // desempenho" da tabela comparativa era 3 células fixas no código
-  // (✕ / Básica / Avançada), sem nenhuma relação com o que o admin edita
-  // em Regras — mesmo padrão de derivação por texto já usado acima em
-  // hasSelo/getSuporte. Hoje o plano Premium já tem literalmente
-  // "Análise avançada de desempenho" cadastrado em features, então isso
-  // não muda nada visível agora — só passa a refletir o que o admin
-  // cadastrar daqui pra frente.
-  const analyticsLevel = (p: Plan): 'none' | 'basic' | 'advanced' => {
-    const feats = planFeatures(p) || []
-    const advanced = feats.some(f => /avan[çz]ada|avanzado/i.test(f))
-    if (advanced) return 'advanced'
-    return p.price > 0 ? 'basic' : 'none'
-  }
-
   const getSuporte = (p: Plan) => {
     const feats = planFeatures(p)
     if (!feats) return t.supportEmail
@@ -604,10 +581,10 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
 
                       {(planPromo ?? 0) > 0 ? (
                         <>
-                          <span style={{ textDecoration: 'line-through', color: '#9ca3af', fontSize: '1.2rem', marginRight: '8px' }}>
+                          <span style={{ textDecoration: 'line-through', color: '#64748b', fontSize: '1.2rem', marginRight: '8px' }}>
                             {formatAmount(billingCycle === 'monthly' ? planPrice : planPrice * 0.8, lang)}
                           </span>
-                          <span className={styles.amount} style={{ color: '#22c55e' }}>
+                          <span className={styles.amount} style={{ color: '#15803d' }}>
                             {formatAmount(billingCycle === 'monthly' ? Number(planPromo) : Number(planPromo) * 0.8, lang)}
                           </span>
                         </>
@@ -662,14 +639,14 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
           <h2>{t.compareTitle}</h2>
           <p className={styles.compareSub}>{t.compareSub}</p>
 
-          <div style={{ overflowX: 'auto' }}>
+          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label={t.compareTitle}>
             <table className={styles.compareTable}>
               <thead>
                 <tr>
                   <th scope="col" style={{textAlign: 'left'}}>{t.colFeature}</th>
                   <th scope="col">{t.colFree}</th>
-                  <th scope="col" style={{color: '#22c55e'}}>{t.colPro}</th>
-                  <th scope="col" style={{color: '#f59e0b'}}>{t.colPremium}</th>
+                  <th scope="col" style={{color: '#15803d'}}>{t.colPro}</th>
+                  <th scope="col" style={{color: '#b45309'}}>{t.colPremium}</th>
                 </tr>
               </thead>
               <tbody>
@@ -728,22 +705,6 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
                   <td><span className={styles.tblGold}>{getSuporte(premium)}</span></td>
                 </tr>
                 <tr>
-                  <td>
-                    <span className={styles.featName}>{t.rowAnalytics}</span>
-                    <span className={styles.featDesc}>{t.rowAnalyticsDesc}</span>
-                  </td>
-                  {[free, pro, premium].map((p, i) => {
-                    const level = analyticsLevel(p)
-                    return (
-                      <td key={i}>
-                        {level === 'none' && <span className={styles.tblCross} aria-hidden="true">✕</span>}
-                        {level === 'basic' && t.basic}
-                        {level === 'advanced' && <span className={styles.tblGold}>{t.advanced}</span>}
-                      </td>
-                    )
-                  })}
-                </tr>
-                <tr>
                   <td><span className={styles.featName}>{t.rowAuction}</span></td>
                   <td><span className={styles.tblCheck} aria-hidden="true">✓</span></td>
                   <td><span className={styles.tblCheck} aria-hidden="true">✓</span></td>
@@ -751,9 +712,9 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
                 </tr>
                 <tr>
                   <td><span className={styles.featName}>{t.rowPrice}</span></td>
-                  <td><strong style={{color: '#818cf8'}}>{free.price <= 0 ? t.free : currencySymbol(free) + formatAmount(priceFor(free).price, lang) + t.perMonthTable}</strong></td>
-                  <td><strong style={{color: '#22c55e'}}>{currencySymbol(pro)}{formatAmount(priceFor(pro).price, lang)}{t.perMonthTable}</strong></td>
-                  <td><strong style={{color: '#f59e0b'}}>{currencySymbol(premium)}{formatAmount(priceFor(premium).price, lang)}{t.perMonthTable}</strong></td>
+                  <td><strong style={{color: '#4f46e5'}}>{free.price <= 0 ? t.free : currencySymbol(free) + formatAmount(priceFor(free).price, lang) + t.perMonthTable}</strong></td>
+                  <td><strong style={{color: '#15803d'}}>{currencySymbol(pro)}{formatAmount(priceFor(pro).price, lang)}{t.perMonthTable}</strong></td>
+                  <td><strong style={{color: '#b45309'}}>{currencySymbol(premium)}{formatAmount(priceFor(premium).price, lang)}{t.perMonthTable}</strong></td>
                 </tr>
               </tbody>
             </table>

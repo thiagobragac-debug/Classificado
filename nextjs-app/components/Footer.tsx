@@ -6,6 +6,7 @@ import { FOOTER_LINKS } from '@/lib/constants';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { stripLocale } from '@/lib/locale';
+import { abrirPreferenciasDeCookies } from '@/lib/cookie-consent';
 
 const TRANSLATIONS = {
   pt: {
@@ -17,6 +18,7 @@ const TRANSLATIONS = {
     privacy: 'Privacidade',
     terms: 'Termos',
     cookies: 'Cookies',
+    cookiePrefs: 'Preferências de cookies',
   },
   es: {
     tagline: 'Clasificados Agro',
@@ -27,6 +29,7 @@ const TRANSLATIONS = {
     privacy: 'Privacidad',
     terms: 'Términos',
     cookies: 'Cookies',
+    cookiePrefs: 'Preferencias de cookies',
   },
 } as const;
 
@@ -191,6 +194,7 @@ export default function Footer() {
             <Link href="/institucional?page=privacidade">{tt.privacy}</Link>
             <Link href="/institucional?page=termos">{tt.terms}</Link>
             <Link href="/institucional?page=cookies">{tt.cookies}</Link>
+            <button type="button" onClick={abrirPreferenciasDeCookies} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer' }}>{tt.cookiePrefs}</button>
           </div>
         </div>
 

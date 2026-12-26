@@ -48,7 +48,7 @@ export async function MercosulSection() {
           </div>
           <div className="country-cards" role="list" aria-label={tt.countriesAria}>
             {tt.countries.map((c) => (
-              <div key={c.name} className="country-card" style={{ background: '#fff', padding: 'var(--sp-4) var(--sp-5)', borderRadius: 16, border: '1px solid rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 4px 12px rgba(0,0,0,0.03)', transition: 'all 0.3s cubic-bezier(0.4,0,0.2,1)', cursor: 'default' }}>
+              <div key={c.name} className="country-card" role="listitem" style={{ background: '#fff', padding: 'var(--sp-4) var(--sp-5)', borderRadius: 16, border: '1px solid rgba(0,0,0,0.04)', display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 4px 12px rgba(0,0,0,0.03)', transition: 'all 0.3s cubic-bezier(0.4,0,0.2,1)', cursor: 'default' }}>
                 <div style={{ width: 42, height: 42, flexShrink: 0, position: 'relative' }}>
                   <Image src={c.flag} alt={c.name} fill style={{ objectFit: 'cover', borderRadius: '50%', border: '2px solid #fff', boxShadow: '0 2px 6px rgba(0,0,0,0.1)' }} />
                 </div>

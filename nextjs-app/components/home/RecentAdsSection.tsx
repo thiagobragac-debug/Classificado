@@ -91,7 +91,7 @@ export function RecentAdsSection({
             </Link>
           </div>
           <LazyMotion features={domAnimation}>
-            <div className="ads-grid" id="recent-ads" role="list" aria-label={tt.recentGridAria}>
+            <div className="ads-grid" id="recent-ads" role="group" aria-label={tt.recentGridAria}>
               {sortedRecentAds.length === 0 ? (
                 <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3rem', background: 'white', borderRadius: 16, border: '1px dashed var(--clr-border)' }}>
                   <p style={{ color: 'var(--clr-text-muted)', marginBottom: '1rem' }}>{tt.empty}</p>

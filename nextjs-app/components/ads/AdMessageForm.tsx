@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { getSupabase, sendMessage as enviarMensagem, SendMessageError } from '@/lib/supabase';
 import { useLang } from '@/lib/lang-context';
 
@@ -57,6 +58,8 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
   // lugar do textarea pra quem não está logado.
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
 
+  const pathname = usePathname();
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -109,7 +112,7 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
       <div id="ad-message-form" className="msg-body" style={{ marginTop: '1rem', background: 'var(--clr-surface-alt)', padding: '1rem', borderRadius: '0.8rem' }}>
         <p style={{ margin: 0, marginBottom: '0.75rem', color: 'var(--clr-text-muted)', fontSize: '0.9rem' }}>{tr.needLogin}</p>
         <Link
-          href="/login"
+          href={`/login?redirectTo=${encodeURIComponent(pathname || '/')}`}
           className="btn btn-primary"
           style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', display: 'flex', justifyContent: 'center', textDecoration: 'none' }}
         >

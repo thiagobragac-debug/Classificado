@@ -46,6 +46,11 @@ const TRANSLATIONS = {
     showPassword: 'Mostrar senha',
     confirmPassword: 'Confirmar Senha',
     confirmPasswordPh: '••••••••',
+    termsPre: 'Li e aceito os',
+    terms: 'Termos de Uso',
+    termsAnd: 'e a',
+    privacy: 'Política de Privacidade',
+    termsError: 'Para criar a conta, é preciso aceitar os Termos e a Política de Privacidade.',
   },
   es: {
     successCreated: '¡Cuenta creada con éxito! Ya puedes iniciar sesión.',
@@ -55,6 +60,11 @@ const TRANSLATIONS = {
     showPassword: 'Mostrar contraseña',
     confirmPassword: 'Confirmar Contraseña',
     confirmPasswordPh: '••••••••',
+    termsPre: 'Leí y acepto los',
+    terms: 'Términos de Uso',
+    termsAnd: 'y la',
+    privacy: 'Política de Privacidad',
+    termsError: 'Para crear la cuenta, debes aceptar los Términos y la Política de Privacidad.',
   },
 } as const
 
@@ -82,15 +92,17 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
     // maiúscula, que atrapalharia mais do que ajudaria pro público do site).
     password: z.string().min(8, t('err_pass_min')).regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, t('err_pass_weak')),
     confirmPassword: z.string().min(8, t('err_pass_min')),
+    terms: z.boolean().refine(Boolean, tr.termsError),
   }).refine(data => data.password === data.confirmPassword, {
     message: t('err_pass_mismatch'),
     path: ['confirmPassword'],
-  }), [t])
+  }), [t, tr])
 
   type RegisterData = z.infer<typeof registerSchema>
 
   const { register, handleSubmit, formState: { errors } } = useForm<RegisterData>({
-    resolver: zodResolver(registerSchema)
+    resolver: zodResolver(registerSchema),
+    defaultValues: { terms: false },
   })
 
   const onSubmit = async (data: RegisterData) => {
@@ -155,6 +167,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
           <input 
             id="reg-name"
+            autoComplete="name"
             type="text" 
             className={`form-input ${errors.name ? 'is-invalid' : ''}`} 
             placeholder={t('auth_name_ph')}
@@ -215,6 +228,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
           <input 
             id="reg-phone"
+            autoComplete="tel"
             type="tel" 
             className={`form-input ${errors.phone ? 'is-invalid' : ''}`} 
             placeholder={t('auth_phone_ph')}
@@ -233,6 +247,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
           <input 
             id="reg-cep"
+            autoComplete="postal-code"
             type="text" 
             className={`form-input ${errors.cep ? 'is-invalid' : ''}`} 
             placeholder={t('auth_cep_ph')}
@@ -251,6 +266,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
           <input 
             id="reg-email"
+            autoComplete="email"
             type="email" 
             className={`form-input ${errors.email ? 'is-invalid' : ''}`} 
             placeholder={t('auth_email_ph')}
@@ -277,6 +293,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           <input 
             id="reg-password"
+            autoComplete="new-password"
             type={showPassword ? "text" : "password"} 
             className={`form-input ${errors.password ? 'is-invalid' : ''}`} 
             placeholder={t('auth_pass_ph')}
@@ -309,6 +326,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           <input
             id="reg-confirm-password"
+            autoComplete="new-password"
             type={showPassword ? "text" : "password"}
             className={`form-input ${errors.confirmPassword ? 'is-invalid' : ''}`}
             placeholder={tr.confirmPasswordPh}
@@ -318,6 +336,23 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           />
         </div>
         {errors.confirmPassword && <span id="reg-confirm-password-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.confirmPassword.message}</span>}
+      </div>
+
+      <div className="form-group">
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.88rem', lineHeight: 1.45, marginTop: '1rem' }}>
+          <input
+            id="reg-terms"
+            type="checkbox"
+            style={{ width: 20, height: 20, flexShrink: 0, marginTop: 1 }}
+            aria-invalid={!!errors.terms}
+            aria-describedby={errors.terms ? "reg-terms-error" : undefined}
+            {...register('terms')}
+          />
+          <label htmlFor="reg-terms">
+            {tr.termsPre} <a href="/institucional?page=termos" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>{tr.terms}</a> {tr.termsAnd} <a href="/institucional?page=privacidade" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>{tr.privacy}</a>.
+          </label>
+        </div>
+        {errors.terms && <span id="reg-terms-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.terms.message}</span>}
       </div>
 
       <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />

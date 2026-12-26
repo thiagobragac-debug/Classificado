@@ -27,11 +27,13 @@ function absoluteImageUrl(path?: string | null): string {
 const METADATA_TRANSLATIONS = {
   pt: {
     defaultTitle: 'Anúncios',
+    searchTitle: (termo: string) => `Busca por “${termo}”`,
     locationSuffix: (place: string) => ` em ${place}`,
     description: (title: string) => `Encontre os melhores ${title.toLowerCase()} na Tauze Class. O maior classificado premium agro.`,
   },
   es: {
     defaultTitle: 'Anuncios',
+    searchTitle: (termo: string) => `Búsqueda de “${termo}”`,
     locationSuffix: (place: string) => ` en ${place}`,
     description: (title: string) => `Encuentra los mejores ${title.toLowerCase()} en Tauze Class. El clasificado premium agro más grande.`,
   }
@@ -55,6 +57,7 @@ export async function generateMetadata({
     pais: parsedParams.pais,
     estado: parsedParams.estado,
     cidade: parsedParams.cidade,
+    busca: parsedParams.busca,
   });
 
   if (cidade) location = T.locationSuffix(cidade);
@@ -72,7 +75,8 @@ export async function generateMetadata({
     if (categoryName) baseTitle = categoryName;
   }
 
-  const title = `${baseTitle}${location}`;
+  const termo = parsedParams.busca?.trim().slice(0, 60);
+  const title = `${termo ? T.searchTitle(termo) : baseTitle}${location}`;
   const description = T.description(baseTitle);
 
   // BUG CORRIGIDO (auditoria de SEO + achado da verificação adversarial

@@ -10,6 +10,7 @@ import Footer from '@/components/Footer';
 import { AuthProvider } from '@/components/AuthProvider';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { PwaPrompt } from '@/components/PwaPrompt';
+import { CookieConsent } from '@/components/CookieConsent';
 import { CapacitorAuthBridge } from '@/components/CapacitorAuthBridge';
 import { CommandPaletteLazy } from '@/components/CommandPaletteLazy';
 import { NavigationProgress } from '@/components/NavigationProgress';
@@ -188,28 +189,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="Tauze Class" />
-        {/* Verificação de propriedade do site pro Google AdSense — script
-            literal pedido pelo painel deles (Snippet de código do AdSense),
-            precisa estar dentro de <head> em toda página pra aprovar a
-            conta. Script puro (não next/script) de propósito: o Google
-            verifica combinando o texto exato do HTML da página; o CSP já
-            libera este host por domínio (ver ADSENSE_SCRIPT em proxy.ts),
-            então não depende do nonce pra passar. */}
-        {adsenseClientId && (
-          <script
-            async
-            // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão
-            // 2026-09-24): por estar em <head>, o preload scanner do
-            // browser priorizava este script cedo, competindo por banda
-            // com CSS/fonte/imagem do hero nos primeiros ms da navegação.
-            // fetchPriority="low" reduz a prioridade de rede sem deixar de
-            // satisfazer a exigência de presença literal em <head> pra
-            // verificação de propriedade do AdSense.
-            fetchPriority="low"
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClientId}`}
-            crossOrigin="anonymous"
-          />
-        )}
+        {/* Prova de propriedade do AdSense por meta tag (método oficial do
+            Google): não grava cookie nem carrega script. O script em si só
+            entra depois do aceite, em CookieConsent. */}
+        {adsenseClientId && <meta name="google-adsense-account" content={adsenseClientId} />}
       </head>
       <body className={`antialiased ${inter.variable} ${sora.variable}`}>
         <LangProvider initialLang={tcLang}>
@@ -234,40 +217,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <main id="main-content">{children}</main>
                 <Footer />
                 <PwaPrompt />
+                <CookieConsent
+                  adsenseClientId={adsenseClientId}
+                  gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
+                  nonce={nonce}
+                />
                 <CapacitorAuthBridge />
               </ConfirmProvider>
             </AuthProvider>
           </CategoriesProvider>
         </LangProvider>
-        {/* BUG CORRIGIDO (auditoria de SEO, 2ª rodada): não havia NENHUM
-            analytics/tracking no site inteiro — sem isso, não dá pra medir
-            se qualquer correção de SEO desta auditoria (ou qualquer decisão
-            de produto) teve efeito real em tráfego/conversão. Carrega o
-            GA4 só se NEXT_PUBLIC_GA_MEASUREMENT_ID estiver configurado —
-            sem a env var (hoje), isso é um no-op completo, sem inventar
-            nenhum ID de propriedade que não existe. */}
-        {process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}`}
-              strategy="afterInteractive"
-              nonce={nonce}
-            />
-            <Script
-              id="ga4-init"
-              strategy="afterInteractive"
-              nonce={nonce}
-              dangerouslySetInnerHTML={{
-                __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}');
-                `,
-              }}
-            />
-          </>
-        )}
         {/* Service Worker — nonce necessário para CSP nonce-based */}
         <Script
           id="sw-registration"

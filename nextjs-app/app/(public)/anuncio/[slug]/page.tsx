@@ -371,7 +371,9 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   const ipHash = createHash('sha256').update(rawIp + id).digest('hex').slice(0, 16);
   after(async () => {
     try {
-      await supabase.rpc('increment_ad_view_safe', { p_ad_id: id, p_ip_hash: ipHash });
+      // Chave de serviço: a função fica fechada para o público, senão qualquer
+      // um chamaria a API direto e inflaria as visitas.
+      await createAdminClient().rpc('increment_ad_view_safe', { p_ad_id: id, p_ip_hash: ipHash });
     } catch (e) {
       console.error('[AdDetails] Failed to increment view:', e);
     }

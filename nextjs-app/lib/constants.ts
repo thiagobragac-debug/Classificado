@@ -286,13 +286,13 @@ export const CAT_COLORS: Record<string, { bg: string; clr: string }> = {
   bovinos:  { bg: '#FFFBEB', clr: '#D97706' },
   equinos:  { bg: '#FEF3C7', clr: '#B45309' },
   suinos:   { bg: '#FFF7ED', clr: '#EA580C' },
-  ovinos:   { bg: '#F0FDF4', clr: '#16A34A' },
+  ovinos:   { bg: '#F0FDF4', clr: '#15803D' },
   aves:     { bg: '#EFF6FF', clr: '#2563EB' },
   insumos:  { bg: '#F0FDF4', clr: '#15803D' },
   maquinas: { bg: '#EFF6FF', clr: '#1D4ED8' },
   imoveis:  { bg: '#F5F3FF', clr: '#7C3AED' },
   genetica: { bg: '#FDF2F8', clr: '#DB2777' },
-  aquicult: { bg: '#ECFEFF', clr: '#0891B2' },
+  aquicult: { bg: '#ECFEFF', clr: '#0E7490' },
   servicos: { bg: '#FFF7ED', clr: '#C2410C' },
   outros:   { bg: '#F8FAFC', clr: '#475569' },
 };
@@ -379,9 +379,9 @@ export const FOOTER_LINKS = {
 export const TRUST_ITEMS = [
   {
     icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-    title_pt: 'Pagamento Seguro', title_es: 'Pago Seguro',
-    desc_pt: 'Transações protegidas por criptografia bancária. Seu dinheiro seguro até a entrega.',
-    desc_es: 'Transacciones protegidas por cifrado bancario. Tu dinero seguro hasta la entrega.',
+    title_pt: 'Negociação Direta', title_es: 'Negociación Directa',
+    desc_pt: 'Você combina preço, pagamento e entrega direto com o vendedor. O Tauze Class não cobra comissão nem intermedeia a venda.',
+    desc_es: 'Acuerdas precio, pago y entrega directamente con el vendedor. Tauze Class no cobra comisión ni intermedia la venta.',
   },
   {
     icon: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 15 19.79 19.79 0 0 1 1.58 6.42 2 2 0 0 1 3.55 4.18h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 11.91a16 16 0 0 0 6.12 6.12l1.09-1.09a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>',
@@ -392,8 +392,8 @@ export const TRUST_ITEMS = [
   {
     icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     title_pt: 'Comunidade Agro', title_es: 'Comunidad Agro',
-    desc_pt: 'Mais de 12.000 produtores rurais e criadores ativos em toda a região do Mercosul.',
-    desc_es: 'Más de 12.000 productores rurales y criadores activos en toda la región del Mercosur.',
+    desc_pt: 'Um espaço para produtores rurais e criadores do Brasil, Argentina, Paraguai e Uruguai.',
+    desc_es: 'Un espacio para productores rurales y criadores de Brasil, Argentina, Paraguay y Uruguay.',
   },
   {
     icon: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',
