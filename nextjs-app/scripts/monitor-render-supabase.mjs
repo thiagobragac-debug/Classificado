@@ -169,12 +169,20 @@ async function checkSupabase(db, state) {
         `Conexões do Postgres em ${metrics.pg_connections_active}/${metrics.pg_connections_max} -- acima de ${PG_CONNECTIONS_WARN_RATIO * 100}% do limite`,
         findings
       );
-      // Falhas de webhook: diferente dos limiares acima, isso é uma
-      // CONTAGEM que já é naturalmente uma janela móvel (24h) -- reportar
-      // sempre que > 0 é razoável (não fica "preso" ligado pra sempre,
-      // sai da janela sozinho conforme o tempo passa).
-      if (metrics.webhook_failures_24h > 0) {
-        findings.push(`${metrics.webhook_failures_24h} falha(s) de webhook de pagamento nas últimas 24h`);
+      // Falhas de webhook: cada uma avisa uma vez só. Contar as das últimas 24h
+      // repetia o mesmo aviso de hora em hora. Sem marca salva, olha as 24h.
+      const desde = state.lastWebhookFailureAt || new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      const { data: novas, count, error: falhasErr } = await db
+        .from('webhook_failures')
+        .select('created_at', { count: 'exact' })
+        .gt('created_at', desde)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (falhasErr) {
+        findings.push(`Falha consultando webhook_failures: ${falhasErr.message}`);
+      } else if (novas.length > 0) {
+        findings.push(`${count} falha(s) nova(s) de webhook de pagamento`);
+        state.lastWebhookFailureAt = novas[0].created_at;
       }
     }
   }
