@@ -226,11 +226,16 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
             cursor: 'pointer'
           }}
           onClick={() => openLightbox(currentIdx)}
-          onKeyDown={(e) => handleActivateKey(e, () => openLightbox(currentIdx))}
-          tabIndex={0}
-          role="button"
-          aria-label={tt.expandAria}
         >
+          {/* Botão próprio para ampliar (o clique sobe para a caixa). Com a caixa
+              inteira como botão, Enter em "próxima foto" abria a ampliação. */}
+          {media[currentIdx].type !== 'video' && (
+            <button
+              type="button"
+              aria-label={tt.expandAria}
+              style={{ position: 'absolute', inset: 0, zIndex: 5, background: 'none', border: 'none', cursor: 'pointer' }}
+            />
+          )}
           {totalMedia > 1 && (
             <>
               <button 

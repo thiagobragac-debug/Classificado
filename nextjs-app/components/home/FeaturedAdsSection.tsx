@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { LazyMotion, domAnimation } from 'framer-motion';
 import { useLang } from '@/lib/lang-context';
 import { useFavorites } from '@/lib/useFavorites';
 import { AdCardHome } from './AdCardHome';
@@ -40,7 +39,7 @@ export function FeaturedAdsSection({ featuredAds }: { featuredAds: any[] }) {
             </svg>
           </Link>
         </div>
-        <LazyMotion features={domAnimation}>
+        <>
           <div className="ads-grid" id="featured-ads" role="group" aria-label={tt.gridAria}>
             {featuredAds.length === 0 ? (
               <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3rem', background: 'white', borderRadius: 16, border: '1px dashed var(--clr-border)' }}>
@@ -53,7 +52,7 @@ export function FeaturedAdsSection({ featuredAds }: { featuredAds: any[] }) {
               ))
             )}
           </div>
-        </LazyMotion>
+        </>
       </div>
     </section>
   );

@@ -56,7 +56,7 @@ const TRANSLATIONS = {
   pt: {
     heroTitlePre: 'Escolha seu',
     heroTitleSpan: 'Plano',
-    heroSubtitle: 'Venda mais no maior classificado agro do Mercosul. Cancele quando quiser.',
+    heroSubtitle: 'Venda mais nos classificados agro do Mercosul. Cancele quando quiser.',
     badgeNoFidelity: 'Sem fidelidade',
     badgeCancelAnytime: 'Cancele a qualquer momento',
     badgeSecurePayment: 'Pagamento 100% Seguro',
@@ -126,7 +126,7 @@ const TRANSLATIONS = {
   es: {
     heroTitlePre: 'Elige tu',
     heroTitleSpan: 'Plan',
-    heroSubtitle: 'Vende más en el mayor clasificado agro del Mercosur. Cancela cuando quieras.',
+    heroSubtitle: 'Vende más en los clasificados agro del Mercosur. Cancela cuando quieras.',
     badgeNoFidelity: 'Sin permanencia',
     badgeCancelAnytime: 'Cancela en cualquier momento',
     badgeSecurePayment: 'Pago 100% Seguro',
@@ -501,7 +501,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
         </div>
       </section>
 
-      <main className="container" style={{ position: 'relative', zIndex: 10 }}>
+      <div className="container" style={{ position: 'relative', zIndex: 10 }}>
 
         {/* BUG CORRIGIDO (varredura cruzada de cenários): sem esta checagem,
             uma falha real na busca de planos (rede, RLS) ou uma tabela
@@ -766,7 +766,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
             answer={t.faqAdsA}
           />
         </section>
-      </main>
+      </div>
 
       {selectedPlan && (
         <CheckoutModal

@@ -1,0 +1,4 @@
+Contact: mailto:seguranca@tauzeclass.com.br
+Expires: 2027-12-26T00:00:00.000Z
+Preferred-Languages: pt, es
+Canonical: https://www.tauzeclass.com.br/.well-known/security.txt

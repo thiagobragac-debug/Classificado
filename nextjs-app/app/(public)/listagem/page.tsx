@@ -29,13 +29,13 @@ const METADATA_TRANSLATIONS = {
     defaultTitle: 'Anúncios',
     searchTitle: (termo: string) => `Busca por “${termo}”`,
     locationSuffix: (place: string) => ` em ${place}`,
-    description: (title: string) => `Encontre os melhores ${title.toLowerCase()} na Tauze Class. O maior classificado premium agro.`,
+    description: (title: string) => `Encontre os melhores ${title.toLowerCase()} na Tauze Class. Classificados do agronegócio.`,
   },
   es: {
     defaultTitle: 'Anuncios',
     searchTitle: (termo: string) => `Búsqueda de “${termo}”`,
     locationSuffix: (place: string) => ` en ${place}`,
-    description: (title: string) => `Encuentra los mejores ${title.toLowerCase()} en Tauze Class. El clasificado premium agro más grande.`,
+    description: (title: string) => `Encuentra los mejores ${title.toLowerCase()} en Tauze Class. Clasificados del agronegocio.`,
   }
 };
 

@@ -1,19 +1,22 @@
 // Escolha do visitante sobre cookies não essenciais (Google Analytics e AdSense).
 export type Consentimento = 'todos' | 'essenciais';
 
-const COOKIE = 'tc_cookies';
+export const COOKIE_CONSENTIMENTO = 'tc_cookies';
 const EVENTO_MUDOU = 'tc:cookies-mudou';
 const EVENTO_ABRIR = 'tc:cookies-abrir';
 
+export function validarConsentimento(valor: string | undefined): Consentimento | null {
+  return valor === 'todos' || valor === 'essenciais' ? valor : null;
+}
+
 export function lerConsentimento(): Consentimento | null {
   if (typeof document === 'undefined') return null;
-  const valor = document.cookie.match(/(?:^|;\s*)tc_cookies=([^;]*)/)?.[1];
-  return valor === 'todos' || valor === 'essenciais' ? valor : null;
+  return validarConsentimento(document.cookie.match(/(?:^|;\s*)tc_cookies=([^;]*)/)?.[1]);
 }
 
 export function gravarConsentimento(valor: Consentimento) {
   const seguro = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${COOKIE}=${valor}; Path=/; Max-Age=${180 * 86400}; SameSite=Lax${seguro}`;
+  document.cookie = `${COOKIE_CONSENTIMENTO}=${valor}; Path=/; Max-Age=${180 * 86400}; SameSite=Lax${seguro}`;
   window.dispatchEvent(new Event(EVENTO_MUDOU));
 }
 

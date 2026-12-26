@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { LazyMotion, domAnimation } from 'framer-motion';
 import { useLang } from '@/lib/lang-context';
 import { useFavorites } from '@/lib/useFavorites';
 import { useRecentViews } from '@/lib/useRecentViews';
@@ -62,13 +61,13 @@ export function RecentAdsSection({
             <h2 className="section-title" id="recently-viewed-heading" style={{ marginBottom: '1.5rem' }}>
               {t('recently_viewed') || 'Vistos Recentemente'}
             </h2>
-            <LazyMotion features={domAnimation}>
+            <>
               <div className="ads-grid" style={{ marginBottom: '2.5rem' }}>
                 {recentViews.map((ad: any) => (
                   <AdCardHome key={ad.id} ad={ad} lang={lang} isFav={!!favs[ad.id]} toggleFav={toggleFav} />
                 ))}
               </div>
-            </LazyMotion>
+            </>
           </div>
         </section>
       )}
@@ -90,7 +89,7 @@ export function RecentAdsSection({
               </svg>
             </Link>
           </div>
-          <LazyMotion features={domAnimation}>
+          <>
             <div className="ads-grid" id="recent-ads" role="group" aria-label={tt.recentGridAria}>
               {sortedRecentAds.length === 0 ? (
                 <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3rem', background: 'white', borderRadius: 16, border: '1px dashed var(--clr-border)' }}>
@@ -103,7 +102,7 @@ export function RecentAdsSection({
                 ))
               )}
             </div>
-          </LazyMotion>
+          </>
         </div>
       </section>
     </>

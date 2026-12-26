@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import Script from 'next/script';
 import '../globals.css';
 import { LangProvider } from '@/lib/lang-context';
@@ -11,6 +11,7 @@ import { AuthProvider } from '@/components/AuthProvider';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { PwaPrompt } from '@/components/PwaPrompt';
 import { CookieConsent } from '@/components/CookieConsent';
+import { COOKIE_CONSENTIMENTO, validarConsentimento } from '@/lib/cookie-consent';
 import { CapacitorAuthBridge } from '@/components/CapacitorAuthBridge';
 import { CommandPaletteLazy } from '@/components/CommandPaletteLazy';
 import { NavigationProgress } from '@/components/NavigationProgress';
@@ -33,25 +34,25 @@ const sora = Sora({
 const METADATA_TRANSLATIONS = {
   pt: {
     title: { default: 'Tauze Class — Classificados do Agronegócio Mercosul', template: '%s | Tauze Class' },
-    description: 'Tauze Class — O maior portal de classificados do agronegocio do Mercosul. Compre e venda animais, insumos, maquinas e imoveis rurais no Brasil, Argentina, Paraguai e Uruguai.',
+    description: 'Tauze Class — Portal de classificados do agronegocio do Mercosul. Compre e venda animais, insumos, maquinas e imoveis rurais no Brasil, Argentina, Paraguai e Uruguai.',
     keywords: ['classificados agronegocio', 'venda animais', 'bovinos', 'equinos', 'maquinas agricolas', 'imoveis rurais', 'mercosul'],
     ogTitle: 'Tauze Class — Classificados do Agronegocio Mercosul',
-    ogDescription: 'O maior portal de classificados do agronegocio do Mercosul. Bovinos, equinos, maquinas, insumos e imoveis rurais.',
+    ogDescription: 'Portal de classificados do agronegocio do Mercosul. Bovinos, equinos, maquinas, insumos e imoveis rurais.',
     ogImageAlt: 'Tauze Class — Classificados do Agronegócio',
     locale: 'pt_BR',
     twitterTitle: 'Tauze Class — Classificados do Agronegocio',
-    twitterDescription: 'Compre e venda no maior classificado agro do Mercosul.',
+    twitterDescription: 'Compre e venda nos classificados agro do Mercosul.',
   },
   es: {
     title: { default: 'Tauze Class — Clasificados del Agronegocio Mercosur', template: '%s | Tauze Class' },
-    description: 'Tauze Class — El mayor portal de clasificados del agronegocio del Mercosur. Compra y vende animales, insumos, maquinaria e inmuebles rurales en Brasil, Argentina, Paraguay y Uruguay.',
+    description: 'Tauze Class — Portal de clasificados del agronegocio del Mercosur. Compra y vende animales, insumos, maquinaria e inmuebles rurales en Brasil, Argentina, Paraguay y Uruguay.',
     keywords: ['clasificados agronegocio', 'venta animales', 'bovinos', 'equinos', 'maquinaria agricola', 'inmuebles rurales', 'mercosur'],
     ogTitle: 'Tauze Class — Clasificados del Agronegocio Mercosur',
-    ogDescription: 'El mayor portal de clasificados del agronegocio del Mercosur. Bovinos, equinos, maquinaria, insumos e inmuebles rurales.',
+    ogDescription: 'Portal de clasificados del agronegocio del Mercosur. Bovinos, equinos, maquinaria, insumos e inmuebles rurales.',
     ogImageAlt: 'Tauze Class — Clasificados del Agronegocio',
     locale: 'es_AR',
     twitterTitle: 'Tauze Class — Clasificados del Agronegocio',
-    twitterDescription: 'Compra y vende en el mayor clasificado agro del Mercosur.',
+    twitterDescription: 'Compra y vende en los clasificados agro del Mercosur.',
   },
 } as const;
 
@@ -136,6 +137,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Ler nonce gerado pelo proxy para usar nos scripts inline
   const headersList = await headers();
   const nonce = headersList.get('x-nonce') || '';
+  const escolhaDeCookies = validarConsentimento((await cookies()).get(COOKIE_CONSENTIMENTO)?.value);
 
   const supabase = await createClient();
 
@@ -221,6 +223,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   adsenseClientId={adsenseClientId}
                   gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
                   nonce={nonce}
+                  escolhaInicial={escolhaDeCookies}
                 />
                 <CapacitorAuthBridge />
               </ConfirmProvider>

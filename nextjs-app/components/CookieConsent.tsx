@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import { useLang } from '@/lib/lang-context';
-import { aoAbrirPreferencias, gravarConsentimento, lerConsentimento, type Consentimento } from '@/lib/cookie-consent';
+import { aoAbrirPreferencias, gravarConsentimento, type Consentimento } from '@/lib/cookie-consent';
 
 const TEXTOS = {
   pt: {
@@ -27,22 +27,18 @@ interface Props {
   adsenseClientId?: string | null;
   gaId?: string;
   nonce?: string;
+  /** Escolha lida do cookie no servidor: o aviso já sai no HTML, sem esperar o JavaScript. */
+  escolhaInicial?: Consentimento | null;
 }
 
 /** Aviso de cookies. Os scripts do Google só entram na página depois do aceite. */
-export function CookieConsent({ adsenseClientId, gaId, nonce }: Props) {
+export function CookieConsent({ adsenseClientId, gaId, nonce, escolhaInicial = null }: Props) {
   const { lang } = useLang();
   const t = TEXTOS[lang];
-  const [escolha, setEscolha] = useState<Consentimento | null>(null);
-  const [aberto, setAberto] = useState(false);
+  const [escolha, setEscolha] = useState<Consentimento | null>(escolhaInicial);
+  const [aberto, setAberto] = useState(!escolhaInicial);
 
-  useEffect(() => {
-    const salva = lerConsentimento();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- cookie só existe no navegador
-    setEscolha(salva);
-    setAberto(!salva);
-    return aoAbrirPreferencias(() => setAberto(true));
-  }, []);
+  useEffect(() => aoAbrirPreferencias(() => setAberto(true)), []);
 
   const escolher = (valor: Consentimento) => {
     const retirou = escolha === 'todos' && valor === 'essenciais';

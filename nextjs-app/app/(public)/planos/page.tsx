@@ -24,13 +24,13 @@ type Lang = 'pt' | 'es'
 const METADATA_I18N = {
   pt: {
     title: 'Planos e Preços',
-    description: 'Escolha o melhor plano para anunciar e vender mais rápido no maior classificado agro do Mercosul.',
+    description: 'Escolha o melhor plano para anunciar e vender mais rápido nos classificados agro do Mercosul.',
     ogTitle: 'Planos e Preços | Tauze Class',
     ogAlt: 'Planos Tauze Class',
   },
   es: {
     title: 'Planes y Precios',
-    description: 'Elige el mejor plan para publicar y vender más rápido en el mayor clasificado agro del Mercosur.',
+    description: 'Elige el mejor plan para publicar y vender más rápido en los clasificados agro del Mercosur.',
     ogTitle: 'Planes y Precios | Tauze Class',
     ogAlt: 'Planes Tauze Class',
   },

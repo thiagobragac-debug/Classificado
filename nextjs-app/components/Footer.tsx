@@ -160,7 +160,7 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4>{t('footer_ads')}</h4>
+            <h2>{t('footer_ads')}</h2>
             <ul>
               {links.ads.map((l) => (
                 <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
@@ -169,7 +169,7 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4>{t('footer_help')}</h4>
+            <h2>{t('footer_help')}</h2>
             <ul>
               {links.help.map((l) => (
                 <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
@@ -178,7 +178,7 @@ export default function Footer() {
           </div>
 
           <div className="footer-col">
-            <h4>{t('footer_company')}</h4>
+            <h2>{t('footer_company')}</h2>
             <ul>
               {links.company.map((l) => (
                 <li key={l.href}><Link href={l.href}>{l.label}</Link></li>

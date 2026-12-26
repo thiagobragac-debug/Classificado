@@ -7,7 +7,6 @@ import { LinkPendingOverlay } from '@/components/ads/LinkPendingOverlay';
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
-import { m } from 'framer-motion';
 import { CAT_COLORS } from '@/lib/constants';
 import { useCategories } from '@/lib/categories-context';
 import { imageUrl } from '@/lib/storage';
@@ -59,10 +58,7 @@ function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: 
   const adTitle = lang === 'es' && ad.title_es ? ad.title_es : (ad.title_pt || tt.noTitle);
 
   return (
-    <m.div
-      whileHover={{ y: -6, scale: 1.01 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+    <div
       style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
     >
       <Link href={`/anuncio/${ad.slug}`} className={`ad-card${ad.featured ? ' ad-card--featured' : ''}`} style={{ flex: 1, width: '100%' }}>
@@ -111,7 +107,7 @@ function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: 
         </div>
       </div>
     </Link>
-    </m.div>
+    </div>
   );
 }
 

@@ -10,7 +10,7 @@ export default async function Loading() {
   const t = (key: string) => _t(key, lang)
 
   return (
-    <main>
+    <div>
       <section className="list-hero">
         <div className="container list-hero-inner">
           <div>
@@ -40,6 +40,6 @@ export default async function Loading() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

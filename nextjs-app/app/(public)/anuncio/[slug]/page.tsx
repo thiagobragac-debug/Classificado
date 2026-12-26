@@ -595,7 +595,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
 
             {safeDescription && (
               <div className="details-section ad-details-section" style={{ border: '1px solid var(--clr-border)', boxShadow: 'none', marginTop: '1.5rem' }}>
-                <h3 className="ad-details-title">{tx.sellerDescTitle}</h3>
+                <h2 className="ad-details-title">{tx.sellerDescTitle}</h2>
                 <div
                   className="desc-text text-gray-500 leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: safeDescription }}
@@ -605,7 +605,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
 
             {tags && tags.length > 0 && (
               <div className="details-section ad-details-section" style={{ border: 'none', boxShadow: 'none', marginTop: '1.5rem' }}>
-                <h3 className="ad-details-title">{tx.tagsTitle}</h3>
+                <h2 className="ad-details-title">{tx.tagsTitle}</h2>
                 <div className="product-tags ad-tags-container">
                   {tags.map((tag: string) => (
                     <span key={tag} className="product-tag ad-tag-item">{tag}</span>

@@ -31,8 +31,8 @@ const TRANSLATIONS = {
     emptyPages: 'Nenhuma página institucional configurada.',
     emptyContent: 'Nenhum conteúdo disponível para esta página.',
     fallbackTitle: 'Institucional',
-    fallbackDescription: 'Termos de uso, política de privacidade, cookies e demais informações institucionais do Tauze Class — o maior classificado do agronegócio do Mercosul.',
-    siteSuffix: 'Tauze Class, o maior classificado do agronegócio do Mercosul.',
+    fallbackDescription: 'Termos de uso, política de privacidade, cookies e demais informações institucionais do Tauze Class — classificados do agronegócio do Mercosul.',
+    siteSuffix: 'Tauze Class, classificados do agronegócio do Mercosul.',
     loadError: 'Erro ao carregar as páginas institucionais. Tente novamente em instantes.',
     retry: 'Tentar novamente',
     backHome: 'Voltar para o início',
@@ -212,7 +212,7 @@ export default async function InstitucionalPage({
   if (pagesError) {
     console.error('Erro ao carregar páginas institucionais:', pagesError.message);
     return (
-      <main style={{ minHeight: '80vh', paddingBottom: '4rem' }}>
+      <div style={{ minHeight: '80vh', paddingBottom: '4rem' }}>
         <div className="list-hero" style={{ marginTop: 'var(--header-h)' }}>
           <div className="container">
             <div className="list-hero-inner">
@@ -234,13 +234,13 @@ export default async function InstitucionalPage({
             <Link href="/" className="btn btn--outline">{TRANSLATIONS[lang].backHome}</Link>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!pages || pages.length === 0) {
     return (
-      <main style={{ minHeight: '80vh', paddingBottom: '4rem' }}>
+      <div style={{ minHeight: '80vh', paddingBottom: '4rem' }}>
         <div className="list-hero" style={{ marginTop: 'var(--header-h)' }}>
           <div className="container">
             <div className="list-hero-inner">
@@ -259,7 +259,7 @@ export default async function InstitucionalPage({
           <p style={{ marginBottom: '1.5rem' }}>{TRANSLATIONS[lang].emptyPages}</p>
           <Link href="/" className="btn btn--outline">{TRANSLATIONS[lang].backHome}</Link>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -324,7 +324,7 @@ export default async function InstitucionalPage({
   };
 
   return (
-    <main style={{ minHeight: '80vh', paddingBottom: '4rem' }}>
+    <div style={{ minHeight: '80vh', paddingBottom: '4rem' }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeBreadcrumbJsonLd }} />
       <div className="list-hero" style={{ marginTop: 'var(--header-h)' }}>
         <div className="container">
@@ -370,6 +370,6 @@ export default async function InstitucionalPage({
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

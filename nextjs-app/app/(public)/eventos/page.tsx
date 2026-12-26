@@ -347,7 +347,7 @@ export default async function EventosPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: escapeJsonLd(jsonLdGraph) }}
       />
-      <main className="flex-1 pb-16" style={{ marginTop: 'var(--header-h)', background: 'var(--clr-bg-alt)' }}>
+      <div className="flex-1 pb-16" style={{ marginTop: 'var(--header-h)', background: 'var(--clr-bg-alt)' }}>
         <div className="list-hero" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)' }}>
           <div className="container">
             <div className="list-hero-inner">
@@ -406,7 +406,7 @@ export default async function EventosPage({
             )}
           </div>
         </div>
-      </main>
+      </div>
     </>
   )
 }

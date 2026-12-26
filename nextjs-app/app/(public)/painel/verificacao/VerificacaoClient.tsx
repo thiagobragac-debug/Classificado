@@ -10,7 +10,7 @@ import { useLang } from '@/lib/lang-context'
 const TRANSLATIONS = {
   pt: {
     title: 'Verificação de Identidade',
-    subtitle: 'Obtenha o selo de confiança e feche negócios até 3x mais rápido na plataforma.',
+    subtitle: 'Obtenha o selo de verificado e mostre aos compradores que sua identidade foi conferida.',
     loadingData: 'Carregando dados de identidade...',
     verifiedTitle: 'Sua identidade está verificada!',
     verifiedDesc: 'O selo verde já está ativo no seu perfil e anúncios.',
@@ -45,7 +45,7 @@ const TRANSLATIONS = {
   },
   es: {
     title: 'Verificación de Identidad',
-    subtitle: 'Obtén el sello de confianza y cierra negocios hasta 3 veces más rápido en la plataforma.',
+    subtitle: 'Obtén el sello de verificado y muestra a los compradores que tu identidad fue comprobada.',
     loadingData: 'Cargando datos de identidad...',
     verifiedTitle: '¡Tu identidad está verificada!',
     verifiedDesc: 'El sello verde ya está activo en tu perfil y anuncios.',

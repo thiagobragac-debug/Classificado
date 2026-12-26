@@ -297,7 +297,7 @@ export default function AdsBrowser({
 
   return (
     <AdsFilterContext.Provider value={contextValue}>
-      <main className="flex-1 flex flex-col" style={{ marginTop: 'var(--header-h)' }}>
+      <div className="flex-1 flex flex-col" style={{ marginTop: 'var(--header-h)' }}>
         {/* HEADER SECTION */}
         {!hideHero && (
           <div className="list-hero">
@@ -414,7 +414,7 @@ export default function AdsBrowser({
           </div>
         </div>
       </div>
-      </main>
+      </div>
     </AdsFilterContext.Provider>
   );
 }

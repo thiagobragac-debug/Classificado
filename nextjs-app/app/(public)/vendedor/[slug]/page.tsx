@@ -89,8 +89,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   return {
     title: lang === 'es' ? `Productos de ${sellerName}` : `Produtos de ${sellerName}`,
     description: lang === 'es'
-      ? `Consulta los anuncios y valoraciones de ${sellerName} en el mayor clasificado agro del Mercosur.`
-      : `Confira os anúncios e avaliações de ${sellerName} no maior classificado agro do Mercosul.`,
+      ? `Consulta los anuncios y valoraciones de ${sellerName} en los clasificados agro del Mercosur.`
+      : `Confira os anúncios e avaliações de ${sellerName} nos classificados agro do Mercosul.`,
     alternates: {
       canonical: canonicalUrl,
       languages: buildHreflangAlternates(SITE_URL, path),
@@ -162,7 +162,7 @@ export default async function VendedorPage(props: Props) {
   const sellerName = profile.display_name || profile.name || (lang === 'es' ? 'Vendedor Anónimo' : 'Vendedor Anônimo');
 
   return (
-    <main className="flex-1 flex flex-col" style={{ marginTop: 'var(--header-h)' }}>
+    <div className="flex-1 flex flex-col" style={{ marginTop: 'var(--header-h)' }}>
       <div className="list-hero">
         <div className="container">
           <div className="list-hero-inner">
@@ -203,7 +203,7 @@ export default async function VendedorPage(props: Props) {
           lang={lang}
         />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

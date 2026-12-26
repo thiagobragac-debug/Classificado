@@ -69,7 +69,7 @@ export default function VerificacaoAdminClient({ destino }: { destino: string })
   }
 
   return (
-    <main className="container" style={{ maxWidth: 440, padding: '3rem 1rem' }}>
+    <div className="container" style={{ maxWidth: 440, padding: '3rem 1rem' }}>
       <h1 style={{ fontSize: '1.5rem', marginBottom: '0.75rem' }}>Verificação em duas etapas</h1>
 
       {etapa.tipo === 'carregando' && <p>Carregando...</p>}
@@ -119,6 +119,6 @@ export default function VerificacaoAdminClient({ destino }: { destino: string })
       )}
 
       {erro && <p role="alert" style={{ color: '#dc2626', marginTop: '1rem' }}>{erro}</p>}
-    </main>
+    </div>
   )
 }

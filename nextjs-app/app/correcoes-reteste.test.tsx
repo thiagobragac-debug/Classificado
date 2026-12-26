@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const m = vi.hoisted(() => ({ signup: vi.fn(), rpcAdmin: vi.fn() }));
@@ -17,7 +18,7 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 import { CookieConsent } from '@/components/CookieConsent';
-import { abrirPreferenciasDeCookies } from '@/lib/cookie-consent';
+import { abrirPreferenciasDeCookies, lerConsentimento } from '@/lib/cookie-consent';
 import { AdMessageForm } from '@/components/ads/AdMessageForm';
 import { RegisterForm } from '@/app/(public)/login/components/RegisterForm';
 
@@ -25,7 +26,12 @@ afterEach(cleanup);
 
 describe('aviso de cookies', () => {
   beforeEach(() => { document.cookie = 'tc_cookies=; Max-Age=0; Path=/'; });
-  const abrir = () => render(<CookieConsent adsenseClientId="ca-pub-1" gaId="G-1" />);
+  const abrir = () => render(<CookieConsent adsenseClientId="ca-pub-1" gaId="G-1" escolhaInicial={lerConsentimento()} />);
+
+  it('já sai no HTML do servidor para quem não escolheu, e não sai para quem escolheu', () => {
+    expect(renderToString(<CookieConsent />)).toContain('Aceitar todos');
+    expect(renderToString(<CookieConsent escolhaInicial="essenciais" />)).not.toContain('Aceitar todos');
+  });
 
   it('nada do Google carrega antes da escolha', () => {
     abrir();

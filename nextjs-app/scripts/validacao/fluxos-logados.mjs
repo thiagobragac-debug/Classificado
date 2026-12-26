@@ -53,7 +53,7 @@ function totp(segredo) {
 
 const br = await chromium.launch();
 const paginas = [];
-const abrir = async () => { const c = await br.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' }); await c.route(/googlesyndication|doubleclick|google-analytics|googletagmanager|adtrafficquality|sentry\.io/, (r) => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(20000); paginas.push(p); return p; };
+const abrir = async () => { const c = await br.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' }); await c.addCookies([{ name: 'tc_cookies', value: 'essenciais', url: APP }]); await c.route(/googlesyndication|doubleclick|google-analytics|googletagmanager|adtrafficquality|sentry\.io/, (r) => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(20000); paginas.push(p); return p; };
 async function login(p, u, destino) {
   await p.goto(`${APP}/login?redirectTo=${encodeURIComponent(destino)}`, { waitUntil: 'load' });
   await p.locator('#login-email').fill(u.email); await p.locator('#login-password').fill(u.senha);

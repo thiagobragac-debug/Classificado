@@ -33,11 +33,11 @@ function absoluteImageUrl(path?: string | null): string {
 
 const METADATA_TRANSLATIONS: Record<Lang, { description: (name: string) => string; navAriaLabel: string }> = {
   pt: {
-    description: (name: string) => `Encontre os melhores anúncios de ${name.toLowerCase()} na Tauze Class. O maior classificado premium agro.`,
+    description: (name: string) => `Encontre os melhores anúncios de ${name.toLowerCase()} na Tauze Class. Classificados do agronegócio.`,
     navAriaLabel: 'Navegação',
   },
   es: {
-    description: (name: string) => `Encuentra los mejores anuncios de ${name.toLowerCase()} en Tauze Class. El clasificado premium agro más grande.`,
+    description: (name: string) => `Encuentra los mejores anuncios de ${name.toLowerCase()} en Tauze Class. Clasificados del agronegocio.`,
     navAriaLabel: 'Navegación',
   }
 };
@@ -119,7 +119,7 @@ function buildCategoryDescription(categoryName: string, categoryId: string, lang
   const list = joinNatural([...terms, ...extra], lang);
   return lang === 'es'
     ? `Compra y vende ${list} y más en Tauze Class. El clasificado agro más grande del Mercosur.`
-    : `Compre e venda ${list} e mais na Tauze Class. O maior classificado agro do Mercosul.`;
+    : `Compre e venda ${list} e mais na Tauze Class. Classificados do agronegócio do Mercosul.`;
 }
 
 type Props = {

@@ -65,7 +65,7 @@ export default async function LoginPage() {
   const logoUrl = await getCachedPlatformLogo()
 
   return (
-    <main className="login-split v2">
+    <div className="login-split v2">
       <LangToggle />
       <LoginBanner logoUrl={logoUrl} />
       
@@ -84,6 +84,6 @@ export default async function LoginPage() {
           <AuthContainer />
         </Suspense>
       </div>
-    </main>
+    </div>
   )
 }

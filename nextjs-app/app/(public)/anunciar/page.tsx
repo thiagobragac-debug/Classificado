@@ -23,14 +23,14 @@ const METADATA_TRANSLATIONS = {
   pt: {
     editTitle: 'Editar Anúncio',
     title: 'Anuncie Grátis',
-    description: 'Anuncie grátis animais, máquinas agrícolas e imóveis rurais no maior classificado do agronegócio do Mercosul. Publique seu anúncio em minutos e venda mais rápido.',
+    description: 'Anuncie grátis animais, máquinas agrícolas e imóveis rurais no classificado do agronegócio do Mercosul. Publique seu anúncio em minutos e venda mais rápido.',
     ogTitle: 'Anuncie Grátis | Tauze Class',
     ogAlt: 'Anuncie Grátis no Tauze Class',
   },
   es: {
     editTitle: 'Editar Anuncio',
     title: 'Publica Gratis',
-    description: 'Publica gratis animales, maquinaria agrícola e inmuebles rurales en el mayor clasificado del agronegocio del Mercosur. Publica tu anuncio en minutos y vende más rápido.',
+    description: 'Publica gratis animales, maquinaria agrícola e inmuebles rurales en el clasificado del agronegocio del Mercosur. Publica tu anuncio en minutos y vende más rápido.',
     ogTitle: 'Publica Gratis | Tauze Class',
     ogAlt: 'Publica Gratis en Tauze Class',
   },

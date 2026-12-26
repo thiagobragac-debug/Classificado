@@ -1,3 +1,4 @@
+import { corDeSelo } from '@/lib/cor-de-selo';
 import { memo } from 'react';
 import Link from 'next/link';
 import { LinkPendingOverlay } from './LinkPendingOverlay';
@@ -112,7 +113,7 @@ function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: 
           unoptimized={imgSrc.includes('hero_farm.webp')}
         />
         {catName && (
-          <div className="ad-card__category-badge" style={{ background: cat?.color || 'var(--clr-primary)', color: 'white' }}>
+          <div className="ad-card__category-badge" style={{ background: corDeSelo(cat?.color) || 'var(--clr-primary)', color: 'white' }}>
             {catName}
           </div>
         )}

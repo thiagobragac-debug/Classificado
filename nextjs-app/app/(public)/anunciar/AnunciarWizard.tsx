@@ -427,7 +427,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
         </div>
       </div>
 
-      <main className="container">
+      <div className="container">
         <div className={styles.anunciarLayout}>
           
           <nav className={styles.stepProgress} aria-label={tr.progressAria}>
@@ -490,7 +490,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             </form>
           </FormProvider>
         </div>
-      </main>
+      </div>
     </>
   )
 }

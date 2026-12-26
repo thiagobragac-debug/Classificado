@@ -104,6 +104,11 @@ const nextConfig: NextConfig = {
   // parâmetro específico nesta API, a lógica foi movida pra proxy.ts (que já
   // roda em toda requisição e pode construir a URL de destino removendo o
   // parâmetro de propósito) — ver bloco "Redirect do antigo ?lang=" ali.
+  // O sitemap é dividido em partes (/sitemap/0.xml); este é o endereço que
+  // buscadores e pessoas tentam primeiro.
+  async redirects() {
+    return [{ source: '/sitemap.xml', destination: '/sitemap/0.xml', permanent: false }];
+  },
 };
 
 export default nextConfig;

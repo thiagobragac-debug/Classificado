@@ -32,6 +32,7 @@ const TRANSLATIONS = {
     // F31 (auditoria 12/out/2026): o valor da linha muda de 39,50 para 79,00 no dia
     // seguinte à compra (o reajuste do cron) sem nenhuma explicação.
     promoNote: 'Promoção do 1º ciclo (50% OFF): neste primeiro ciclo você pagou {pago}. Próximas cobranças: {cheio} {por}.',
+    promoNotePending: 'Promoção do 1º ciclo (50% OFF): o primeiro ciclo custa {pago}. Próximas cobranças: {cheio} {por}.',
     promoPerMonth: '/mês', promoPerYear: '/ano',
     continueCheckout: 'Continuar pagamento',
     confirmingPayment: 'Confirmando pagamento. Não pague de novo.',
@@ -58,6 +59,7 @@ const TRANSLATIONS = {
     cycleMonthly: 'Mensual', cycleAnnual: 'Anual',
     nextBilling: 'Próximo cobro', periodEnd: 'Válida hasta',
     promoNote: 'Promoción del 1.er ciclo (50% OFF): en este primer ciclo pagaste {pago}. Próximos cobros: {cheio} {por}.',
+    promoNotePending: 'Promoción del 1.er ciclo (50% OFF): el primer ciclo cuesta {pago}. Próximos cobros: {cheio} {por}.',
     promoPerMonth: '/mes', promoPerYear: '/año',
     continueCheckout: 'Continuar pago',
     confirmingPayment: 'Confirmando el pago. No pagues de nuevo.',
@@ -330,7 +332,7 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
                       const cheio = parseFloat(sub.promo_full_price);
                       const pago = Math.round(cheio * 0.5 * 100) / 100;
                       const moeda = sub.currency || 'BRL';
-                      const texto = t.promoNote
+                      const texto = (isPending ? t.promoNotePending : t.promoNote)
                         .replace('{pago}', formatPrice(pago, moeda, lang))
                         .replace('{cheio}', formatPrice(cheio, moeda, lang))
                         .replace('{por}', sub.billing_cycle === 'annual' ? t.promoPerYear : t.promoPerMonth);

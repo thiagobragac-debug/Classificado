@@ -32,7 +32,7 @@ export function CategoriesSection() {
             </svg>
           </Link>
         </div>
-        <div className="cat-grid" id="cat-grid" role="list" aria-label={t('cat_grid_aria')}>
+        <div className="cat-grid" id="cat-grid" role="group" aria-label={t('cat_grid_aria')}>
           {categories.map((cat) => {
             // Check if it's a known SVG icon name, otherwise treat as an emoji/text icon
             const isSvg = !!CAT_SVG_PATHS[cat.icon];
@@ -51,7 +51,6 @@ export function CategoriesSection() {
                 key={cat.id}
                 href={`/categoria/${cat.id}`}
                 className="cat-card"
-                role="listitem"
                 style={{ borderColor: 'transparent' }}
               >
                 <div className="cat-icon" style={{ background: colors.bg, color: colors.clr, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: isSvg ? 'inherit' : '1.5rem' }}>

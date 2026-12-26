@@ -273,7 +273,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
         </section>
       )}
 
-    <main className="container" style={{ paddingTop: heroEvent ? '1.5rem' : 'calc(var(--header-h) + 2rem)', paddingBottom: '3rem' }}>
+    <div className="container" style={{ paddingTop: heroEvent ? '1.5rem' : 'calc(var(--header-h) + 2rem)', paddingBottom: '3rem' }}>
       <div className={styles.filtersRow}>
         <div>
           <h1 className="section-title">{T.upcomingAuctions}</h1>
@@ -481,7 +481,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
           })
         )}
       </div>
-    </main>
+    </div>
     </>
   );
 }

@@ -182,7 +182,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
             </span>
             <span className="views-count" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--clr-text-muted)' }}>
               👁️ {ad.views_count ?? 0}
-              <span style={{ marginLeft: '0.25rem', opacity: 0.6 }}>· {timeAgo(ad.created_at, lang as SidebarLang)}</span>
+              <span style={{ marginLeft: '0.25rem' }}>· {timeAgo(ad.created_at, lang as SidebarLang)}</span>
             </span>
           </div>
 
