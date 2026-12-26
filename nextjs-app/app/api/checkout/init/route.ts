@@ -6,6 +6,7 @@ import { resolveCountryCode } from '@/lib/geoip'
 import { getRequestLang } from '@/lib/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
 import { planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
+import { buscarCredito, emCredito } from '@/lib/gateways/credito'
 import { usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 
 // BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem de erro desta
@@ -132,6 +133,7 @@ export async function POST(req: Request) {
     // divergir do que /api/checkout realmente cobra. Só vale pra assinatura
     // nova (mesma regra do servidor); troca de plano nunca ativa a promo.
     let promoAtiva = false
+    let credito: { dias: number; planoOrigem: string; primeiraCobranca: string } | null = null
     if (planId) {
       const { data: plan } = await supabase.from('plans').select('id, name, price, promotional_price, price_usd, promotional_price_usd').eq('id', planId).eq('is_active', true).single()
 
@@ -152,7 +154,7 @@ export async function POST(req: Request) {
         // divergir se a promoção automática se aplicaria ou não.
         const { data: existingActiveSub } = await supabase
           .from('subscriptions')
-          .select('status, gateway, gateway_subscription_id, plan, price, currency, billing_cycle')
+          .select('status, gateway, id, gateway_subscription_id, plan, price, currency, billing_cycle, current_period_end, credit_until')
           .eq('user_id', user.id)
           .in('status', ['active', 'past_due'])
           .order('created_at', { ascending: false })
@@ -178,12 +180,23 @@ export async function POST(req: Request) {
             existingSubGatewayId: existingActiveSub!.gateway_subscription_id,
             existingSubPrice: existingActiveSub!.price,
             existingSubCurrency: existingActiveSub!.currency,
+            existingSubEmCredito: emCredito(existingActiveSub),
             existingSubBillingCycle: existingActiveSub!.billing_cycle,
             targetBillingCycle: billingCycle,
             targetGatewayName: gatewayName,
             targetCurrency: displayCurrency,
             finalPrice,
           })
+        }
+
+        // Mesma conta de /api/checkout: dias já pagos do plano anterior viram dias
+        // deste, e a primeira cobrança fica para quando acabarem.
+        if (!isNativePlanSwitch && (gatewayName === 'stripe' || gatewayName === 'pagarme')) {
+          const c = await buscarCredito(supabase, user.id, {
+            nome: plan.name, ciclo: billingCycle === 'annual' ? 'annual' : 'monthly', moeda: displayCurrency,
+            preco: billingCycle === 'annual' ? (unitPrice * 0.8) * 12 : unitPrice,
+          }, existingActiveSub?.id)
+          if (c) credito = { dias: c.dias, planoOrigem: c.planoOrigem, primeiraCobranca: c.ate.toISOString() }
         }
 
         promoAtiva = !existingActiveSub && settings['promo_primeiro_ciclo_ativo'] === '1' && planElegivelParaPromo(plan.name)
@@ -271,6 +284,7 @@ export async function POST(req: Request) {
       unitPrice,
       fullPrice,
       promoAtiva,
+      credito,
     })
   } catch (err: any) {
     // BUG CORRIGIDO (validação do zero, rodada 6): err.message cru (pode

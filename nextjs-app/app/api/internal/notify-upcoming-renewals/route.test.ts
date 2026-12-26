@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase-admin', () => ({
     auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@teste` } } }) } },
     from: (tabela: string) => {
       const q: any = {}; let id = '';
-      for (const m of ['select', 'not']) q[m] = () => q;
+      for (const m of ['select', 'not', 'or']) q[m] = () => q;
       q.eq = (_c: string, v: string) => { id = v; return q; };
       q.limit = async () => ({ data: subs, error: null });
       q.maybeSingle = async () => ({ data: { country: id === 'ar' ? 'Argentina' : 'Brasil' } });
@@ -24,6 +24,7 @@ vi.mock('@/lib/supabase-admin', () => ({
 vi.mock('@/lib/subscription-emails', () => ({
   idiomaPorPais: (p: string) => (p === 'Brasil' ? 'pt' : 'es'),
   montarEmailAvisoRenovacao: (d: any) => d,
+  montarEmailDiasExtras: (d: any, momento: string) => ({ ...d, momento }),
   enviarSemBloquear: async (email: string, dados: any) => { envios.push({ email, dados }); return envioOk; },
 }));
 
@@ -41,6 +42,13 @@ describe('aviso de renovação', () => {
   it('cada assinante recebe no próprio e-mail e no idioma do seu país', async () => {
     expect(await rodar()).toMatchObject({ candidatos: 2, enviados: 2, falhas: 0 });
     expect(envios.map((e) => [e.email, e.dados.idioma])).toEqual([['br@teste', 'pt'], ['ar@teste', 'es']]);
+  });
+  it('quem começou com dias já pagos é avisado antes da primeira cobrança, e só dela', async () => {
+    const fim = new Date(Date.now() + 5 * DIA).toISOString();
+    const dias = { ...assinatura('br'), promo_full_price: null, price: 149, credit_days: 300, created_at: new Date(Date.now() - 295 * DIA).toISOString(), current_period_end: fim, credit_until: fim, gateway_subscription_id: 'g' };
+    subs = [dias, { ...dias, id: 'ja-cobrada', credit_until: new Date(Date.now() - 25 * DIA).toISOString() }, { ...dias, id: 'cupom-100', gateway_subscription_id: null }];
+    expect(await rodar()).toMatchObject({ candidatos: 1, enviados: 1 });
+    expect(envios[0].dados).toMatchObject({ valor: 149, dias: 300, momento: 'aviso' });
   });
   it('segunda execução não reenvia', async () => {
     await rodar();

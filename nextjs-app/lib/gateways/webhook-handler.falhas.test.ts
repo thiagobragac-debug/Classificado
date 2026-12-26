@@ -27,6 +27,7 @@ function banco() {
           return { data: [{ id: e.sub.id }], error: null };
         }
         if (op === 'delete') { (f.in || [f.id]).forEach((id: string) => e.eventos.delete(id)); return { data: null, error: null }; }
+        if (tabela === 'subscriptions' && ehSubstituta) return { data: e.substituta ? [e.substituta] : [], error: null };
         return { data: null, error: null };
       };
       const q: any = {

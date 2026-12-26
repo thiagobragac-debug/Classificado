@@ -1,17 +1,10 @@
 import type { createAdminClient } from '@/lib/supabase-admin'
-import { stripeAdapter, mercadoPagoAdapter, pagarmeAdapter, asaasAdapter, GatewayAdapter, GatewayName } from '@/lib/gateways'
+import type { GatewayName } from '@/lib/gateways'
+import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 
-export function montarAdapter(settings: Record<string, string>, nome: GatewayName): GatewayAdapter | null {
-  switch (nome) {
-    case 'stripe': return settings['stripe_secret_key'] ? stripeAdapter(settings['stripe_secret_key']) : null
-    case 'mercadopago': return settings['mp_access_token'] ? mercadoPagoAdapter(settings['mp_access_token']) : null
-    case 'pagarme': return settings['pagarme_api_key'] ? pagarmeAdapter(settings['pagarme_api_key']) : null
-    case 'asaas': return settings['asaas_api_key'] ? asaasAdapter(settings['asaas_api_key'], (settings['asaas_environment'] as 'sandbox' | 'production') || 'sandbox') : null
-    default: return null
-  }
-}
+export { montarAdapter }
 
 const DIA = 86400000
 // Alcança também quem já foi rebaixado (a visita ao /painel rebaixa sem margem).
@@ -56,6 +49,7 @@ export async function resgatarRenovacoes(
       if (!adapter) throw new Error(`Gateway '${gateway}' sem credenciais configuradas`)
       const r = await adapter.consultarPagamento(sub.gateway_subscription_id)
       if (r.situacao === 'desconhecido') duvida = r.motivo
+      if (r.situacao === 'agendada') duvida = 'primeira cobrança ainda não feita pelo gateway'
       if (r.situacao === 'pago' && !r.pagamentos) duvida = 'pagamento sem data confiável'
       if (r.situacao === 'pago') {
         // Só o pagamento DESTA virada: um antigo não renova nada.

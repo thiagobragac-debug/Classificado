@@ -95,7 +95,7 @@ export async function POST(request: Request) {
       if (!adapter) throw new Error(`gateway '${sub.gateway}' sem credenciais configuradas`)
       const consulta = await adapter.consultarPagamento(sub.gateway_subscription_id)
       if (consulta.situacao === 'nao_pago') return semCobranca()
-      if (consulta.situacao !== 'pago') throw new Error(consulta.motivo)
+      if (consulta.situacao === 'desconhecido') throw new Error(consulta.motivo)
     } catch (err) {
       console.error('[Admin Reactivate Subscription] Falha ao conferir a cobrança no gateway:', err)
       return NextResponse.json({ error: 'Não foi possível confirmar a cobrança no gateway agora. Nada foi alterado; tente de novo em alguns minutos.' }, { status: 502 })

@@ -39,6 +39,12 @@ const TRANSLATIONS = {
     // promocional afirmava recorrência de R$74,50 e a renovação vinha +100%.
     promoDisclosureMonthly: '🔥 50% OFF só no 1º mês. A partir de {data}, a cobrança passa a ser de {valor} /mês, automaticamente. Cancele quando quiser em Painel › Assinatura.',
     promoDisclosureAnnual: '🔥 50% OFF só no 1º ano. A partir de {data}, a cobrança passa a ser de {valor} /ano, automaticamente. Cancele quando quiser em Painel › Assinatura.',
+    creditTitle: 'Nada será cobrado hoje',
+    creditNote: 'O que resta pago do plano {origem} vale {dias} no plano {plano}, que começa agora. A primeira cobrança, de {valor}, será em {data}. Cancele quando quiser em Painel › Assinatura.',
+    creditOneDay: '1 dia',
+    creditDays: '{n} dias',
+    creditCardHint: 'O cartão fica cadastrado para a primeira cobrança.',
+    creditConfirm: 'Confirmar plano →',
     couponQuestion: 'Possui cupom de desconto?',
     couponPlaceholder: 'Código do cupom',
     couponApply: 'Aplicar',
@@ -105,6 +111,12 @@ const TRANSLATIONS = {
     perYear: '/año',
     promoDisclosureMonthly: '🔥 50% OFF solo el 1.er mes. A partir del {data}, el cobro pasa a ser de {valor} /mes, automáticamente. Cancela cuando quieras en Panel › Suscripción.',
     promoDisclosureAnnual: '🔥 50% OFF solo el 1.er año. A partir del {data}, el cobro pasa a ser de {valor} /año, automáticamente. Cancela cuando quieras en Panel › Suscripción.',
+    creditTitle: 'Hoy no se cobrará nada',
+    creditNote: 'Lo que queda pagado del plan {origem} vale {dias} en el plan {plano}, que empieza ahora. El primer cobro, de {valor}, será el {data}. Cancela cuando quieras en Panel › Suscripción.',
+    creditOneDay: '1 día',
+    creditDays: '{n} días',
+    creditCardHint: 'La tarjeta queda registrada para el primer cobro.',
+    creditConfirm: 'Confirmar plan →',
     couponQuestion: '¿Tienes un cupón de descuento?',
     couponPlaceholder: 'Código del cupón',
     couponApply: 'Aplicar',
@@ -211,7 +223,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const [paymentMethod] = useState<PaymentMethod>('card')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, exigeDadosBrasil?: boolean } | null>(null)
+  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
   const [stripePromise, setStripePromise] = useState<any>(null)
   // BUG CORRIGIDO (feature aprovada pelo usuário): trocar entre dois planos
   // PAGOS (ex. Pro→Premium) mandava o usuário preencher endereço/dados de
@@ -330,6 +342,17 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       .replace('{data}', dataRenovacao)
       .replace('{valor}', `${currencySymbol} ${formatAmount(fullPrice, lang)}`)
   }
+
+  // Dias já pagos do plano anterior: nada é cobrado hoje (com cupom de 100% não há cobrança a anunciar).
+  const credito = finalPrice > 0 ? gatewayConfig?.credito : null
+  const creditoTexto = credito
+    ? t.creditNote
+      .replace('{origem}', credito.planoOrigem)
+      .replace('{dias}', credito.dias === 1 ? t.creditOneDay : t.creditDays.replace('{n}', String(credito.dias)))
+      .replace('{plano}', planName)
+      .replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
+      .replace('{data}', new Date(credito.primeiraCobranca).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }))
+    : ''
 
   // --- Idempotency nonce ---
   // BUG CORRIGIDO (validação do zero, 3ª rodada): antes era gerado dentro
@@ -559,6 +582,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           couponCode: coupon?.code || null,
           finalPrice,
           displayCurrency,
+          primeiraCobranca: credito?.primeiraCobranca,
           billingData: isNativePlanSwitch || !exigeDadosBrasil ? undefined : { name, doc: docClean, phone: phoneClean },
           billingAddress,
           ...paymentData
@@ -822,6 +846,14 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
             </div>
           )}
 
+          {!initializing && credito && (
+            <div role="note" style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', color: '#065f46', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
+              <strong style={{ display: 'block', marginBottom: '2px' }}>{t.creditTitle}</strong>
+              {creditoTexto}
+              {step === 2 && <> {t.creditCardHint}</>}
+            </div>
+          )}
+
           {/* Coupon (step 1 normal, ou na confirmação de troca nativa) */}
           {!initializing && (isNativePlanSwitch || step === 1) && (
             <div style={{ marginBottom: '1.5rem', padding: '1rem', border: '1px dashed #cbd5e1', borderRadius: '10px' }}>
@@ -1015,6 +1047,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                   <Elements key={gatewayConfig.clientSecret} stripe={stripePromise} options={{ clientSecret: gatewayConfig.clientSecret, locale: lang === 'es' ? 'es-419' : 'pt-BR' }}>
                     <StripeCheckoutForm
                       lang={lang}
+                      rotulo={credito ? t.creditConfirm : undefined}
                       onSuccess={(paymentMethodId) => handleServerCheckout({ gatewayToken: paymentMethodId })}
                       onError={setError}
                     />
@@ -1082,7 +1115,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                     border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600,
                     cursor: (tokenizing || loading) ? 'not-allowed' : 'pointer', transition: 'background 200ms'
                   }}>
-                    {tokenizing ? t.tokenizingCard : loading ? t.processing : t.payWithCard}
+                    {tokenizing ? t.tokenizingCard : loading ? t.processing : credito ? t.creditConfirm : t.payWithCard}
                   </button>
                 </form>
               )}
@@ -1138,7 +1171,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                     border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600,
                     cursor: (tokenizing || loading) ? 'not-allowed' : 'pointer', transition: 'background 200ms'
                   }}>
-                    {tokenizing ? t.tokenizingCard : loading ? t.processing : t.payWithCard}
+                    {tokenizing ? t.tokenizingCard : loading ? t.processing : credito ? t.creditConfirm : t.payWithCard}
                   </button>
                 </form>
               )}
@@ -1200,7 +1233,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   )
 }
 
-function StripeCheckoutForm({ onSuccess, onError, lang }: { onSuccess: (pmId: string) => void | Promise<void>, onError: (msg: string) => void, lang: Lang }) {
+function StripeCheckoutForm({ onSuccess, onError, lang, rotulo }: { rotulo?: string, onSuccess: (pmId: string) => void | Promise<void>, onError: (msg: string) => void, lang: Lang }) {
   const stripe = useStripe()
   const elements = useElements()
   const [loading, setLoading] = useState(false)
@@ -1248,7 +1281,7 @@ function StripeCheckoutForm({ onSuccess, onError, lang }: { onSuccess: (pmId: st
         marginTop: '1.5rem', width: '100%', padding: '1rem', background: loading ? '#cbd5e1' : '#10b981', color: '#ffffff',
         border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer'
       }}>
-        {loading ? t.stripeProcessing : t.stripePayButton}
+        {loading ? t.stripeProcessing : (rotulo || t.stripePayButton)}
       </button>
     </form>
   )

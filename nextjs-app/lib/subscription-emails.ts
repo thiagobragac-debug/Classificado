@@ -89,6 +89,40 @@ export function montarEmailConfirmacao(d: DadosConfirmacao): { subject: string; 
   return { subject: `Assinatura ${d.plano} confirmada — Tauze Class`, text: linhas.join('\n') }
 }
 
+export interface DadosDiasExtras {
+  plano: string
+  ciclo: CicloCobranca
+  dias: number
+  valor: number
+  moeda: string
+  dataCobranca: Date
+  idioma: Idioma
+}
+
+/** Plano novo pago com os dias do anterior: na ativação e perto da primeira cobrança. */
+export function montarEmailDiasExtras(d: DadosDiasExtras, momento: 'confirmacao' | 'aviso'): { subject: string; text: string } {
+  const es = d.idioma === 'es'
+  const valor = formatPrice(d.valor, d.moeda, d.idioma)
+  const data = dataLocal(d.dataCobranca, d.idioma)
+  const periodo = d.ciclo === 'monthly' ? (es ? 'mes' : 'mês') : (es ? 'año' : 'ano')
+  const dias = es ? (d.dias === 1 ? '1 día' : `${d.dias} días`) : (d.dias === 1 ? '1 dia' : `${d.dias} dias`)
+  const cobranca = es
+    ? `El ${data} se hará el primer cobro, de ${valor} /${periodo}, automáticamente en la tarjeta registrada, y así en cada ${periodo} hasta que canceles.`
+    : `Em ${data} será feita a primeira cobrança, de ${valor} /${periodo}, automaticamente no cartão cadastrado, e assim a cada ${periodo} até você cancelar.`
+  const cancelar = es
+    ? `Si no quieres continuar, cancela antes de esa fecha en: ${LINK_PAINEL()}`
+    : `Se não quiser continuar, cancele antes dessa data em: ${LINK_PAINEL()}`
+  const inicio = momento === 'aviso'
+    ? [es ? `Los días que trajiste a tu plan ${d.plano} están por terminar.` : `Os dias que você trouxe para o plano ${d.plano} estão acabando.`]
+    : es
+      ? [`Tu plan ${d.plano} ya está activo.`, `Lo que quedaba pagado de tu plan anterior vale ${dias} en el plan nuevo, así que hoy no se cobró nada.`]
+      : [`Seu plano ${d.plano} já está ativo.`, `O que restava pago do plano anterior vale ${dias} no plano novo, então nada foi cobrado hoje.`]
+  const subject = momento === 'aviso'
+    ? (es ? `Primer cobro del plan ${d.plano} el ${data}: ${valor}` : `Primeira cobrança do plano ${d.plano} em ${data}: ${valor}`)
+    : (es ? `Plan ${d.plano} activo con ${dias} ya pagados — Tauze Class` : `Plano ${d.plano} ativo com ${dias} já pagos — Tauze Class`)
+  return { subject, text: [es ? 'Hola,' : 'Olá,', '', ...inicio, cobranca, '', cancelar, '', 'Tauze Class'].join('\n') }
+}
+
 export interface DadosAvisoRenovacao {
   plano: string
   ciclo: CicloCobranca

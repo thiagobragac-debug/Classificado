@@ -7,6 +7,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
   
   return {
     name: 'pagarme',
+    adiaPrimeiraCobranca: true,
     async createSubscription(plan, user, paymentData, subscriptionId) {
       // Diferente da Asaas: a tokenização da Pagar.me (POST /core/v5/tokens)
       // autentica só com a public_key, no parâmetro de query `appId` — nunca a
@@ -109,7 +110,11 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       // falhava com 502. 'prepaid' (cobra no início de cada período, sem
       // billing_day) aceita 'year'; testado: assinatura ativa, ciclo anual
       // faturado na hora.
-      const billingFields = (plan.billingCycle === 'annual' || billingDay > 28)
+      // Com dias já pagos a assinatura nasce 'future', sem fatura, e a primeira
+      // cobrança sai em start_at (conferido na loja de teste; a hora é ignorada).
+      const billingFields = plan.primeiraCobranca
+        ? { billing_type: 'prepaid' as const, start_at: plan.primeiraCobranca }
+        : (plan.billingCycle === 'annual' || billingDay > 28)
         ? { billing_type: 'prepaid' as const }
         : { billing_type: 'exact_day' as const, billing_day: billingDay }
       const body = {
@@ -325,6 +330,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       }
       const s = await ler(`subscriptions/${gatewaySubscriptionId}`)
       if (!s || s.status === 'canceled') return { situacao: 'nao_pago' }
+      if (s.status === 'future') return { situacao: 'agendada' }
       const faturas: any[] = (await ler(`invoices?subscription_id=${gatewaySubscriptionId}&size=30`))?.data || []
       // Confere o dono de cada fatura: se o filtro fosse ignorado, a fatura paga de
       // OUTRO cliente (a conta é compartilhada com o ERP) ativaria este plano.

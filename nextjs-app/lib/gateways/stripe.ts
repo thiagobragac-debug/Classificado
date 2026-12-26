@@ -24,6 +24,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
 
   return {
     name: 'stripe',
+    adiaPrimeiraCobranca: true,
     async createSubscription(plan, user, paymentData, subscriptionId) {
       if (paymentData.method !== 'card' || !paymentData.gatewayToken) {
         throw new Error('Stripe integration here requires a valid payment method token.')
@@ -127,6 +128,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       // error_if_incomplete faz a Stripe responder 402 e NÃO criar a
       // assinatura quando a 1ª fatura não pode ser paga.
       subParams.append('payment_behavior', 'error_if_incomplete')
+      if (plan.primeiraCobranca) subParams.append('trial_end', String(Math.floor(new Date(plan.primeiraCobranca).getTime() / 1000)))
 
       // BUG CORRIGIDO (achado ao vivo, teste completo de pagamento, 2026-09-01):
       // a chave era `user+plano+token`, sem nenhum identificador por
@@ -344,7 +346,11 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         type = 'subscription.activated'
       } else if (event.type === 'invoice.payment_succeeded') {
         const billingReason = obj.billing_reason
-        if (billingReason === 'subscription_create') {
+        if (billingReason === 'subscription_create' && obj.amount_paid === 0) {
+          // Fatura zerada de quem começou com dias já pagos: não é pagamento, e
+          // tratá-la como um daria um ciclo de graça.
+          type = 'unknown'
+        } else if (billingReason === 'subscription_create') {
           type = 'subscription.activated'
         } else if (billingReason === 'subscription_cycle') {
           type = 'subscription.renewed'
@@ -421,6 +427,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
     
     async consultarPagamento(gatewaySubscriptionId) {
       const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}?expand[]=latest_invoice`)
+      if (s?.status === 'trialing') return { situacao: 'agendada' }
       if (!s || s.status !== 'active') return { situacao: 'nao_pago' }
       const f = s.latest_invoice
       if (f?.status === 'paid' && f.id) {
