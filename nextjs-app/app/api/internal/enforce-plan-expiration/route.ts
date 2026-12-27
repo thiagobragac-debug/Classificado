@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { resgatarRenovacoes } from '@/lib/gateways/resgate-renovacao'
+import { reconciliarPlanos } from '@/lib/gateways/reconciliar-plano'
+import { recolherDestaques } from '@/lib/destaques'
+import { MARGEM_VENCIMENTO_MS } from '@/lib/plano-vencido'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 
 // Varredura de planos com período pago vencido.
@@ -22,9 +25,7 @@ const LOTE_MAX = 500
 // Margem antes de a varredura rebaixar: o webhook de renovação pode chegar
 // com horas de atraso (retentativas do gateway), e enforce_plan_expiration
 // não tem folga própria — sem esta margem o cron rebaixaria um assinante que
-// acabou de pagar. A visita ao /painel continua aplicando sem margem (o
-// próprio usuário está olhando), e o webhook tardio reativa a assinatura.
-const MARGEM_MS = 24 * 60 * 60 * 1000
+// acabou de pagar. A visita ao /painel usa a mesma margem (lib/plano-vencido.ts).
 
 export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET
@@ -52,10 +53,22 @@ export async function GET(req: Request) {
     }
   }
 
+  // Assinatura em dia sem o plano liberado: acerta antes, para a data atrasada do
+  // perfil não fazer a varredura abaixo rebaixar quem pagou.
+  let reconciliados = { corrigidos: 0, falhas: 0 }
+  if (!soSimular) {
+    try {
+      reconciliados = await reconciliarPlanos(supabase)
+    } catch (err) {
+      console.error('[EnforcePlanExpiration] Falha ao reconciliar planos:', err instanceof Error ? err.message : err)
+      return NextResponse.json({ error: 'Falha ao reconciliar planos.' }, { status: 500 })
+    }
+  }
+
   // inner join em user_secrets: só quem ainda tem plano pago interessa (a
   // função ignora 'free'; sem o filtro, perfis free com plan_expires_at
   // residual ocupariam o lote de 500 e esconderiam os que precisam rebaixar).
-  const limite = new Date(Date.now() - MARGEM_MS).toISOString()
+  const limite = new Date(Date.now() - MARGEM_VENCIMENTO_MS).toISOString()
   const { data: vencidos, error: fetchErr } = await supabase
     .from('profiles')
     .select('id, user_secrets!inner(plan)')
@@ -106,11 +119,20 @@ export async function GET(req: Request) {
     }))
   }
 
+  let destaquesRecolhidos = 0
+  try {
+    destaquesRecolhidos = await recolherDestaques(supabase)
+  } catch (err) {
+    falhas++
+    console.error('[EnforcePlanExpiration] Falha ao recolher destaques:', err instanceof Error ? err.message : err)
+  }
+  falhas += reconciliados.falhas
+
   const candidatos = vencidos?.length ?? 0
   // Falha total (ex.: RPC ausente/permissão) precisa aparecer no monitor do
   // agendador como erro, não como 200 "ok".
   if (falhas > 0 && processados === 0) {
     return NextResponse.json({ candidatos, processados, falhas, error: 'Todas as execuções falharam.' }, { status: 500 })
   }
-  return NextResponse.json({ candidatos, processados, falhas, truncado: candidatos === LOTE_MAX, resgatadas: resgate.resgatadas, emDuvida: resgate.emDuvida })
+  return NextResponse.json({ candidatos, processados, falhas, truncado: candidatos === LOTE_MAX, resgatadas: resgate.resgatadas, emDuvida: resgate.emDuvida, planosCorrigidos: reconciliados.corrigidos, destaquesRecolhidos })
 }

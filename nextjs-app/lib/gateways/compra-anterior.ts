@@ -1,0 +1,101 @@
+import type { createAdminClient } from '@/lib/supabase-admin'
+import type { GatewayAdapter, GatewayName } from '@/lib/gateways'
+import { montarAdapter } from './montar-adapter'
+import { aplicarEventoPagamento } from './webhook-handler'
+import { ativarPorCredito } from './credito'
+import { devolverCupomDaCompra } from './cupom-devolucao'
+import { logWebhookFailure } from './webhook-failure-log'
+
+type Supabase = ReturnType<typeof createAdminClient>
+
+export type Conferencia =
+  | { estado: 'ativada' | 'ignorada' | 'falha' | 'nao_pago' }
+  | { estado: 'duvida'; motivo: string }
+
+/**
+ * Pergunta ao gateway se uma compra que nunca foi ativada chegou a ser paga e, se
+ * foi, libera o plano pelo MESMO caminho do webhook. Usada pela rotina diária e
+ * pelo checkout, para o cliente não pagar de novo o que já pagou.
+ */
+export async function conferirCompra(
+  supabase: Supabase, gateway: GatewayName, adapter: GatewayAdapter | null,
+  sub: { id: string; gateway_subscription_id: string },
+): Promise<Conferencia> {
+  if (!adapter) return { estado: 'duvida', motivo: `Gateway '${gateway}' sem credenciais configuradas` }
+  try {
+    const r = await adapter.consultarPagamento(sub.gateway_subscription_id)
+    if (r.situacao === 'desconhecido') return { estado: 'duvida', motivo: r.motivo }
+    if (r.situacao === 'pago') {
+      const resposta = await aplicarEventoPagamento({
+        supabase, gateway, adapter,
+        event: { type: 'subscription.activated', eventId: '', paymentId: r.paymentId, gatewaySubscriptionId: sub.gateway_subscription_id, raw: null },
+      })
+      const corpo = await resposta.json().catch(() => ({}))
+      if (!resposta.ok) return { estado: 'falha' }
+      if (corpo.ignored) return { estado: 'ignorada' }
+    } else if (!(r.situacao === 'agendada' && await ativarPorCredito(supabase, sub.id))) {
+      return { estado: 'nao_pago' }
+    }
+    console.warn(`[Conferencia] ${sub.id}: compra confirmada no gateway sem webhook -- plano ativado.`)
+    await logWebhookFailure(supabase, gateway, 'subscription.activated', 'activated_by_reconciliation', { subscriptionId: sub.id })
+    return { estado: 'ativada' }
+  } catch (err) {
+    return { estado: 'duvida', motivo: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+const MIN = 60000
+const DIA = 86400000
+
+/**
+ * Antes de uma compra nova: há outra, recente, cujo aviso de pagamento se perdeu?
+ *  'ativada'    -> era paga; o plano foi liberado e nada mais deve ser cobrado;
+ *  'aguardar'   -> não deu para saber; cobrar agora poderia ser cobrar duas vezes;
+ *  null         -> pode seguir. A não paga foi encerrada no gateway, para não ser
+ *                  cobrada depois, quando o cliente já tiver outra.
+ */
+export async function resolverComprasAnteriores(
+  supabase: Supabase, settings: Record<string, string>, userId: string, checkoutId: string,
+): Promise<{ resultado: 'ativada'; plano: string } | { resultado: 'aguardar' } | null> {
+  const agora = Date.now()
+  const { data, error } = await supabase
+    .from('subscriptions')
+    .select('id, plan, status, gateway, gateway_subscription_id, created_at')
+    .eq('user_id', userId)
+    .neq('id', checkoutId)
+    .in('status', ['pending', 'expired'])
+    .is('current_period_end', null)
+    .not('gateway_subscription_id', 'is', null)
+    .gt('created_at', new Date(agora - 7 * DIA).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(5)
+  if (error) throw new Error(`falha ao procurar compras anteriores: ${error.message}`)
+
+  let aguardar = false
+  for (const sub of data || []) {
+    const gateway = sub.gateway as GatewayName
+    const adapter = montarAdapter(settings, gateway)
+    const idade = agora - new Date(sub.created_at).getTime()
+    const r = await conferirCompra(supabase, gateway, adapter, sub as { id: string; gateway_subscription_id: string })
+    if (r.estado === 'ativada') return { resultado: 'ativada', plano: sub.plan }
+    if (r.estado === 'duvida' || r.estado === 'falha') {
+      console.warn(`[Conferencia] ${sub.id}: compra anterior sem resposta certa${r.estado === 'duvida' ? ` (${r.motivo})` : ''}.`)
+      // Passado um dia, a dúvida não prende mais o cliente: a rotina diária segue conferindo.
+      if (idade < DIA) aguardar = true
+      continue
+    }
+    // Recente demais: a cobrança ainda pode estar sendo processada.
+    if (r.estado !== 'nao_pago' || idade < 15 * MIN) continue
+    const { data: minha, error: e } = await supabase.from('subscriptions')
+      .update({ status: 'expired', updated_at: new Date().toISOString() })
+      .eq('id', sub.id).eq('status', sub.status).is('current_period_end', null).select('id')
+    if (e || !minha?.length) continue
+    try {
+      await adapter!.cancelSubscription(sub.gateway_subscription_id!)
+      await devolverCupomDaCompra(supabase, sub.id)
+    } catch (err) {
+      console.error(`[Conferencia] ${sub.id}: compra não paga continua aberta no gateway:`, err instanceof Error ? err.message : err)
+    }
+  }
+  return aguardar ? { resultado: 'aguardar' } : null
+}

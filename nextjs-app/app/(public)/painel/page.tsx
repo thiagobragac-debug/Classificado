@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { getLocale } from '@/lib/locale-server';
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
+import { rebaixarSeVencido } from '@/lib/plano-vencido';
 import { PLAN_META } from '@/lib/supabase';
 import PainelClient from './PainelClient';
 import type { Metadata } from 'next';
@@ -46,7 +47,7 @@ export default async function PainelPage() {
   const { data: claimsData } = await supabase.auth.getClaims();
   const claimedId = typeof claimsData?.claims?.sub === 'string' ? claimsData.claims.sub : null;
 
-  const runExpirationCheck = (userId: string) => adminSupabase.rpc('enforce_plan_expiration', { p_user_id: userId });
+  const runExpirationCheck = (userId: string) => rebaixarSeVencido(adminSupabase, userId);
   const runStats = (userId: string) => supabase.rpc('get_user_ad_stats', { p_user_id: userId });
 
   const [userResult, earlyExpiration, earlyStats, plansResult] = await Promise.all([

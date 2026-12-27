@@ -197,6 +197,34 @@ export async function processPaymentWebhook(req: Request, forcedGateway?: Gatewa
   }
 }
 
+// Tempo de sobra para o processamento normal terminar (ele leva segundos).
+const MARCA_EM_USO_MS = 2 * 60 * 1000
+const podeSerMarcaOrfa = (criadaEm?: string | null) => !!criadaEm && Date.now() - new Date(criadaEm).getTime() > MARCA_EM_USO_MS
+
+/**
+ * O servidor caiu entre gravar a marca "já processei" e mudar a assinatura: o
+ * reenvio do gateway e a rotina diária eram descartados como repetidos, e quem
+ * pagou ficava sem plano. Devolve true se a marca é uma dessas sobras (e a apaga,
+ * para um só processo seguir). Na dúvida é false: melhor um alerta do que somar um
+ * ciclo que não foi pago.
+ */
+async function tomarMarcaOrfa(
+  supabase: ReturnType<typeof createAdminClient>, gateway: GatewayName, sub: any, marca: { id: string; created_at: string },
+): Promise<boolean> {
+  if (!podeSerMarcaOrfa(marca.created_at)) return false
+  const quando = new Date(marca.created_at).getTime()
+  const nuncaAplicada = sub.current_period_end
+    // Renovação: se tivesse valido, a linha teria mudado e o fim estaria um ciclo à frente.
+    ? new Date(sub.current_period_end).getTime() < quando + 3 * 86400000 && !!sub.updated_at && new Date(sub.updated_at).getTime() < quando - 60000
+    : sub.status === 'pending' || sub.status === 'expired'
+  if (!nuncaAplicada) return false
+  const { data, error } = await supabase.from('webhook_events').delete().eq('id', marca.id).eq('created_at', marca.created_at).select('id')
+  if (error || !data?.length) return false
+  console.error(`[Webhook:${gateway}] Processamento interrompido retomado na sub ${sub.id} (marca ${marca.id}).`)
+  await logWebhookFailure(supabase, gateway, undefined, 'interrupted_processing_resumed', { subscriptionId: sub.id })
+  return true
+}
+
 /**
  * Aplica um evento de pagamento já validado. Usado pelo webhook e pela rotina
  * diária (expire-stale-subscriptions), que confirma pelo MESMO caminho um
@@ -222,16 +250,20 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
     // do usuário nunca seria atualizado. Namespacing por gateway elimina
     // essa classe de colisão sem custo — cada gateway já sabe seu próprio id.
     const eventKey = event.eventId ? `${gateway}:${event.eventId}` : null
+    let marcaAntiga: { id: string; created_at: string } | null = null
+    const ehPagamento = event.type === 'subscription.activated' || event.type === 'subscription.renewed'
 
     // --- Idempotency Check (read-only) ---
     if (eventKey) {
       const { data: existingEvent } = await supabase
         .from('webhook_events')
-        .select('id')
+        .select('id, created_at')
         .eq('id', eventKey)
         .maybeSingle()
 
-      if (existingEvent) {
+      if (existingEvent && podeSerMarcaOrfa(existingEvent.created_at)) {
+        marcaAntiga = existingEvent // decidido abaixo, com a assinatura em mãos
+      } else if (existingEvent) {
         console.info(`[Webhook:${gateway}] Event ${event.eventId} already processed. Skipping.`)
         return NextResponse.json({ received: true, handled: true, duplicate: true })
       }
@@ -260,6 +292,11 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         .eq('id', event.externalReference)
         .maybeSingle()
       sub = data
+    }
+
+    if (marcaAntiga && !(sub && ehPagamento && await tomarMarcaOrfa(supabase, gateway, sub, marcaAntiga))) {
+      console.info(`[Webhook:${gateway}] Event ${event.eventId} already processed. Skipping.`)
+      return NextResponse.json({ received: true, handled: true, duplicate: true })
     }
 
     if (!sub) {
@@ -412,9 +449,15 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       }
       const chaveSinal = `${gateway}:sinal:${sub.id}`
       if (event.paymentId) {
-        const { error: payKeyError } = await supabase
+        const chavePagamento = `${gateway}:pay:${event.paymentId}`
+        const marcarPagamento = () => supabase
           .from('webhook_events')
-          .insert({ id: `${gateway}:pay:${event.paymentId}`, gateway, event_type: 'payment_applied' })
+          .insert({ id: chavePagamento, gateway, event_type: 'payment_applied' })
+        let { error: payKeyError } = await marcarPagamento()
+        if (payKeyError?.code === '23505') {
+          const { data: marca } = await supabase.from('webhook_events').select('id, created_at').eq('id', chavePagamento).maybeSingle()
+          if (marca && await tomarMarcaOrfa(supabase, gateway, sub, marca)) ({ error: payKeyError } = await marcarPagamento())
+        }
         if (payKeyError) {
           if (payKeyError.code === '23505') {
             console.info(`[Webhook:${gateway}] Pagamento ${event.paymentId} já aplicado à sub ${sub.id} (evento ${event.eventId} descreve o mesmo pagamento) -- sem nova extensão de período.`)

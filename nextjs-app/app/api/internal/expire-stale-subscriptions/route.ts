@@ -3,8 +3,8 @@ import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 import { GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
-import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
-import { ativarPorCredito } from '@/lib/gateways/credito'
+import { conferirCompra } from '@/lib/gateways/compra-anterior'
+import { devolverCupomDaCompra, devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 
 // Quantos dias para trás a rotina ainda confere compras que nunca foram ativadas.
@@ -94,37 +94,12 @@ export async function GET(req: Request) {
 
     // Antes de cancelar qualquer coisa: o cliente pagou?
     if (sub.gateway_subscription_id) {
-      let duvida: string | null = null
-      if (!adapter) {
-        duvida = `Gateway '${gatewayName}' sem credenciais configuradas`
-      } else {
-        try {
-          const r = await adapter.consultarPagamento(sub.gateway_subscription_id)
-          if (r.situacao === 'pago') {
-            const resposta = await aplicarEventoPagamento({
-              supabase, gateway: gatewayName, adapter,
-              event: { type: 'subscription.activated', eventId: '', paymentId: r.paymentId, gatewaySubscriptionId: sub.gateway_subscription_id, raw: null },
-            })
-            const corpo = await resposta.json().catch(() => ({}))
-            const ativada = resposta.ok && !corpo.ignored
-            if (ativada) {
-              console.warn(`[ExpireStaleSubscriptions] ${sub.id}: pagamento confirmado no gateway sem webhook -- plano ativado.`)
-              await logWebhookFailure(supabase, gatewayName, 'subscription.activated', 'activated_by_reconciliation', { subscriptionId: sub.id })
-            }
-            results.push({ id: sub.id, gatewayCancelled: false, ativada, ...(resposta.ok ? {} : { error: 'Falha ao ativar assinatura paga.' }) })
-            continue
-          }
-          // Começou com dias já pagos e o checkout caiu antes de liberar o plano.
-          if (r.situacao === 'agendada' && await ativarPorCredito(supabase, sub.id)) {
-            await logWebhookFailure(supabase, gatewayName, 'subscription.activated', 'activated_by_reconciliation', { subscriptionId: sub.id })
-            results.push({ id: sub.id, gatewayCancelled: false, ativada: true })
-            continue
-          }
-          if (r.situacao === 'desconhecido') duvida = r.motivo
-        } catch (err: any) {
-          duvida = err?.message || String(err)
-        }
+      const r = await conferirCompra(supabase, gatewayName, adapter, { id: sub.id, gateway_subscription_id: sub.gateway_subscription_id })
+      if (r.estado === 'ativada' || r.estado === 'ignorada' || r.estado === 'falha') {
+        results.push({ id: sub.id, gatewayCancelled: false, ativada: r.estado === 'ativada', ...(r.estado === 'falha' ? { error: 'Falha ao ativar assinatura paga.' } : {}) })
+        continue
       }
+      const duvida = r.estado === 'duvida' ? r.motivo : null
       if (duvida) {
         console.warn(`[ExpireStaleSubscriptions] ${sub.id}: não deu para confirmar se foi paga (${duvida}) -- nada cancelado.`)
         await logWebhookFailure(supabase, gatewayName, undefined, 'payment_status_unknown', { subscriptionId: sub.id })
@@ -172,6 +147,7 @@ export async function GET(req: Request) {
         if (adapter) {
           await adapter.cancelSubscription(sub.gateway_subscription_id)
           gatewayCancelled = true
+          await devolverCupomDaCompra(supabase, sub.id)
         }
       } catch (err: any) {
         errorMsg = err.message
@@ -190,6 +166,8 @@ export async function GET(req: Request) {
     results.push({ id: sub.id, gatewayCancelled, error: errorMsg })
   }
 
+  const cuponsDevolvidos = await devolverCuponsSemPagamento(supabase)
+
   // 'falhas' é o que faz o cron diário acusar o problema (daily-cron.yml).
-  return NextResponse.json({ processed: results.length, falhas: results.filter(r => r.error).length, results })
+  return NextResponse.json({ processed: results.length, falhas: results.filter(r => r.error).length, cuponsDevolvidos, results })
 }

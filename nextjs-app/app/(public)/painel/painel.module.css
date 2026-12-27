@@ -394,6 +394,34 @@
   transition: all .2s;
 }
 
+.destaqueBtn {
+  min-height: 36px;
+  padding: 0 .8rem;
+  border-radius: .5rem;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: .82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.destaqueBtn:hover:not(:disabled) { background: #fef3c7; }
+.destaqueBtn:disabled { opacity: .55; cursor: not-allowed; }
+
+.destaqueInfo {
+  margin: 0;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: .88rem;
+  line-height: 1.5;
+}
+
+.destaqueInfo a { color: inherit; font-weight: 700; text-decoration: underline; }
+
 .actionBtn:hover {
   background: var(--clr-border);
   color: var(--clr-text);

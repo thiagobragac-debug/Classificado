@@ -30,6 +30,7 @@ vi.mock('@/lib/send-email',()=>({sendEmail:async(m:any)=>{h.emails.push(m.subjec
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { POST } from '@/app/api/checkout/route'
 import { POST as INIT } from '@/app/api/checkout/init/route'
+import { POST as CANCELAR } from '@/app/api/subscriptions/cancel/route'
 import { GET as REAPER } from '@/app/api/internal/expire-stale-subscriptions/route'
 import { stripeAdapter, pagarmeAdapter } from '@/lib/gateways'
 import crypto from 'crypto'
@@ -170,4 +171,67 @@ it('Stripe: fatura zerada do início não vale como pagamento', async () => {
 it('assinatura com início futuro não é dada como não paga', async () => {
   vi.stubGlobal('fetch', async (u: string) => new Response(JSON.stringify({ status: u.includes('stripe') ? 'trialing' : 'future' })))
   expect([await stripeAdapter('k').consultarPagamento('a'), await pagarmeAdapter('k').consultarPagamento('a')]).toEqual([{ situacao: 'agendada' }, { situacao: 'agendada' }])
+})
+
+describe('compra anterior sem o aviso de pagamento', () => {
+  const paga = (extra: string[] = []) => {
+    vi.stubGlobal('fetch', async (u: string, o: any = {}) => {
+      if ((o.method || 'GET') !== 'GET') extra.push(o.method + ' ' + u)
+      return new Response(JSON.stringify({ id: 'gw', status: 'active', latest_invoice: { id: 'in_1', status: 'paid', billing_reason: 'subscription_create', created: 1 } }))
+    })
+    return extra
+  }
+  it('tentar de novo não cobra outra vez: ativa a que já foi paga', async () => {
+    Object.assign(sub(), { status: 'expired', created_at: dias(-0.1) })
+    const c = paga()
+    const r = await comprar({ planId: 'm' }); const j = await r.json()
+    expect([r.status, j.code]).toEqual([409, 'previous_payment_confirmed'])
+    expect(j.error).toContain('Nada foi cobrado agora')
+    expect([sub().status, h.db.user_secrets[0].plan, h.db.subscriptions.length]).toEqual(['active', 'premium', 1])
+    expect(c).toEqual([])
+  })
+  it('gateway fora do ar: pede para aguardar, sem criar cobrança', async () => {
+    Object.assign(sub(), { status: 'expired', created_at: dias(-0.1) })
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 500 }))
+    const r = await comprar({ planId: 'm' })
+    expect([r.status, (await r.json()).code]).toEqual([409, 'previous_payment_checking'])
+    expect(h.db.subscriptions).toHaveLength(1)
+  })
+})
+
+describe('Stripe: subir de plano com o ciclo pago por outro valor', () => {
+  it('pago com 50%: usa os dias pelo valor pago, sem a conta da Stripe', async () => {
+    prepara('stripe', { status: 'active', cancel_at_period_end: false, price: 79, paid_price: 39.5 })
+    const c = rede()
+    expect(await previsao('m')).toMatchObject({ isNativePlanSwitch: false })
+    const j = await (await comprar({ planId: 'm' })).json()
+    // 20 de 30 dias de R$ 39,50 = R$ 26,33 = 5 dias do Premium de R$ 149.
+    expect(j.diasExtras).toBeGreaterThanOrEqual(5)
+    expect(j.diasExtras).toBeLessThanOrEqual(6)
+    expect(c.some(x => x.includes('always_invoice'))).toBe(false)
+  })
+  it('desceu e voltou no mesmo ciclo: os dias do Premium já pago voltam inteiros', async () => {
+    prepara('stripe', { status: 'active', cancel_at_period_end: false, price: 79, paid_price: 149 })
+    const c = rede()
+    const j = await (await comprar({ planId: 'm' })).json()
+    expect(j.diasExtras).toBeGreaterThanOrEqual(20)
+    expect(j.diasExtras).toBeLessThanOrEqual(21)
+    expect(criar(c)[0]).toContain('trial_end=')
+  })
+})
+
+describe('cancelar depois do vencimento', () => {
+  const cancelar = () => CANCELAR(new Request('http://localhost/api/subscriptions/cancel', { method: 'POST', headers: { Authorization: 'Bearer x' } }))
+  it('vencida há pouco: para a cobrança no gateway', async () => {
+    Object.assign(sub(), { status: 'expired', current_period_end: dias(-2) })
+    const c = rede()
+    expect((await cancelar()).status).toBe(200)
+    expect(c.some(x => x.startsWith('DELETE /v1/subscriptions/gw'))).toBe(true)
+    expect(sub().status).toBe('cancelled')
+  })
+  it('vencida há muito tempo: nada a cancelar', async () => {
+    Object.assign(sub(), { status: 'expired', current_period_end: dias(-50) })
+    rede()
+    expect((await cancelar()).status).toBe(404)
+  })
 })

@@ -1,5 +1,6 @@
 import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { NextResponse } from 'next/server'
+import { devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
 import { getRequestLang } from '@/lib/api-lang'
@@ -97,6 +98,8 @@ export async function POST(req: Request) {
     }
 
     const supabase = createAdminClient()
+    // A própria tentativa não paga do cliente pode estar segurando a última vaga.
+    await devolverCuponsSemPagamento(supabase, user.id)
     const { data: coupon } = await supabase
       .from('coupons')
       .select('id, discount_type, discount_value, discount_value_usd, is_active, valid_until, usage_count, max_uses')

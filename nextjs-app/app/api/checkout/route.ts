@@ -19,6 +19,8 @@ import {
 import { getRequestLang } from '@/lib/api-lang'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
+import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
+import { devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
 import { usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
@@ -55,6 +57,8 @@ const ERRORS = {
     paymentDeclined: 'Pagamento recusado pelo emissor. Verifique os dados do cartão ou use outro cartão.',
     annualToMonthlyBlocked: 'Para mudar de plano anual para mensal, cancele a assinatura atual e contrate novamente quando o período anual terminar. Assim você não perde o período já pago.',
     alreadyHasPlan: 'Você já tem este plano ativo.',
+    previousPaid: (plano: string) => `Seu pagamento anterior foi confirmado e o plano ${plano} já está ativo. Nada foi cobrado agora. Abra o seu painel para conferir.`,
+    previousChecking: 'Ainda estamos confirmando o seu pagamento anterior. Para não cobrar duas vezes, aguarde alguns minutos e confira o seu painel antes de tentar de novo.',
     stripeNotConfigured: 'Stripe não configurado. Contate o suporte.',
     mpNotConfigured: 'Mercado Pago não configurado. Contate o suporte.',
     pagarmeNotConfigured: 'Pagar.me não configurado. Contate o suporte.',
@@ -90,6 +94,8 @@ const ERRORS = {
     paymentDeclined: 'Pago rechazado por el emisor. Verifica los datos de la tarjeta o usa otra tarjeta.',
     annualToMonthlyBlocked: 'Para cambiar de un plan anual a uno mensual, cancela la suscripción actual y contrata de nuevo cuando termine el período anual. Así no pierdes el período ya pagado.',
     alreadyHasPlan: 'Ya tienes este plan activo.',
+    previousPaid: (plano: string) => `Tu pago anterior fue confirmado y el plan ${plano} ya está activo. No se cobró nada ahora. Abre tu panel para verificarlo.`,
+    previousChecking: 'Todavía estamos confirmando tu pago anterior. Para no cobrarte dos veces, espera unos minutos y revisa tu panel antes de intentarlo de nuevo.',
     stripeNotConfigured: 'Stripe no está configurado. Contacta al soporte.',
     mpNotConfigured: 'Mercado Pago no está configurado. Contacta al soporte.',
     pagarmeNotConfigured: 'Pagar.me no está configurado. Contacta al soporte.',
@@ -231,6 +237,16 @@ export async function POST(req: Request) {
     // Internacional → apenas Stripe ou Mercado Pago
     const gatewayName = selectGateway(userCountry, nationalDefault, internationalDefault)
 
+    // O aviso de uma compra paga pode ter se perdido: sem conferir no gateway, o
+    // cliente que tenta de novo paga duas vezes.
+    const anterior = await resolverComprasAnteriores(supabase, settings, user.id, checkoutId)
+    if (anterior?.resultado === 'ativada') {
+      return NextResponse.json({ error: tx.previousPaid(anterior.plano), code: 'previous_payment_confirmed' }, { status: 409 })
+    }
+    if (anterior) {
+      return NextResponse.json({ error: tx.previousChecking, code: 'previous_payment_checking' }, { status: 409 })
+    }
+
     // --- Existing active subscription (read-only — a mutação real só
     // acontece depois do lock de idempotência, mais abaixo) ---
     // BUG CORRIGIDO (achado ao vivo, varredura de seguranca/confiabilidade,
@@ -246,7 +262,7 @@ export async function POST(req: Request) {
     // motivo — só esta query tinha ficado pra trás.
     const { data: existingActiveSub, error: existingSubErr } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, plan, price, currency, billing_cycle, current_period_end, credit_until')
+      .select('id, status, gateway, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until')
       .eq('user_id', user.id)
       .in('status', ['active', 'past_due'])
       .order('created_at', { ascending: false })
@@ -373,6 +389,7 @@ export async function POST(req: Request) {
     // consome o uso do cupom só roda depois do lock de idempotência)
     let couponData: any = null
     if (couponCode) {
+      await devolverCuponsSemPagamento(supabase, user.id)
       const { data } = await supabase
         .from('coupons')
         .select('*')
@@ -538,6 +555,7 @@ export async function POST(req: Request) {
       existingSubCurrency: existingActiveSub?.currency,
       existingSubBillingCycle: existingActiveSub?.billing_cycle,
       existingSubEmCredito: emCredito(existingActiveSub),
+      existingSubPaidPrice: existingActiveSub?.paid_price,
       targetBillingCycle: cycle,
       targetGatewayName: gatewayName,
       targetCurrency: currency,

@@ -933,6 +933,22 @@ export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): P
   return { data: data || [], total: count || 0 };
 }
 
+/** Quantos destaques o vendedor usa agora (o banco conta todos os não retirados). */
+export async function contarDestaques(userId: string): Promise<number> {
+  const { count, error } = await getSupabase()
+    .from('ads').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('featured', true);
+  if (error) throw error;
+  return count || 0;
+}
+
+export async function alterarDestaque(adId: string, destacar: boolean) {
+  const res = await fetch('/api/ads/destaque', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adId, destacar }),
+  });
+  const corpo = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(corpo.error || '');
+}
+
 export async function deleteAd(adId: string) {
   const session = await getSession();
   if (!session) throw new Error('Não autenticado');

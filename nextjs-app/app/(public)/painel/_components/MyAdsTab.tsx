@@ -7,7 +7,7 @@ import Link from 'next/link';
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import useSWR, { mutate as mutateGlobal } from 'swr';
-import { getMyAds, toggleAdStatus } from '@/lib/supabase';
+import { alterarDestaque, contarDestaques, getMyAds, toggleAdStatus } from '@/lib/supabase';
 import { deleteAd } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
 import { AdQuotaGraceBanner } from './AdQuotaGraceBanner';
@@ -28,6 +28,13 @@ const TRANSLATIONS = {
     emptyDesc: 'Anuncie para compradores do Mercosul: bovinos, máquinas, propriedades rurais e mais.',
     publishNow: 'Publicar Anúncio Agora',
     featured: '⭐ Destaque',
+    highlight: 'Destacar', unhighlight: 'Tirar destaque',
+    highlightOn: 'Anúncio destacado. Em até 1 minuto ele aparece na frente nas buscas.', highlightOff: 'Destaque retirado.',
+    highlightError: 'Não foi possível alterar o destaque. Tente de novo.',
+    highlightUse: (n: number, max: number) => `Destaques: ${n} de ${max} em uso`,
+    highlightHelp: 'Anúncios destacados aparecem na frente nas buscas e podem aparecer na página inicial. Toque em “Destacar” no anúncio que quiser.',
+    highlightFull: 'Você já usa todos. Para destacar outro anúncio, tire o destaque de um deles.',
+    highlightNone: 'Quer aparecer na frente nas buscas? Os destaques fazem parte dos planos pagos.', seePlans: 'Ver planos',
     waitingSlot: 'Aguardando vaga — você atingiu o limite de anúncios ativos do seu plano',
     views: 'visualizações',
     edit: 'Editar', reactivate: 'Reativar', pause: 'Pausar', delete: 'Excluir',
@@ -50,6 +57,13 @@ const TRANSLATIONS = {
     emptyDesc: 'Publica para compradores del Mercosur: bovinos, máquinas, propiedades rurales y más.',
     publishNow: 'Publicar Anuncio Ahora',
     featured: '⭐ Destacado',
+    highlight: 'Destacar', unhighlight: 'Quitar destacado',
+    highlightOn: 'Anuncio destacado. En hasta 1 minuto aparece primero en las búsquedas.', highlightOff: 'Destacado retirado.',
+    highlightError: 'No se pudo cambiar el destacado. Inténtalo de nuevo.',
+    highlightUse: (n: number, max: number) => `Destacados: ${n} de ${max} en uso`,
+    highlightHelp: 'Los anuncios destacados aparecen primero en las búsquedas y pueden aparecer en la página de inicio. Toca “Destacar” en el anuncio que quieras.',
+    highlightFull: 'Ya usas todos. Para destacar otro anuncio, quita el destacado de uno de ellos.',
+    highlightNone: '¿Quieres aparecer primero en las búsquedas? Los destacados son parte de los planes de pago.', seePlans: 'Ver planes',
     waitingSlot: 'Esperando lugar — alcanzaste el límite de anuncios activos de tu plan',
     views: 'visualizaciones',
     edit: 'Editar', reactivate: 'Reactivar', pause: 'Pausar', delete: 'Eliminar',
@@ -85,7 +99,7 @@ function fDate(iso: string, lang = 'pt') {
   return d.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: 'short' });
 }
 
-export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStats?: { active: number }, planMeta?: { ads: number, unlimited: boolean } }) {
+export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStats?: { active: number }, planMeta?: { ads: number, unlimited: boolean, featured?: number } }) {
   const { confirm } = useConfirm();
   const { lang } = useLang();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
@@ -119,6 +133,27 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
   // aguardando moderação — nada na UI explicava o motivo real.
   const atQuota = !!planMeta && !planMeta.unlimited && !!adStats && adStats.active >= planMeta.ads;
 
+  const maxDestaques = planMeta?.featured ?? 0;
+  const { data: destaques, mutate: recontarDestaques } = useSWR(['destaques', userId], () => contarDestaques(userId));
+  const semVagaDestaque = destaques !== undefined && destaques >= maxDestaques;
+  const [destacando, setDestacando] = useState<string | null>(null);
+
+  const handleDestaque = async (id: string, destacar: boolean) => {
+    if (destacando) return;
+    setDestacando(id);
+    try {
+      await alterarDestaque(id, destacar);
+      showToast(destacar ? t.highlightOn : t.highlightOff, 'success');
+    } catch (err) {
+      // Sem rede o navegador traz um texto próprio, em inglês.
+      const msg = err instanceof Error && !(err instanceof TypeError) ? err.message : '';
+      showToast(msg || t.highlightError, 'error');
+    } finally {
+      await Promise.all([mutate(), recontarDestaques()]).catch(() => {});
+      setDestacando(null);
+    }
+  };
+
   // Tirar o último anúncio de uma página deixava a tela vazia, com o convite
   // de "primeiro anúncio" para quem ainda tem outros.
   const recarregar = (saiDaLista: boolean) => {
@@ -132,6 +167,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
     try {
       await deleteAd(id);
       recarregar(true);
+      recontarDestaques();
       // BUG CORRIGIDO (achado de usabilidade): a cota da sidebar
       // (PainelClient) usa uma chave SWR própria ('adStats', userId) —
       // sem invalidar essa chave aqui, excluir um anúncio ativo não
@@ -226,6 +262,13 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
         )
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <p className={styles.destaqueInfo}>
+            {maxDestaques > 0 ? (
+              <>{destaques !== undefined && <strong>⭐ {t.highlightUse(destaques, maxDestaques)}. </strong>}{semVagaDestaque ? t.highlightFull : t.highlightHelp}</>
+            ) : (
+              <>⭐ {t.highlightNone} <Link href="/planos">{t.seePlans}</Link></>
+            )}
+          </p>
           {ads.map((ad: any) => {
             const img = ad.images?.[0] ? imageUrl(ad.images[0], '') : '';
             const status = STATUS_LABELS[ad.status] || STATUS_LABELS.pending;
@@ -274,6 +317,17 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
 
                 {/* Actions */}
                 <div className={styles.adCardActions}>
+                  {(ad.featured || (ad.status === 'active' && maxDestaques > 0)) && (
+                    <button
+                      type="button"
+                      onClick={() => handleDestaque(ad.id, !ad.featured)}
+                      disabled={destacando !== null || (!ad.featured && semVagaDestaque)}
+                      title={!ad.featured && semVagaDestaque ? t.highlightFull : undefined}
+                      className={styles.destaqueBtn}
+                    >
+                      {ad.featured ? t.unhighlight : `⭐ ${t.highlight}`}
+                    </button>
+                  )}
                   <Link href={`/anunciar?id=${ad.id}`} title={t.edit} className={styles.actionBtn}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </Link>

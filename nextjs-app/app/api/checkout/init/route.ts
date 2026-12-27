@@ -154,7 +154,7 @@ export async function POST(req: Request) {
         // divergir se a promoção automática se aplicaria ou não.
         const { data: existingActiveSub } = await supabase
           .from('subscriptions')
-          .select('status, gateway, id, gateway_subscription_id, plan, price, currency, billing_cycle, current_period_end, credit_until')
+          .select('status, gateway, id, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until')
           .eq('user_id', user.id)
           .in('status', ['active', 'past_due'])
           .order('created_at', { ascending: false })
@@ -181,6 +181,7 @@ export async function POST(req: Request) {
             existingSubPrice: existingActiveSub!.price,
             existingSubCurrency: existingActiveSub!.currency,
             existingSubEmCredito: emCredito(existingActiveSub),
+            existingSubPaidPrice: existingActiveSub!.paid_price,
             existingSubBillingCycle: existingActiveSub!.billing_cycle,
             targetBillingCycle: billingCycle,
             targetGatewayName: gatewayName,

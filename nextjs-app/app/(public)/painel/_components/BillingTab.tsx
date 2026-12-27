@@ -6,6 +6,7 @@ import useSWR from 'swr';
 import { getMyBilling, getSupabase } from '@/lib/supabase';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useLang } from '@/lib/lang-context';
+import { vencidaAindaCobravel } from '@/lib/assinatura-vencida';
 import { formatPrice } from '@/lib/currency';
 import styles from '../painel.module.css';
 
@@ -215,7 +216,7 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
   // viva no gateway e pode cobrar: o botão de cancelar precisa continuar aqui.
   // Já agendada para cancelar, não há o que cancelar de novo.
   const viva = billing.find((s: any) => ['active', 'past_due'].includes(s.status));
-  const podeCancelar = viva ? !viva.cancel_at_period_end : plan !== 'free' && isLoading;
+  const podeCancelar = viva ? !viva.cancel_at_period_end : billing.some(vencidaAindaCobravel) || (plan !== 'free' && isLoading);
 
   // BUG CORRIGIDO (validação adversarial final): 'switch_applied' é o
   // marcador terminal deixado pelo lock de checkout depois de uma troca

@@ -82,6 +82,8 @@ export function isNativePlanSwitchEligible(params: {
   // Ainda nos dias trazidos de outro plano: nada foi cobrado nesta assinatura, e
   // a troca no lugar daria o plano mais caro pelo mesmo tempo (ver credito.ts).
   existingSubEmCredito?: boolean
+  // O que foi pago pelo ciclo em curso (null = igual ao preço).
+  existingSubPaidPrice?: number | string | null
   // Preço do ciclo SEM cupom. Subir ou descer de plano é decidido por ele.
   basePrice?: number
 }): boolean {
@@ -97,6 +99,11 @@ export function isNativePlanSwitchEligible(params: {
   if (existingSubCurrency !== targetCurrency) return false
   if (finalPrice <= 0) return false
   const prorate = finalPrice > Number(existingSubPrice ?? 0)
+  // Subir cobrando a diferença faz o gateway descontar os dias que sobram pelo preço
+  // ATUAL da assinatura. Se o ciclo foi pago por outro valor (50% da promoção, ou um
+  // plano maior do qual o cliente desceu), a conta sai errada: crédito a mais ou o
+  // mesmo tempo cobrado duas vezes. Vai pelo caminho que usa o valor pago (credito.ts).
+  if (prorate && params.existingSubPaidPrice != null && Math.abs(Number(params.existingSubPaidPrice) - Number(existingSubPrice ?? 0)) > 0.005) return false
   // Mesma noção que checkout/route.ts usa na decisão real (ciclo nulo = mensal),
   // para previsão e decisão nunca divergirem.
   const cicloAtual = existingSubBillingCycle ?? 'monthly'

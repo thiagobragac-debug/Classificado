@@ -9,6 +9,7 @@ import {
   GatewayAdapter,
   GatewayName,
 } from '@/lib/gateways'
+import { DIAS_CANCELAR_VENCIDA } from '@/lib/assinatura-vencida'
 import { getRequestLang } from '@/lib/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
 
@@ -139,6 +140,26 @@ export async function POST(req: Request) {
           return NextResponse.json({ error: tx.fetchSubError }, { status: 500 })
         }
         sub = pendente
+        // Plano vencido sem ter sido cancelado: o gateway ainda pode cobrar, e o
+        // cliente precisa conseguir parar (mesma regra do botão em BillingTab).
+        if (!sub) {
+          const { data: vencida, error: vencidaError } = await supabase
+            .from('subscriptions')
+            .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end')
+            .eq('user_id', user.id)
+            .eq('status', 'expired')
+            .not('cancel_at_period_end', 'is', true)
+            .not('gateway_subscription_id', 'is', null)
+            .gt('current_period_end', new Date(Date.now() - DIAS_CANCELAR_VENCIDA * 86400000).toISOString())
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          if (vencidaError) {
+            console.error('[Cancel Subscription] Failed to fetch subscription:', vencidaError.message)
+            return NextResponse.json({ error: tx.fetchSubError }, { status: 500 })
+          }
+          sub = vencida
+        }
       }
     }
 
