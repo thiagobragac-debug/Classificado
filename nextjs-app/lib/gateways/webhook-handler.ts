@@ -422,13 +422,20 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         // Este evento é um PAGAMENTO, ou seja, o gateway ainda cobra uma
         // assinatura que o cliente já trocou por outra: sem cancelá-la, ele
         // paga duas todo mês. cancelSubscription é idempotente (404 = sucesso).
-        if (sub.gateway_subscription_id && sub.gateway === gateway) {
+        // O id do evento também conta: se a resposta da compra se perdeu, a linha
+        // não o tem, e a duplicada seguia cobrando sem ninguém saber.
+        const cobrando = sub.gateway === gateway
+          ? [...new Set([sub.gateway_subscription_id, event.gatewaySubscriptionId].filter(Boolean))] as string[]
+          : []
+        for (const id of cobrando) {
+          let motivo = 'payment_on_superseded_subscription'
           try {
-            await adapter.cancelSubscription(sub.gateway_subscription_id)
+            await adapter.cancelSubscription(id)
           } catch (err: any) {
+            motivo = 'replaced_subscription_cancel_failed'
             console.error(`[Webhook:${gateway}] Falha ao cancelar a assinatura substituída ${sub.id}:`, err?.message || err)
           }
-          await logWebhookFailure(supabase, gateway, event.type, 'payment_on_superseded_subscription', { subscriptionId: sub.id })
+          await logWebhookFailure(supabase, gateway, event.type, motivo, { subscriptionId: sub.id, gatewaySubscriptionId: id, paymentId: event.paymentId })
         }
         return NextResponse.json({ received: true, handled: true, ignored: 'superseded_subscription', eventType: event.type })
       }
@@ -796,6 +803,11 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // duas escritas concorrentes na mesma linha, então só uma pode
       // vencer a condição por vez.
       const eventCreatedAt = event.eventCreatedAt ?? 0
+      // Lido ANTES da reivindicação: se falhar, o aviso é desfeito e o reenvio da
+      // Stripe tenta de novo (depois dela, o reenvio seria descartado).
+      const vigente = event.metadata?.plan_id && sub.gateway_subscription_id
+        ? await adapter.lerAssinatura?.(sub.gateway_subscription_id)
+        : null
       const { data: claimed, error: claimErr } = await supabase
         .from('subscriptions')
         .update({ plan_changed_event_created_at: eventCreatedAt })
@@ -915,6 +927,20 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
                 .update({ plan: planEnum, plan_id: planRow.id })
                 .eq('id', sub.user_id)
               if (secErr2) console.warn(`[Webhook:${gateway}] Could not update user_secrets on plan_changed (non-critical):`, secErr2.message)
+              // O checkout grava a troca na assinatura, menos quando a resposta da
+              // Stripe se perdeu: a linha ficava no plano antigo e a renovação, já
+              // paga pelo preço novo, devolvia o cliente ao plano antigo.
+              if (vigente && vigente.planId === planRow.id) {
+                const { error: linhaErr } = await comNovaTentativa(() => supabase.from('subscriptions').update({
+                  plan: planRow.name, price: vigente.preco, paid_price: vigente.preco, currency: vigente.moeda, billing_cycle: vigente.ciclo,
+                  ...(vigente.fimDoPeriodo ? { current_period_end: vigente.fimDoPeriodo } : {}),
+                  promo_first_cycle_pending: false, promo_full_price: null, updated_at: now.toISOString(),
+                }).eq('id', sub.id).eq('status', 'active'))
+                if (linhaErr) {
+                  console.error(`[Webhook:${gateway}] Troca de plano paga, mas não gravada na sub ${sub.id}:`, linhaErr.message)
+                  await logWebhookFailure(supabase, gateway, event.type, 'subscription_update_failed', { subscriptionId: sub.id })
+                }
+              }
               await reavaliarCotaAnuncios(supabase, sub.user_id, planRow.id)
             }
           } else {

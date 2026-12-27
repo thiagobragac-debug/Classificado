@@ -138,6 +138,14 @@ export interface PaymentData {
   ip?: string
 }
 
+export interface AssinaturaVigente {
+  planId?: string
+  ciclo: 'monthly' | 'annual'
+  preco: number
+  moeda: string
+  fimDoPeriodo?: string
+}
+
 export interface GatewayAdapter {
   name: GatewayName
   // createSubscription respeita plan.primeiraCobranca. Mercado Pago e Asaas ainda
@@ -154,6 +162,12 @@ export interface GatewayAdapter {
   // A assinatura está viva no gateway E tem cobrança paga? O paymentId é o MESMO
   // que o webhook usaria, para a confirmação atrasada não somar outro ciclo.
   consultarPagamento(gatewaySubscriptionId: string): Promise<SituacaoPagamento>
+  // Acha a assinatura criada para uma compra cuja RESPOSTA se perdeu (a linha local
+  // ficou sem gateway_subscription_id). null = o gateway respondeu e ela não existe;
+  // sem certeza, LANÇA. Só Stripe e Pagar.me (os gateways em uso) implementam.
+  localizarAssinatura?(subscriptionId: string, criadaEm: string): Promise<string | null>
+  // Estado vigente no gateway. Só a Stripe implementa (único com aviso de troca de plano).
+  lerAssinatura?(gatewaySubscriptionId: string): Promise<AssinaturaVigente | null>
   // Só a Asaas implementa: a tokenização dela (POST /creditCard/tokenizeCreditCard)
   // exige a access_token secreta no header, então não pode ser chamada do
   // navegador como a da Stripe/Mercado Pago/Pagar.me (essas usam chave pública e

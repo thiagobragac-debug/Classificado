@@ -70,12 +70,11 @@ export async function GET(req: Request) {
 
   const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString()
   const inicioConferencia = new Date(Date.now() - DIAS_CONFERENCIA * 86400000).toISOString()
-  const colunas = 'id, gateway, gateway_subscription_id, status'
+  const colunas = 'id, gateway, gateway_subscription_id, status, created_at'
   const [pendentes, expiradas] = await Promise.all([
     supabase.from('subscriptions').select(colunas).eq('status', 'pending').lt('created_at', fifteenMinAgo),
     supabase.from('subscriptions').select(colunas).eq('status', 'expired')
       .is('current_period_end', null)
-      .not('gateway_subscription_id', 'is', null)
       .gt('created_at', inicioConferencia),
   ])
   const fetchErr = pendentes.error || expiradas.error
@@ -90,11 +89,14 @@ export async function GET(req: Request) {
 
   for (const sub of staleRows) {
     const gatewayName = sub.gateway as GatewayName
-    const adapter = sub.gateway_subscription_id ? montarAdapter(settings, gatewayName) : null
+    const adapter = montarAdapter(settings, gatewayName)
+    let noGateway: string | null = sub.gateway_subscription_id
 
     // Antes de cancelar qualquer coisa: o cliente pagou?
-    if (sub.gateway_subscription_id) {
-      const r = await conferirCompra(supabase, gatewayName, adapter, { id: sub.id, gateway_subscription_id: sub.gateway_subscription_id })
+    // Sem o id do gateway (a resposta da compra se perdeu), procura a compra lá.
+    if (noGateway || adapter?.localizarAssinatura) {
+      const r = await conferirCompra(supabase, gatewayName, adapter, sub)
+      if (r.estado === 'nao_pago') noGateway = r.gatewaySubscriptionId
       if (r.estado === 'ativada' || r.estado === 'ignorada' || r.estado === 'falha') {
         results.push({ id: sub.id, gatewayCancelled: false, ativada: r.estado === 'ativada', ...(r.estado === 'falha' ? { error: 'Falha ao ativar assinatura paga.' } : {}) })
         continue
@@ -107,6 +109,9 @@ export async function GET(req: Request) {
         continue
       }
     }
+
+    // Já encerrada e inexistente no gateway: nada a fazer.
+    if (!noGateway && sub.status === 'expired') continue
 
     // BUG CORRIGIDO (retomada da verificação independente, 2ª rodada de
     // revisão adversarial): sem uma reivindicação atômica aqui, um webhook
@@ -142,10 +147,10 @@ export async function GET(req: Request) {
     let gatewayCancelled = false
     let errorMsg: string | undefined
 
-    if (sub.gateway_subscription_id) {
+    if (noGateway) {
       try {
         if (adapter) {
-          await adapter.cancelSubscription(sub.gateway_subscription_id)
+          await adapter.cancelSubscription(noGateway)
           gatewayCancelled = true
           await devolverCupomDaCompra(supabase, sub.id)
         }

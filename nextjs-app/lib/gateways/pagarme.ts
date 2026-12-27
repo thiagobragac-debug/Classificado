@@ -321,6 +321,27 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       }
     },
 
+    // A Pagar.me ignora filtro por metadata (conferido na loja de teste, 27/12/2026):
+    // procura pela data de criação e confere o metadata de cada uma. A conta é
+    // compartilhada com o ERP, então as assinaturas dele também aparecem aqui.
+    async localizarAssinatura(subscriptionId, criadaEm) {
+      const t = new Date(criadaEm).getTime()
+      for (let pagina = 1; pagina <= 20; pagina++) {
+        const q = new URLSearchParams({
+          created_since: new Date(t - 600000).toISOString(), created_until: new Date(t + 1800000).toISOString(),
+          size: '30', page: String(pagina),
+        })
+        const r = await fetch(`https://api.pagar.me/core/v5/subscriptions?${q}`, { headers: { 'Authorization': basicAuth } })
+        if (!r.ok) throw new Error(`Pagar.me: falha ao procurar a compra (HTTP ${r.status})`)
+        const lista = (await r.json())?.data
+        if (!Array.isArray(lista)) throw new Error('Pagar.me: lista de assinaturas sem dados')
+        const achada = lista.find((s: { id: string; metadata?: Record<string, string> }) => s.metadata?.subscription_id === subscriptionId)
+        if (achada) return String(achada.id)
+        if (lista.length < 30) return null
+      }
+      throw new Error('Pagar.me: assinaturas demais no período para procurar a compra')
+    },
+
     async consultarPagamento(gatewaySubscriptionId) {
       const ler = async (caminho: string) => {
         const r = await fetch(`https://api.pagar.me/core/v5/${caminho}`, { headers: { 'Authorization': basicAuth } })

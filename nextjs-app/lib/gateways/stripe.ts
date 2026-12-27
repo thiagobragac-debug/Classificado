@@ -432,6 +432,36 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       }
     },
     
+    // A listagem reflete na hora o que foi criado; a busca (/search) atrasa e não serve.
+    async localizarAssinatura(subscriptionId, criadaEm) {
+      const t = Math.floor(new Date(criadaEm).getTime() / 1000)
+      let depois = ''
+      for (let pagina = 0; pagina < 10; pagina++) {
+        const q = new URLSearchParams({ status: 'all', limit: '100', 'created[gte]': String(t - 600), 'created[lte]': String(t + 1800) })
+        if (depois) q.set('starting_after', depois)
+        const lista = await lerStripe(`subscriptions?${q}`)
+        if (!Array.isArray(lista?.data)) throw new Error('Stripe: lista de assinaturas sem dados')
+        const achada = lista.data.find((s: { id: string; metadata?: Record<string, string> }) => s.metadata?.subscription_id === subscriptionId)
+        if (achada) return String(achada.id)
+        if (!lista.has_more || lista.data.length === 0) return null
+        depois = lista.data[lista.data.length - 1].id
+      }
+      throw new Error('Stripe: assinaturas demais no período para procurar a compra')
+    },
+
+    async lerAssinatura(gatewaySubscriptionId) {
+      const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}`)
+      const item = s?.items?.data?.[0]
+      if (typeof item?.price?.unit_amount !== 'number') return null
+      return {
+        planId: s.metadata?.plan_id,
+        ciclo: (item.price.recurring?.interval ? item.price.recurring.interval === 'year' : s.metadata?.billing_cycle === 'annual') ? 'annual' : 'monthly',
+        preco: item.price.unit_amount / 100,
+        moeda: String(item.price.currency || 'usd').toUpperCase(),
+        ...(item.current_period_end ? { fimDoPeriodo: new Date(item.current_period_end * 1000).toISOString() } : {}),
+      }
+    },
+
     async consultarPagamento(gatewaySubscriptionId) {
       const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}?expand[]=latest_invoice`)
       if (s?.status === 'trialing') return { situacao: 'agendada' }
