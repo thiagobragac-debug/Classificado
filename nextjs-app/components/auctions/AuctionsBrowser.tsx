@@ -412,7 +412,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
               stripeColor = '#991b1b';
             }
 
-            const imgFilter = !isLive ? 'grayscale(80%) opacity(0.85)' : 'none';
+            const imgFilter = isClosed || isCancelled ? 'grayscale(80%) opacity(0.85)' : 'none';
             const evTitle = lang === 'es' && ev.title_es ? ev.title_es : ev.title;
             const dateObj = new Date(ev.date);
             // BUG CORRIGIDO (achado ao vivo em produção, 2026-09-25): sem
