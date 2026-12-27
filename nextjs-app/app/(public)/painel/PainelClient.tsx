@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import useSWR from 'swr';
+import dynamic from 'next/dynamic';
+import useSWR, { mutate } from 'swr';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { logout, getSupabase, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
+import { logout, getMyBilling, getSupabase, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { aplicarCadastroPendente } from '@/lib/cadastro-pendente';
 import { useLang } from '@/lib/lang-context';
 import styles from './painel.module.css';
@@ -14,6 +15,10 @@ import { FavoritesTab } from './_components/FavoritesTab';
 import { ProfileTab } from './_components/ProfileTab';
 import { BillingTab } from './_components/BillingTab';
 import AvisoTermos from '@/components/AvisoTermos';
+import { assinaturaParaTrocarCartao } from '@/lib/assinatura-vencida';
+
+// Só baixa o código da operadora quando a pessoa abre a janela.
+const TrocarCartaoModal = dynamic(() => import('@/components/ui/TrocarCartaoModal'), { ssr: false });
 
 type Tab = 'ads' | 'messages' | 'favorites' | 'profile' | 'billing';
 
@@ -27,6 +32,9 @@ const TRANSLATIONS = {
     successBanner: 'Assinatura ativada com sucesso! Seu plano já está ativo.',
     confirmingBanner: 'Pagamento enviado! Estamos confirmando com a operadora; seu plano é liberado em instantes.',
     close: 'Fechar',
+    atrasoTitulo: 'O cartão recusou a cobrança da sua assinatura {plano}.',
+    atrasoTexto: 'Troque o cartão para manter o plano.',
+    atrasoBotao: 'Trocar cartão',
   },
   es: {
     myAds: 'Mis Anuncios', messages: 'Mensajes', favorites: 'Favoritos',
@@ -37,6 +45,9 @@ const TRANSLATIONS = {
     successBanner: '¡Suscripción activada con éxito! Tu plan ya está activo.',
     confirmingBanner: '¡Pago enviado! Lo estamos confirmando con el emisor; tu plan se activa en instantes.',
     close: 'Cerrar',
+    atrasoTitulo: 'La tarjeta rechazó el cobro de tu suscripción {plano}.',
+    atrasoTexto: 'Cambia la tarjeta para mantener el plan.',
+    atrasoBotao: 'Cambiar tarjeta',
   },
 };
 
@@ -64,6 +75,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   const validTabs: Tab[] = ['ads', 'messages', 'favorites', 'profile', 'billing']
   const [subscriptionSuccess, setSubscriptionSuccess] = useState<false | 'confirming' | 'active'>(false)
   const [checkoutCancelled, setCheckoutCancelled] = useState(false)
+  const [trocandoCartao, setTrocandoCartao] = useState(false)
   // planMeta vem do servidor (page.tsx) só com a coluna PT (plans.name).
   // Busca aqui a linha correspondente em `plans` só pra pegar o name_es —
   // plano gratuito/PRO/Premium são poucas linhas, cacheáveis, sem custo de
@@ -117,6 +129,19 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
     window.addEventListener('painel:switchtab', onSwitchTab)
     return () => window.removeEventListener('painel:switchtab', onSwitchTab)
   }, [])
+
+  // Link do e-mail de cobrança recusada (/painel/cartao): abre direto na troca.
+  useEffect(() => {
+    if (searchParams.get('cartao') !== '1') return
+    setActiveTab('billing')
+    setTrocandoCartao(true)
+    window.history.replaceState(null, '', window.location.pathname + '#billing')
+  }, [searchParams])
+
+  // Mesma chave da aba Assinatura e Faturas: uma consulta só.
+  const { data: assinaturas } = useSWR(initialUser?.id ? ['myBilling', initialUser.id] : null, () => getMyBilling())
+  const paraTroca = assinaturaParaTrocarCartao(assinaturas || [])
+  const emAtraso = paraTroca && paraTroca.status !== 'active' ? paraTroca : null
 
   // Show success banner if redirected from checkout
   useEffect(() => {
@@ -285,6 +310,25 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
       <div className={styles.container}>
         {/* Dentro do container: ele já compensa a altura do cabeçalho fixo. */}
         <AvisoTermos />
+        {emAtraso && (
+          <div role="alert" style={{ gridColumn: '1 / -1', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '.85rem', color: '#7f1d1d' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.75rem 1rem', padding: '1rem' }}>
+              <span style={{ flex: '1 1 240px' }}>
+                <strong>{t.atrasoTitulo.replace('{plano}', emAtraso.plan || '').replace(' .', '.')}</strong> {t.atrasoTexto}
+              </span>
+              <button type="button" onClick={() => setTrocandoCartao(true)}
+                style={{ background: '#b91c1c', color: '#fff', border: 'none', borderRadius: 8, padding: '.7rem 1.2rem', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>
+                {t.atrasoBotao}
+              </button>
+            </div>
+          </div>
+        )}
+        {trocandoCartao && (
+          <TrocarCartaoModal
+            onClose={() => setTrocandoCartao(false)}
+            onTrocado={() => { void mutate(['myBilling', initialUser?.id]); router.refresh() }}
+          />
+        )}
         <aside className={styles.sidebar}>
           <div className={styles.sidebarHeader}>
             <div className={styles.sidebarAvatar}>{initials}</div>
@@ -362,7 +406,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
             {btn.id === 'messages'  && <MessagesTab userId={user?.id} visivel={activeTab === 'messages'} />}
             {btn.id === 'favorites' && <FavoritesTab userId={user?.id} />}
             {btn.id === 'profile'   && <ProfileTab user={user} />}
-            {btn.id === 'billing'   && <BillingTab user={user} planMeta={planMeta} />}
+            {btn.id === 'billing'   && <BillingTab user={user} planMeta={planMeta} onTrocarCartao={() => setTrocandoCartao(true)} />}
           </div>
         ))}
       </div>

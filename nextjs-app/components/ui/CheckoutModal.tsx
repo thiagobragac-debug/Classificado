@@ -10,7 +10,9 @@ import { getCurrencySymbol as sharedGetCurrencySymbol, formatCurrencyAmount } fr
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 
 import { loadStripe } from '@stripe/stripe-js'
-import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js'
+import { Elements } from '@stripe/react-stripe-js'
+import { StripeCartaoForm } from './StripeCartaoForm'
+import TrocarCartaoModal from './TrocarCartaoModal'
 import { initMercadoPago, CardPayment } from '@mercadopago/sdk-react'
 
 // BUG CORRIGIDO (validação de 2026-08-26): o tipo tinha 'pix'/'boleto',
@@ -96,13 +98,10 @@ const TRANSLATIONS = {
     errUnexpected: 'Erro inesperado. Tente novamente.',
     errCardUnavailable: 'Pagamento por cartão indisponível para este gateway. Fale com o suporte.',
     pagarmeCardError: 'Erro ao validar o cartão. Confira os dados e tente novamente.',
-    stripeCardError: 'Erro ao validar cartão no Stripe.',
-    stripeUnexpected: 'Erro inesperado no Stripe.',
-    stripeProcessing: 'Processando Stripe...',
-    stripePayButton: 'Pagar com Stripe →',
     confirmSwitchTitle: 'Confirmar Troca de Plano',
     confirmSwitchDesc: 'Sua forma de pagamento atual já está cadastrada — não é preciso informar cartão ou endereço de novo pra trocar de plano.',
     confirmSwitchBtn: 'Confirmar Troca',
+    outroCartao: 'Usar outro cartão',
     checkingSwitch: 'Verificando sua assinatura...',
   },
   es: {
@@ -171,13 +170,10 @@ const TRANSLATIONS = {
     errUnexpected: 'Error inesperado. Inténtalo de nuevo.',
     errCardUnavailable: 'Pago con tarjeta no disponible para este gateway. Habla con soporte.',
     pagarmeCardError: 'Error al validar la tarjeta. Revisa los datos e inténtalo de nuevo.',
-    stripeCardError: 'Error al validar la tarjeta en Stripe.',
-    stripeUnexpected: 'Error inesperado en Stripe.',
-    stripeProcessing: 'Procesando Stripe...',
-    stripePayButton: 'Pagar con Stripe →',
     confirmSwitchTitle: 'Confirmar Cambio de Plan',
     confirmSwitchDesc: 'Tu forma de pago actual ya está registrada — no hace falta ingresar tarjeta ni dirección de nuevo para cambiar de plan.',
     confirmSwitchBtn: 'Confirmar Cambio',
+    outroCartao: 'Usar otra tarjeta',
     checkingSwitch: 'Verificando tu suscripción...',
   },
 } as const
@@ -242,6 +238,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   // no submit do Step 1.
   const [initializing, setInitializing] = useState(true)
   const [isNativePlanSwitch, setIsNativePlanSwitch] = useState(false)
+  const [trocandoCartao, setTrocandoCartao] = useState(false)
   // Quem paga do exterior não informa CPF/CNPJ, CEP nem UF (decidido no servidor,
   // em /api/checkout/init). Sem resposta clara, mantém o formulário completo.
   const exigeDadosBrasil = gatewayConfig?.exigeDadosBrasil !== false
@@ -489,11 +486,11 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   }, [userId])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading) onClose()
+      if (e.key === 'Escape' && !loading && !trocandoCartao) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [loading, onClose])
+  }, [loading, onClose, trocandoCartao])
 
   // --- Initialize Gateway SDK ---
   // Depende só de gateway/chave (não do objeto inteiro): renovar o
@@ -823,6 +820,9 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     handleServerCheckout({})
   }
 
+  // Troca o cartão da assinatura atual e volta para a confirmação do plano.
+  if (trocandoCartao) return <TrocarCartaoModal onClose={() => setTrocandoCartao(false)} onTrocado={() => setError('')} />
+
   return (
     <div style={{
       position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
@@ -995,6 +995,17 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               >
                 {loading ? t.processing : t.confirmSwitchBtn}
               </button>
+              <button
+                type="button"
+                onClick={() => setTrocandoCartao(true)}
+                disabled={loading}
+                style={{
+                  width: '100%', marginTop: '.75rem', padding: '.85rem', background: '#fff', color: '#065f46',
+                  border: '1px solid #065f46', borderRadius: '10px', fontSize: '1rem', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer'
+                }}
+              >
+                {t.outroCartao}
+              </button>
             </div>
           ) : step === 1 ? (
             <form onSubmit={handleBillingSubmit} noValidate>
@@ -1103,7 +1114,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                       espanhol latino-americano do Stripe — mais adequada pro
                       público do Mercosul do que o 'es' genérico (Espanha). */}
                   <Elements key={gatewayConfig.clientSecret} stripe={stripePromise} options={{ clientSecret: gatewayConfig.clientSecret, locale: lang === 'es' ? 'es-419' : 'pt-BR' }}>
-                    <StripeCheckoutForm
+                    <StripeCartaoForm
                       lang={lang}
                       rotulo={credito ? t.creditConfirm : undefined}
                       onSuccess={(paymentMethodId) => handleServerCheckout({ gatewayToken: paymentMethodId })}
@@ -1288,59 +1299,5 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       </div>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
-  )
-}
-
-function StripeCheckoutForm({ onSuccess, onError, lang, rotulo }: { rotulo?: string, onSuccess: (pmId: string) => void | Promise<void>, onError: (msg: string) => void, lang: Lang }) {
-  const stripe = useStripe()
-  const elements = useElements()
-  const [loading, setLoading] = useState(false)
-  const t = TRANSLATIONS[lang]
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!stripe || !elements) return
-
-    setLoading(true)
-    onError('')
-
-    // Instead of confirming SetupIntent fully with redirect, we just use it to generate the PaymentMethod.
-    // wait, Stripe SetupIntent confirm Setup requires redirect mostly.
-    // BUT we can use `stripe.createPaymentMethod` with Elements!
-    // Or we use confirmSetup with redirect: 'if_required'. Let's do confirmSetup to follow 3D Secure rules.
-    const { error, setupIntent } = await stripe.confirmSetup({
-      elements,
-      confirmParams: {
-        return_url: window.location.origin + '/painel',
-      },
-      redirect: 'if_required'
-    })
-
-    if (error) {
-      onError(error.message || t.stripeCardError)
-      setLoading(false)
-    } else if (setupIntent && setupIntent.status === 'succeeded') {
-      // payment_method is created and attached.
-      // Aguarda o checkout no servidor: antes o botão ficava em
-      // "Processando..." pra sempre quando o servidor recusava (loading nunca
-      // voltava a false). Em caso de sucesso a página navega embora.
-      await onSuccess(setupIntent.payment_method as string)
-      setLoading(false)
-    } else {
-      onError(t.stripeUnexpected)
-      setLoading(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} style={{ background: '#f8fafc', padding: '1.5rem', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.1)' }}>
-      <PaymentElement />
-      <button type="submit" disabled={!stripe || loading} style={{
-        marginTop: '1.5rem', width: '100%', padding: '1rem', background: loading ? '#cbd5e1' : '#10b981', color: '#ffffff',
-        border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer'
-      }}>
-        {loading ? t.stripeProcessing : (rotulo || t.stripePayButton)}
-      </button>
-    </form>
   )
 }

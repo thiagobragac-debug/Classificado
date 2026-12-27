@@ -49,3 +49,14 @@ describe('dados de cobrança', () => {
     expect(screen.queryByText('formulario-stripe')).toBeNull();
   });
 });
+
+describe('troca nativa de plano', () => {
+  it('permite usar outro cartão e voltar para a confirmação', async () => {
+    abrir({ isNativePlanSwitch: true });
+    fireEvent.click(await screen.findByText('Usar outro cartão'));
+    expect(await screen.findByText('Trocar cartão')).toBeInTheDocument();
+    expect(await screen.findByText('formulario-stripe')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(await screen.findByText('Confirmar Troca')).toBeInTheDocument();
+  });
+});

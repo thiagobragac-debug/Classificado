@@ -449,6 +449,48 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       throw new Error('Stripe: assinaturas demais no período para procurar a compra')
     },
 
+    async consultarCobranca(gatewaySubscriptionId) {
+      const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}?expand[]=latest_invoice`)
+      if (!s || ['canceled', 'incomplete_expired'].includes(s.status)) return { encerrada: true, atraso: null }
+      const f = s.latest_invoice
+      // Só a renovação: a diferença de uma troca de plano recusada nunca fica em aberto.
+      const aberta = ['open', 'uncollectible'].includes(f?.status) && f.amount_remaining > 0
+      return { encerrada: false, atraso: aberta ? { id: String(f.id), valor: f.amount_remaining / 100, moeda: String(f.currency || 'usd').toUpperCase() } : null }
+    },
+
+    async trocarCartao(gatewaySubscriptionId, token) {
+      const enviar = async (caminho: string, corpo: Record<string, string>) => {
+        const r = await fetch(`https://api.stripe.com/v1/${caminho}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams(corpo).toString(),
+        })
+        if (r.ok) return r.json()
+        const detalhe = `Stripe erro ao trocar o cartão (${caminho.split('/')[0]}): ${await r.text()}`
+        throw recusadoPeloGateway(r.status) ? new GatewayDeclinedError(detalhe) : new Error(detalhe)
+      }
+      const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}`)
+      const cliente = typeof s?.customer === 'string' ? s.customer : s?.customer?.id
+      if (!cliente) throw new Error('Stripe: assinatura sem cliente')
+      await enviar(`payment_methods/${encodeURIComponent(token)}/attach`, { customer: cliente })
+      await enviar(`subscriptions/${gatewaySubscriptionId}`, { default_payment_method: token })
+      return token
+    },
+
+    async cobrarAtraso(cobranca, cartao) {
+      const r = await fetch(`https://api.stripe.com/v1/invoices/${cobranca.id}/pay`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded',
+          'Idempotency-Key': `stripe_pay_${cobranca.id}_${cartao}`,
+        },
+        body: new URLSearchParams({ payment_method: cartao }).toString(),
+      })
+      if (r.status === 402) return { resultado: 'recusada' }
+      if (!r.ok) throw new Error(`Stripe erro ao cobrar a fatura em atraso: ${await r.text()}`)
+      return (await r.json()).status === 'paid' ? { resultado: 'paga', paymentId: cobranca.id } : { resultado: 'em_andamento' }
+    },
+
     async lerAssinatura(gatewaySubscriptionId) {
       const s = await lerStripe(`subscriptions/${gatewaySubscriptionId}`)
       const item = s?.items?.data?.[0]

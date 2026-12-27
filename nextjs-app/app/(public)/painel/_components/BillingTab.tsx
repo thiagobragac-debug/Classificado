@@ -6,7 +6,7 @@ import useSWR from 'swr';
 import { getMyBilling, getSupabase } from '@/lib/supabase';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useLang } from '@/lib/lang-context';
-import { vencidaAindaCobravel } from '@/lib/assinatura-vencida';
+import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } from '@/lib/assinatura-vencida';
 import { formatPrice } from '@/lib/currency';
 import styles from '../painel.module.css';
 
@@ -15,7 +15,7 @@ const TRANSLATIONS = {
     title: 'Assinatura e Faturas', subtitle: 'Gerencie seu plano e histórico financeiro.',
     paymentPending: 'Seu pagamento está sendo processado. Você receberá uma confirmação por e-mail.',
     plan: 'Plano', current: 'ATUAL',
-    cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Assinatura',
+    cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Assinatura', changeCard: 'Trocar cartão',
     upgrade: 'Fazer Upgrade',
     confirmTitle: 'Confirmação',
     // BUG CORRIGIDO (feature aprovada pelo usuário): renomeado de "Histórico
@@ -52,7 +52,7 @@ const TRANSLATIONS = {
     title: 'Suscripción y Facturas', subtitle: 'Gestiona tu plan e historial financiero.',
     paymentPending: 'Tu pago se está procesando. Recibirás una confirmación por correo electrónico.',
     plan: 'Plan', current: 'ACTUAL',
-    cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Suscripción',
+    cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Suscripción', changeCard: 'Cambiar tarjeta',
     upgrade: 'Hacer Upgrade',
     confirmTitle: 'Confirmación',
     invoiceHistory: 'Historial de Suscripciones',
@@ -81,15 +81,7 @@ const TRANSLATIONS = {
   },
 };
 
-// O gateway já recebeu a cobrança do cartão; falta só o aviso de confirmação.
-// Links de pagamento hospedados (sessão "cs_", Mercado Pago, Asaas) ficam de
-// fora: neles o cliente ainda pode precisar voltar e pagar.
-function cobrancaEnviada(sub: { gateway?: string; gateway_subscription_id?: string | null }): boolean {
-  const id = sub.gateway_subscription_id || '';
-  return (sub.gateway === 'pagarme' && id !== '') || (sub.gateway === 'stripe' && id.startsWith('sub_'));
-}
-
-export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
+export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, planMeta: any, onTrocarCartao?: () => void }) {
   const { lang } = useLang();
   const { confirm } = useConfirm();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
@@ -259,6 +251,12 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
           <div style={{ fontSize: '.85rem', opacity: .85 }}>{planDesc}</div>
         </div>
         <div style={{ zIndex: 1, position: 'relative', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', flex: '2 1 400px' }}>
+          {onTrocarCartao && assinaturaParaTrocarCartao(billing) && (
+            <button type="button" onClick={onTrocarCartao}
+              style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.5)', color: '#fff', padding: '.7rem 1.4rem', borderRadius: '.75rem', fontWeight: 600, fontSize: '.9rem', cursor: 'pointer' }}>
+              {t.changeCard}
+            </button>
+          )}
           {podeCancelar && (
             <button 
               onClick={handleCancelSubscription} 

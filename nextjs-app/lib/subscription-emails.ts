@@ -28,6 +28,8 @@ function dataLocal(d: Date, idioma: Idioma): string {
 }
 
 const LINK_PAINEL = () => `${SITE_URL}/painel#billing`
+// Caminho próprio: o login descarta o que vem depois de ? e #.
+const LINK_CARTAO = () => `${SITE_URL}/painel/cartao`
 
 export interface DadosConfirmacao {
   plano: string
@@ -197,7 +199,7 @@ export function montarEmailAviso(tipo: AvisoAssinatura, d: { plano: string; vali
       linhas: [
         `El cobro de tu suscripción al plan ${d.plano} fue rechazado por la tarjeta.`,
         ate ? `Tu plan sigue activo hasta el ${ate}. El cobro puede intentarse de nuevo automáticamente.` : 'El cobro puede intentarse de nuevo automáticamente. Sin el pago, tu cuenta pasa al plan Gratis.',
-        `Verifica el límite y la validez de la tarjeta, o administra tu suscripción en: ${painel}`,
+        `Verifica el límite y la validez de la tarjeta. Para usar otra tarjeta: ${LINK_CARTAO()}`,
       ],
     },
     cancelada: {
@@ -222,7 +224,7 @@ export function montarEmailAviso(tipo: AvisoAssinatura, d: { plano: string; vali
       linhas: [
         `A cobrança da sua assinatura do plano ${d.plano} foi recusada pelo cartão.`,
         ate ? `Seu plano continua ativo até ${ate}. A cobrança pode ser tentada de novo automaticamente.` : 'A cobrança pode ser tentada de novo automaticamente. Sem o pagamento, sua conta passa para o plano Grátis.',
-        `Confira o limite e a validade do cartão, ou gerencie sua assinatura em: ${painel}`,
+        `Confira o limite e a validade do cartão. Para usar outro cartão: ${LINK_CARTAO()}`,
       ],
     },
     cancelada: {

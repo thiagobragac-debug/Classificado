@@ -146,6 +146,8 @@ export interface AssinaturaVigente {
   fimDoPeriodo?: string
 }
 
+export interface CobrancaAtrasada { id: string; valor: number; moeda: string }
+
 export interface GatewayAdapter {
   name: GatewayName
   // createSubscription respeita plan.primeiraCobranca. Mercado Pago e Asaas ainda
@@ -166,6 +168,12 @@ export interface GatewayAdapter {
   // ficou sem gateway_subscription_id). null = o gateway respondeu e ela não existe;
   // sem certeza, LANÇA. Só Stripe e Pagar.me (os gateways em uso) implementam.
   localizarAssinatura?(subscriptionId: string, criadaEm: string): Promise<string | null>
+  // Troca de cartão sem cancelar a assinatura. Só Stripe e Pagar.me implementam.
+  // 'encerrada' = o gateway já não tem a assinatura viva: o caminho é assinar de novo.
+  consultarCobranca?(gatewaySubscriptionId: string): Promise<{ encerrada: boolean; atraso: CobrancaAtrasada | null }>
+  /** Não cobra nada. Devolve o cartão no gateway, para cobrarAtraso. */
+  trocarCartao?(gatewaySubscriptionId: string, token: string, enderecoReserva?: BillingAddress): Promise<string>
+  cobrarAtraso?(cobranca: CobrancaAtrasada, cartao: string): Promise<{ resultado: 'paga'; paymentId: string } | { resultado: 'recusada' | 'em_andamento' }>
   // Estado vigente no gateway. Só a Stripe implementa (único com aviso de troca de plano).
   lerAssinatura?(gatewaySubscriptionId: string): Promise<AssinaturaVigente | null>
   // Só a Asaas implementa: a tokenização dela (POST /creditCard/tokenizeCreditCard)

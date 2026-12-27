@@ -321,6 +321,69 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       }
     },
 
+    // Troca de cartão: comportamento conferido na loja de teste (27/12/2026). O PATCH do
+    // cartão da assinatura não cobra e mantém a data; o da COBRANÇA recusada a cobra de
+    // novo na hora. POST /charges/{id}/retry não serve: usa o cartão antigo.
+    async consultarCobranca(gatewaySubscriptionId) {
+      const ler = async (caminho: string) => {
+        const r = await fetch(`https://api.pagar.me/core/v5/${caminho}`, { headers: { 'Authorization': basicAuth } })
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error(`Pagar.me: falha ao ler ${caminho.split('?')[0]} (HTTP ${r.status})`)
+        return r.json()
+      }
+      const s = await ler(`subscriptions/${gatewaySubscriptionId}`)
+      if (!s || s.status === 'canceled') return { encerrada: true, atraso: null }
+      type Fatura = { status: string; created_at?: string; amount?: number; subscription?: { id?: string }; subscription_id?: string; charge?: { id?: string; status?: string; amount?: number; last_transaction?: { success?: boolean } } }
+      const faturas: Fatura[] = (await ler(`invoices?subscription_id=${gatewaySubscriptionId}&size=30`))?.data || []
+      // Só a mais recente: ciclos antigos não pagos não são cobrados de surpresa.
+      const ultima = faturas
+        .filter(f => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId)
+        .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())[0]
+      const c = ultima?.charge
+      const recusada = c?.status === 'failed' || (c?.status === 'pending' && c.last_transaction?.success === false)
+      if (!ultima || !c?.id || !recusada || ['paid', 'canceled'].includes(ultima.status)) return { encerrada: false, atraso: null }
+      return { encerrada: false, atraso: { id: c.id, valor: Number(c.amount ?? ultima.amount) / 100, moeda: 'BRL' } }
+    },
+
+    async trocarCartao(gatewaySubscriptionId, token, enderecoReserva) {
+      const headers = { 'Authorization': basicAuth, 'Content-Type': 'application/json' }
+      const url = `https://api.pagar.me/core/v5/subscriptions/${gatewaySubscriptionId}`
+      const lida = await fetch(url, { headers })
+      if (!lida.ok) throw new Error(`Pagar.me: falha ao ler a assinatura (HTTP ${lida.status})`)
+      // O endereço nunca vem no token: reaproveita o do cartão atual.
+      const atual = (await lida.json()).card?.billing_address
+      const endereco = atual?.line_1 && atual?.zip_code
+        ? { line_1: atual.line_1, zip_code: atual.zip_code, city: atual.city, state: atual.state, country: atual.country || 'BR' }
+        : enderecoReserva && {
+            line_1: `${enderecoReserva.number}, ${enderecoReserva.street}, ${enderecoReserva.neighborhood}`,
+            zip_code: enderecoReserva.cep.replace(/\D/g, ''), city: enderecoReserva.city, state: enderecoReserva.state, country: 'BR',
+          }
+      if (!endereco) throw new Error('Pagar.me: sem endereço de cobrança para o cartão novo')
+      const r = await fetch(`${url}/card`, { method: 'PATCH', headers, body: JSON.stringify({ card_token: token, card: { billing_address: endereco } }) })
+      if (!r.ok) {
+        const detalhe = `Pagar.me erro ao trocar o cartão: ${await r.text()}`
+        throw recusadoPeloGateway(r.status) ? new GatewayDeclinedError(detalhe) : new Error(detalhe)
+      }
+      const id = (await r.json())?.card?.id
+      if (!id) throw new Error('Pagar.me: troca de cartão sem o cartão na resposta')
+      return String(id)
+    },
+
+    async cobrarAtraso(cobranca, cartao) {
+      const r = await fetch(`https://api.pagar.me/core/v5/charges/${cobranca.id}/card`, {
+        method: 'PATCH',
+        headers: { 'Authorization': basicAuth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_id: cartao, update_subscription: false }),
+      })
+      // 412: a cobrança mudou de situação no meio (a retentativa automática a pagou, por exemplo).
+      if (r.status === 412) return { resultado: 'em_andamento' }
+      if (!r.ok) throw new Error(`Pagar.me erro ao cobrar a fatura em atraso: ${await r.text()}`)
+      const c = await r.json()
+      if (c.status === 'failed') return { resultado: 'recusada' }
+      const fatura = c.invoice?.id || c.invoice_id
+      return c.status === 'paid' && fatura ? { resultado: 'paga', paymentId: String(fatura) } : { resultado: 'em_andamento' }
+    },
+
     // A Pagar.me ignora filtro por metadata (conferido na loja de teste, 27/12/2026):
     // procura pela data de criação e confere o metadata de cada uma. A conta é
     // compartilhada com o ERP, então as assinaturas dele também aparecem aqui.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { montarEmailConfirmacao, montarEmailAvisoRenovacao, idiomaPorPais } from './subscription-emails';
+import { montarEmailAviso, montarEmailConfirmacao, montarEmailAvisoRenovacao, idiomaPorPais } from './subscription-emails';
 
 // F11 (auditoria 12/out/2026): e-mails transacionais da assinatura. Estes testes
 // travam o que o cliente é informado: valor cobrado agora, valor e data da próxima
@@ -90,5 +90,12 @@ describe('montarEmailAvisoRenovacao', () => {
     const m = montarEmailAvisoRenovacao({ plano: 'Premium', ciclo: 'monthly', valorCheio: 149, moeda: 'BRL', dataCobranca: new Date('2026-11-13T12:00:00Z'), idioma: 'es' });
     expect(m.subject).toContain('se renueva');
     expect(m.text).toContain('cancela antes de esa fecha');
+  });
+});
+
+describe('aviso de cobrança recusada', () => {
+  it.each(['pt', 'es'] as const)('%s: leva direto à troca de cartão', (idioma) => {
+    expect(montarEmailAviso('falha', { plano: 'PRO', idioma }).text).toContain('/painel/cartao');
+    expect(montarEmailAviso('cancelada', { plano: 'PRO', idioma }).text).toContain('/painel#billing');
   });
 });
