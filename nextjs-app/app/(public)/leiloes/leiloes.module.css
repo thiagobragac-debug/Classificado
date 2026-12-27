@@ -226,7 +226,8 @@
 }
 
 .topo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 2rem; align-items: end; margin-bottom: 2rem; }
-.topo h1 { margin: 0; font-size: 2.1rem; line-height: 1.15; letter-spacing: -0.03em; color: var(--clr-text); }
+/* Tamanho, letra e barra verde vêm de .section-title, como em Eventos. */
+.topo h1 { margin: 0; }
 .topo p { margin: 0.5rem 0 0; color: var(--clr-text-muted); }
 .filtros { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
 .campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -268,7 +269,6 @@
 
 @media (max-width: 900px) {
   .topo { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-  .topo h1 { font-size: 1.7rem; }
   .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {

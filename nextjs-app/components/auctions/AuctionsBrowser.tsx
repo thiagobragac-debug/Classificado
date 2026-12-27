@@ -48,7 +48,7 @@ const TRANSLATIONS = {
     downloadCatalog: 'Baixar Catálogo',
     happeningNow: 'O leilão está acontecendo agora!',
     timeLeft: 'Tempo restante:',
-    upcomingAuctions: 'Próximos leilões',
+    upcomingAuctions: 'Próximos Leilões',
     subtitle: 'Veja as datas e os lotes de cada leilão.',
     searchAuctions: 'Buscar',
     searchPlaceholder: 'Raça, fazenda ou nome',
@@ -88,7 +88,7 @@ const TRANSLATIONS = {
     downloadCatalog: 'Descargar Catálogo',
     happeningNow: '¡El remate está sucediendo ahora!',
     timeLeft: 'Tiempo restante:',
-    upcomingAuctions: 'Próximos remates',
+    upcomingAuctions: 'Próximos Remates',
     subtitle: 'Mirá las fechas y los lotes de cada remate.',
     searchAuctions: 'Buscar',
     searchPlaceholder: 'Raza, establecimiento o nombre',
@@ -281,7 +281,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
     <div className="container" style={{ paddingTop: heroEvent ? '2rem' : 'calc(var(--header-h) + 2rem)', paddingBottom: '3rem' }}>
       <div className={styles.topo}>
         <div>
-          <h1>{T.upcomingAuctions}</h1>
+          <h1 className="section-title">{T.upcomingAuctions}</h1>
           <p>{T.subtitle}</p>
         </div>
         <div className={styles.filtros}>
