@@ -9,6 +9,7 @@ import { isSafeExternalUrl } from '@/lib/sanitize';
 import { AdBanner } from '@/components/AdBanner';
 import LotGrid from '@/components/auctions/LotGrid';
 import ContagemLeilao from '@/components/auctions/ContagemLeilao';
+import styles from './topo.module.css';
 import { LotData } from '@/components/auctions/LotBiddingModal';
 import { imageUrl } from '@/lib/storage';
 import { idDoYoutube } from '@/lib/youtube';
@@ -53,19 +54,20 @@ export const dynamic = 'force-dynamic';
 const TRANSLATIONS = {
   pt: {
     notFound: 'Leilão não encontrado',
-    liveBadge: 'LEILÃO AO VIVO',
-    scheduledBadge: 'AGENDADO',
-    cancelledBadge: 'LEILÃO CANCELADO',
-    closedBadge: 'ENCERRADO',
+    liveBadge: 'Ao vivo',
+    scheduledBadge: 'Agendado',
+    cancelledBadge: 'Leilão cancelado',
+    closedBadge: 'Encerrado',
     downloadCatalog: 'Baixar Catálogo',
-    startsIn: 'INICIA EM',
+    when: 'Quando',
+    whenText: (data: string, h: string, min: string) => `${data}, às ${Number(h)}h${min === '00' ? '' : min}`,
+    lotsCount: (n: number) => (n === 1 ? '1 lote neste leilão' : `${n} lotes neste leilão`),
     lotsCatalog: 'Catálogo de Lotes',
-    dateTimeConnector: 'às',
     liveVideoTitle: (title: string) => `Leilão ao vivo: ${title}`,
     coverAlt: (title: string) => `Capa do leilão: ${title}`,
     descriptionText: (date: string, time: string) => `Leilão em ${date} às ${time}`,
     liveOgPrefix: (title: string) => `AO VIVO: ${title}`,
-    organizedBy: 'Organização:',
+    organizedBy: 'Quem organiza',
     contact: 'Contato:',
     responsibility: (org: string) => `O Tauze Class divulga este leilão e não é a leiloeira. As regras do leilão, os lotes, o pagamento e a entrega são de responsabilidade ${org ? `de ${org}` : 'da leiloeira e dos vendedores'}. Confira os documentos antes de pagar.`,
     breadcrumbHome: 'Início',
@@ -73,19 +75,20 @@ const TRANSLATIONS = {
   },
   es: {
     notFound: 'Remate no encontrado',
-    liveBadge: 'REMATE EN VIVO',
-    scheduledBadge: 'PROGRAMADO',
-    cancelledBadge: 'REMATE CANCELADO',
-    closedBadge: 'FINALIZADO',
+    liveBadge: 'En vivo',
+    scheduledBadge: 'Programado',
+    cancelledBadge: 'Remate cancelado',
+    closedBadge: 'Finalizado',
     downloadCatalog: 'Descargar Catálogo',
-    startsIn: 'COMIENZA EN',
+    when: 'Cuándo',
+    whenText: (data: string, h: string, min: string) => `${data}, a las ${h}:${min} h`,
+    lotsCount: (n: number) => (n === 1 ? '1 lote en este remate' : `${n} lotes en este remate`),
     lotsCatalog: 'Catálogo de Lotes',
-    dateTimeConnector: 'a las',
     liveVideoTitle: (title: string) => `Remate en vivo: ${title}`,
     coverAlt: (title: string) => `Portada del remate: ${title}`,
     descriptionText: (date: string, time: string) => `Remate el ${date} a las ${time}`,
     liveOgPrefix: (title: string) => `EN VIVO: ${title}`,
-    organizedBy: 'Organización:',
+    organizedBy: 'Quién organiza',
     contact: 'Contacto:',
     responsibility: (org: string) => `Tauze Class publica este remate y no es la casa de remates. Las reglas del remate, los lotes, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y de los vendedores'}. Revisá los documentos antes de pagar.`,
     breadcrumbHome: 'Inicio',
@@ -269,6 +272,11 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
 
   // Extrai ID do YouTube com validação mais rigorosa
   const ytId = idDoYoutube(auction.youtube);
+  const comVideo = isLive && !!ytId;
+
+  const inicio = new Date(auction.date);
+  const dataPorExtenso = inicio.toLocaleDateString(dateLocale, { dateStyle: 'long', timeZone: 'America/Sao_Paulo' });
+  const [hora, minuto] = inicio.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).split(':');
 
   // JSON-LD Event — mesmo padrão @graph já usado em /leiloes (listagem, ver
   // app/(public)/leiloes/page.tsx), adaptado pra um item só. eventAttendanceMode
@@ -330,89 +338,62 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
       />
       <div className="container" style={{ paddingTop: 'calc(var(--header-h) + 2rem)', paddingBottom: '4rem' }}>
 
-        {/* Banner/Header */}
-        <div style={{ background: '#020617', padding: '2rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', marginBottom: '3rem' }}>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
-            <div>
-              {isLive && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', background: 'rgba(239,68,68,0.1)', color: '#ef4444', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', border: '1px solid rgba(239,68,68,0.2)' }}>
-                  <span className="live-indicator" style={{ marginRight: '8px' }}></span>
-                  {T.liveBadge}
-                </div>
-              )}
-              {isScheduled && (
-                <div style={{ display: 'inline-block', background: 'rgba(59,130,246,0.1)', color: '#3b82f6', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', border: '1px solid rgba(59,130,246,0.2)' }}>
-                  {T.scheduledBadge}
-                </div>
-              )}
-              {isCancelled && (
-                <div style={{ display: 'inline-block', background: 'rgba(239,68,68,0.1)', color: '#ef4444', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', border: '1px solid rgba(239,68,68,0.2)' }}>
-                  {T.cancelledBadge}
-                </div>
-              )}
-              {isClosed && (
-                <div style={{ display: 'inline-block', background: 'rgba(107,114,128,0.15)', color: '#cbd5e1', padding: '0.25rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700, marginBottom: '1rem', border: '1px solid rgba(107,114,128,0.25)' }}>
-                  {T.closedBadge}
-                </div>
-              )}
-              <h1 style={{ fontSize: '2rem', margin: 0, lineHeight: 1.2, color: 'white' }}>{auctionTitle}</h1>
-              <p style={{ color: '#94a3b8', marginTop: '0.5rem', fontSize: '1.1rem' }}>
-                {new Date(auction.date).toLocaleDateString(dateLocale, { timeZone: 'America/Sao_Paulo' })} {T.dateTimeConnector} {new Date(auction.date).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}
-              </p>
+        {/* Topo: dados do leilão com a foto ao lado; ao vivo, o vídeo ocupa a largura toda */}
+        <section className={`${styles.topo} ${comVideo ? styles.comVideo : ''}`}>
+          <div className={styles.dados}>
+            {isLive && <span className={`${styles.selo} ${styles.aoVivo}`}><span className="live-indicator"></span>{T.liveBadge}</span>}
+            {isScheduled && <span className={`${styles.selo} ${styles.agendado}`}>{T.scheduledBadge}</span>}
+            {isCancelled && <span className={`${styles.selo} ${styles.cancelado}`}>{T.cancelledBadge}</span>}
+            {isClosed && <span className={`${styles.selo} ${styles.encerrado}`}>{T.closedBadge}</span>}
+            <h1>{auctionTitle}</h1>
+            <dl className={styles.fatos}>
+              <div>
+                <dt>{T.when}</dt>
+                <dd>
+                  {T.whenText(dataPorExtenso, hora, minuto)}
+                  {isScheduled && <span><ContagemLeilao data={auction.date} /></span>}
+                </dd>
+              </div>
               {auction.organizer && (
-                <p style={{ color: '#cbd5e1', marginTop: '0.5rem' }}>
-                  <strong>{T.organizedBy}</strong> {auction.organizer}
-                  {auction.organizer_contact && <> · <strong>{T.contact}</strong> {auction.organizer_contact}</>}
-                </p>
+                <div>
+                  <dt>{T.organizedBy}</dt>
+                  <dd>
+                    {auction.organizer}
+                    {auction.organizer_contact && <span>{T.contact} {auction.organizer_contact}</span>}
+                  </dd>
+                </div>
               )}
-            </div>
-
+            </dl>
             {auction.catalog && (
               /* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): href
                  sem validação de protocolo — sem input de UI pra este campo
                  hoje, mas fecha a lacuna por defesa em profundidade. */
-              <a href={isSafeExternalUrl(auction.catalog) ? auction.catalog : '#'} target="_blank" rel="noopener noreferrer" className="btn btn--outline" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <a href={isSafeExternalUrl(auction.catalog) ? auction.catalog : '#'} target="_blank" rel="noopener noreferrer" className={`btn btn--outline ${styles.catalogo}`}>
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                 {T.downloadCatalog}
               </a>
             )}
           </div>
 
-          {/* Player ou Capa */}
-          {isLive && ytId ? (
-            <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: '8px', background: '#000' }}>
+          {comVideo ? (
+            <div className={styles.video}>
               <iframe
                 src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1`}
-                style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none' }}
                 allow="autoplay; encrypted-media"
                 allowFullScreen
                 title={T.liveVideoTitle(auctionTitle)}
               ></iframe>
             </div>
           ) : (
-            <div style={{ position: 'relative', height: '400px', borderRadius: '8px', overflow: 'hidden', background: '#0f172a' }}>
-              <Image
-                src={imageUrl(auction.cover)}
-                alt={T.coverAlt(auctionTitle)}
-                fill
-                sizes="100vw"
-                style={{ objectFit: 'cover', filter: 'brightness(0.7)' }}
-                priority
-              />
-              {isScheduled && (
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)' }}>
-                  <div style={{ fontSize: '1.25rem', color: 'white', marginBottom: '1rem', fontWeight: 600, letterSpacing: '0.1em' }}>{T.startsIn}</div>
-                  <ContagemLeilao data={auction.date} />
-                </div>
-              )}
+            <div className={styles.foto}>
+              <Image src={imageUrl(auction.cover)} alt={T.coverAlt(auctionTitle)} fill sizes="(max-width: 820px) 100vw, 500px" priority />
             </div>
           )}
-        </div>
+        </section>
 
         {/* Lista de Lotes */}
         <div>
-          <h2 className="section-title">{T.lotsCatalog}</h2>
+          <h2 className="section-title">{lots?.length ? T.lotsCount(lots.length) : T.lotsCatalog}</h2>
           <p style={{ color: 'var(--clr-text-muted)', fontSize: '0.9rem', lineHeight: 1.6, marginTop: '0.75rem', maxWidth: '760px' }}>{T.responsibility(auction.organizer || '')}</p>
           <LotGrid
             lots={((lots || []) as unknown as LotData[])}

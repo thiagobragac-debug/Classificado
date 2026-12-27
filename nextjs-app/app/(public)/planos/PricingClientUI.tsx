@@ -54,60 +54,49 @@ export interface Plan {
 // vez de poluir o dicionário compartilhado.
 const TRANSLATIONS = {
   pt: {
-    heroTitlePre: 'Escolha seu',
-    heroTitleSpan: 'Plano',
+    heroTitle: 'Compare e escolha seu plano',
     heroSubtitle: 'Venda mais nos classificados agro do Mercosul. Cancele quando quiser.',
-    badgeNoFidelity: 'Sem fidelidade',
-    badgeCancelAnytime: 'Cancele a qualquer momento',
-    badgeSecurePayment: 'Pagamento 100% Seguro',
+    promoSubtitle: 'Metade do preço no primeiro mês, ou no primeiro ano se você escolher o anual.',
+    cancelNote: 'Cancele quando quiser, sem multa e sem fidelidade.',
     billingMonthly: 'Mensal',
-    billingAnnual: 'Anual',
-    billingToggleAria: 'Alternar faturamento anual com desconto',
-    annualNote: 'Faturado anualmente (20% OFF)',
+    billingAnnual: 'Anual, 20% menos',
+    billingGroup: 'Forma de cobrança',
     free: 'Grátis',
-    perMonth: '/mês',
-    unlimitedAds: 'Anúncios Ilimitados',
-    activeAds: (n: number) => `${n} anúncios ativos`,
-    upToPhotos: (n: number) => `Até ${n} fotos por anúncio`,
-    highlightsAtOnce: (n: number) => n === 1 ? '1 anúncio em destaque' : `${n} anúncios em destaque ao mesmo tempo`,
-    popularBadge: '⭐ Mais Popular',
-    currentBadge: '✓ Plano Atual',
-    promoBadge: '🔥 50% OFF',
-    // F32: o próprio card diz que o desconto é só do 1º ciclo e quanto passa a ser.
-    promoCardNoteMonthly: 'Desconto só no 1º mês — depois {valor}/mês',
-    promoCardNoteAnnual: 'Desconto só no 1º ano — depois {valor}/ano',
-    promoBannerTitle: '🔥 50% OFF no primeiro mês (ou no primeiro ano, se anual)!',
-    promoBannerSubtitle: 'Nos planos Produtor PRO e Premium — o preço volta ao normal automaticamente depois.',
+    forever: 'para sempre',
+    perMonth: 'por mês',
+    perYear: 'por ano',
+    perMonthAnnual: 'por mês, pago por ano',
+    firstMonth: 'no 1º mês',
+    firstYear: 'por mês, no 1º ano',
+    yes: 'Sim',
+    no: 'Não',
     currentPlanBtn: 'Plano Atual',
     processing: 'Processando...',
-    downgradeBtn: 'Fazer Downgrade',
+    downgradeBtn: 'Voltar ao Grátis',
     startFreeBtn: 'Começar Grátis',
     subscribeBtn: 'Assinar',
-    resubscribeBtn: 'Assinar novamente',
+    resubscribeBtn: 'Assinar de novo',
     descerMsg: (atual: string, novo: string) => `Ao trocar ${atual} por ${novo}, os limites do plano menor passam a valer na hora. Nada é cobrado agora e o preço menor vale a partir da próxima renovação.`,
     toAnnualBtn: 'Mudar para o anual',
     currentAnnualBtn: 'Seu plano é anual',
     cancelledBadge: 'Cancelado: ativo até o fim do período',
     compareTitle: 'Comparação Completa',
-    compareSub: 'Tudo que cada plano inclui, sem surpresas.',
-    colFeature: 'Recurso',
-    colFree: 'Grátis',
-    colPro: 'PRO',
-    colPremium: 'Premium',
+    colFeature: 'O que você recebe',
+    rowAfter: 'Preço depois da oferta',
+    rowFirstYearTotal: 'Total do 1º ano',
+    rowYearTotal: 'Total do ano',
     rowActiveAds: 'Anúncios ativos',
+    rowActiveAdsDesc: 'Quantos ficam no ar ao mesmo tempo',
     rowPhotos: 'Fotos por anúncio',
     rowVideo: 'Vídeo no anúncio',
-    rowVideoDesc: 'Upload de vídeo demonstração',
-    rowHighlights: 'Destaques na Home',
-    rowHighlightsDesc: 'Anúncios em posição privilegiada ao mesmo tempo',
-    rowBanner: 'Banner de perfil',
-    rowBannerDesc: 'Sua marca em destaque no perfil',
+    rowHighlights: 'Destaques',
+    rowHighlightsDesc: 'Anúncios que aparecem antes dos outros',
+    rowBanner: 'Banner no perfil',
+    rowBannerDesc: 'Sua marca no topo da sua página',
     rowSupport: 'Suporte',
-    rowAuction: 'Participação em Leilões',
-    rowPrice: 'Preço',
+    rowAuction: 'Leilões',
     unlimited: 'Ilimitado',
-    perMonthTable: '/mês',
-    supportEmail: 'Email',
+    supportEmail: 'e-mail',
     plansLoadError: 'Não foi possível carregar os planos agora. Tente novamente em instantes.',
     plansEmpty: 'Nenhum plano disponível no momento.',
     faqTitle: 'Perguntas Frequentes',
@@ -127,59 +116,49 @@ const TRANSLATIONS = {
     downgradeErrorUnexpected: 'Erro inesperado ao processar downgrade',
   },
   es: {
-    heroTitlePre: 'Elige tu',
-    heroTitleSpan: 'Plan',
+    heroTitle: 'Compara y elige tu plan',
     heroSubtitle: 'Vende más en los clasificados agro del Mercosur. Cancela cuando quieras.',
-    badgeNoFidelity: 'Sin permanencia',
-    badgeCancelAnytime: 'Cancela en cualquier momento',
-    badgeSecurePayment: 'Pago 100% Seguro',
+    promoSubtitle: 'Mitad de precio el primer mes, o el primer año si eliges el anual.',
+    cancelNote: 'Cancela cuando quieras, sin multa ni permanencia.',
     billingMonthly: 'Mensual',
-    billingAnnual: 'Anual',
-    billingToggleAria: 'Alternar facturación anual con descuento',
-    annualNote: 'Facturado anualmente (20% OFF)',
+    billingAnnual: 'Anual, 20% menos',
+    billingGroup: 'Forma de cobro',
     free: 'Gratis',
-    perMonth: '/mes',
-    unlimitedAds: 'Anuncios Ilimitados',
-    activeAds: (n: number) => `${n} anuncios activos`,
-    upToPhotos: (n: number) => `Hasta ${n} fotos por anuncio`,
-    highlightsAtOnce: (n: number) => n === 1 ? '1 anuncio destacado' : `${n} anuncios destacados a la vez`,
-    popularBadge: '⭐ Más Popular',
-    currentBadge: '✓ Plan Actual',
-    promoBadge: '🔥 50% OFF',
-    promoCardNoteMonthly: 'Descuento solo el 1.er mes — luego {valor}/mes',
-    promoCardNoteAnnual: 'Descuento solo el 1.er año — luego {valor}/año',
-    promoBannerTitle: '🔥 ¡50% OFF en el primer mes (o el primer año, si es anual)!',
-    promoBannerSubtitle: 'En los planes Productor PRO y Premium — el precio vuelve a la normalidad automáticamente después.',
+    forever: 'para siempre',
+    perMonth: 'por mes',
+    perYear: 'por año',
+    perMonthAnnual: 'por mes, pago anual',
+    firstMonth: 'el 1.er mes',
+    firstYear: 'por mes, el 1.er año',
+    yes: 'Sí',
+    no: 'No',
     currentPlanBtn: 'Plan Actual',
     processing: 'Procesando...',
-    downgradeBtn: 'Bajar de Plan',
-    startFreeBtn: 'Comenzar Gratis',
-    subscribeBtn: 'Suscribirse',
-    resubscribeBtn: 'Suscribirse de nuevo',
+    downgradeBtn: 'Volver al Gratis',
+    startFreeBtn: 'Empezar Gratis',
+    subscribeBtn: 'Elegir',
+    resubscribeBtn: 'Elegir de nuevo',
     descerMsg: (atual: string, novo: string) => `Al cambiar ${atual} por ${novo}, los límites del plan menor rigen de inmediato. No se cobra nada ahora y el precio menor vale a partir de la próxima renovación.`,
     toAnnualBtn: 'Cambiar al anual',
     currentAnnualBtn: 'Tu plan es anual',
     cancelledBadge: 'Cancelado: activo hasta el fin del período',
     compareTitle: 'Comparación Completa',
-    compareSub: 'Todo lo que incluye cada plan, sin sorpresas.',
-    colFeature: 'Función',
-    colFree: 'Gratis',
-    colPro: 'PRO',
-    colPremium: 'Premium',
+    colFeature: 'Lo que recibes',
+    rowAfter: 'Precio después de la oferta',
+    rowFirstYearTotal: 'Total del 1.er año',
+    rowYearTotal: 'Total del año',
     rowActiveAds: 'Anuncios activos',
+    rowActiveAdsDesc: 'Cuántos están publicados a la vez',
     rowPhotos: 'Fotos por anuncio',
     rowVideo: 'Video en el anuncio',
-    rowVideoDesc: 'Carga de video de demostración',
-    rowHighlights: 'Destacados en el Inicio',
-    rowHighlightsDesc: 'Anuncios en posición privilegiada a la vez',
-    rowBanner: 'Banner de perfil',
-    rowBannerDesc: 'Tu marca destacada en el perfil',
+    rowHighlights: 'Destacados',
+    rowHighlightsDesc: 'Anuncios que aparecen antes que los demás',
+    rowBanner: 'Banner en el perfil',
+    rowBannerDesc: 'Tu marca arriba de tu página',
     rowSupport: 'Soporte',
-    rowAuction: 'Participación en Remates',
-    rowPrice: 'Precio',
+    rowAuction: 'Remates',
     unlimited: 'Ilimitado',
-    perMonthTable: '/mes',
-    supportEmail: 'Email',
+    supportEmail: 'email',
     plansLoadError: 'No fue posible cargar los planes ahora. Intentá de nuevo en unos instantes.',
     plansEmpty: 'Ningún plan disponible en este momento.',
     faqTitle: 'Preguntas Frecuentes',
@@ -223,7 +202,7 @@ function FAQItem({ question, answer, id }: { question: string, answer: string, i
         aria-expanded={isOpen}
         aria-controls={`faq-answer-${id}`}
       >
-        {question} <span className={styles.faqArrow} aria-hidden="true">▾</span>
+        {question} <svg className={styles.faqArrow} viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" /></svg>
       </button>
       <div id={`faq-answer-${id}`} className={styles.faqA}>
         <div className={styles.faqAInner}>
@@ -419,23 +398,12 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     }
   }
 
-  // Derive plans for comparison table based on sort_order as fallback if tier isn't present
-  const free = initialPlans.find(p => p.tier === 'free' || p.sort_order === 1) || ({} as Plan)
-  const pro = initialPlans.find(p => p.tier === 'pro' || p.sort_order === 2) || ({} as Plan)
-  const premium = initialPlans.find(p => p.tier === 'premium' || p.sort_order === 3) || ({} as Plan)
-
-  // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): a tabela
-  // comparativa hardcodava "R$" enquanto os cards logo acima já usavam
-  // plan.currency dinamicamente — mesma classe do fix em CheckoutModal.tsx.
-  const currencySymbol = (p: Plan) => getCurrencySymbol(priceFor(p).currency)
-
   // GAP CORRIGIDO (auditoria completa de i18n, 2026-08-26/27): nome/descrição/
   // features vinham só da coluna _pt, mesmo com lang="es" — plans.name_es/
   // description_es/features_es já foram traduzidas e populadas pros 3 planos
   // reais (migration + script). Mesmo padrão de fallback já usado em `ads`
   // (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt).
   const planName = (p: Plan) => (lang === 'es' && p.name_es) ? p.name_es : (p.name_pt || p.name)
-  const planDescription = (p: Plan) => (lang === 'es' && p.description_es) ? p.description_es : (p.description || '')
   const planFeatures = (p: Plan) => (lang === 'es' && p.featuresListEs && p.featuresListEs.length > 0) ? p.featuresListEs : p.featuresList
 
   const getSuporte = (p: Plan) => {
@@ -451,329 +419,147 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     return sup ? sup
       .replace('Suporte prioritário por', '').replace('Suporte prioritário', '').replace('Suporte por', '').replace('Suporte', '')
       .replace('Soporte prioritario por', '').replace('Soporte prioritario', '').replace('Soporte por', '').replace('Soporte', '')
-      .trim() : t.supportEmail
+      .replace(/correo electr[oó]nico/i, 'email').trim() : t.supportEmail
   }
+
+  // Preço de cada plano, já com o maior desconto entre o promocional do admin
+  // (permanente) e os 50% do 1º ciclo (nunca somam). Arredonda a centavos como o servidor.
+  const anual = billingCycle === 'annual'
+  const centavos = (v: number) => Math.round(v * 100) / 100
+  const precoDe = (p: Plan) => {
+    const { currency, price, promo } = priceFor(p)
+    const cadastrado = promo != null && promo > 0 && promo < price ? promo : price
+    const metade = price > 0 && promoVisivel && planElegivelParaPromo(p.name) ? centavos(price * 0.5) : null
+    const primeiroCiclo = metade != null && metade <= cadastrado
+    const agora = primeiroCiclo ? metade : cadastrado
+    const depois = primeiroCiclo ? price : cadastrado
+    const doMes = (v: number) => (anual ? v * 0.8 : v)
+    const dinheiro = (v: number) => `${getCurrencySymbol(currency)} ${formatAmount(v, lang)}`
+    return {
+      simbolo: getCurrencySymbol(currency),
+      agora: formatAmount(doMes(agora), lang),
+      riscado: !primeiroCiclo && cadastrado < price ? dinheiro(doMes(price)) : null,
+      prazo: primeiroCiclo ? (anual ? t.firstYear : t.firstMonth) : (anual ? t.perMonthAnnual : t.perMonth),
+      totalAno: dinheiro(agora * 0.8 * 12),
+      depois: dinheiro(anual ? depois * 0.8 * 12 : depois),
+    }
+  }
+
+  // Situação do plano para quem está vendo: decide o texto e se o botão fica ativo.
+  const situacaoDe = (plan: Plan) => {
+    const isFree = plan.price <= 0
+    // user_secrets.plan_id só é gravado por pagamento: sem ele, a pessoa está no Grátis.
+    const isCurrent = !!session && (userPlanId ? userPlanId === plan.id : isFree)
+    const cancelado = isCurrent && !isFree && assinaturaLida && !assinaturaViva
+    const mudarParaAnual = isCurrent && !isFree && assinaturaViva?.ciclo === 'monthly' && anual
+    const pagarAtraso = isCurrent && !isFree && !!assinaturaViva?.emAtraso
+    const travado = isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso
+    const texto = travado ? (!isFree && assinaturaViva?.ciclo === 'annual' && !anual ? t.currentAnnualBtn : t.currentPlanBtn)
+      : (cancelado || pagarAtraso) ? t.resubscribeBtn
+      : mudarParaAnual ? t.toAnnualBtn
+      : isFree ? (userPlanId ? (downgrading ? t.processing : t.downgradeBtn) : t.startFreeBtn)
+      : t.subscribeBtn
+    return { cancelado, travado, texto }
+  }
+
+  const sim = <svg role="img" aria-label={t.yes} className={styles.sim} viewBox="0 0 18 18"><path d="M3.5 9.5 7.2 13 14.5 5" /></svg>
+  const nao = <span className={styles.nao}>{t.no}</span>
+  const temPromo = promoVisivel && initialPlans.some(p => p.price > 0 && planElegivelParaPromo(p.name))
+  const cancelado = initialPlans.find(p => situacaoDe(p).cancelado)
+
+  // O nome da coluna já é "Grátis": o preço mostra zero para não repetir a palavra.
+  const zero = (p: Plan) => <span className={styles.dinheiro}>{precoDe(p).simbolo} 0</span>
+  const linhas: { nome: string; explica?: string; valor: (p: Plan) => React.ReactNode }[] = [
+    ...(anual ? [{ nome: temPromo ? t.rowFirstYearTotal : t.rowYearTotal, valor: (p: Plan) => p.price > 0 ? <span className={styles.dinheiro}>{precoDe(p).totalAno}</span> : zero(p) }] : []),
+    ...(temPromo ? [{ nome: t.rowAfter, valor: (p: Plan) => p.price > 0 ? <><span className={styles.dinheiro}>{precoDe(p).depois}</span><span className={styles.unidade}>{anual ? t.perYear : t.perMonth}</span></> : zero(p) }] : []),
+    { nome: t.rowActiveAds, explica: t.rowActiveAdsDesc, valor: p => p.max_ads >= 9999 ? t.unlimited : p.max_ads },
+    { nome: t.rowPhotos, valor: p => p.max_photos },
+    { nome: t.rowHighlights, explica: t.rowHighlightsDesc, valor: p => p.highlight_count > 0 ? p.highlight_count : nao },
+    { nome: t.rowVideo, valor: p => p.has_video ? sim : nao },
+    { nome: t.rowBanner, explica: t.rowBannerDesc, valor: p => p.has_banner ? sim : nao },
+    // Item cadastrado no admin que nenhuma linha acima cobre ganha a sua.
+    ...[...new Set(initialPlans.flatMap(p => planFeatures(p) || []))]
+      .filter(f => !/v[ií]deo|banner|suporte|soporte/i.test(f))
+      .map(f => ({ nome: f, valor: (p: Plan) => (planFeatures(p) || []).includes(f) ? sim : nao })),
+    { nome: t.rowAuction, valor: () => sim },
+    { nome: t.rowSupport, valor: p => <span className={styles.suporte}>{getSuporte(p)}</span> },
+  ]
 
   return (
     <>
-      <section className={styles.pricingHero}>
-        <div className="container" style={{ position: 'relative', zIndex: 2 }}>
-          <h1>
-            {t.heroTitlePre} <span>{t.heroTitleSpan}</span>
-          </h1>
-          <p>
-            {t.heroSubtitle}
-          </p>
-          <div className={styles.heroBadges}>
-            <span className={styles.heroBadge}>
-              <span className={styles.hbCheck}>✓</span> {t.badgeNoFidelity}
-            </span>
-            <span className={styles.heroBadge}>
-              <span className={styles.hbCheck}>✓</span> {t.badgeCancelAnytime}
-            </span>
-            <span className={styles.heroBadge}>
-              <span className={styles.hbCheck}>✓</span> {t.badgeSecurePayment}
-            </span>
+      <div className={`container ${styles.pagina}`}>
+        <div className={styles.topo}>
+          <div className={styles.titulo}>
+            <h1>{t.heroTitle}</h1>
+            <p>{temPromo ? t.promoSubtitle : t.heroSubtitle}</p>
           </div>
-
-          {promoVisivel && (
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #22c55e, #10b981)',
-                color: '#fff',
-                borderRadius: '14px',
-                padding: '14px 24px',
-                margin: '20px auto 0',
-                maxWidth: '560px',
-                boxShadow: '0 8px 24px rgba(16,185,129,0.35)',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{t.promoBannerTitle}</div>
-              <div style={{ fontSize: '0.9rem', opacity: 0.92, marginTop: '2px' }}>{t.promoBannerSubtitle}</div>
-            </div>
-          )}
-
-          <div className={styles.billingToggleWrapper}>
-            <span className={`${styles.billingLabel} ${billingCycle === 'monthly' ? styles.billingLabelActive : ''}`}>{t.billingMonthly}</span>
-            <button
-              role="switch"
-              aria-checked={billingCycle === 'annual'}
-              aria-label={t.billingToggleAria}
-              className={`${styles.billingSwitch} ${billingCycle === 'annual' ? styles.billingSwitchActive : ''}`}
-              onClick={() => setBillingCycle(c => c === 'monthly' ? 'annual' : 'monthly')}
-            >
-              <span className={`${styles.billingKnob} ${billingCycle === 'annual' ? styles.billingKnobActive : ''}`} />
-            </button>
-            <span className={`${styles.billingLabel} ${billingCycle === 'annual' ? styles.billingLabelActive : ''}`}>
-              {t.billingAnnual}
-              <span className={styles.discountBadge}>-20%</span>
-            </span>
+          <div role="group" aria-label={t.billingGroup} className={styles.ciclo}>
+            <button type="button" aria-pressed={!anual} onClick={() => setBillingCycle('monthly')}>{t.billingMonthly}</button>
+            <button type="button" aria-pressed={anual} onClick={() => setBillingCycle('annual')}>{t.billingAnnual}</button>
           </div>
         </div>
-      </section>
 
-      <div className="container" style={{ position: 'relative', zIndex: 10 }}>
-
-        {/* BUG CORRIGIDO (varredura cruzada de cenários): sem esta checagem,
-            uma falha real na busca de planos (rede, RLS) ou uma tabela
-            genuinamente vazia produzia o mesmo resultado — initialPlans=[] —
-            e o grid/tabela comparativa renderizavam em branco (free/pro/
-            premium caindo no fallback `{} as Plan`, gerando células vazias
-            ou "undefined"), sem nenhuma explicação pro visitante. */}
+        {/* Falha na busca e tabela vazia precisam de explicação, não de um quadro em branco. */}
         {plansError ? (
-          <div style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--clr-text-muted, #64748b)' }}>{t.plansLoadError}</div>
+          <p className={styles.aviso}>{t.plansLoadError}</p>
         ) : initialPlans.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--clr-text-muted, #64748b)' }}>{t.plansEmpty}</div>
+          <p className={styles.aviso}>{t.plansEmpty}</p>
         ) : (
-        <>
-        <div className={styles.pricingGrid}>
-          {initialPlans.map(plan => {
-            const isFree = plan.price <= 0
-            // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): user_secrets.
-            // plan_id só é gravado pelo webhook de pagamento (planos pagos) —
-            // quem está no Grátis (o padrão de todo mundo, via fallback do
-            // trigger enforce_ad_quota) sempre tem plan_id NULL. Sem este
-            // fallback, isCurrent nunca era true pro card Grátis, e o botão
-            // mostrava "Começar Grátis" pra quem já estava nele.
-            const isCurrent = !!session && (userPlanId ? userPlanId === plan.id : isFree)
-            const cancelado = isCurrent && !isFree && assinaturaLida && !assinaturaViva
-            const mudarParaAnual = isCurrent && !isFree && assinaturaViva?.ciclo === 'monthly' && billingCycle === 'annual'
-            const pagarAtraso = isCurrent && !isFree && !!assinaturaViva?.emAtraso
-            const travado = isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso
-            const isPopular = plan.sort_order === 2
-            const promoAplicaNestePlano = !isFree && promoVisivel && planElegivelParaPromo(plan.name)
-
-            // isPopular e promoAplicaNestePlano podem coexistir no mesmo card
-            // (Produtor PRO) -- os dois badges ocupam a MESMA posição
-            // central (ver .popularBadge/.currentBadge em page.module.css),
-            // então combina num badge só em vez de sobrepor dois.
-            //
-            // BUG MÉDIO CORRIGIDO (revisão adversarial, 27/set/2026): o
-            // gradiente original (#f97316 -> #ef4444, laranja/vermelho
-            // "vivos") tinha só ~2.9:1 e ~3.7:1 de contraste contra texto
-            // branco -- abaixo do mínimo WCAG-AA de 4.5:1 pra texto pequeno
-            // (12px, não se qualifica como "texto grande" mesmo em negrito).
-            // Tons mais escuros (laranja-700/vermelho-700) mantêm a mesma
-            // paleta "chamativa" e sobem pra ~5.2:1/~6.4:1, dentro do AA.
-            const corGradientePromo = 'linear-gradient(135deg, #c2410d, #b91c1c)'
-            const badgeTopo = isCurrent
-              ? { text: cancelado ? t.cancelledBadge : t.currentBadge, cls: styles.currentBadge }
-              : (isPopular && promoAplicaNestePlano)
-                ? { text: `${t.popularBadge} · ${t.promoBadge}`, cls: styles.popularBadge, corGradiente: corGradientePromo }
-                : isPopular
-                  ? { text: t.popularBadge, cls: styles.popularBadge }
-                  : promoAplicaNestePlano
-                    ? { text: t.promoBadge, cls: styles.popularBadge, corGradiente: corGradientePromo }
-                    : null
-
-            return (
-              <div key={plan.id} className={`${styles.pricingCard} ${isPopular ? styles.popular : ''}`}>
-                {badgeTopo && (
-                  <div className={badgeTopo.cls} style={badgeTopo.corGradiente ? { background: badgeTopo.corGradiente } : undefined}>
-                    {badgeTopo.text}
-                  </div>
-                )}
-
-                <div className={styles.planHeader}>
-                  <h2>{planName(plan)}</h2>
-                  <p>{planDescription(plan)}</p>
-
-                  {isFree ? (
-                    <div className={styles.freePrice}><span className={styles.amount}>{t.free}</span></div>
-                  ) : (() => {
-                    const { currency: planCurrency, price: planPrice, promo: planPromoCadastrado } = priceFor(plan)
-                    // Maior desconto entre o preço promocional cadastrado
-                    // manualmente no admin (permanente) e a promoção
-                    // automática de 50% no 1o ciclo -- nunca soma os dois.
-                    // F61: arredonda a centavos como o servidor (Math.round(x*100)/100) -- sem isso
-                    // preços com centavos ímpares (ex.: 9,99 -> 4,995) divergiam em 1 centavo.
-                    const precoComPromoAutomatica = promoAplicaNestePlano ? Math.round(planPrice * 0.5 * 100) / 100 : null
-                    const candidatos = [planPromoCadastrado, precoComPromoAutomatica].filter((v): v is number => v != null && v > 0)
-                    const planPromo = candidatos.length > 0 ? Math.min(...candidatos) : null
-                    return (
-                    <div className={styles.proPrice}>
-                      <span className={styles.currency}>{getCurrencySymbol(planCurrency)}</span>
-
-                      {(planPromo ?? 0) > 0 ? (
-                        <>
-                          <span style={{ textDecoration: 'line-through', color: '#64748b', fontSize: '1.2rem', marginRight: '8px' }}>
-                            {formatAmount(billingCycle === 'monthly' ? planPrice : planPrice * 0.8, lang)}
-                          </span>
-                          <span className={styles.amount} style={{ color: '#15803d' }}>
-                            {formatAmount(billingCycle === 'monthly' ? Number(planPromo) : Number(planPromo) * 0.8, lang)}
-                          </span>
-                        </>
-                      ) : (
-                        <span className={styles.amount}>
-                          {formatAmount(billingCycle === 'monthly' ? planPrice : planPrice * 0.8, lang)}
-                        </span>
-                      )}
-
-                      <span className={styles.period}>{t.perMonth}</span>
-                    </div>
-                    )
-                  })()}
-                  {billingCycle === 'annual' && !isFree && (
-                    <div className={styles.annualNote}>{t.annualNote}</div>
-                  )}
-                  {/* F32: o próprio card diz que o desconto é só do 1º ciclo e o valor seguinte */}
-                  {promoAplicaNestePlano && (() => {
-                    const { currency: c, price: p } = priceFor(plan)
-                    const depois = billingCycle === 'annual' ? p * 0.8 * 12 : p
-                    const msg = (billingCycle === 'annual' ? t.promoCardNoteAnnual : t.promoCardNoteMonthly)
-                      .replace('{valor}', `${getCurrencySymbol(c)} ${formatAmount(depois, lang)}`)
-                    return <div className={styles.annualNote} style={{ fontWeight: 600 }}>{msg}</div>
-                  })()}
-                </div>
-
-                <ul className={styles.planFeatures}>
-                  <li><span className={styles.featCheck} aria-hidden="true">✓</span> {plan.max_ads >= 9999 ? t.unlimitedAds : t.activeAds(plan.max_ads)}</li>
-                  <li><span className={styles.featCheck} aria-hidden="true">✓</span> {t.upToPhotos(plan.max_photos)}</li>
-                  {plan.highlight_count > 0 && (
-                    <li><span className={styles.featCheck} aria-hidden="true">✓</span> {t.highlightsAtOnce(plan.highlight_count)}</li>
-                  )}
-                  {planFeatures(plan).map((f, i) => (
-                    <li key={i}><span className={styles.featCheck} aria-hidden="true">✓</span> {f}</li>
+          <>
+            {cancelado && <p className={styles.cancelado}><strong>{planName(cancelado)}.</strong> {t.cancelledBadge}</p>}
+            <div className={styles.rolagem}>
+              <table className={styles.quadro} style={initialPlans.length > 3 ? { minWidth: `${12 + initialPlans.length * 7}rem` } : undefined}>
+                <caption className={styles.oculto}>{t.compareTitle}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className={styles.canto}>{t.colFeature}</th>
+                    {initialPlans.map(plan => {
+                      const { travado, texto } = situacaoDe(plan)
+                      const preco = plan.price > 0 ? precoDe(plan) : null
+                      return (
+                        <th key={plan.id} scope="col" className={plan.sort_order === 2 ? styles.realce : undefined}>
+                          <div className={styles.plano}>
+                            <span className={styles.nome}>{planName(plan)}</span>
+                            <span className={styles.preco}>
+                              {preco?.riscado && <s>{preco.riscado}</s>}
+                              {preco ? <><small>{preco.simbolo}</small> {preco.agora}</> : <><small>{precoDe(plan).simbolo}</small> 0</>}
+                            </span>
+                            <span className={styles.prazo}>{preco ? preco.prazo : t.forever}</span>
+                            <button type="button" aria-label={`${texto}: ${planName(plan)}`} disabled={travado || downgrading} onClick={() => handlePlanClick(plan)}>
+                              {texto}
+                            </button>
+                          </div>
+                        </th>
+                      )
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {linhas.map(l => (
+                    <tr key={l.nome}>
+                      <th scope="row">{l.nome}{l.explica && <span className={styles.explica}>{l.explica}</span>}</th>
+                      {initialPlans.map(p => <td key={p.id} className={p.sort_order === 2 ? styles.realce : undefined}>{l.valor(p)}</td>)}
+                    </tr>
                   ))}
-                </ul>
-
-                <button
-                  className={`${styles.btnPlan} ${isFree ? styles.btnFree : (isPopular ? styles.btnPro : styles.btnPremium)} ${travado ? styles.btnCurrent : ''}`}
-                  disabled={travado || downgrading}
-                  onClick={() => handlePlanClick(plan)}
-                >
-                  {travado ? (!isFree && assinaturaViva?.ciclo === 'annual' && billingCycle === 'monthly' ? t.currentAnnualBtn : t.currentPlanBtn)
-                    : (cancelado || pagarAtraso) ? t.resubscribeBtn
-                    : mudarParaAnual ? t.toAnnualBtn : (isFree ? (userPlanId ? (downgrading ? t.processing : t.downgradeBtn) : t.startFreeBtn) : t.subscribeBtn)}
-                </button>
-              </div>
-            )
-          })}
-        </div>
-
-        {/* COMPARISON TABLE */}
-        <section className={styles.compareSection}>
-          <h2>{t.compareTitle}</h2>
-          <p className={styles.compareSub}>{t.compareSub}</p>
-
-          <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label={t.compareTitle}>
-            <table className={styles.compareTable}>
-              <thead>
-                <tr>
-                  <th scope="col" style={{textAlign: 'left'}}>{t.colFeature}</th>
-                  <th scope="col">{t.colFree}</th>
-                  <th scope="col" style={{color: '#15803d'}}>{t.colPro}</th>
-                  <th scope="col" style={{color: '#b45309'}}>{t.colPremium}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><span className={styles.featName}>{t.rowActiveAds}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillFree}`}>{free.max_ads}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPro}`}>{pro.max_ads}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPremium}`}>{premium.max_ads >= 9999 ? t.unlimited : premium.max_ads}</span></td>
-                </tr>
-                <tr>
-                  <td><span className={styles.featName}>{t.rowPhotos}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillFree}`}>{free.max_photos}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPro}`}>{pro.max_photos}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPremium}`}>{premium.max_photos}</span></td>
-                </tr>
-                <tr>
-                  <td>
-                    <span className={styles.featName}>{t.rowVideo}</span>
-                    <span className={styles.featDesc}>{t.rowVideoDesc}</span>
-                  </td>
-                  <td>{free.has_video ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                  <td>{pro.has_video ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                  <td>{premium.has_video ? <span className={styles.tblGold} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                </tr>
-                <tr>
-                  <td>
-                    <span className={styles.featName}>{t.rowHighlights}</span>
-                    <span className={styles.featDesc}>{t.rowHighlightsDesc}</span>
-                  </td>
-                  <td><span className={styles.tblCross} aria-hidden="true">✕</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPro}`}>{pro.highlight_count}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPremium}`}>{premium.highlight_count}</span></td>
-                </tr>
-                <tr>
-                  <td>
-                    <span className={styles.featName}>{t.rowBanner}</span>
-                    <span className={styles.featDesc}>{t.rowBannerDesc}</span>
-                  </td>
-                  <td>{free.has_banner ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                  <td>{pro.has_banner ? <span className={styles.tblCheck} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                  <td>{premium.has_banner ? <span className={styles.tblGold} aria-hidden="true">✓</span> : <span className={styles.tblCross} aria-hidden="true">✕</span>}</td>
-                </tr>
-                <tr>
-                  <td><span className={styles.featName}>{t.rowSupport}</span></td>
-                  <td>{getSuporte(free)}</td>
-                  <td>{getSuporte(pro)}</td>
-                  <td><span className={styles.tblGold}>{getSuporte(premium)}</span></td>
-                </tr>
-                <tr>
-                  <td><span className={styles.featName}>{t.rowAuction}</span></td>
-                  <td><span className={styles.tblCheck} aria-hidden="true">✓</span></td>
-                  <td><span className={styles.tblCheck} aria-hidden="true">✓</span></td>
-                  <td><span className={styles.tblGold} aria-hidden="true">✓</span></td>
-                </tr>
-                <tr>
-                  <td><span className={styles.featName}>{t.rowPrice}</span></td>
-                  <td><strong style={{color: '#4f46e5'}}>{free.price <= 0 ? t.free : currencySymbol(free) + formatAmount(priceFor(free).price, lang) + t.perMonthTable}</strong></td>
-                  <td><strong style={{color: '#15803d'}}>{currencySymbol(pro)}{formatAmount(priceFor(pro).price, lang)}{t.perMonthTable}</strong></td>
-                  <td><strong style={{color: '#b45309'}}>{currencySymbol(premium)}{formatAmount(priceFor(premium).price, lang)}{t.perMonthTable}</strong></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-        </>
+                </tbody>
+              </table>
+            </div>
+            <p className={styles.rodape}>{t.cancelNote}</p>
+          </>
         )}
 
-        {/* FAQ SECTION */}
         <section className={styles.faqSection}>
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{ __html: escapeJsonLd(faqJsonLd) }}
           />
           <h2>{t.faqTitle}</h2>
-          <FAQItem
-            id="cancelamento"
-            question={t.faqCancelQ}
-            answer={t.faqCancelA}
-          />
-          <FAQItem
-            id="mudanca-plano"
-            question={t.faqChangeQ}
-            // TEXTO AJUSTADO (revisão de regras de negócio, 2026-08-25): a
-            // versão antiga prometia pro-rata no upgrade e "próximo ciclo"
-            // no downgrade pra TODOS os métodos de pagamento — só a Stripe
-            // (usuário internacional) tem essa API pronta. Mercado Pago,
-            // Pagar.me e Asaas (a maioria dos usuários, nacional) trocam de
-            // plano cobrando o valor cheio na hora, sem pro-rata. Texto
-            // ajustado pra não prometer o que nem todo gateway cumpre.
-            // TEXTO AJUSTADO (validação de 2026-08-26): "aparece certinha no
-            // seu histórico de faturas" dava a entender que sempre há algo
-            // visível na hora — mas um downgrade via Stripe (prorate=false)
-            // não gera fatura nenhuma agora, só na próxima renovação.
-            answer={t.faqChangeA}
-          />
-          <FAQItem
-            id="pagamento"
-            question={t.faqPaymentQ}
-            // TEXTO CORRIGIDO (validação de 2026-08-26): prometia Pix e
-            // boleto — nenhum dos 4 gateways aceita (todos rejeitam
-            // qualquer método != 'card'). O seletor de método no
-            // CheckoutModal (com essas opções) nunca foi conectado a nada.
-            answer={t.faqPaymentA}
-          />
-          <FAQItem
-            id="anuncios-cancelamento"
-            question={t.faqAdsQ}
-            answer={t.faqAdsA}
-          />
+          <div>
+            <FAQItem id="cancelamento" question={t.faqCancelQ} answer={t.faqCancelA} />
+            <FAQItem id="mudanca-plano" question={t.faqChangeQ} answer={t.faqChangeA} />
+            <FAQItem id="pagamento" question={t.faqPaymentQ} answer={t.faqPaymentA} />
+            <FAQItem id="anuncios-cancelamento" question={t.faqAdsQ} answer={t.faqAdsA} />
+          </div>
         </section>
       </div>
 

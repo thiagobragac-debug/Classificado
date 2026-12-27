@@ -198,7 +198,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
       <div className="ads-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', marginTop: '2rem' }}>
         {lotsState.map(lot => {
           const currentBid = lot.current_bid || lot.min_bid || 0;
-          const imgFilter = !isLive ? 'grayscale(80%) opacity(0.85)' : 'none';
+          const imgFilter = isClosed || isCancelled ? 'grayscale(80%) opacity(0.85)' : 'none';
           const isWinning = estaVencendo(lot, meusLances, userId);
           // Coluna nova (auditoria de i18n, 2026-08-26/27) — fallback pra title.
           const lotTitle = lang === 'es' && lot.title_es ? lot.title_es : lot.title;
