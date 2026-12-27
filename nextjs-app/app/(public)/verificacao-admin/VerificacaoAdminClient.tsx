@@ -69,7 +69,7 @@ export default function VerificacaoAdminClient({ destino }: { destino: string })
   }
 
   return (
-    <div className="container" style={{ maxWidth: 440, padding: '3rem 1rem' }}>
+    <div className="container" style={{ maxWidth: 440, padding: 'calc(var(--header-h) + 3rem) 1rem 3rem' }}>
       <h1 style={{ fontSize: '1.5rem', marginBottom: '0.75rem' }}>Verificação em duas etapas</h1>
 
       {etapa.tipo === 'carregando' && <p>Carregando...</p>}

@@ -676,7 +676,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         .from('user_secrets')
         .update({
           plan: planEnum,
-          plan_id: planData?.id || null
+          // Plano renomeado no admin não é achado pelo nome: a renovação mantém o
+          // plano que a pessoa já tem em vez de apagá-lo.
+          ...(planData?.id || effectiveType === 'subscription.activated' ? { plan_id: planData?.id || null } : {}),
         })
         .eq('id', sub.user_id))
       // user_secrets.plan é o que libera o plano: falha aqui = cliente pagou e
@@ -693,7 +695,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // Exceção: a renovação que RECUPERA uma assinatura vencida ou em atraso. O
       // rebaixamento já agendou a pausa pelo teto do Grátis, e sem reavaliar aqui
       // os anúncios de quem acabou de pagar eram pausados dias depois.
-      if (effectiveType === 'subscription.renewed' && sub.status !== 'active') {
+      if (effectiveType === 'subscription.renewed' && sub.status !== 'active' && planData?.id) {
         await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
       }
       if (effectiveType === 'subscription.activated') {

@@ -264,7 +264,18 @@ export default function AdminConfiguracoes() {
         .cfg-tab-icon { font-size: 1rem; flex-shrink: 0; }
 
         /* Form panel */
-        .cfg-panel { flex: 1; padding-left: 36px; }
+        .cfg-panel { flex: 1; min-width: 0; padding-left: 36px; }
+        @media (max-width: 768px) {
+          .cfg-layout { flex-direction: column; align-items: stretch; }
+          .cfg-tabs {
+            flex-direction: row; flex-wrap: wrap; gap: 6px; min-width: 0;
+            padding: 0 0 16px; margin-bottom: 20px;
+            border-right: none; border-bottom: 1px solid var(--adm-border);
+          }
+          .cfg-tab { padding: 10px 12px; }
+          .cfg-panel { padding-left: 0; }
+          .cfg-row-2col { flex-wrap: wrap; }
+        }
         .cfg-section-title {
           font-family: var(--font-display); font-size: 1rem; font-weight: 700;
           color: var(--adm-text); margin-bottom: 20px;

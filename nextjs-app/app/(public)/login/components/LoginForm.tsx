@@ -24,6 +24,7 @@ interface LoginFormProps {
 const TRANSLATIONS = {
   pt: {
     loginError: 'Erro ao fazer login.',
+    semConexao: 'Sem conexão com a internet. Verifique o sinal e tente de novo.',
     notConfirmed: 'Confirme seu e-mail antes de entrar: abra o link que enviamos. Não achou? Veja no spam ou peça outro abaixo.',
     resend: 'Reenviar e-mail de confirmação',
     resent: 'E-mail reenviado. Verifique sua caixa de entrada e o spam.',
@@ -38,6 +39,7 @@ const TRANSLATIONS = {
   },
   es: {
     loginError: 'Error al iniciar sesión.',
+    semConexao: 'Sin conexión a internet. Verifica la señal e intenta de nuevo.',
     notConfirmed: 'Confirma tu correo antes de ingresar: abre el enlace que te enviamos. ¿No lo encuentras? Revisa el correo no deseado o pide otro abajo.',
     resend: 'Reenviar correo de confirmación',
     resent: 'Correo reenviado. Revisa tu bandeja de entrada y el correo no deseado.',
@@ -109,7 +111,10 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
         ? tr.notConfirmed
         : err.message === 'Invalid login credentials'
           ? t('err_invalid_credentials')
-          : tr.loginError
+          // Sem rede, o navegador falha antes de o servidor responder.
+          : !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(err.message || '')
+            ? tr.semConexao
+            : tr.loginError
       onSetAlert(msg, 'error')
       setLoading(false)
       // Token do Turnstile é single-use — remonta o widget pra gerar um novo

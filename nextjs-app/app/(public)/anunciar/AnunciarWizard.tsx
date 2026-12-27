@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useForm, FormProvider } from 'react-hook-form'
@@ -92,7 +92,7 @@ const TRANSLATIONS = {
     draftRestored: 'Borrador recuperado. Puedes continuar donde lo dejaste.',
     draftPermError: 'Error de permiso en el borrador. Reiniciando uno nuevo.',
     almostThere: '¡Ya casi! Inicia sesión o regístrate para publicar tu anuncio.',
-    submitSuccess: '¡Anuncio publicado con éxito!',
+    submitSuccess: '¡Anuncio enviado con éxito!',
     submitError: 'Error al publicar el anuncio. Inténtalo de nuevo.',
     photoLimitError: (n: string) => `Tu plan permite hasta ${n} fotos por anuncio. Quita algunas fotos y envíalo de nuevo.`,
     videoPlanError: 'Tu plan no incluye video. Quita el video y envíalo de nuevo.',
@@ -126,6 +126,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const filaRef = useRef<Promise<unknown>>(Promise.resolve())
   const enviadoRef = useRef(false)
   const restauradoRef = useRef(false)
+  // O texto da tela está guardado neste aparelho (ainda não na conta).
+  const noAparelhoRef = useRef(false)
   const draftTimer = useRef<NodeJS.Timeout | null>(null)
   // Liga no início do envio final: o salvamento automático de rascunho não
   // pode mais rodar (ver onSubmit).
@@ -205,9 +207,15 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           return;
         }
         if (cancelado) return;
-        restauradoRef.current = true;
         try {
           const stored = JSON.parse(localDraft);
+          // Escrito com outra conta neste aparelho: não mostrar a quem entrou agora.
+          if (stored.dono) {
+            const { getSupabase } = await import('@/lib/supabase');
+            const { data: { session } } = await getSupabase().auth.getSession();
+            if (cancelado || session?.user?.id !== stored.dono) return;
+          }
+          restauradoRef.current = true;
           // Verificar expiração: rascunho dura no máximo 24h em dispositivos compartilhados
           if (stored.expires && stored.expires < Date.now()) {
             localStorage.removeItem('tc_draft_ad');
@@ -239,6 +247,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           draftIdRef.current = null
           persistedImagesRef.current = []
           persistedVideoRef.current = null
+          noAparelhoRef.current = true
           setAvisoRascunho(false)
           showToast(tr.draftRestored, 'info');
         } catch(e) {
@@ -289,10 +298,17 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     return () => document.removeEventListener('click', aoClicar, true)
   }, [perderiaAlteracoes, confirm, router, tr])
 
+  const esquecerDoAparelho = () => {
+    if (!noAparelhoRef.current) return
+    localStorage.removeItem('tc_draft_ad')
+    noAparelhoRef.current = false
+  }
+
   // O rascunho antigo fica na conta; só o formulário volta ao zero.
   const comecarDoZero = async () => {
     if (draftTimer.current) clearTimeout(draftTimer.current)
     await filaRef.current
+    esquecerDoAparelho()
     draftIdRef.current = null
     persistedImagesRef.current = []
     persistedVideoRef.current = null
@@ -335,6 +351,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
                 expires: Date.now() + 24 * 60 * 60 * 1000, // 24 horas
               };
               localStorage.setItem('tc_draft_ad', JSON.stringify(draftWithExpiry));
+              noAparelhoRef.current = true
               setSaveStatus('saved');
               return;
             }
@@ -349,11 +366,26 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
               }
               await cleanupRemovedMedia(payload.images, payload.video_url ?? null)
               localStorage.removeItem('tc_draft_ad')
+              noAparelhoRef.current = false
             })
             filaRef.current = gravacao.catch(() => {})
             await gravacao
             setSaveStatus('saved')
+          } else if (values.titulo.length > 3 && !draftIdRef.current) {
+            // A conta só guarda rascunho com categoria. Até lá fica neste
+            // aparelho: quem escrevia só o título e saía perdia o texto.
+            const { getSupabase } = await import('@/lib/supabase');
+            const { data: { session } } = await getSupabase().auth.getSession();
+            localStorage.setItem('tc_draft_ad', JSON.stringify({
+              data: preparePayload(values, 'draft'),
+              dono: session?.user?.id,
+              expires: Date.now() + 24 * 60 * 60 * 1000,
+            }))
+            noAparelhoRef.current = true
+            setSaveStatus('saved')
           } else {
+            // Apagou o título: o texto antigo não pode voltar na próxima visita.
+            esquecerDoAparelho()
             setSaveStatus('idle')
           }
         } catch (e: any) {
@@ -497,10 +529,39 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     out: (direction: number) => ({ opacity: 0, x: direction > 0 ? -20 : 20 })
   }
 
+  // Cada etapa vira uma entrada no histórico: o voltar do celular volta uma
+  // etapa em vez de sair da página.
+  const etapaRef = useRef(1)
+  const maiorEtapaRef = useRef(1)
+  const irParaEtapa = useCallback((etapa: number) => {
+    setDirection(etapa > etapaRef.current ? 1 : -1)
+    etapaRef.current = etapa
+    setCurrentStep(etapa)
+  }, [])
+
   const navigateToStep = (newStep: number) => {
-    setDirection(newStep > currentStep ? 1 : -1)
-    setCurrentStep(newStep)
+    const passos = newStep - etapaRef.current
+    if (passos === 0) return
+    maiorEtapaRef.current = Math.max(maiorEtapaRef.current, newStep)
+    irParaEtapa(newStep)
+    if (passos > 0) window.history.pushState(null, '', `#etapa-${newStep}`)
+    else window.history.go(passos)
   }
+
+  useEffect(() => {
+    const pagina = window.location.pathname
+    // Recarregar volta à primeira etapa: o endereço acompanha.
+    if (window.location.hash.startsWith('#etapa-')) {
+      window.history.replaceState(null, '', pagina + window.location.search)
+    }
+    const aoVoltar = () => {
+      if (window.location.pathname !== pagina) return
+      const pedida = Number(/^#etapa-(\d)$/.exec(window.location.hash)?.[1] || 1)
+      irParaEtapa(Math.min(pedida, maiorEtapaRef.current))
+    }
+    window.addEventListener('popstate', aoVoltar)
+    return () => window.removeEventListener('popstate', aoVoltar)
+  }, [irParaEtapa])
 
   // Enter ou "Ir" no teclado antes da última etapa avança; só a etapa das
   // fotos, com o aceite, envia o anúncio.

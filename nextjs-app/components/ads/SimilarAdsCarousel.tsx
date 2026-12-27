@@ -10,7 +10,7 @@ import { AppImage as Image } from '@/components/AppImage';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { imageUrl } from '@/lib/storage';
 import { useLang } from '@/lib/lang-context';
-import { formatPrecoAnuncio } from '@/lib/currency';
+import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
 // BUG CORRIGIDO (validação do zero, rodada 6): componente inteiro (título da
 // seção, aria-labels de navegação, "Sem título", "Sob consulta", badge de
@@ -82,7 +82,7 @@ export function SimilarAdsCarousel({ ads }: { ads: any[] }) {
       >
         {ads.map(ad => {
           const title = (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt) || T.noTitle;
-          const priceUnit = lang === 'es' && ad.price_unit_es ? ad.price_unit_es : ad.price_unit_pt;
+          const priceUnit = unidadeDePreco(ad.price_unit_pt, ad.price_unit_es, lang);
           const img = imageUrl(ad.images?.[0]);
           const locParts = [ad.city, ad.state].filter(Boolean).join(', ');
           

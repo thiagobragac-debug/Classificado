@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { CampoValor } from '@/components/CampoValor';
 import { useDebouncedCallback } from 'use-debounce';
 import { AdBanner } from '@/components/AdBanner';
 import { Category, COUNTRY_FLAGS } from './AdCard';
@@ -358,11 +359,11 @@ export default function AdsSidebar() {
           está cadastrado, seja qual for a moeda dele. */}
       <FilterGroup title={t.priceRange}>
         <div className="price-input-group">
-          <input type="number" className="price-input-clean" placeholder={t.min} aria-label={t.min}
-            value={precoMinInput} onChange={e => { setPrecoMinInput(e.target.value); debouncedPriceApply(e.target.value, precoMaxInput); }} />
+          <CampoValor className="price-input-clean" placeholder={t.min} aria-label={t.min} centavosFixos={false}
+            value={precoMinInput} onValueChange={v => { setPrecoMinInput(v); debouncedPriceApply(v, precoMaxInput); }} />
           <div className="price-divider"></div>
-          <input type="number" className="price-input-clean" placeholder={t.max} aria-label={t.max}
-            value={precoMaxInput} onChange={e => { setPrecoMaxInput(e.target.value); debouncedPriceApply(precoMinInput, e.target.value); }} />
+          <CampoValor className="price-input-clean" placeholder={t.max} aria-label={t.max} centavosFixos={false}
+            value={precoMaxInput} onValueChange={v => { setPrecoMaxInput(v); debouncedPriceApply(precoMinInput, v); }} />
         </div>
         <div className="price-shortcuts" role="group" aria-label={t.priceShortcutsAria}>
           <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '', precoMax: '5000' }); }}>{t.upTo} 5k</button>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { detectLocation } from '@/lib/useGeoLocation'
+import { siglaDoEstado } from '@/lib/estados'
 import { showToast } from '@/lib/toast'
 import { t as _t, Lang } from '@/lib/constants'
 
@@ -39,7 +40,8 @@ export default function EventSearch({ lang = 'pt' }: { lang?: Lang }) {
     setIsLocating(false)
     
     if (loc && (loc.city || loc.state)) {
-      const locationTerm = `${loc.city || ''}${loc.city && loc.state ? ', ' : ''}${loc.state || ''}`
+      // Os eventos são cadastrados como "Uberaba, MG".
+      const locationTerm = [loc.city, siglaDoEstado(loc.state || '')].filter(Boolean).join(', ')
       setSearchQuery(locationTerm)
       showToast(t('events_location_success'), 'success')
       router.push(`/eventos?q=${encodeURIComponent(locationTerm)}`)

@@ -48,6 +48,7 @@ const TRANSLATIONS = {
     publish: 'Publicar Anúncio',
     videoTypeError: 'Envie um arquivo de vídeo (mp4 ou webm).',
     videoSizeError: 'O vídeo deve ter no máximo 50 MB.',
+    photoLimitError: (max: number, n: number) => `Seu plano permite ${max} ${max === 1 ? 'foto' : 'fotos'} por anúncio: ${n === 1 ? '1 ficou de fora' : `${n} ficaram de fora`}.`,
     photoTypeError: (n: number) => `${n === 1 ? 'Um arquivo não foi aceito' : `${n} arquivos não foram aceitos`}. Use fotos JPG, PNG ou WebP.`,
     photoSizeError: (name: string) => `A imagem ${name} deve ter no máximo 10 MB.`,
     loginRequiredForMedia: 'Você precisa estar logado para enviar fotos ou vídeo. Faça login e continue de onde parou.',
@@ -85,6 +86,7 @@ const TRANSLATIONS = {
     publish: 'Publicar Anuncio',
     videoTypeError: 'Envía un archivo de video (mp4 o webm).',
     videoSizeError: 'El video debe tener un máximo de 50 MB.',
+    photoLimitError: (max: number, n: number) => `Tu plan permite ${max} ${max === 1 ? 'foto' : 'fotos'} por anuncio: ${n === 1 ? '1 quedó fuera' : `${n} quedaron fuera`}.`,
     photoTypeError: (n: number) => `${n === 1 ? 'Un archivo no fue aceptado' : `${n} archivos no fueron aceptados`}. Usa fotos JPG, PNG o WebP.`,
     photoSizeError: (name: string) => `La imagen ${name} debe tener un máximo de 10 MB.`,
     loginRequiredForMedia: 'Necesitas iniciar sesión para subir fotos o video. Inicia sesión y continúa donde lo dejaste.',
@@ -252,8 +254,10 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
     oversized.forEach(f => showToast(tr.photoSizeError(f.name), 'error'))
     const withinSize = valid.filter(f => f.size <= MAX_PHOTO_SIZE)
 
-    const availableSlots = maxPhotos - fotos.length
+    const availableSlots = Math.max(0, maxPhotos - fotos.length)
     const toProcess = withinSize.slice(0, availableSlots)
+    const semVaga = withinSize.length - toProcess.length
+    if (semVaga > 0) showToast(tr.photoLimitError(maxPhotos, semVaga), 'warning')
 
     if (toProcess.length > 0) {
       setUploadingCount(prev => prev + toProcess.length)

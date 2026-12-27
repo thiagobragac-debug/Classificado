@@ -21,7 +21,7 @@ import { getGeoParams } from '@/lib/listagem-utils';
 import { t as _t, type Lang } from '@/lib/constants';
 import { escapeJsonLd } from '@/lib/json-ld';
 import { resolverIpConfiavel } from '@/lib/ip-utils';
-import { formatPrecoAnuncio } from '@/lib/currency';
+import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 import '../../anuncio.css';
 
 // Sem singleton de módulo — cliente criado por-request dentro das funções
@@ -571,9 +571,9 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
                     <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--clr-primary, #16A34A)' }}>
                       {formatPrecoAnuncio(ad.price, ad.currency, lang)}
                     </span>
-                    {(lang === 'es' && ad.price_unit_es ? ad.price_unit_es : ad.price_unit_pt) && (
+                    {unidadeDePreco(ad.price_unit_pt, ad.price_unit_es, lang) && (
                       <span style={{ color: 'var(--clr-text-muted)', fontWeight: 500 }}>
-                        / {lang === 'es' && ad.price_unit_es ? ad.price_unit_es : ad.price_unit_pt}
+                        / {unidadeDePreco(ad.price_unit_pt, ad.price_unit_es, lang)}
                       </span>
                     )}
                   </div>

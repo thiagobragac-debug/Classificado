@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { telefoneParaWhatsApp } from '@/lib/telefone-whatsapp';
 import { createClient, createClientForToken } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { Ratelimit } from '@upstash/ratelimit';
@@ -225,11 +226,8 @@ export async function GET(request: NextRequest) {
 
     const lang = await getRequestLang();
     const title = (lang === 'es' && ad.title_es) || ad.title_pt || ad.title_es || 'Anúncio';
-    // Garantir que o número tenha apenas dígitos e código de país
-    let cleanPhone = phone.replace(/\D/g, '').replace(/^0+/, '');
-    // Celular brasileiro salvo sem o 55 abria o WhatsApp de um número de outro país.
-    if (ad.country === 'Brasil' && (cleanPhone.length === 10 || cleanPhone.length === 11)) cleanPhone = `55${cleanPhone}`;
-    if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+    const cleanPhone = telefoneParaWhatsApp(phone, ad.country);
+    if (!cleanPhone) {
       if (!isNativeBearer) return paginaDeErro('semContato', 404, adId);
       return NextResponse.json({ error: 'Invalid seller phone number' }, { status: 404 });
     }

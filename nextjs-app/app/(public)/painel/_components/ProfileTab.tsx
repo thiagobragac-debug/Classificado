@@ -12,6 +12,9 @@ import { useLang } from '@/lib/lang-context';
 import styles from '../painel.module.css';
 import { Lock } from 'lucide-react';
 
+// Limite dos buckets avatars e profile-banners.
+const MAX_IMAGEM_PERFIL = 5 * 1024 * 1024;
+
 const TRANSLATIONS = {
   pt: {
     title: 'Meu Perfil', subtitle: 'Informações da sua conta',
@@ -51,6 +54,7 @@ const TRANSLATIONS = {
     identityDesc: 'Envie RG/CNH e selfie.',
     sendDocs: 'Enviar Documentos',
     imageError: 'Envie uma imagem (PNG, JPEG ou WebP).',
+    imageTooLarge: 'A imagem deve ter no máximo 5 MB. Escolha uma menor.',
     bannerUpdated: 'Banner de perfil atualizado!',
     bannerError: 'Erro ao enviar banner. Tente novamente.',
     docExists: 'Este CPF/CNPJ já está cadastrado em outra conta.',
@@ -102,6 +106,7 @@ const TRANSLATIONS = {
     identityDesc: 'Envía tu documento de identidad y una selfie.',
     sendDocs: 'Enviar Documentos',
     imageError: 'Envía una imagen (PNG, JPEG o WebP).',
+    imageTooLarge: 'La imagen debe tener un máximo de 5 MB. Elige una más pequeña.',
     bannerUpdated: '¡Banner de perfil actualizado!',
     bannerError: 'Error al enviar el banner. Inténtalo de nuevo.',
     docExists: 'Este documento ya está registrado en otra cuenta.',
@@ -217,6 +222,10 @@ export function ProfileTab({ user }: { user: any }) {
       showToast(t.imageError, 'error');
       return;
     }
+    if (file.size > MAX_IMAGEM_PERFIL) {
+      showToast(t.imageTooLarge, 'error');
+      return;
+    }
     setUploadingAvatar(true);
     try {
       const previousUrl = avatarUrl;
@@ -249,6 +258,10 @@ export function ProfileTab({ user }: { user: any }) {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       showToast(t.imageError, 'error');
+      return;
+    }
+    if (file.size > MAX_IMAGEM_PERFIL) {
+      showToast(t.imageTooLarge, 'error');
       return;
     }
     setUploadingBanner(true);

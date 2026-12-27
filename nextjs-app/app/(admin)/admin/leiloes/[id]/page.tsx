@@ -5,6 +5,7 @@ import { getSupabase, uploadAdImage } from '@/lib/supabase'
 import { imageUrl } from '@/lib/storage'
 import { carregarLances, carregarVencedores, type LanceDoLote } from '@/lib/vencedores-leilao'
 import { compararLotes } from '@/lib/lance-minimo'
+import { useUmaVez } from '@/lib/useUmaVez'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -25,6 +26,7 @@ export default function AdminAuctionLots() {
   const [auction, setAuction] = useState<any>(null)
   const [lots, setLots] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [erroLotes, setErroLotes] = useState(false)
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -69,12 +71,13 @@ export default function AdminAuctionLots() {
     // mostrava lance atual/vencedor de um lote (só o lance inicial estático),
     // mesmo com lances reais já registrados em auction_lot_bids — não dava
     // pra acompanhar um leilão ao vivo pelo próprio painel.
-    const { data: lotsData } = await supabase
+    const { data: lotsData, error: lotsError } = await supabase
       .from('auction_lots')
       .select('*')
       .eq('auction_id', auctionId)
       .order('lot_number', { ascending: true })
     
+    setErroLotes(!!lotsError)
     if (lotsData) {
       const vencedores = await carregarVencedores(supabase, lotsData)
       for (const lot of lotsData as any[]) lot.winner = vencedores[lot.id]
@@ -166,6 +169,8 @@ export default function AdminAuctionLots() {
     }
   }
 
+  const [salvar, salvando] = useUmaVez(handleSave)
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return
     const file = e.target.files[0]
@@ -241,7 +246,11 @@ export default function AdminAuctionLots() {
               </tr>
             </thead>
             <tbody>
-              {lots.length === 0 ? (
+              {erroLotes ? (
+                <tr><td colSpan={6} role="alert" style={{ textAlign: 'center', padding: '40px' }}>
+                  Não foi possível carregar os lotes. <button className="adm-btn adm-btn--outline" onClick={() => loadData()}>Tentar de novo</button>
+                </td></tr>
+              ) : lots.length === 0 ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: 'var(--adm-text-muted)' }}>Nenhum lote cadastrado neste leilão.</td></tr>
               ) : lots.map(lot => (
                 <tr key={lot.id}>
@@ -417,7 +426,7 @@ export default function AdminAuctionLots() {
 
             <div className="adm-modal-footer" style={{ margin: 0, padding: '20px 32px', borderTop: '1px solid var(--adm-border)', background: 'var(--adm-surface-2)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
               <button className="adm-btn adm-btn--outline" onClick={() => setIsModalOpen(false)}>Cancelar</button>
-              <button className="adm-btn adm-btn--primary" onClick={handleSave}>{editingId ? 'Salvar Alterações' : 'Salvar Lote'}</button>
+              <button className="adm-btn adm-btn--primary" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : editingId ? 'Salvar Alterações' : 'Salvar Lote'}</button>
             </div>
           </div>
         </div>

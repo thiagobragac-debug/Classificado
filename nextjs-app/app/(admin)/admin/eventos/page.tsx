@@ -227,7 +227,7 @@ export default function AdminEventos() {
                 <tr key={ev.id}>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <img src={imageUrl(ev.image, 'https://placehold.co/100x100?text=Sem+Foto')} alt="" style={{ width: '60px', height: '40px', borderRadius: '4px', objectFit: 'cover' }} />
+                      <img src={imageUrl(ev.image, 'https://placehold.co/100x100?text=Sem+Foto')} alt="" style={{ width: '60px', maxWidth: 'none', height: '40px', flexShrink: 0, borderRadius: '4px', objectFit: 'cover' }} />
                       <a href={`/eventos/${ev.slug}`} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, color: 'var(--adm-text)', textDecoration: 'none' }} title="Ver no site">{ev.title}</a>
                     </div>
                   </td>

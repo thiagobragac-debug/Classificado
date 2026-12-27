@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { NumericFormat } from 'react-number-format';
+import { CampoValor } from '@/components/CampoValor';
 import { placeLotBid } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/lang-context';
@@ -538,14 +538,10 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                       forma). */}
                   <h4 style={{ margin: '1.25rem 0 0.5rem', color: 'white', fontSize: '1rem' }}>{T.orManualBid}</h4>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <NumericFormat
-                      value={manualBid ?? ''}
-                      onValueChange={(values) => setManualBid(values.floatValue)}
-                      thousandSeparator="."
-                      decimalSeparator=","
+                    <CampoValor
+                      value={manualBid}
+                      onValueChange={(v) => setManualBid(v === '' ? undefined : Number(v))}
                       prefix={`${getCurrencySymbol('BRL')} `}
-                      decimalScale={2}
-                      allowNegative={false}
                       placeholder={T.minLabel(BRL.format(minValidBid))}
                       aria-label={T.manualBidLabel}
                       disabled={bidding}

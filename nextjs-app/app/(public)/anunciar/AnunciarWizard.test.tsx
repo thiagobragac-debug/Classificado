@@ -6,7 +6,7 @@ import { useFormContext } from 'react-hook-form';
 
 // Rascunho automático x publicação: gravações lentas não podem duplicar o
 // anúncio nem devolvê-lo a 'draft' depois de enviado.
-const h = vi.hoisted(() => ({ log: [] as string[], logado: true, soltar: [] as Array<() => void>, lento: true }));
+const h = vi.hoisted(() => ({ log: [] as string[], logado: true, conta: 'maria', soltar: [] as Array<() => void>, lento: true }));
 const gravar = (nome: string, ret?: any) => new Promise(ok => {
   h.log.push(nome);
   const fim = () => { h.log.push('fim ' + nome); ok(ret); };
@@ -16,7 +16,7 @@ vi.mock('@/lib/supabase', () => ({
   createAd: (p: any) => gravar('criar ' + p.status + ' ' + p.title_pt, { id: 'novo' }),
   updateAd: (id: string, p: any) => gravar('atualizar ' + id + ' ' + p.status),
   deleteAdImages: vi.fn(), deleteAdVideo: vi.fn(),
-  getSupabase: () => ({ auth: { getSession: async () => ({ data: { session: h.logado ? {} : null } }) } }),
+  getSupabase: () => ({ auth: { getSession: async () => ({ data: { session: h.logado ? { user: { id: h.conta } } : null } }) } }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('next/dynamic', () => ({ default: () => ({ onNext }: any) => onNext ? <button type="button" data-proxima-etapa="" onClick={onNext}>avançar</button> : <button type="submit">publicar</button> }));
@@ -36,7 +36,7 @@ const digitar = (r: any, v: string) => fireEvent.input(r.getByTestId('titulo'), 
 const passar = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const soltar = () => act(async () => { h.soltar.shift()?.(); await vi.advanceTimersByTimeAsync(50); });
 
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); localStorage.clear(); Object.assign(h, { log: [], logado: true, soltar: [], lento: true }); });
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); localStorage.clear(); Object.assign(h, { log: [], logado: true, conta: 'maria', soltar: [], lento: true }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const rascunhoLocal = (extra = {}) => localStorage.setItem('tc_draft_ad', JSON.stringify({ expires: Date.now() + 1e6, data: { ...base, title_pt: 'Do visitante', ...extra } }));
 
@@ -62,6 +62,28 @@ describe('rascunho automático', () => {
     digitar(r, 'Do visitante 2'); await passar(1700);
     expect(h.log[0]).toBe('criar draft Do visitante 2');
     expect(localStorage.getItem('tc_draft_ad')).toBeNull();
+  });
+  it('só o título, ainda sem categoria, fica guardado no aparelho', async () => {
+    const r = montar(); await passar(300);
+    digitar(r, 'Touro Nelore'); await passar(1700);
+    expect(h.log).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('tc_draft_ad')!).data.title_pt).toBe('Touro Nelore');
+  });
+  it('título apagado não volta na próxima visita', async () => {
+    const r = montar(); await passar(300);
+    digitar(r, 'Touro Nelore'); await passar(1700);
+    digitar(r, ''); await passar(1700);
+    expect(localStorage.getItem('tc_draft_ad')).toBeNull();
+  });
+  it('rascunho de uma conta não aparece para outra no mesmo aparelho', async () => {
+    let r = montar(); await passar(300);
+    digitar(r, 'Da Maria'); await passar(1700); cleanup();
+    h.conta = 'joao';
+    r = montar(); await passar(300);
+    expect((r.getByTestId('titulo') as HTMLInputElement).value).toBe('');
+    cleanup(); h.conta = 'maria';
+    r = montar(); await passar(300);
+    expect((r.getByTestId('titulo') as HTMLInputElement).value).toBe('Da Maria');
   });
   it('Enter nas primeiras etapas avança em vez de publicar', async () => {
     h.lento = false;

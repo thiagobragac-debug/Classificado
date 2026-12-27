@@ -40,6 +40,22 @@ const TRANSLATIONS = {
   },
 };
 
+// No celular o menu ocupa a tela inteira e o conteúdo da aba abre abaixo, fora
+// da vista: o toque (ou o link do e-mail) parecia não fazer nada. Leva a tela
+// até o conteúdo quando ele não está visível (no computador fica ao lado e
+// nada se move).
+function mostrarConteudo(tab: Tab) {
+  requestAnimationFrame(() => {
+    const painel = document.getElementById('panel-' + tab);
+    if (!painel) return;
+    const topo = painel.getBoundingClientRect().top;
+    if (topo > window.innerHeight * 0.5 || topo < 0) {
+      const semAnimacao = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      painel.scrollIntoView({ behavior: semAnimacao ? 'auto' : 'smooth', block: 'start' });
+    }
+  });
+}
+
 export default function PainelClient({ initialUser, initialStats, initialPlanMeta }: { initialUser: any, initialStats: any, initialPlanMeta: any }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -70,7 +86,10 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   // hidratação, por isso é useEffect e não o useState acima.
   useEffect(() => {
     const hash = window.location.hash.replace('#', '') as Tab
-    if (validTabs.includes(hash)) setActiveTab(hash)
+    if (validTabs.includes(hash)) {
+      setActiveTab(hash)
+      mostrarConteudo(hash)
+    }
   }, [])
 
   // Primeiro acesso depois de confirmar o e-mail: grava o que foi digitado no cadastro.
@@ -90,7 +109,10 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   useEffect(() => {
     const onSwitchTab = (e: Event) => {
       const tab = (e as CustomEvent<Tab>).detail
-      if (validTabs.includes(tab)) setActiveTab(tab)
+      if (validTabs.includes(tab)) {
+        setActiveTab(tab)
+        mostrarConteudo(tab)
+      }
     }
     window.addEventListener('painel:switchtab', onSwitchTab)
     return () => window.removeEventListener('painel:switchtab', onSwitchTab)
@@ -188,19 +210,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
     setActiveTab(tab);
     if (typeof window === 'undefined') return;
     window.history.replaceState(null, '', '#' + tab);
-    // No celular o menu ocupa a tela inteira e o conteúdo da aba abre abaixo,
-    // fora da vista: o toque parecia não fazer nada. Leva a tela até o
-    // conteúdo quando ele não está visível (no computador fica ao lado e
-    // nada se move).
-    requestAnimationFrame(() => {
-      const painel = document.getElementById('panel-' + tab);
-      if (!painel) return;
-      const topo = painel.getBoundingClientRect().top;
-      if (topo > window.innerHeight * 0.5 || topo < 0) {
-        const semAnimacao = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        painel.scrollIntoView({ behavior: semAnimacao ? 'auto' : 'smooth', block: 'start' });
-      }
-    });
+    mostrarConteudo(tab);
   };
 
   // Mesma chave do Header: uma consulta só, os dois contadores andam juntos.

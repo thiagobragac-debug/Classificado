@@ -119,12 +119,19 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
   // aguardando moderação — nada na UI explicava o motivo real.
   const atQuota = !!planMeta && !planMeta.unlimited && !!adStats && adStats.active >= planMeta.ads;
 
+  // Tirar o último anúncio de uma página deixava a tela vazia, com o convite
+  // de "primeiro anúncio" para quem ainda tem outros.
+  const recarregar = (saiDaLista: boolean) => {
+    if (saiDaLista && ads.length === 1 && page > 1) setPage(page - 1);
+    else mutate();
+  };
+
   const handleDelete = async (id: string) => {
     // BUG CORRIGIDO (achado i18n): ConfirmProvider não é lang-aware, título default fixo em PT
     if (!(await confirm(t.confirmDelete, t.confirmTitle))) return;
     try {
       await deleteAd(id);
-      mutate(); // Refetch
+      recarregar(true);
       // BUG CORRIGIDO (achado de usabilidade): a cota da sidebar
       // (PainelClient) usa uma chave SWR própria ('adStats', userId) —
       // sem invalidar essa chave aqui, excluir um anúncio ativo não
@@ -138,7 +145,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
   const handleToggle = async (id: string, status: string) => {
     try {
       await toggleAdStatus(id, status);
-      mutate(); // Refetch
+      recarregar(statusFilter !== 'all');
       mutateGlobal(['adStats', userId]); // Mantém a cota da sidebar em sincronia (ver handleDelete)
     } catch (err: any) {
       // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): o catch descartava

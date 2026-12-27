@@ -101,6 +101,12 @@ describe('falha do banco não perde o pagamento', () => {
     expect(e.sub.current_period_end.slice(0, 7)).toBe('2027-02');
   });
 
+  it('renovação com plano não achado pelo nome (renomeado) não apaga o plano de quem pagou', async () => {
+    Object.assign(e.sub, { status: 'active', current_period_end: '2027-01-01T00:00:00Z' });
+    expect((await enviar('h_ren')).status).toBe(200);
+    expect(tocou('user_secrets')[0].dados).toEqual({ plan: 'pro' });
+  });
+
   it('liberação do plano tenta de novo na mesma requisição e NÃO desfaz as marcas (evita ciclo em dobro)', async () => {
     e.falharUpdate.user_secrets = 2;
     expect((await enviar('h3')).status).toBe(200);

@@ -185,6 +185,11 @@ export default function AdminAnuncios() {
     return ` Atenção: passa do limite do plano de ${nomes}${acima.length > 5 ? ` e mais ${acima.length - 5}` : ''}.`
   }
 
+  // Anúncio reenviado com a validade antiga voltava a "expirado" minutos depois de aprovado.
+  const mudancaDeStatus = (anuncio: { expires_at?: string | null } | undefined, status: string) =>
+    status === 'active' && anuncio?.expires_at && new Date(anuncio.expires_at) < new Date()
+      ? { status, expires_at: null } : { status }
+
   const handleStatusUpdate = async (adId: string, newStatus: string) => {
     const supabase = getSupabase()
     const anuncio = ads.find(a => a.id === adId)
@@ -194,7 +199,7 @@ export default function AdminAnuncios() {
       if (!(await confirm(`"${anuncio?.title_pt || 'Sem título'}" vai aparecer no site para todos.${situacao}${limite}`, 'Aprovar e publicar?'))) return
     }
     // Rascunho ainda é do vendedor e excluído não volta, mesmo se a tela estiver velha.
-    const { data, error } = await supabase.from('ads').update({ status: newStatus }).eq('id', adId).not('status', 'in', '(draft,deleted)').select()
+    const { data, error } = await supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus)).eq('id', adId).not('status', 'in', '(draft,deleted)').select()
     if (!error && data && data.length > 0) {
       showToast(newStatus === 'active' ? 'Anúncio aprovado!' : `Anúncio atualizado para ${STATUS_LABEL[newStatus] || newStatus}!`, 'success')
       // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
@@ -264,8 +269,9 @@ export default function AdminAnuncios() {
     // indicar qual causou o erro. Atualizando um por um, os que podem ser
     // aprovados são aprovados, e os que falham continuam selecionados (e
     // identificáveis) pro admin decidir o que fazer.
-    const results = await Promise.all(alvo.map(async ({ id }) => {
-      const { error } = await supabase.from('ads').update({ status: newStatus }).eq('id', id).not('status', 'in', '(draft,deleted)')
+    const results = await Promise.all(alvo.map(async (anuncio) => {
+      const { id } = anuncio
+      const { error } = await supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus)).eq('id', id).not('status', 'in', '(draft,deleted)')
       return { id, error }
     }))
 

@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
-import { NumericFormat } from 'react-number-format'
+import { CampoValor } from '@/components/CampoValor'
 import { getCurrencySymbol } from '@/lib/currency'
 import styles from '../page.module.css'
 
@@ -29,18 +29,11 @@ export function CurrencyInput({ name, currency = 'BRL', placeholder = '0,00', cl
       name={name}
       control={control}
       render={({ field: { onChange, value, ref } }) => (
-        <NumericFormat
-          getInputRef={ref}
+        <CampoValor
+          ref={ref}
           value={value}
-          onValueChange={(values) => {
-            onChange(values.value) // stores the unformatted value
-          }}
-          thousandSeparator="."
-          decimalSeparator=","
+          onValueChange={onChange}
           prefix={prefix}
-          decimalScale={2}
-          fixedDecimalScale
-          allowNegative={false}
           className={className || styles.formInput}
           id={id}
           placeholder={placeholder}

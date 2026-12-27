@@ -198,6 +198,15 @@ export default function AdminPlanos() {
       updated_at: new Date().toISOString()
     }
 
+    // A cobrança acha o plano do assinante pelo nome.
+    const nomeAtual = plans.find(p => p.id === editingId)?.name
+    if (editingId && nomeAtual && nomeAtual !== form.name) {
+      const { count, error: erroAssinantes } = await supabase.from('subscriptions').select('id', { count: 'exact', head: true })
+        .eq('plan', nomeAtual).in('status', ['active', 'past_due', 'pending'])
+      if (erroAssinantes) return showToast('Não foi possível conferir os assinantes deste plano. Tente de novo.', 'error')
+      if (count) return showToast(`O nome não pode mudar: ${count} ${count === 1 ? 'assinatura usa' : 'assinaturas usam'} o plano "${nomeAtual}". Crie um plano novo ou mude só os outros campos.`, 'error')
+    }
+
     if (editingId) {
       const { data, error } = await supabase.from('plans').update(payload).eq('id', editingId).select()
       if (!error && data && data.length > 0) {

@@ -193,7 +193,7 @@ export default function Footer() {
         <AvisoClassificado />
         <div className="footer-bottom">
           <span>{t('footer_copy')}</span>
-          <div style={{ display: 'flex', gap: 'var(--sp-4)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 'var(--sp-4)' }}>
             <Link href="/institucional?page=privacidade">{tt.privacy}</Link>
             <Link href="/institucional?page=termos">{tt.terms}</Link>
             <Link href="/institucional?page=cookies">{tt.cookies}</Link>

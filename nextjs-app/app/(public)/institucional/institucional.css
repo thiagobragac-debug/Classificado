@@ -111,6 +111,8 @@
       .inst-sidebar {
         position: static;
         top: auto;
+        /* No celular o menu enchia a tela e o texto da página ficava fora da vista. */
+        order: 2;
       }
     }
     

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
 import { imageUrl } from '@/lib/storage'
+import { useUmaVez } from '@/lib/useUmaVez'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
@@ -253,6 +254,8 @@ export default function AdminLeiloes() {
       showToast('Erro ao criar leilão: ' + error?.message, 'error')
     }
   }
+
+  const [salvar, salvando] = useUmaVez(handleSave)
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return
@@ -591,8 +594,8 @@ export default function AdminLeiloes() {
 
             <div className="adm-modal-footer" style={{ margin: 0, padding: '20px 32px', borderTop: '1px solid var(--adm-border)', background: 'var(--adm-surface-2)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
               <button className="adm-btn adm-btn--outline" onClick={() => { setIsModalOpen(false); setEditingId(null) }}>Cancelar</button>
-              <button className="adm-btn adm-btn--primary" onClick={handleSave} disabled={uploading}>
-                {uploading ? 'Salvando...' : (editingId ? 'Salvar Alterações' : 'Criar Leilão')}
+              <button className="adm-btn adm-btn--primary" onClick={salvar} disabled={uploading || salvando}>
+                {uploading || salvando ? 'Salvando...' : (editingId ? 'Salvar Alterações' : 'Criar Leilão')}
               </button>
             </div>
           </div>

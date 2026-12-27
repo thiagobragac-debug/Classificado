@@ -33,6 +33,11 @@ const BR_STATES: Record<string, string> = {
 // completos — o valor é a sigla correspondente).
 const BR_STATE_NAMES = Object.keys(BR_STATES).filter((k) => BR_STATES[k].length === 2)
 
+/** 'Minas Gerais' vira 'MG'; o que não for estado brasileiro volta como veio. */
+export function siglaDoEstado(nome: string): string {
+  return nome.length > 2 ? BR_STATES[nome] || nome : nome
+}
+
 // GAP CORRIGIDO (achado de usabilidade #1): "Estado" era texto livre no
 // wizard, mas o filtro público (AdsSidebar.tsx) é um <select> alimentado
 // pelos valores já gravados no banco — grafias que não batessem
