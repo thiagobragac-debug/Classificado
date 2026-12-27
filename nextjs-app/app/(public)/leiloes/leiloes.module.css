@@ -41,6 +41,8 @@
   padding: calc(var(--header-h) + 3rem) 0 3rem;
   position: relative;
   overflow: hidden;
+  background-size: cover;
+  background-position: center;
   transition: background 0.5s ease-in-out;
 }
 
@@ -97,14 +99,16 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 2rem;
-  max-width: 1200px;
+  max-width: 1360px;
   margin: 0 auto;
+  /* Espaco lateral reservado para as setas (1rem + 48px). */
+  padding: 0 5rem;
   min-height: 240px;
 }
 
 .heroInfo {
   flex: 1;
-  min-width: 300px;
+  min-width: min(300px, 100%);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -303,4 +307,49 @@
   display: flex;
   gap: 0.5rem;
   margin-top: auto;
+}
+
+/* Celular: setas abaixo do conteudo e contagem dentro da tela. */
+@media (max-width: 768px) {
+  .heroGrid {
+    padding: 0 1.25rem;
+  }
+
+  .heroContent:has(.navButton) {
+    padding-bottom: 4.5rem;
+  }
+
+  .navButton {
+    top: auto;
+    bottom: 0;
+    transform: none;
+  }
+
+  .navPrev {
+    left: calc(50% - 56px);
+  }
+
+  .navNext {
+    right: calc(50% - 56px);
+  }
+
+  .countdownWrapper {
+    width: 100%;
+    padding: 1.25rem 0.75rem;
+  }
+
+  .countdownContainer {
+    gap: 0.5rem;
+    justify-content: center;
+    max-width: 100%;
+  }
+
+  .countdownBox {
+    min-width: 0;
+    padding: 0.75rem 0.6rem;
+  }
+
+  .countdownValue {
+    font-size: 1.6rem;
+  }
 }
