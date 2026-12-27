@@ -1,28 +1,34 @@
-.topo { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; margin-bottom: 2.5rem; }
-/* Ao vivo com transmissão: o vídeo ocupa a largura toda, abaixo do texto. */
-.comVideo { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
-.dados { display: flex; flex-direction: column; align-items: flex-start; gap: 1.1rem; }
-.dados h1 { margin: 0; font-size: 2.35rem; line-height: 1.15; letter-spacing: -0.03em; color: var(--clr-text); overflow-wrap: anywhere; }
-.selo { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 8px; font-size: 0.875rem; font-weight: 600; }
-.agendado { background: #e6f0fb; color: #1e4e8c; }
-.aoVivo, .cancelado { background: #fdeaea; color: #b42318; }
-.encerrado { background: #eceff3; color: #475569; }
-.fatos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; width: 100%; margin: 0.25rem 0 0; }
-.fatos dt { font-size: 0.875rem; color: var(--clr-text-muted); }
-.fatos dd { margin: 4px 0 0; font-size: 1.05rem; font-weight: 600; line-height: 1.4; color: var(--clr-text); overflow-wrap: anywhere; }
-.fatos dd span { display: block; font-size: 0.95rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--clr-text-muted); }
-.catalogo { display: inline-flex; align-items: center; gap: 0.5rem; }
-.foto { position: relative; aspect-ratio: 3 / 2; border-radius: 16px; overflow: hidden; background: #e2e8f0; }
-.foto img { object-fit: cover; }
-.video { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; }
+.pagina { background: #f1f5f9; }
+.topo { position: relative; display: flex; align-items: flex-end; min-height: 420px; margin-top: var(--header-h); background: #0f172a; color: #fff; }
+.fundo { position: absolute; inset: 0; overflow: hidden; }
+.fundo img { object-fit: cover; object-position: 50% 30%; }
+.fundo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,23,42,0.94) 0%, rgba(15,23,42,0.8) 40%, rgba(15,23,42,0.15) 80%); }
+.dados { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; padding-block: 2.5rem; }
+.dados h1 { margin: 0; max-width: 18em; font-family: var(--font-heading); font-size: 2.6rem; font-weight: 800; line-height: 1.14; letter-spacing: -0.03em; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
+.selo { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border: 1px solid rgba(255,255,255,0.4); border-radius: 99px; background: rgba(15,23,42,0.55); font-size: 0.875rem; font-weight: 600; color: #fff; }
+.aoVivo, .cancelado { border-color: transparent; background: #b91c1c; }
+.agendado, .encerrado { backdrop-filter: blur(4px); }
+.fatos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 2rem; width: 100%; max-width: 660px; margin: 0; }
+.fatos dt { font-size: 0.875rem; color: #dce4ee; }
+.fatos dd { margin: 4px 0 0; font-size: 1.1rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.fatos dd span { display: block; font-size: 0.95rem; font-weight: 400; font-variant-numeric: tabular-nums; color: #dce4ee; }
+.catalogo { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 46px; padding: 0 1.25rem; border: 1px solid rgba(255,255,255,0.6); border-radius: 99px; background: rgba(15,23,42,0.45); color: #fff; font-weight: 700; }
+.catalogo:hover { background: rgba(255,255,255,0.2); }
+.catalogo:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.conteudo { padding-block: 2.5rem 4rem; }
+.video { position: relative; aspect-ratio: 16 / 9; margin-bottom: 2.5rem; border-radius: 16px; overflow: hidden; background: #000; }
 .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 @media (max-width: 900px) {
-  .topo { gap: 1.5rem; }
+  .dados h1 { font-size: 1.9rem; }
+}
+/* No celular a foto fica em cima e o texto na parte escura, embaixo. */
+@media (max-width: 640px) {
+  .topo { min-height: 0; }
+  .fundo { bottom: auto; height: 340px; }
+  .fundo img { object-position: 50% 0; }
+  .fundo::after { background: linear-gradient(180deg, rgba(15,23,42,0.05) 0%, rgba(15,23,42,0.4) 40%, #0f172a 100%); }
+  .dados { padding-block: 200px 2rem; }
   .dados h1 { font-size: 1.7rem; }
   .fatos { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-}
-@media (max-width: 640px) {
-  .topo { grid-template-columns: minmax(0, 1fr); }
-  .foto { order: -1; }
 }

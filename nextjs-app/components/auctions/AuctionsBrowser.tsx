@@ -12,7 +12,6 @@ import { useLang } from '@/lib/lang-context';
 import { showToast } from '@/lib/toast';
 import { imageUrl } from '@/lib/storage';
 import { baixarIcs } from '@/lib/calendario';
-import { isSafeExternalUrl } from '@/lib/safe-url';
 import Countdown from './Countdown';
 import ContagemLeilao from './ContagemLeilao';
 import styles from '@/app/(public)/leiloes/leiloes.module.css';
@@ -42,8 +41,6 @@ const TRANSLATIONS = {
   pt: {
     liveNow: 'Transmissão Ao Vivo',
     scheduledEvent: 'Evento Agendado',
-    accessAuction: 'Ver leilão',
-    downloadCatalog: 'Baixar Catálogo',
     happeningNow: 'O leilão está acontecendo agora!',
     upcomingAuctions: 'Próximos Leilões',
     subtitle: 'Veja as datas e os lotes de cada leilão.',
@@ -79,8 +76,6 @@ const TRANSLATIONS = {
   es: {
     liveNow: 'Transmisión En Vivo',
     scheduledEvent: 'Evento Programado',
-    accessAuction: 'Ver remate',
-    downloadCatalog: 'Descargar Catálogo',
     happeningNow: '¡El remate está sucediendo ahora!',
     upcomingAuctions: 'Próximos Remates',
     subtitle: 'Mirá las fechas y los lotes de cada remate.',
@@ -188,13 +183,9 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
     router.push('/leiloes', { scroll: false });
   };
 
-  const [currentHeroIndex, setCurrentHeroIndex] = useState(0);
-
   const heroEvents = events.filter(ev => ev.status === 'active' || ev.status === 'live' || ev.status === 'scheduled');
-  const heroEvent = heroEvents[currentHeroIndex % heroEvents.length];
-
-  const nextHero = () => setCurrentHeroIndex(prev => (prev + 1) % heroEvents.length);
-  const prevHero = () => setCurrentHeroIndex(prev => (prev - 1 + heroEvents.length) % heroEvents.length);
+  // O banner mostra um leilão só: o que está ao vivo ou, sem nenhum, o próximo.
+  const heroEvent = heroEvents.find(ev => ev.status === 'live') ?? heroEvents[0];
 
   const getEventState = (ev: AuctionEvent) => {
     if (ev.status === 'cancelled') return { isClosed: false, isLive: false, isScheduled: false, isCancelled: true };
@@ -220,7 +211,9 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
               <div className={`${styles.statusBadge} ${getEventState(heroEvent).isLive ? styles.statusLive : styles.statusScheduled}`}>
                 {getEventState(heroEvent).isLive ? <><span className="live-indicator"></span> {T.liveNow}</> : T.scheduledEvent}
               </div>
-              <h2 className={styles.heroTitle}>{lang === 'es' && heroEvent.title_es ? heroEvent.title_es : heroEvent.title}</h2>
+              <h2 className={styles.heroTitle}>
+                <Link href={`/leiloes/${heroEvent.slug}`}>{lang === 'es' && heroEvent.title_es ? heroEvent.title_es : heroEvent.title}</Link>
+              </h2>
             </div>
             <div className={styles.heroLado}>
               {getEventState(heroEvent).isScheduled ? (
@@ -229,24 +222,6 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
               ) : (
                 <p className={styles.heroAgora}>{T.happeningNow}</p>
               )}
-              <div className={styles.heroActions}>
-                <Link href={`/leiloes/${heroEvent.slug}`} className={styles.heroLink}>{T.accessAuction}</Link>
-                {isSafeExternalUrl(heroEvent.catalog) && (
-                  <a href={heroEvent.catalog ?? undefined} target="_blank" rel="noopener noreferrer" className={styles.navButton} aria-label={T.downloadCatalog} title={T.downloadCatalog}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
-                  </a>
-                )}
-                {heroEvents.length > 1 && (
-                  <>
-                    <button type="button" onClick={prevHero} className={styles.navButton} aria-label={t('pagination_prev')}>
-                      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                    </button>
-                    <button type="button" onClick={nextHero} className={styles.navButton} aria-label={t('pagination_next')}>
-                      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-                  </>
-                )}
-              </div>
             </div>
           </div>
         </section>

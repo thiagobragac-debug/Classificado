@@ -1,5 +1,5 @@
 /* Banner: mesma altura e mesma sombra do topo de Eventos (--banner-*, globals.css). */
-.heroSection { margin-top: var(--header-h); min-height: var(--banner-altura); display: flex; align-items: center; padding-block: 1.25rem; background-color: #0f172a; background-size: cover; background-position: center 35%; color: #fff; }
+.heroSection { position: relative; margin-top: var(--header-h); min-height: var(--banner-altura); display: flex; align-items: center; padding-block: 1.25rem; background-color: #0f172a; background-size: cover; background-position: center 35%; color: #fff; }
 .heroGrid { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
 .heroInfo { flex: 1; min-width: 0; }
 .statusBadge { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.75rem; border-radius: 2rem; font-weight: 700; margin-bottom: 0.5rem; font-size: 0.8rem; color: #fff; }
@@ -8,12 +8,12 @@
 .heroTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1.2; color: #fff; overflow-wrap: anywhere; }
 .heroLado { flex: none; display: flex; flex-direction: column; gap: 0.75rem; }
 .heroAgora { margin: 0; font-weight: 600; }
-.heroActions { display: flex; gap: 0.5rem; }
-.heroLink { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.25rem; border-radius: var(--r-full); background: #fff; color: #14532d; font-size: 0.95rem; font-weight: 700; white-space: nowrap; }
-.heroLink:hover { background: #dcfce7; }
-.navButton { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid rgba(255,255,255,0.35); border-radius: 50%; background: rgba(15,23,42,0.45); color: #fff; cursor: pointer; }
-.navButton:hover { background: rgba(255,255,255,0.25); }
-.heroLink:focus-visible, .navButton:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+/* A faixa inteira abre o leilão: o link do título cobre o banner. */
+.heroTitle a { color: inherit; }
+.heroTitle a::after { content: ''; position: absolute; inset: 0; }
+.heroSection:hover .heroTitle a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.heroTitle a:focus-visible { outline: none; }
+.heroTitle a:focus-visible::after { outline: 3px solid #f59e0b; outline-offset: -4px; }
 
 .countdownContainer { display: flex; gap: 0.5rem; text-align: center; }
 .countdownItem { flex: 1; min-width: 60px; }
