@@ -56,9 +56,9 @@ export default function ResetPage() {
         borderTopColor: '#22c55e', borderRadius: '50%',
         animation: 'spin 0.8s linear infinite'
       }}></div>
-      <div style={{ color: '#22c55e', fontSize: '1.2rem' }}>
+      <h1 style={{ color: '#22c55e', fontSize: '1.2rem', fontFamily: 'inherit', fontWeight: 400, lineHeight: 'inherit', letterSpacing: 'normal', margin: 0, textAlign: 'center' }}>
         {tr.clearing}
-      </div>
+      </h1>
       <p style={{ maxWidth: 380, textAlign: 'center', fontSize: '0.9rem', color: '#94a3b8', margin: 0 }}>
         {tr.explanation}
       </p>
