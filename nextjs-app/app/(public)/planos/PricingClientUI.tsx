@@ -69,7 +69,7 @@ const TRANSLATIONS = {
     unlimitedAds: 'Anúncios Ilimitados',
     activeAds: (n: number) => `${n} anúncios ativos`,
     upToPhotos: (n: number) => `Até ${n} fotos por anúncio`,
-    highlightsMonth: (n: number) => `${n} destaques mensais`,
+    highlightsAtOnce: (n: number) => n === 1 ? '1 anúncio em destaque' : `${n} anúncios em destaque ao mesmo tempo`,
     popularBadge: '⭐ Mais Popular',
     currentBadge: '✓ Plano Atual',
     promoBadge: '🔥 50% OFF',
@@ -99,7 +99,7 @@ const TRANSLATIONS = {
     rowVideo: 'Vídeo no anúncio',
     rowVideoDesc: 'Upload de vídeo demonstração',
     rowHighlights: 'Destaques na Home',
-    rowHighlightsDesc: 'Anúncios em posição privilegiada',
+    rowHighlightsDesc: 'Anúncios em posição privilegiada ao mesmo tempo',
     rowBanner: 'Banner de perfil',
     rowBannerDesc: 'Sua marca em destaque no perfil',
     rowSupport: 'Suporte',
@@ -142,7 +142,7 @@ const TRANSLATIONS = {
     unlimitedAds: 'Anuncios Ilimitados',
     activeAds: (n: number) => `${n} anuncios activos`,
     upToPhotos: (n: number) => `Hasta ${n} fotos por anuncio`,
-    highlightsMonth: (n: number) => `${n} destacados mensuales`,
+    highlightsAtOnce: (n: number) => n === 1 ? '1 anuncio destacado' : `${n} anuncios destacados a la vez`,
     popularBadge: '⭐ Más Popular',
     currentBadge: '✓ Plan Actual',
     promoBadge: '🔥 50% OFF',
@@ -171,7 +171,7 @@ const TRANSLATIONS = {
     rowVideo: 'Video en el anuncio',
     rowVideoDesc: 'Carga de video de demostración',
     rowHighlights: 'Destacados en el Inicio',
-    rowHighlightsDesc: 'Anuncios en posición privilegiada',
+    rowHighlightsDesc: 'Anuncios en posición privilegiada a la vez',
     rowBanner: 'Banner de perfil',
     rowBannerDesc: 'Tu marca destacada en el perfil',
     rowSupport: 'Soporte',
@@ -631,7 +631,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
                   <li><span className={styles.featCheck} aria-hidden="true">✓</span> {plan.max_ads >= 9999 ? t.unlimitedAds : t.activeAds(plan.max_ads)}</li>
                   <li><span className={styles.featCheck} aria-hidden="true">✓</span> {t.upToPhotos(plan.max_photos)}</li>
                   {plan.highlight_count > 0 && (
-                    <li><span className={styles.featCheck} aria-hidden="true">✓</span> {t.highlightsMonth(plan.highlight_count)}</li>
+                    <li><span className={styles.featCheck} aria-hidden="true">✓</span> {t.highlightsAtOnce(plan.highlight_count)}</li>
                   )}
                   {planFeatures(plan).map((f, i) => (
                     <li key={i}><span className={styles.featCheck} aria-hidden="true">✓</span> {f}</li>
@@ -695,8 +695,8 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
                     <span className={styles.featDesc}>{t.rowHighlightsDesc}</span>
                   </td>
                   <td><span className={styles.tblCross} aria-hidden="true">✕</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPro}`}>{pro.highlight_count}{t.perMonthTable}</span></td>
-                  <td><span className={`${styles.tblPill} ${styles.pillPremium}`}>{premium.highlight_count}{t.perMonthTable}</span></td>
+                  <td><span className={`${styles.tblPill} ${styles.pillPro}`}>{pro.highlight_count}</span></td>
+                  <td><span className={`${styles.tblPill} ${styles.pillPremium}`}>{premium.highlight_count}</span></td>
                 </tr>
                 <tr>
                   <td>
