@@ -60,7 +60,6 @@ const TRANSLATIONS = {
     downloadCatalog: 'Baixar Catálogo',
     startsIn: 'INICIA EM',
     lotsCatalog: 'Catálogo de Lotes',
-    sponsorAuction: 'Patrocine o Leilão',
     dateTimeConnector: 'às',
     liveVideoTitle: (title: string) => `Leilão ao vivo: ${title}`,
     coverAlt: (title: string) => `Capa do leilão: ${title}`,
@@ -81,7 +80,6 @@ const TRANSLATIONS = {
     downloadCatalog: 'Descargar Catálogo',
     startsIn: 'COMIENZA EN',
     lotsCatalog: 'Catálogo de Lotes',
-    sponsorAuction: 'Patrociná el Remate',
     dateTimeConnector: 'a las',
     liveVideoTitle: (title: string) => `Remate en vivo: ${title}`,
     coverAlt: (title: string) => `Portada del remate: ${title}`,
@@ -429,30 +427,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
           />
         </div>
 
-        {/* Patrocínio */}
-        {/* BUG CORRIGIDO (achado de usabilidade, leilões): este CTA era
-            full-width com fonte 2rem — mais chamativo que qualquer botão
-            "Dar Lance" da página (LotBiddingModal), competindo com a ação
-            principal do leilão. Reduzido a um link secundário (largura
-            automática, cor neutra, fonte menor), reservando o destaque
-            máximo pros CTAs de lance. */}
-        <div style={{ marginTop: '4rem', textAlign: 'center' }}>
-          <a href="/institucional?page=contato" className="btn" style={{
-            display: 'inline-flex',
-            background: 'transparent',
-            color: '#475569',
-            fontSize: '0.9rem',
-            fontWeight: 600,
-            padding: '0.65rem 1.5rem',
-            borderRadius: '999px',
-            border: '1px solid rgba(255,255,255,0.2)',
-            textDecoration: 'none',
-          }}>
-            {T.sponsorAuction}
-          </a>
-        </div>
-
-        {/* Banner - Rodape horizontal do leilao */}
+        {/* Banner do rodapé: ele mesmo já convida a patrocinar quando não há anunciante. */}
         <div style={{ marginTop: '3rem', minHeight: '120px' }}>
           <AdBanner position="leilao_footer" />
         </div>

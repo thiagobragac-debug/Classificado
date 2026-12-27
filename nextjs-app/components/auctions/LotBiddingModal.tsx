@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { FotoDoLote } from './FotoDoLote';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { CampoValor } from '@/components/CampoValor';
@@ -388,7 +389,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
         <div tabIndex={0} style={{ display: 'flex', flexWrap: 'wrap', overflowY: 'auto' }}>
           {/* Media Section */}
-          <div style={{ flex: '1 1 500px', background: '#000', minHeight: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ flex: '1 1 500px', background: '#000', minHeight: 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {lot.video ? (
               ytId ? (
                 // BUG CORRIGIDO (achado de usabilidade, leilões): faltava
@@ -408,8 +409,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                 <video src={lot.video} controls autoPlay style={{ width: '100%', maxHeight: '400px' }}></video>
               )
             ) : lot.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={lot.image} alt={T.lotPhotoAlt(lot.lot_number, lotTitle)} style={{ width: '100%', maxHeight: '400px', objectFit: 'contain' }} />
+              <FotoDoLote src={lot.image} alt={T.lotPhotoAlt(lot.lot_number, lotTitle)} />
             ) : (
               <span style={{ color: '#94a3b8' }}>{T.noMedia}</span>
             )}
