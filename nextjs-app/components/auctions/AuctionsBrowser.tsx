@@ -42,12 +42,9 @@ const TRANSLATIONS = {
   pt: {
     liveNow: 'Transmissão Ao Vivo',
     scheduledEvent: 'Evento Agendado',
-    heroDesc: 'Acompanhe os lotes e dê seu lance em tempo real.',
-    heroDescSemLance: 'Acompanhe a transmissão e veja os lotes.',
-    accessAuction: 'Acessar Leilão Completo',
+    accessAuction: 'Ver leilão',
     downloadCatalog: 'Baixar Catálogo',
     happeningNow: 'O leilão está acontecendo agora!',
-    timeLeft: 'Tempo restante:',
     upcomingAuctions: 'Próximos Leilões',
     subtitle: 'Veja as datas e os lotes de cada leilão.',
     searchAuctions: 'Buscar',
@@ -82,12 +79,9 @@ const TRANSLATIONS = {
   es: {
     liveNow: 'Transmisión En Vivo',
     scheduledEvent: 'Evento Programado',
-    heroDesc: 'Seguí los lotes y ofertá en tiempo real.',
-    heroDescSemLance: 'Seguí la transmisión y mirá los lotes.',
-    accessAuction: 'Acceder al Remate Completo',
+    accessAuction: 'Ver remate',
     downloadCatalog: 'Descargar Catálogo',
     happeningNow: '¡El remate está sucediendo ahora!',
-    timeLeft: 'Tiempo restante:',
     upcomingAuctions: 'Próximos Remates',
     subtitle: 'Mirá las fechas y los lotes de cada remate.',
     searchAuctions: 'Buscar',
@@ -220,65 +214,45 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
   return (
     <>
       {heroEvent && (
-        <section className={styles.heroSection} style={{ backgroundImage: `url(${heroEvent.cover}), linear-gradient(135deg, #111827, #1f2937)` }}>
-          <div className={styles.heroOverlay}></div>
-          
-          <div className={styles.heroContent}>
-            {heroEvents.length > 1 && (
-              <>
-                <button onClick={prevHero} className={`${styles.navButton} ${styles.navPrev}`} aria-label={t('pagination_prev')}>
-                  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                </button>
-                <button onClick={nextHero} className={`${styles.navButton} ${styles.navNext}`} aria-label={t('pagination_next')}>
-                  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                </button>
-              </>
-            )}
-
-            <div className={styles.heroGrid}>
-              <div className={styles.heroInfo}>
-                <div>
-                  <div className={`${styles.statusBadge} ${getEventState(heroEvent).isLive ? styles.statusLive : styles.statusScheduled}`}>
-                    {getEventState(heroEvent).isLive ? <><span className="live-indicator"></span> {T.liveNow}</> : T.scheduledEvent}
-                  </div>
-                </div>
-                <h2 className={styles.heroTitle}>{lang === 'es' && heroEvent.title_es ? heroEvent.title_es : heroEvent.title}</h2>
-                <p className={styles.heroDesc}>{heroEvent.accepts_bids === false ? T.heroDescSemLance : T.heroDesc}</p>
-                <div className={styles.heroActions}>
-                  <Link href={`/leiloes/${heroEvent.slug}`} className="btn btn--outline" style={{ color: 'white', borderColor: 'rgba(255,255,255,0.3)' }}>{T.accessAuction}</Link>
-                  {heroEvent.catalog && (
-                    /* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): href
-                       sem validação de protocolo — defesa em profundidade. */
-                    <a href={isSafeExternalUrl(heroEvent.catalog) ? heroEvent.catalog : '#'} target="_blank" rel="noopener noreferrer" className="btn btn--accent" style={{ background: '#10b981', color: 'white', border: 'none' }}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px' }}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                      {T.downloadCatalog}
-                    </a>
-                  )}
-                </div>
+        <section className={styles.heroSection} style={{ backgroundImage: `var(--banner-sombra), url(${heroEvent.cover ? imageUrl(heroEvent.cover) : '/assets/hero_farm.webp'})` }}>
+          <div className={`container ${styles.heroGrid}`}>
+            <div className={styles.heroInfo}>
+              <div className={`${styles.statusBadge} ${getEventState(heroEvent).isLive ? styles.statusLive : styles.statusScheduled}`}>
+                {getEventState(heroEvent).isLive ? <><span className="live-indicator"></span> {T.liveNow}</> : T.scheduledEvent}
               </div>
-
-              <div className={styles.countdownWrapper}>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-                  <h3 className={styles.countdownTitle}>{getEventState(heroEvent).isLive ? T.happeningNow : T.timeLeft}</h3>
-                  {getEventState(heroEvent).isScheduled && (
-                    <Countdown
-                      targetDateStr={heroEvent.date}
-                      // BUG CORRIGIDO (achado de usabilidade, leilões): sem isso, ao
-                      // zerar o contador a página ficava com o badge "AGENDADO" e a
-                      // área do cronômetro em branco até um F5 manual — o status real
-                      // ('live') só existe no servidor. router.refresh() busca o
-                      // status atualizado assim que o contador expira.
-                      onExpire={() => router.refresh()}
-                    />
-                  )}
-                </div>
+              <h2 className={styles.heroTitle}>{lang === 'es' && heroEvent.title_es ? heroEvent.title_es : heroEvent.title}</h2>
+            </div>
+            <div className={styles.heroLado}>
+              {getEventState(heroEvent).isScheduled ? (
+                // Ao zerar, busca no servidor se o leilão já está ao vivo.
+                <Countdown targetDateStr={heroEvent.date} onExpire={() => router.refresh()} />
+              ) : (
+                <p className={styles.heroAgora}>{T.happeningNow}</p>
+              )}
+              <div className={styles.heroActions}>
+                <Link href={`/leiloes/${heroEvent.slug}`} className={styles.heroLink}>{T.accessAuction}</Link>
+                {isSafeExternalUrl(heroEvent.catalog) && (
+                  <a href={heroEvent.catalog ?? undefined} target="_blank" rel="noopener noreferrer" className={styles.navButton} aria-label={T.downloadCatalog} title={T.downloadCatalog}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+                  </a>
+                )}
+                {heroEvents.length > 1 && (
+                  <>
+                    <button type="button" onClick={prevHero} className={styles.navButton} aria-label={t('pagination_prev')}>
+                      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <button type="button" onClick={nextHero} className={styles.navButton} aria-label={t('pagination_next')}>
+                      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
         </section>
       )}
 
-    <div className="container" style={{ paddingTop: heroEvent ? '2rem' : 'calc(var(--header-h) + 2rem)', paddingBottom: '3rem' }}>
+    <div className="container" style={{ paddingTop: heroEvent ? 'var(--sp-6)' : 'calc(var(--header-h) + 2rem)', paddingBottom: '3rem' }}>
       <div className={styles.topo}>
         <div>
           <h1 className="section-title">{T.upcomingAuctions}</h1>

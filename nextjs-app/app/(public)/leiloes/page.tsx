@@ -229,7 +229,7 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
       <Suspense
         fallback={
           <div className="container skeleton-listagem-container" style={{ minHeight: '60vh' }}>
-            <div className="skeleton-hero-right" style={{ height: '400px', marginBottom: '2rem' }}></div>
+            <div className="skeleton-hero-right" style={{ height: 'var(--banner-altura)', marginBottom: '2rem' }}></div>
             <div className="skeleton-listagem-grid-outer">
               <div className="skeleton-listagem-grid-inner">
                 {[...Array(6)].map((_, i) => (
