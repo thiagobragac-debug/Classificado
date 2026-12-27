@@ -578,6 +578,9 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
 .mobile-menu.open { display: flex; }
 .mobile-menu a { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-weight: 500; color: var(--clr-text); transition: background var(--transition-fast); }
 .mobile-menu a:hover { background: var(--clr-bg-alt); }
+.mobile-menu .auth-wrapper { justify-content: flex-start; margin-left: 0; }
+.mobile-menu .auth-wrapper::before { display: none; }
+.mobile-menu .auth-wrapper a { flex: 1; }
 
 /* ─── BUTTONS ─────────────────────────────── */
 .btn {
@@ -1351,6 +1354,18 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
   .hero-mini-stats { gap: var(--sp-5); }
 }
 
+/* Os itens do menu não cabem em telas de até uns 1030px: passavam da borda e
+   cortavam o PT/ES e o botão Anunciar. Tablet usa o mesmo botão de menu do celular. */
+@media (max-width: 1100px) {
+  .header-inner { gap: var(--sp-3); }
+  .header-nav { gap: 0; }
+}
+@media (max-width: 1024px) {
+  .header-nav, .header-inner > .lang-toggle { display: none; }
+  .header-inner .logo { margin-right: auto; }
+  .hamburger { display: flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .mobile-menu .lang-toggle a[data-lang] { min-height: 44px; min-width: 44px; padding: 10px 14px; }
+}
 @media (max-width: 768px) {
   :root { --header-h: 62px; }
   .header-search { display: none; }
