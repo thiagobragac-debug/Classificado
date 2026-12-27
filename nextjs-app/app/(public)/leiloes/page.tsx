@@ -120,7 +120,8 @@ async function fetchAuctions(searchParams: any) {
   const q = typeof params?.q === 'string' ? params.q.trim().slice(0, 100) : undefined;
   const month = typeof params?.month === 'string' ? params.month.slice(0, 10) : undefined;
 
-  const sb = createAnonClient();
+  // 60 s: com a 1 h padrão, um leilão que já começou seguia como "Agendado".
+  const sb = createAnonClient(60);
   // (title_es: auditoria de i18n — coluna nova, com fallback pra title)
   const fields = 'id, slug, title, title_es, date, cover, status, youtube, catalog, accepts_bids, organizer';
 

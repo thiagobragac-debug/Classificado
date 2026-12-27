@@ -1,5 +1,3 @@
-/* leiloes.module.css */
-
 .countdownContainer {
   display: flex;
   gap: 0.8rem;
@@ -182,133 +180,6 @@
   font-weight: 600;
 }
 
-.filtersRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-}
-
-.filtersGroup {
-  display: flex;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  flex: 1;
-  width: 100%;
-  justify-content: flex-end;
-}
-
-.searchInputWrapper {
-  position: relative;
-  flex: 1;
-  min-width: 200px;
-}
-
-.searchIcon {
-  position: absolute;
-  left: 1.2rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #6b7280;
-  pointer-events: none;
-}
-
-.filterSelectWrapper {
-  position: relative;
-  min-width: 160px;
-  flex-shrink: 0;
-}
-
-.selectIcon {
-  position: absolute;
-  right: 1.2rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #6b7280;
-  pointer-events: none;
-}
-
-.emptyState {
-  grid-column: 1 / -1;
-  text-align: center;
-  color: var(--clr-text-light);
-  padding: 3rem 0;
-}
-
-.adCardImgWrapper {
-  position: relative;
-  width: 100%;
-  height: 220px;
-  overflow: hidden;
-}
-
-.adCardBadge {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
-  color: #fff;
-  padding: 0.2rem 0.6rem;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  z-index: 10;
-  letter-spacing: 0.05em;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pulseDot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  background: #fff;
-  border-radius: 50%;
-  animation: pulse 1.5s infinite;
-}
-
-.adCardImg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.5s ease;
-}
-
-.adCard:hover .adCardImg {
-  transform: scale(1.05);
-}
-
-.cardBody {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 1.5rem;
-}
-
-.cardMeta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  color: var(--clr-text-light);
-  margin-bottom: 0.5rem;
-  font-weight: 600;
-}
-
-.cardTitle {
-  font-size: 1.25rem;
-  margin-bottom: 1.5rem;
-  line-height: 1.3;
-}
-
-.cardActions {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: auto;
-}
-
 /* Celular: setas abaixo do conteudo e contagem dentro da tela. */
 @media (max-width: 768px) {
   .heroGrid {
@@ -352,4 +223,59 @@
   .countdownValue {
     font-size: 1.6rem;
   }
+}
+
+.topo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 2rem; align-items: end; margin-bottom: 2rem; }
+.topo h1 { margin: 0; font-size: 2.1rem; line-height: 1.15; letter-spacing: -0.03em; color: var(--clr-text); }
+.topo p { margin: 0.5rem 0 0; color: var(--clr-text-muted); }
+.filtros { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
+.campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.campo label { font-size: 0.875rem; color: var(--clr-text-muted); }
+.campo input, .campo select { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #94a3b8; border-radius: 11px; background: #fff; color: var(--clr-text); font: inherit; font-size: 1rem; }
+.campo input:focus-visible, .campo select:focus-visible { outline: 3px solid var(--clr-primary); outline-offset: 1px; }
+
+.grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.emptyState { grid-column: 1 / -1; text-align: center; color: var(--clr-text-muted); padding: 3rem 0; }
+
+.cartao { position: relative; display: flex; flex-direction: column; border: 1px solid #dde3ea; border-radius: 16px; overflow: hidden; background: #fff; transition: border-color 0.2s; }
+.cartao:hover { border-color: #94a3b8; }
+.foto { position: relative; aspect-ratio: 3 / 2; background: #e2e8f0; }
+.foto img { object-fit: cover; }
+.corpo { display: flex; flex-direction: column; flex: 1; gap: 0.75rem; padding: 1.1rem 1.25rem 1.25rem; }
+.corpo h2 { margin: 0; font-size: 1.2rem; line-height: 1.3; color: var(--clr-text); overflow-wrap: anywhere; }
+.selo { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 8px; font-size: 0.875rem; font-weight: 600; }
+.agendado { background: #e6f0fb; color: #1e4e8c; }
+.aoVivo, .cancelado { background: #fdeaea; color: #b42318; }
+.encerrado { background: #eceff3; color: #475569; }
+.quando { margin: 0; font-weight: 600; line-height: 1.45; color: var(--clr-text); }
+.quando span { display: block; font-size: 0.95rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--clr-text-muted); }
+
+.acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; }
+/* Mesmo desenho dos .btn do site; classes próprias porque o link cobre o cartão inteiro. */
+.ver, .agenda { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: var(--r-full); font-family: inherit; font-size: 0.95rem; font-weight: 700; white-space: nowrap; transition: transform 0.2s, box-shadow 0.2s, background 0.2s; }
+.ver svg, .agenda svg { flex: none; transition: transform 0.2s; }
+.ver { flex: 100 1 auto; background: linear-gradient(135deg, #15803d 0%, #14532d 100%); color: #fff; box-shadow: var(--shadow-green); }
+.cartao:hover .ver { box-shadow: var(--shadow-green-lg); }
+.cartao:hover .ver svg { transform: translateX(4px); }
+.ver::after { content: ''; position: absolute; inset: 0; }
+.ver:focus-visible, .agenda:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.agenda { flex: 1 1 auto; position: relative; z-index: 1; border: 2px solid var(--clr-primary); background: #f0fdf4; color: #166534; cursor: pointer; }
+.agenda:hover { background: #dcfce7; transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) {
+  .ver, .agenda, .ver svg { transition: none; }
+  .cartao:hover .ver svg, .agenda:hover { transform: none; }
+}
+
+@media (max-width: 900px) {
+  .topo { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .topo h1 { font-size: 1.7rem; }
+  .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .busca { grid-column: 1 / -1; }
+  .grade { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 350px) {
+  .filtros { grid-template-columns: minmax(0, 1fr); }
 }
