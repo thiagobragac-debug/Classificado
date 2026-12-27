@@ -92,7 +92,7 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
       </div>
       <div className="event-card-body" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', flex: 1, background: 'white' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
-          <div className="event-card-tag" style={{ background: 'var(--clr-primary-pale)', color: 'var(--clr-primary)', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('events_featured_badge')}</div>
+          <div className="event-card-tag" style={{ background: 'var(--clr-primary-pale)', color: 'var(--clr-primary)', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t(ev.kind === 'auction' ? 'events_badge_auction' : 'events_badge_fair')}</div>
           {encerrado && (
             <div style={{ background: '#e2e8f0', color: '#334155', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>{t('events_ended')}</div>
           )}
@@ -110,7 +110,7 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
             <circle cx="12" cy="10" r="3"/>
           </svg>
-          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.location || t('events_no_location')}</span>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.location || t(ev.kind === 'auction' ? 'events_online' : 'events_no_location')}</span>
         </div>
       </div>
     </Link>

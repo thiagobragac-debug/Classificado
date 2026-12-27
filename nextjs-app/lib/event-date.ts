@@ -95,3 +95,14 @@ export function eventoEncerrado(dateStr: string, now: number = Date.now(), statu
 
   return ultimoDiaDoEvento(dateStr, now) + 86400000 <= now;
 }
+
+/** Ordem da agenda: o que está ao vivo primeiro, depois a data mais próxima. */
+export function compararAgenda(a: { date: string; status?: string }, b: { date: string; status?: string }, now: number = Date.now()): number {
+  const vivo = Number(b.status === 'live') - Number(a.status === 'live');
+  if (vivo !== 0) return vivo;
+  const inicio = (d: string) => {
+    const t = parseEventDate(d, now);
+    return isNaN(t) ? now + 86400000 : t;
+  };
+  return inicio(a.date) - inicio(b.date);
+}

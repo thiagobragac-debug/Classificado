@@ -2,7 +2,7 @@ import React from 'react'
 import type { Metadata } from 'next'
 import { createAnonClient } from '@/lib/supabase-server'
 import { t as _t } from '@/lib/constants'
-import { parseEventDate, periodoIso, eventoEncerrado } from '@/lib/event-date'
+import { compararAgenda, periodoIso, eventoEncerrado } from '@/lib/event-date'
 import { escapeJsonLd } from '@/lib/json-ld'
 import EventCard, { AuctionEvent } from './EventCard'
 import EventSearch from './EventSearch'
@@ -255,13 +255,7 @@ export default async function EventosPage({
     // padrão de regex já usado em EventCard.tsx pra exibição) e assume o
     // ano corrente, com heurística de virada de ano pra meses "passados"
     // que na verdade são do ano seguinte.
-    const byDate = (a: AuctionEvent, b: AuctionEvent) => {
-      const timeA = parseEventDate(a.date, now);
-      const timeB = parseEventDate(b.date, now);
-      const validA = !isNaN(timeA) ? timeA : now + 86400000;
-      const validB = !isNaN(timeB) ? timeB : now + 86400000;
-      return validA - validB;
-    };
+    const byDate = (a: AuctionEvent, b: AuctionEvent) => compararAgenda(a, b, now);
     const isPast = (ev: AuctionEvent) => eventoEncerrado(ev.date, now, ev.status);
     const upcoming = events.filter(e => !isPast(e)).sort(byDate);
     const past = events.filter(isPast).sort(byDate);

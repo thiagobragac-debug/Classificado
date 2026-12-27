@@ -4,7 +4,7 @@ import { createClient as createJsClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { unstable_cache } from 'next/cache';
 import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
-import { parseEventDate, eventoEncerrado } from './event-date';
+import { compararAgenda, eventoEncerrado } from './event-date';
 import { createAdminClient } from './supabase-admin';
 
 // Tempo de cache curto pra dado que o dono/admin muda e precisa aparecer
@@ -268,8 +268,9 @@ async function getUpcomingEventsUncached(city?: string, state?: string, country?
   const { data: auctionsData } = await supabase
     .from('auction_events')
     .select('id, slug, title, title_es, date, cover, status, youtube, catalog')
-    .in('status', ['live', 'scheduled'])
-    .gte('date', today)
+    // O que já está ao vivo entra mesmo com a data passada, e vem primeiro.
+    .or(`status.eq.live,and(status.eq.scheduled,date.gte.${today})`)
+    .order('status', { ascending: true })
     .order('date', { ascending: true })
     .limit(limit);
 
@@ -326,23 +327,21 @@ async function getUpcomingEventsUncached(city?: string, state?: string, country?
   // home): igual às RPCs get_localized_* (rankeiam por cidade/estado/país
   // sem NUNCA excluir — só CASE...ORDER BY), eventos/feiras locais sobem
   // pro topo quando a cidade/estado do visitante bate com `location_str`,
-  // mas nada é descartado — leilões (sem coluna de localização, são
-  // transmissão ao vivo relevante nacionalmente) entram no mesmo nível do
-  // "match de país", nunca no pior nível. Sem isso a seção "Próximos
+  // mas nada é descartado. O resto (leilões, sem coluna de localização, e
+  // feiras de outros lugares) disputa só pela data: um leilão de 2030 não
+  // passa na frente de uma feira do mês que vem. Sem isso a seção "Próximos
   // Eventos" já nunca ficava vazia por localização (city/state/country
   // eram parâmetros mortos, nunca usados) — só não priorizava o que é
   // local, ao contrário das outras 3 seções da home.
   const norm = (s?: string | null) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const nCity = norm(city);
   const nState = norm(state);
-  const nCountry = norm(country);
-  const geoTier = (item: { location?: string; kind: string }) => {
-    if (item.kind === 'auction') return 2;
+  const geoTier = (item: { location?: string; status?: string }) => {
+    if (item.status === 'live') return -1;
     const loc = norm(item.location);
     if (nCity && loc.includes(nCity)) return 0;
     if (nState && loc.includes(nState)) return 1;
-    if (nCountry && loc.includes(nCountry)) return 2;
-    return 3;
+    return 2;
   };
 
   // Ordenar por proximidade geográfica primeiro, depois por data real de
@@ -350,12 +349,7 @@ async function getUpcomingEventsUncached(city?: string, state?: string, country?
   // texto livre em português (feiras).
   merged.sort((a, b) => {
     const tierDiff = geoTier(a) - geoTier(b);
-    if (tierDiff !== 0) return tierDiff;
-    const timeA = parseEventDate(a.date, now);
-    const timeB = parseEventDate(b.date, now);
-    const validA = !isNaN(timeA) ? timeA : now + 86400000; // joga pro final se inválido
-    const validB = !isNaN(timeB) ? timeB : now + 86400000;
-    return validA - validB;
+    return tierDiff !== 0 ? tierDiff : compararAgenda(a, b, now);
   });
 
   return merged.slice(0, limit);

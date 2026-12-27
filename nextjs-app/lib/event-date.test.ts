@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseEventDate, eventoEncerrado } from './event-date';
+import { parseEventDate, eventoEncerrado, compararAgenda } from './event-date';
 
 // Cobertura de regressão pros bugs documentados nos comentários de
 // event-date.ts — nenhum destes tinha teste automatizado antes (achado numa
@@ -105,5 +105,18 @@ describe('fuso e encerramento', () => {
     expect(eventoEncerrado('2026-09-15T19:00:00Z', em('2026-09-15T20:00:00Z'), 'live')).toBe(false);
     expect(eventoEncerrado('2026-09-15T19:00:00Z', em('2026-09-18T20:00:00Z'), 'closed')).toBe(true);
     expect(eventoEncerrado('em breve')).toBe(false);
+  });
+});
+
+describe('compararAgenda', () => {
+  it('põe o ao vivo primeiro e o resto pela data mais próxima', () => {
+    const agora = new Date('2026-12-27T12:00:00Z').getTime();
+    const lista = [
+      { id: 'leilao 2030', date: '2030-12-07T23:00:00Z', status: 'scheduled' },
+      { id: 'feira 2027', date: '1 - 5 fev 2027' },
+      { id: 'ao vivo com data distante', date: '2030-12-14T23:00:00Z', status: 'live' },
+    ];
+    expect(lista.sort((a, b) => compararAgenda(a, b, agora)).map(x => x.id))
+      .toEqual(['ao vivo com data distante', 'feira 2027', 'leilao 2030']);
   });
 });
