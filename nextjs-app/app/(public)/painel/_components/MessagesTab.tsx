@@ -207,6 +207,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={t.search}
+              aria-label={t.search}
               className={styles.formInput}
               style={{ paddingLeft: '2.8rem', borderRadius: '2rem' }}
             />

@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
 
 export default function AdminCupons() {
+  const { confirm } = useConfirm()
   const [coupons, setCoupons] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -88,7 +90,7 @@ export default function AdminCupons() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Deseja realmente excluir este cupom? Ele pode quebrar links ativos.')) return
+    if (!(await confirm('Deseja realmente excluir este cupom? Ele pode quebrar links ativos.'))) return
     const supabase = getSupabase()
     const { data, error } = await supabase.from('coupons').delete().eq('id', id).select()
     if (!error && data && data.length > 0) {

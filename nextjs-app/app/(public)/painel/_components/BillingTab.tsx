@@ -22,6 +22,7 @@ const TRANSLATIONS = {
     // por cobrança/mês), é o estado da(s) assinatura(s) do usuário. Chamar
     // de "fatura" seria inventar uma granularidade que o schema não tem.
     invoiceHistory: 'Histórico de Assinaturas',
+    filterStatus: 'Filtrar por situação',
     allInvoices: 'Todas', approved: 'Ativas', pending: 'Pendentes',
     noInvoices: 'Nenhuma assinatura encontrada.',
     subscription: 'Assinatura',
@@ -54,6 +55,7 @@ const TRANSLATIONS = {
     upgrade: 'Hacer Upgrade',
     confirmTitle: 'Confirmación',
     invoiceHistory: 'Historial de Suscripciones',
+    filterStatus: 'Filtrar por estado',
     allInvoices: 'Todas', approved: 'Activas', pending: 'Pendientes',
     noInvoices: 'Ninguna suscripción encontrada.',
     subscription: 'Suscripción',
@@ -292,7 +294,7 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
           <h3 style={{ fontWeight: 800, fontSize: '1.2rem', color: 'var(--clr-text)', display: 'flex', alignItems: 'center', gap: '.6rem', margin: 0 }}>
             {t.invoiceHistory}
           </h3>
-          <select value={filter} onChange={e => { setFilter(e.target.value); setPage(1); }} className={styles.inputSelect}>
+          <select aria-label={t.filterStatus} value={filter} onChange={e => { setFilter(e.target.value); setPage(1); }} className={styles.inputSelect}>
             <option value="all">{t.allInvoices}</option>
             <option value="approved">{t.approved}</option>
             <option value="pending">{t.pending}</option>
