@@ -15,13 +15,27 @@
 .heroTitle a:focus-visible { outline: none; }
 .heroTitle a:focus-visible::after { outline: 3px solid #f59e0b; outline-offset: -4px; }
 
+/* Setas nas laterais, fora do texto. Sem fundo, para não pesar no banner. */
+.seta { position: absolute; z-index: 1; top: 50%; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: -22px; padding: 0; border: 0; border-radius: 50%; background: none; color: rgba(255,255,255,0.8); cursor: pointer; }
+.seta:hover { background: rgba(255,255,255,0.18); color: #fff; }
+.seta:focus-visible { outline: 3px solid #f59e0b; }
+.setaAnterior { left: max(12px, calc((100% - 1184px) / 4 - 22px)); }
+.setaProxima { right: max(12px, calc((100% - 1184px) / 4 - 22px)); }
+
 .countdownContainer { display: flex; gap: 0.5rem; text-align: center; }
 .countdownItem { flex: 1; min-width: 60px; }
 .countdownBox { padding: 0.3rem 0.4rem; border-radius: 0.6rem; background: rgba(15,23,42,0.6); }
 .countdownValue { font-size: 1.35rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .countdownLabel { margin-top: 2px; font-size: 0.75rem; font-weight: 600; }
 
+@media (min-width: 769px) and (max-width: 1310px) {
+  .heroVarios .heroGrid { padding-inline: 68px; }
+}
+/* No celular não há margem: as setas ficam no alto, à direita, na linha do selo. */
 @media (max-width: 768px) {
+  .seta { top: 12px; margin-top: 0; }
+  .setaAnterior { left: auto; right: 52px; }
+  .setaProxima { right: 8px; }
   .heroGrid { flex-direction: column; align-items: stretch; }
   .heroInfo { flex: none; }
   .heroTitle { font-size: 1.5rem; -webkit-line-clamp: 3; }

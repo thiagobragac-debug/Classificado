@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
@@ -41,6 +41,8 @@ const TRANSLATIONS = {
   pt: {
     liveNow: 'Transmissão Ao Vivo',
     scheduledEvent: 'Evento Agendado',
+    prevAuction: 'Leilão anterior',
+    nextAuction: 'Próximo leilão',
     happeningNow: 'O leilão está acontecendo agora!',
     upcomingAuctions: 'Próximos Leilões',
     subtitle: 'Veja as datas e os lotes de cada leilão.',
@@ -76,6 +78,8 @@ const TRANSLATIONS = {
   es: {
     liveNow: 'Transmisión En Vivo',
     scheduledEvent: 'Evento Programado',
+    prevAuction: 'Remate anterior',
+    nextAuction: 'Próximo remate',
     happeningNow: '¡El remate está sucediendo ahora!',
     upcomingAuctions: 'Próximos Remates',
     subtitle: 'Mirá las fechas y los lotes de cada remate.',
@@ -109,7 +113,7 @@ const TRANSLATIONS = {
 } as const;
 
 export default function AuctionsBrowser({ events, loadError }: { events: AuctionEvent[]; loadError?: boolean }) {
-  const { lang, t } = useLang();
+  const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const dateLocale = lang === 'es' ? 'es-AR' : 'pt-BR';
   const router = useRouter();
@@ -184,8 +188,16 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
   };
 
   const heroEvents = events.filter(ev => ev.status === 'active' || ev.status === 'live' || ev.status === 'scheduled');
-  // O banner mostra um leilão só: o que está ao vivo ou, sem nenhum, o próximo.
-  const heroEvent = heroEvents.find(ev => ev.status === 'live') ?? heroEvents[0];
+  // O banner começa no leilão ao vivo ou, sem nenhum, no próximo. As setas (e o
+  // arrastar do dedo) passam para os outros.
+  const [heroId, setHeroId] = useState<string | null>(null);
+  const heroEvent = heroEvents.find(ev => ev.id === heroId) ?? heroEvents.find(ev => ev.status === 'live') ?? heroEvents[0];
+  const passarHero = (passo: number) => {
+    if (heroEvents.length < 2) return;
+    const atual = heroEvents.indexOf(heroEvent);
+    setHeroId(heroEvents[(atual + passo + heroEvents.length) % heroEvents.length].id);
+  };
+  const toque = useRef<{ x: number; y: number } | null>(null);
 
   const getEventState = (ev: AuctionEvent) => {
     if (ev.status === 'cancelled') return { isClosed: false, isLive: false, isScheduled: false, isCancelled: true };
@@ -205,7 +217,18 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
   return (
     <>
       {heroEvent && (
-        <section className={styles.heroSection} style={{ backgroundImage: `var(--banner-sombra), url(${heroEvent.cover ? imageUrl(heroEvent.cover) : '/assets/hero_farm.webp'})` }}>
+        <section
+          className={`${styles.heroSection} ${heroEvents.length > 1 ? styles.heroVarios : ''}`}
+          style={{ backgroundImage: `var(--banner-sombra), url(${heroEvent.cover ? imageUrl(heroEvent.cover) : '/assets/hero_farm.webp'})` }}
+          onTouchStart={e => { toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+          onTouchEnd={e => {
+            if (!toque.current) return;
+            const dx = e.changedTouches[0].clientX - toque.current.x;
+            const dy = e.changedTouches[0].clientY - toque.current.y;
+            toque.current = null;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) passarHero(dx < 0 ? 1 : -1);
+          }}
+        >
           <div className={`container ${styles.heroGrid}`}>
             <div className={styles.heroInfo}>
               <div className={`${styles.statusBadge} ${getEventState(heroEvent).isLive ? styles.statusLive : styles.statusScheduled}`}>
@@ -224,6 +247,16 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
               )}
             </div>
           </div>
+          {heroEvents.length > 1 && (
+            <>
+              <button type="button" onClick={() => passarHero(-1)} className={`${styles.seta} ${styles.setaAnterior}`} aria-label={T.prevAuction} title={T.prevAuction}>
+                <svg viewBox="0 0 24 24" width="28" height="28" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button type="button" onClick={() => passarHero(1)} className={`${styles.seta} ${styles.setaProxima}`} aria-label={T.nextAuction} title={T.nextAuction}>
+                <svg viewBox="0 0 24 24" width="28" height="28" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </>
+          )}
         </section>
       )}
 
