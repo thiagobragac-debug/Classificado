@@ -3519,3 +3519,8 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   .footer-col ul li a { padding-block: 11px; }
   .footer-col ul { gap: 0; }
 }
+
+/* Espaço no fim da página enquanto o aviso de cookies está aberto: em telas
+   baixas, "Entrar na Conta" e "Criar conta" ficavam atrás dele mesmo com a
+   página toda rolada. */
+body { padding-bottom: var(--cookie-h, 0px); }

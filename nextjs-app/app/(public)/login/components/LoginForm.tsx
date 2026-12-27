@@ -253,7 +253,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
           {errors.password && <span id="login-password-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.password.message}</span>}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2rem', fontSize: '0.9rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem', fontSize: '0.9rem' }}>
           <button 
             type="button"
             onClick={() => onNavigateToForgot(emailValue || '')} 
