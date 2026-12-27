@@ -164,7 +164,9 @@ async function fetchAuctions(searchParams: any) {
     return { auctions: [], loadError: true };
   }
 
-  return { auctions: data || [], loadError: false };
+  // Ao vivo primeiro; o resto segue pela data.
+  const auctions = (data || []).sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live'));
+  return { auctions, loadError: false };
 }
 
 export default async function LeiloesPage({ searchParams }: { searchParams: Promise<any> }) {

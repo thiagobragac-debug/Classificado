@@ -66,6 +66,7 @@ const TRANSLATIONS = {
     actionResults: 'Ver resultados',
     actionJoin: 'Participar',
     actionViewLots: 'Ver lotes',
+    actionEnter: 'Entrar no leilão',
     remindMe: 'Pôr na agenda',
     now: 'Acontecendo agora',
     whenText: (data: string, h: string, min: string) => `${data}, às ${Number(h)}h${min === '00' ? '' : min}`,
@@ -104,6 +105,7 @@ const TRANSLATIONS = {
     actionResults: 'Ver resultados',
     actionJoin: 'Participar',
     actionViewLots: 'Ver lotes',
+    actionEnter: 'Entrar al remate',
     remindMe: 'Agendar',
     now: 'En curso ahora',
     whenText: (data: string, h: string, min: string) => `${data}, a las ${h}:${min} h`,
@@ -221,7 +223,6 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
       {heroEvent && (
         <section
           className={`${styles.heroSection} ${heroEvents.length > 1 ? styles.heroVarios : ''}`}
-          style={{ backgroundImage: `var(--banner-sombra), url(${heroEvent.cover ? imageUrl(heroEvent.cover) : '/assets/hero_farm.webp'})` }}
           onTouchStart={e => { toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
           onTouchEnd={e => {
             if (!toque.current) return;
@@ -231,7 +232,13 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
             if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) passarHero(dx < 0 ? 1 : -1);
           }}
         >
+          <div key={heroEvent.id} className="banner-fundo">
+            <Image src={imageUrl(heroEvent.cover)} alt="" fill sizes="(min-width: 1000px) 384px, 100vw" priority />
+          </div>
           <div className={`container ${styles.heroGrid}`}>
+            <div key={heroEvent.id} className="banner-foto">
+              <Image src={imageUrl(heroEvent.cover)} alt="" fill sizes="384px" />
+            </div>
             <div className={styles.heroInfo}>
               <div className={`${styles.statusBadge} ${getEventState(heroEvent).isLive ? styles.statusLive : styles.statusScheduled}`}>
                 {getEventState(heroEvent).isLive ? <><span className="live-indicator"></span> {T.liveNow}</> : T.scheduledEvent}
@@ -390,7 +397,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
             const [hora, minuto] = dateObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).split(':');
 
             return (
-              <article key={ev.id} className={styles.cartao}>
+              <article key={ev.id} className={isLive ? `${styles.cartao} ${styles.cartaoAoVivo}` : styles.cartao}>
                 <div className={styles.foto}>
                   <Image
                     src={imageUrl(ev.cover)}
@@ -413,7 +420,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
                   <div className={styles.acoes}>
                     {/* O link cobre o cartão inteiro (::after); o botão da agenda fica por cima. */}
                     <Link href={`/leiloes/${ev.slug}`} className={styles.ver}>
-                      {isCancelled ? T.actionCancelled : isClosed ? T.actionResults : isLive && ev.accepts_bids !== false ? T.actionJoin : T.actionViewLots}
+                      {isCancelled ? T.actionCancelled : isClosed ? T.actionResults : isLive ? (ev.accepts_bids !== false ? T.actionJoin : T.actionEnter) : T.actionViewLots}
                       <span className="sr-only">: {evTitle}</span>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     </Link>

@@ -341,10 +341,13 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
       <div className={styles.pagina}>
         {/* Topo: dados do leilão sobre a foto escurecida */}
         <section className={styles.topo}>
-          <div className={styles.fundo}>
-            <Image src={imageUrl(auction.cover)} alt={T.coverAlt(auctionTitle)} fill sizes="100vw" priority />
+          <div className="banner-fundo">
+            <Image src={imageUrl(auction.cover)} alt={T.coverAlt(auctionTitle)} fill sizes="(min-width: 1000px) 384px, 100vw" priority />
           </div>
           <div className={`container ${styles.dados}`}>
+            <div className="banner-foto">
+              <Image src={imageUrl(auction.cover)} alt="" fill sizes="384px" />
+            </div>
             <div className={styles.titulo}>
             {isLive && <span className={`${styles.selo} ${styles.aoVivo}`}><span className="live-indicator"></span>{T.liveBadge}</span>}
             {isScheduled && <span className={`${styles.selo} ${styles.agendado}`}>{T.scheduledBadge}</span>}

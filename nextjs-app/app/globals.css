@@ -2048,9 +2048,22 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   --banner-sombra: linear-gradient(90deg, rgba(15,23,42,0.92) 0%, rgba(15,23,42,0.75) 55%, rgba(15,23,42,0.55) 100%);
 }
 @media (max-width: 768px) {
-  :root { --banner-altura: 280px; --banner-sombra: linear-gradient(rgba(15,23,42,0.78), rgba(15,23,42,0.78)); }
+  :root { --banner-altura: 280px; --banner-sombra: linear-gradient(rgba(15,23,42,0.68), rgba(15,23,42,0.68)); }
 }
 @media (max-width: 360px) { :root { --banner-altura: 324px; } }
+/* Foto dos banners de leilão. A faixa do computador é larga e baixa demais para
+   a foto: lá ela aparece inteira ao lado do título e, desfocada, vira o fundo. */
+.banner-fundo { position: absolute; inset: 0; overflow: hidden; }
+.banner-fundo img { object-fit: cover; object-position: 50% 42%; }
+.banner-fundo::after { content: ''; position: absolute; inset: 0; background: var(--banner-sombra); }
+.banner-foto { display: none; }
+@media (min-width: 1000px) {
+  .banner-fundo img { filter: blur(18px); transform: scale(1.1); }
+  .banner-fundo::after { background: rgba(15,23,42,0.72); }
+  .banner-foto { position: relative; display: block; flex: none; align-self: stretch; width: calc(var(--banner-altura) * 1.5); margin-block: -1.25rem; }
+  .banner-foto img { object-fit: cover; }
+}
+@media (min-width: 1000px) and (max-width: 1100px) { .banner-foto { width: 200px; } }
 .list-hero {
   background: linear-gradient(135deg, var(--clr-primary-mid, #16A34A), var(--clr-primary, #15803D));
   padding-block: calc(var(--sp-6) + 1rem) var(--sp-6);

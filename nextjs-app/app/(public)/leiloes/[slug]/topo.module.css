@@ -1,15 +1,12 @@
 .pagina { background: #f1f5f9; }
 /* Mesma medida dos banners de Eventos e da lista de Leilões (globals.css). */
 .topo { position: relative; display: flex; align-items: center; min-height: var(--banner-altura); margin-top: var(--header-h); background: #0f172a; color: #fff; }
-.fundo { position: absolute; inset: 0; overflow: hidden; }
-.fundo img { object-fit: cover; object-position: 50% 35%; }
-.fundo::after { content: ''; position: absolute; inset: 0; background: var(--banner-sombra); }
-.dados { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem 2.5rem; padding-block: 1.25rem; }
-.titulo { display: flex; flex: 1 1 50%; flex-direction: column; align-items: flex-start; gap: 0.5rem; min-width: 0; }
+.dados { position: relative; display: flex; align-self: stretch; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding-block: 1.25rem; }
+.titulo { display: flex; flex: 1 1 42%; flex-direction: column; align-items: flex-start; gap: 0.5rem; min-width: 0; }
 .dados h1 { margin: 0; font-family: var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1.2; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
 .selo { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px; border: 1px solid rgba(255,255,255,0.4); border-radius: 99px; background: rgba(15,23,42,0.55); font-size: 0.875rem; font-weight: 600; color: #fff; }
 .aoVivo, .cancelado { border-color: transparent; background: #b91c1c; }
-.fatos { display: flex; flex: 0 1 50%; justify-content: flex-end; gap: 1rem 2.5rem; min-width: 0; margin: 0; }
+.fatos { display: flex; flex: 0 1 44%; justify-content: flex-end; gap: 1rem 2rem; min-width: 0; margin: 0; }
 .fatos > div { flex: 0 1 260px; min-width: 0; }
 .fatos dt { font-size: 0.875rem; color: #dce4ee; }
 .fatos dd { margin: 2px 0 0; font-size: 1rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
@@ -23,6 +20,7 @@
 
 @media (max-width: 1100px) {
   .dados { gap: 1rem 1.5rem; padding-block: 0.75rem; }
+  .dados :global(.banner-foto) { margin-block: -0.75rem; }
   .dados h1 { font-size: 1.6rem; }
   .fatos { gap: 1rem 1.5rem; }
 }

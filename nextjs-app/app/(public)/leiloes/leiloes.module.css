@@ -1,16 +1,16 @@
 /* Banner: mesma altura e mesma sombra do topo de Eventos (--banner-*, globals.css). */
-.heroSection { position: relative; margin-top: var(--header-h); min-height: var(--banner-altura); display: flex; align-items: center; padding-block: 1.25rem; background-color: #0f172a; background-size: cover; background-position: center 35%; color: #fff; }
-.heroGrid { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
+.heroSection { position: relative; overflow: hidden; margin-top: var(--header-h); min-height: var(--banner-altura); display: flex; align-items: center; padding-block: 1.25rem; background: #0f172a; color: #fff; }
+.heroGrid { position: relative; display: flex; align-self: stretch; align-items: center; justify-content: space-between; gap: 1rem 2rem; }
 .heroInfo { flex: 1; min-width: 0; }
 .statusBadge { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.75rem; border-radius: 2rem; font-weight: 700; margin-bottom: 0.5rem; font-size: 0.8rem; color: #fff; }
 .statusLive { background: #b91c1c; }
 .statusScheduled { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3); }
-.heroTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1.2; color: #fff; overflow-wrap: anywhere; }
+.heroTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1.2; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
 .heroLado { flex: none; display: flex; flex-direction: column; gap: 0.75rem; }
 .heroAgora { margin: 0; font-weight: 600; }
 /* A faixa inteira abre o leilão: o link do título cobre o banner. */
 .heroTitle a { color: inherit; }
-.heroTitle a::after { content: ''; position: absolute; inset: 0; }
+.heroTitle a::after { content: ''; position: absolute; inset: -1.25rem -100vw; }
 .heroSection:hover .heroTitle a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .heroTitle a:focus-visible { outline: none; }
 .heroTitle a:focus-visible::after { outline: 3px solid #f59e0b; outline-offset: -4px; }
@@ -78,6 +78,20 @@
 .ver:focus-visible, .agenda:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 .agenda { flex: 1 1 auto; position: relative; z-index: 1; border: 2px solid var(--clr-primary); background: #f0fdf4; color: #166534; cursor: pointer; }
 .agenda:hover { background: #dcfce7; transform: translateY(-2px); }
+/* Ao vivo: a linha inteira, foto (sem corte) ao lado do texto e vermelho no lugar do verde. */
+.cartaoAoVivo { grid-column: 1 / -1; border: 2px solid #dc2626; box-shadow: 0 10px 30px -12px rgba(220,38,38,0.45); }
+.cartaoAoVivo:hover { border-color: #b91c1c; }
+.cartaoAoVivo .aoVivo { padding: 7px 16px; background: #b91c1c; color: #fff; font-size: 1rem; font-weight: 700; }
+.cartaoAoVivo .quando { color: #b42318; }
+.cartaoAoVivo .ver { flex: 0 1 auto; padding: 0 28px; background: #b91c1c; box-shadow: none; }
+.cartaoAoVivo:hover .ver { background: #991b1b; box-shadow: none; }
+@media (min-width: 601px) {
+  .cartaoAoVivo { flex-direction: row; }
+  .cartaoAoVivo .foto { flex: 0 0 46%; align-self: center; }
+  .cartaoAoVivo .corpo { justify-content: center; min-width: 0; padding: 1.5rem 2rem; }
+  .cartaoAoVivo .corpo h2 { font-size: 1.6rem; line-height: 1.25; }
+  .cartaoAoVivo .acoes { margin-top: 0.5rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ver, .agenda, .ver svg { transition: none; }
   .cartao:hover .ver svg, .agenda:hover { transform: none; }
@@ -91,6 +105,7 @@
   .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .busca { grid-column: 1 / -1; }
   .grade { grid-template-columns: minmax(0, 1fr); }
+  .cartaoAoVivo .ver { flex: 1 1 auto; }
 }
 @media (max-width: 350px) {
   .filtros { grid-template-columns: minmax(0, 1fr); }
