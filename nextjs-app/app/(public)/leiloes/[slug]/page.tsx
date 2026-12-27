@@ -60,6 +60,7 @@ const TRANSLATIONS = {
     closedBadge: 'Encerrado',
     downloadCatalog: 'Baixar Catálogo',
     when: 'Quando',
+    now: 'Acontecendo agora',
     whenText: (data: string, h: string, min: string) => `${data}, às ${Number(h)}h${min === '00' ? '' : min}`,
     lotsCount: (n: number) => (n === 1 ? '1 lote neste leilão' : `${n} lotes neste leilão`),
     lotsCatalog: 'Catálogo de Lotes',
@@ -81,6 +82,7 @@ const TRANSLATIONS = {
     closedBadge: 'Finalizado',
     downloadCatalog: 'Descargar Catálogo',
     when: 'Cuándo',
+    now: 'En curso ahora',
     whenText: (data: string, h: string, min: string) => `${data}, a las ${h}:${min} h`,
     lotsCount: (n: number) => (n === 1 ? '1 lote en este remate' : `${n} lotes en este remate`),
     lotsCatalog: 'Catálogo de Lotes',
@@ -343,16 +345,18 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
             <Image src={imageUrl(auction.cover)} alt={T.coverAlt(auctionTitle)} fill sizes="100vw" priority />
           </div>
           <div className={`container ${styles.dados}`}>
+            <div className={styles.titulo}>
             {isLive && <span className={`${styles.selo} ${styles.aoVivo}`}><span className="live-indicator"></span>{T.liveBadge}</span>}
             {isScheduled && <span className={`${styles.selo} ${styles.agendado}`}>{T.scheduledBadge}</span>}
             {isCancelled && <span className={`${styles.selo} ${styles.cancelado}`}>{T.cancelledBadge}</span>}
             {isClosed && <span className={`${styles.selo} ${styles.encerrado}`}>{T.closedBadge}</span>}
             <h1>{auctionTitle}</h1>
+            </div>
             <dl className={styles.fatos}>
               <div>
                 <dt>{T.when}</dt>
                 <dd>
-                  {T.whenText(dataPorExtenso, hora, minuto)}
+                  {isLive ? T.now : T.whenText(dataPorExtenso, hora, minuto)}
                   {isScheduled && <span><ContagemLeilao data={auction.date} /></span>}
                 </dd>
               </div>
@@ -366,15 +370,6 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
                 </div>
               )}
             </dl>
-            {auction.catalog && (
-              /* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): href
-                 sem validação de protocolo — sem input de UI pra este campo
-                 hoje, mas fecha a lacuna por defesa em profundidade. */
-              <a href={isSafeExternalUrl(auction.catalog) ? auction.catalog : '#'} target="_blank" rel="noopener noreferrer" className={styles.catalogo}>
-                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                {T.downloadCatalog}
-              </a>
-            )}
           </div>
         </section>
 
@@ -394,6 +389,15 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
         <div>
           <h2 className="section-title">{lots?.length ? T.lotsCount(lots.length) : T.lotsCatalog}</h2>
           <p style={{ color: 'var(--clr-text-muted)', fontSize: '0.9rem', lineHeight: 1.6, marginTop: '0.75rem', maxWidth: '760px' }}>{T.responsibility(auction.organizer || '')}</p>
+          {auction.catalog && (
+            /* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): href
+               sem validação de protocolo — sem input de UI pra este campo
+               hoje, mas fecha a lacuna por defesa em profundidade. */
+            <a href={isSafeExternalUrl(auction.catalog) ? auction.catalog : '#'} target="_blank" rel="noopener noreferrer" className={styles.catalogo}>
+              <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              {T.downloadCatalog}
+            </a>
+          )}
           <LotGrid
             lots={((lots || []) as unknown as LotData[])}
             isLive={isLive}

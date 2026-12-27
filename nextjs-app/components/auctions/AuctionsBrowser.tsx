@@ -67,6 +67,7 @@ const TRANSLATIONS = {
     actionJoin: 'Participar',
     actionViewLots: 'Ver lotes',
     remindMe: 'Pôr na agenda',
+    now: 'Acontecendo agora',
     whenText: (data: string, h: string, min: string) => `${data}, às ${Number(h)}h${min === '00' ? '' : min}`,
     reminderOn: 'Baixamos o evento: abra o arquivo para pôr na sua agenda, com aviso 30 minutos antes.',
     // BUG CORRIGIDO (achado de usabilidade, leilões): mesmo padrão de
@@ -104,6 +105,7 @@ const TRANSLATIONS = {
     actionJoin: 'Participar',
     actionViewLots: 'Ver lotes',
     remindMe: 'Agendar',
+    now: 'En curso ahora',
     whenText: (data: string, h: string, min: string) => `${data}, a las ${h}:${min} h`,
     reminderOn: 'Descargamos el evento: abre el archivo para agregarlo a tu calendario, con aviso 30 minutos antes.',
     activeFilters: 'FILTROS ACTIVOS:',
@@ -405,7 +407,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
                   </span>
                   <h2>{evTitle}</h2>
                   <p className={styles.quando}>
-                    {T.whenText(dataPorExtenso, hora, minuto)}
+                    {isLive ? T.now : T.whenText(dataPorExtenso, hora, minuto)}
                     {isScheduled && <span><ContagemLeilao data={ev.date} /></span>}
                   </p>
                   <div className={styles.acoes}>

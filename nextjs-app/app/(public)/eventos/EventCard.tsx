@@ -72,11 +72,11 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
         />
         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, transparent 50%, rgba(15,23,42,0.8) 100%)' }}></div>
-        {/* Date Badge */}
-        <div style={{ position: 'absolute', top: '12px', left: '12px', background: 'white', borderRadius: 'var(--r-md)', padding: '6px 12px', textAlign: 'center', boxShadow: 'var(--shadow-md)', display: 'flex', flexDirection: 'column', minWidth: '56px' }}>
+        {/* Data: ao vivo, a etiqueta "Ao vivo" já diz quando é. */}
+        {ev.status !== 'live' && <div style={{ position: 'absolute', top: '12px', left: '12px', background: 'white', borderRadius: 'var(--r-md)', padding: '6px 12px', textAlign: 'center', boxShadow: 'var(--shadow-md)', display: 'flex', flexDirection: 'column', minWidth: '56px' }}>
           <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--clr-primary)', lineHeight: 1 }}>{day}</span>
           <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--clr-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{ano ? `${month} ${ano}` : month}</span>
-        </div>
+        </div>}
         {/* BUG CORRIGIDO (achado de usabilidade): nenhuma query mapeia uma
             coluna description real (confirmado direto no banco: nem
             `eventos` nem `auction_events` têm essa coluna) — este overlay

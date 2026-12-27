@@ -1,34 +1,35 @@
 .pagina { background: #f1f5f9; }
-.topo { position: relative; display: flex; align-items: flex-end; min-height: 420px; margin-top: var(--header-h); background: #0f172a; color: #fff; }
+/* Mesma medida dos banners de Eventos e da lista de Leilões (globals.css). */
+.topo { position: relative; display: flex; align-items: center; min-height: var(--banner-altura); margin-top: var(--header-h); background: #0f172a; color: #fff; }
 .fundo { position: absolute; inset: 0; overflow: hidden; }
-.fundo img { object-fit: cover; object-position: 50% 30%; }
-.fundo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15,23,42,0.94) 0%, rgba(15,23,42,0.8) 40%, rgba(15,23,42,0.15) 80%); }
-.dados { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; padding-block: 2.5rem; }
-.dados h1 { margin: 0; max-width: 18em; font-family: var(--font-heading); font-size: 2.6rem; font-weight: 800; line-height: 1.14; letter-spacing: -0.03em; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
-.selo { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border: 1px solid rgba(255,255,255,0.4); border-radius: 99px; background: rgba(15,23,42,0.55); font-size: 0.875rem; font-weight: 600; color: #fff; }
+.fundo img { object-fit: cover; object-position: 50% 35%; }
+.fundo::after { content: ''; position: absolute; inset: 0; background: var(--banner-sombra); }
+.dados { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem 2.5rem; padding-block: 1.25rem; }
+.titulo { display: flex; flex: 1 1 50%; flex-direction: column; align-items: flex-start; gap: 0.5rem; min-width: 0; }
+.dados h1 { margin: 0; font-family: var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1.2; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
+.selo { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px; border: 1px solid rgba(255,255,255,0.4); border-radius: 99px; background: rgba(15,23,42,0.55); font-size: 0.875rem; font-weight: 600; color: #fff; }
 .aoVivo, .cancelado { border-color: transparent; background: #b91c1c; }
-.agendado, .encerrado { backdrop-filter: blur(4px); }
-.fatos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 2rem; width: 100%; max-width: 660px; margin: 0; }
+.fatos { display: flex; flex: 0 1 50%; justify-content: flex-end; gap: 1rem 2.5rem; min-width: 0; margin: 0; }
+.fatos > div { flex: 0 1 260px; min-width: 0; }
 .fatos dt { font-size: 0.875rem; color: #dce4ee; }
-.fatos dd { margin: 4px 0 0; font-size: 1.1rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
-.fatos dd span { display: block; font-size: 0.95rem; font-weight: 400; font-variant-numeric: tabular-nums; color: #dce4ee; }
-.catalogo { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 46px; padding: 0 1.25rem; border: 1px solid rgba(255,255,255,0.6); border-radius: 99px; background: rgba(15,23,42,0.45); color: #fff; font-weight: 700; }
-.catalogo:hover { background: rgba(255,255,255,0.2); }
+.fatos dd { margin: 2px 0 0; font-size: 1rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.fatos dd span { display: block; font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; color: #dce4ee; }
+.catalogo { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 46px; margin-top: 1rem; padding: 0 1.25rem; border: 1px solid var(--clr-primary); border-radius: 99px; background: #fff; color: var(--clr-primary); font-weight: 700; }
+.catalogo:hover { background: var(--clr-primary); color: #fff; }
 .catalogo:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 .conteudo { padding-block: 2.5rem 4rem; }
 .video { position: relative; aspect-ratio: 16 / 9; margin-bottom: 2.5rem; border-radius: 16px; overflow: hidden; background: #000; }
 .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
-@media (max-width: 900px) {
-  .dados h1 { font-size: 1.9rem; }
+@media (max-width: 1100px) {
+  .dados { gap: 1rem 1.5rem; padding-block: 0.75rem; }
+  .dados h1 { font-size: 1.6rem; }
+  .fatos { gap: 1rem 1.5rem; }
 }
-/* No celular a foto fica em cima e o texto na parte escura, embaixo. */
-@media (max-width: 640px) {
-  .topo { min-height: 0; }
-  .fundo { bottom: auto; height: 340px; }
-  .fundo img { object-position: 50% 0; }
-  .fundo::after { background: linear-gradient(180deg, rgba(15,23,42,0.05) 0%, rgba(15,23,42,0.4) 40%, #0f172a 100%); }
-  .dados { padding-block: 200px 2rem; }
-  .dados h1 { font-size: 1.7rem; }
-  .fatos { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (max-width: 768px) {
+  .dados { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  .titulo, .fatos { flex: none; }
+  .dados h1 { font-size: 1.4rem; }
+  .fatos { justify-content: flex-start; }
+  .fatos > div { flex: 1 1 0; }
 }
