@@ -257,7 +257,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
           <button 
             type="button"
             onClick={() => onNavigateToForgot(emailValue || '')} 
-            style={{ color: 'var(--clr-primary)', fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+            style={{ color: 'var(--clr-primary)', fontWeight: 600, background: 'none', border: 'none', padding: '12px 0', minHeight: 44, cursor: 'pointer' }}
           >
             {t('auth_forgot')}
           </button>

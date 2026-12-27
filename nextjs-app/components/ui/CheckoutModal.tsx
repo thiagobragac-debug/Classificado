@@ -68,7 +68,7 @@ const TRANSLATIONS = {
     number: 'Número',
     neighborhood: 'Bairro',
     city: 'Cidade',
-    state: 'Estado (UF)',
+    state: 'Estado (ex.: MG)',
     continueToPayment: 'Continuar para Pagamento',
     initializing: 'Inicializando Seguro...',
     cardOption: '💳 Cartão de Crédito',
@@ -84,9 +84,10 @@ const TRANSLATIONS = {
     goToCheckout: 'Ir para o Checkout Seguro →',
     processing: 'Processando...',
     back: '← Voltar',
-    sslBadge: '🔒 SSL',
-    pciBadge: '🛡️ PCI-DSS',
+    sslBadge: '🔒 Conexão segura',
+    pciBadge: '🛡️ Não guardamos seu cartão',
     secureBadge: '✅ Compra Segura',
+    errRequired: 'Preencha todos os campos para continuar.',
     errDocInvalid: 'CPF ou CNPJ inválido. Confira os números.',
     errPhoneInvalid: 'Telefone inválido. Inclua o DDD (ex: 11999999999).',
     errNotLoggedIn: 'Você precisa estar logado para assinar um plano.',
@@ -142,7 +143,7 @@ const TRANSLATIONS = {
     number: 'Número',
     neighborhood: 'Barrio',
     city: 'Ciudad',
-    state: 'Estado (UF)',
+    state: 'Estado (ej.: MG)',
     continueToPayment: 'Continuar al Pago',
     initializing: 'Inicializando Seguro...',
     cardOption: '💳 Tarjeta de Crédito',
@@ -158,8 +159,9 @@ const TRANSLATIONS = {
     goToCheckout: 'Ir al Checkout Seguro →',
     processing: 'Procesando...',
     back: '← Volver',
-    sslBadge: '🔒 SSL',
-    pciBadge: '🛡️ PCI-DSS',
+    sslBadge: '🔒 Conexión segura',
+    pciBadge: '🛡️ No guardamos tu tarjeta',
+    errRequired: 'Completa todos los campos para continuar.',
     secureBadge: '✅ Compra Segura',
     errDocInvalid: 'CPF o CNPJ inválido. Revisa los números.',
     errPhoneInvalid: 'Teléfono inválido. Incluye el código de área (ej: 11999999999).',
@@ -451,6 +453,40 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   useEffect(() => {
     dialogRef.current?.focus()
   }, [])
+
+  // O cadastro já pede nome, CPF, telefone e endereço: aproveita o que a
+  // pessoa já informou, sem sobrescrever o que ela digitar aqui.
+  const userId = session?.user?.id
+  useEffect(() => {
+    if (!userId) return
+    let cancelado = false
+    ;(async () => {
+      try {
+        const { getSupabase } = await import('@/lib/supabase')
+        const sb = getSupabase()
+        const [{ data: perfil }, { data: privado }] = await Promise.all([
+          sb.from('profiles').select('name, city, state').eq('id', userId).maybeSingle(),
+          sb.from('user_secrets').select('document_number, zip_code, street, number, neighborhood, phone_whatsapp').eq('id', userId).maybeSingle(),
+        ])
+        if (cancelado) return
+        const preencher = (valor: unknown, set: React.Dispatch<React.SetStateAction<string>>) => {
+          if (typeof valor === 'string' && valor.trim()) set(atual => atual || valor.trim())
+        }
+        preencher(perfil?.name, setName)
+        preencher(perfil?.city, setCity)
+        if (typeof perfil?.state === 'string' && perfil.state.trim().length === 2) preencher(perfil.state.toUpperCase(), setState)
+        preencher(privado?.document_number, setDoc)
+        preencher(privado?.phone_whatsapp, setPhone)
+        preencher(privado?.zip_code, setCep)
+        preencher(privado?.street, setStreet)
+        preencher(privado?.number, setAddressNumber)
+        preencher(privado?.neighborhood, setNeighborhood)
+      } catch {
+        // sem os dados do cadastro, o formulário segue em branco como antes
+      }
+    })()
+    return () => { cancelado = true }
+  }, [userId])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !loading) onClose()
@@ -526,6 +562,11 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     e.preventDefault()
     if (!gatewayConfig) {
       setError(t.errCheckoutInit)
+      return
+    }
+    // Aviso do próprio site (o do navegador muda de aparelho para aparelho).
+    if (exigeDadosBrasil && [name, doc, phone, cep, street, addressNumber, neighborhood, city, state].some(v => !v.trim())) {
+      setError(t.errRequired)
       return
     }
     if (exigeDadosBrasil && !documentoValido(doc)) {
@@ -956,7 +997,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               </button>
             </div>
           ) : step === 1 ? (
-            <form onSubmit={handleBillingSubmit}>
+            <form onSubmit={handleBillingSubmit} noValidate>
               {exigeDadosBrasil && (
                 <>
                 <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: '#475569' }}>
@@ -1240,7 +1281,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           {/* Security badges */}
           <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid rgba(0,0,0,0.05)' }}>
             {[t.sslBadge, t.pciBadge, t.secureBadge].map(badge => (
-              <span key={badge} style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 600 }}>{badge}</span>
+              <span key={badge} style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 600 }}>{badge}</span>
             ))}
           </div>
         </div>

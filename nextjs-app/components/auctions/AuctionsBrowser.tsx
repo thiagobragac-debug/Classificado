@@ -58,6 +58,8 @@ const TRANSLATIONS = {
     statusClosed: 'Encerrados',
     statusCancelled: 'Cancelados',
     empty: 'Nenhum leilão encontrado para os filtros selecionados.',
+    emptyNone: 'Não há leilão marcado no momento. Novos leilões aparecem aqui assim que forem agendados.',
+    seeClosed: 'Ver leilões encerrados',
     loadError: 'Erro ao carregar leilões. Tente novamente em instantes.',
     badgeScheduled: 'AGENDADO',
     badgeLive: 'AO VIVO',
@@ -95,6 +97,8 @@ const TRANSLATIONS = {
     statusClosed: 'Finalizados',
     statusCancelled: 'Cancelados',
     empty: 'No se encontraron remates para los filtros seleccionados.',
+    emptyNone: 'No hay remates programados por el momento. Los nuevos remates aparecen aquí cuando se agenden.',
+    seeClosed: 'Ver remates finalizados',
     loadError: 'Error al cargar los remates. Intenta nuevamente en unos instantes.',
     badgeScheduled: 'PROGRAMADO',
     badgeLive: 'EN VIVO',
@@ -353,7 +357,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
                 style={{
                   background: 'rgba(22,163,74,0.15)', color: 'var(--clr-primary)',
                   border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center',
-                  justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%'
+                  justifyContent: 'center', width: '28px', height: '28px', margin: '-4px -6px -4px 0', flexShrink: 0, borderRadius: '50%'
                 }}
               >✕</button>
             </span>
@@ -362,7 +366,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
             onClick={clearAllAuctionFilters}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
-              fontSize: 'var(--fs-xs)', color: 'var(--clr-text-light)',
+              fontSize: 'var(--fs-sm)', color: 'var(--clr-text-muted)', minHeight: 44, padding: '0 8px',
               textDecoration: 'underline', fontWeight: 500, marginLeft: 'var(--sp-2)'
             }}
           >
@@ -373,9 +377,19 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
 
       <div className="ads-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         {events.length === 0 ? (
-          <p className={styles.emptyState}>
-            {loadError ? T.loadError : T.empty}
-          </p>
+          <div className={styles.emptyState}>
+            <p>{loadError ? T.loadError : activeAuctionFilters.length > 0 ? T.empty : T.emptyNone}</p>
+            {!loadError && activeAuctionFilters.length === 0 && (
+              <button
+                type="button"
+                className="btn btn--outline"
+                style={{ marginTop: '1rem' }}
+                onClick={() => handleFilterChange('status', 'closed')}
+              >
+                {T.seeClosed}
+              </button>
+            )}
+          </div>
         ) : (
           events.map(ev => {
             const { isLive, isClosed, isScheduled, isCancelled } = getEventState(ev);

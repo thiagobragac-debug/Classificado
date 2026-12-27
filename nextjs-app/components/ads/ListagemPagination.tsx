@@ -28,6 +28,7 @@ export default function ListagemPagination({
         {page === 1 ? (
           <span
             className="btn btn--ghost-dark btn--sm"
+            aria-disabled="true"
             style={{ opacity: 0.4, pointerEvents: 'none' }}
           >
             ← {t('pagination_prev')}
@@ -48,6 +49,7 @@ export default function ListagemPagination({
         {!hasMore ? (
           <span
             className="btn btn--ghost-dark btn--sm"
+            aria-disabled="true"
             style={{ opacity: 0.4, pointerEvents: 'none' }}
           >
             {t('pagination_next')} →

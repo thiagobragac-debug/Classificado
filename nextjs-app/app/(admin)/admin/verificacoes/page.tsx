@@ -188,8 +188,8 @@ export default function VerificacoesPage() {
   const statusBadge = (s: string) => {
     const cfg: Record<string, { color: string; dot: string; label: string }> = {
       pending:  { color: '#6b7280', dot: '#6b7280',  label: 'Pendente' },
-      approved: { color: '#16a34a', dot: '#16a34a', label: 'Aprovada' },
-      rejected: { color: '#dc2626', dot: '#dc2626', label: 'Rejeitada' },
+      approved: { color: '#15803d', dot: '#15803d', label: 'Aprovada' },
+      rejected: { color: '#b91c1c', dot: '#b91c1c', label: 'Rejeitada' },
     }
     const c = cfg[s] || { color: '#6b7280', dot: '#6b7280', label: s }
     return (
@@ -302,14 +302,14 @@ export default function VerificacoesPage() {
                             <>
                               <button
                                 className="adm-btn adm-btn--primary"
-                                style={{ background: '#16a34a', borderColor: '#16a34a', fontSize: '0.85rem', padding: '6px 14px' }}
+                                style={{ background: '#15803d', borderColor: '#15803d', fontSize: '0.85rem', padding: '6px 14px' }}
                                 onClick={() => handleApprove(req.id, req.user_id, name)}
                               >
                                 Aprovar
                               </button>
                               <button
                                 className="adm-btn adm-btn--outline"
-                                style={{ fontSize: '0.85rem', padding: '6px 14px', color: '#dc2626', borderColor: '#dc2626' }}
+                                style={{ fontSize: '0.85rem', padding: '6px 14px', color: '#b91c1c', borderColor: '#b91c1c' }}
                                 onClick={() => handleReject(req.id, req.user_id, name)}
                               >
                                 Recusar
@@ -496,7 +496,7 @@ export default function VerificacoesPage() {
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: '8px',
                       padding: '10px 20px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
-                      border: '1.5px solid #dc2626', background: 'white', color: '#dc2626',
+                      border: '1.5px solid #b91c1c', background: 'white', color: '#b91c1c',
                     }}
                   >
                     <span style={{ fontSize: '1rem' }}>✕</span> Recusar
@@ -506,7 +506,7 @@ export default function VerificacoesPage() {
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: '8px',
                       padding: '10px 24px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
-                      border: 'none', background: '#16a34a', color: 'white',
+                      border: 'none', background: '#15803d', color: 'white',
                     }}
                   >
                     <span style={{ fontSize: '1rem' }}>✓</span> Aprovar e Conceder Selo

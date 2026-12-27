@@ -410,7 +410,7 @@
 
 /* Status Badge */
 .statusBadge {
-  font-size: .72rem;
+  font-size: .8rem;
   font-weight: 700;
   padding: .2rem .6rem;
   border-radius: 99px;
@@ -419,7 +419,7 @@
 .statusActive { background: var(--clr-primary-pale); color: var(--clr-primary-mid); }
 .statusPending { background: var(--clr-accent-pale); color: var(--clr-accent-dark); }
 .statusPaused { background: var(--clr-surface-alt); color: var(--clr-text-muted); }
-.statusExpired { background: #fef2f2; color: var(--clr-error); }
+.statusExpired { background: #fef2f2; color: #b91c1c; }
 .statusFeatured { background: #fef9c3; color: #a16207; }
 
 /* Forms */

@@ -75,7 +75,7 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
         {/* Date Badge */}
         <div style={{ position: 'absolute', top: '12px', left: '12px', background: 'white', borderRadius: 'var(--r-md)', padding: '6px 12px', textAlign: 'center', boxShadow: 'var(--shadow-md)', display: 'flex', flexDirection: 'column', minWidth: '56px' }}>
           <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--clr-primary)', lineHeight: 1 }}>{day}</span>
-          <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--clr-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{ano ? `${month} ${ano}` : month}</span>
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--clr-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{ano ? `${month} ${ano}` : month}</span>
         </div>
         {/* BUG CORRIGIDO (achado de usabilidade): nenhuma query mapeia uma
             coluna description real (confirmado direto no banco: nem
@@ -92,12 +92,12 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
       </div>
       <div className="event-card-body" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', flex: 1, background: 'white' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
-          <div className="event-card-tag" style={{ background: 'var(--clr-primary-pale)', color: 'var(--clr-primary)', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('events_featured_badge')}</div>
+          <div className="event-card-tag" style={{ background: 'var(--clr-primary-pale)', color: 'var(--clr-primary)', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{t('events_featured_badge')}</div>
           {encerrado && (
-            <div style={{ background: '#e2e8f0', color: '#334155', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>{t('events_ended')}</div>
+            <div style={{ background: '#e2e8f0', color: '#334155', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>{t('events_ended')}</div>
           )}
           {ev.status === 'live' && !encerrado && (
-             <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#B91C1C', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+             <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#B91C1C', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#EF4444', display: 'inline-block', animation: 'pulse 1.5s infinite' }}></span>
                {t('events_live')}
              </div>

@@ -8,7 +8,7 @@
 export const I18N = {
   pt: {
     nav_home: 'Início', nav_ads: 'Anúncios', nav_events: 'Eventos',
-    nav_categories: 'Categorias', nav_auctions: 'Leilões Ao Vivo',
+    nav_categories: 'Categorias', nav_auctions: 'Leilões',
     nav_plans: 'Planos', nav_about: 'Sobre', nav_login: 'Entrar',
     btn_post: 'Anunciar Grátis',
     btn_post_short: 'Anunciar',
@@ -135,7 +135,7 @@ export const I18N = {
   },
   es: {
     nav_home: 'Inicio', nav_ads: 'Anuncios', nav_events: 'Eventos',
-    nav_categories: 'Categorías', nav_auctions: 'Remates en Vivo',
+    nav_categories: 'Categorías', nav_auctions: 'Remates',
     nav_plans: 'Planes', nav_about: 'Nosotros', nav_login: 'Ingresar',
     btn_post: 'Anunciar Gratis',
     btn_post_short: 'Anunciar',

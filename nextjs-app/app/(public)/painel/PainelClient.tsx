@@ -186,7 +186,21 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
 
   const switchTab = (tab: Tab) => {
     setActiveTab(tab);
-    if (typeof window !== 'undefined') window.history.replaceState(null, '', '#' + tab);
+    if (typeof window === 'undefined') return;
+    window.history.replaceState(null, '', '#' + tab);
+    // No celular o menu ocupa a tela inteira e o conteúdo da aba abre abaixo,
+    // fora da vista: o toque parecia não fazer nada. Leva a tela até o
+    // conteúdo quando ele não está visível (no computador fica ao lado e
+    // nada se move).
+    requestAnimationFrame(() => {
+      const painel = document.getElementById('panel-' + tab);
+      if (!painel) return;
+      const topo = painel.getBoundingClientRect().top;
+      if (topo > window.innerHeight * 0.5 || topo < 0) {
+        const semAnimacao = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        painel.scrollIntoView({ behavior: semAnimacao ? 'auto' : 'smooth', block: 'start' });
+      }
+    });
   };
 
   // Mesma chave do Header: uma consulta só, os dois contadores andam juntos.
@@ -332,7 +346,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
             aria-labelledby={`tab-${btn.id}`}
             tabIndex={0}
             hidden={activeTab !== btn.id}
-            style={{ minWidth: 0 }}
+            style={{ minWidth: 0, scrollMarginTop: 'calc(var(--header-h) + 12px)' }}
           >
             {btn.id === 'ads'       && <MyAdsTab userId={user?.id} adStats={adStats} planMeta={planMeta} />}
             {btn.id === 'messages'  && <MessagesTab userId={user?.id} visivel={activeTab === 'messages'} />}

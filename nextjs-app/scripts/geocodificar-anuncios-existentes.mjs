@@ -25,7 +25,7 @@ for (const line of envContent.split('\n')) {
 }
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
-const USER_AGENT = 'TauzeClassGeocodeBot/1.0 (contato: thiago.costa@atletico.com.br; uso: preencher coordenadas de anuncios ja existentes)';
+const USER_AGENT = 'TauzeClassGeocodeBot/1.0 (contato: https://www.tauzeclass.com.br; uso: preencher coordenadas de anuncios ja existentes)';
 
 async function geocode(city, state, country) {
   const query = [city, state, country].filter(Boolean).join(', ');

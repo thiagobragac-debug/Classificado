@@ -29,7 +29,7 @@ describe('dados de cobrança', () => {
     const continuar = await screen.findByText('Continuar para Pagamento');
     expect(screen.queryByLabelText('CPF/CNPJ')).toBeNull();
     expect(screen.queryByLabelText('CEP')).toBeNull();
-    expect(screen.queryByLabelText('Estado (UF)')).toBeNull();
+    expect(screen.queryByLabelText('Estado (ex.: MG)')).toBeNull();
     expect(screen.getByLabelText('Possui cupom de desconto?')).toBeInTheDocument();
     fireEvent.click(continuar);
     await waitFor(() => expect(screen.getByText('formulario-stripe')).toBeInTheDocument());
@@ -38,6 +38,14 @@ describe('dados de cobrança', () => {
     abrir({ exigeDadosBrasil: v });
     expect(await screen.findByLabelText('CPF/CNPJ')).toBeRequired();
     expect(screen.getByLabelText('CEP')).toBeRequired();
-    expect(screen.getByLabelText('Estado (UF)')).toBeRequired();
+    expect(screen.getByLabelText('Estado (ex.: MG)')).toBeRequired();
+  });
+  // 2026-12-27: o aviso de campo vazio era o do navegador; agora é o do site.
+  it('Brasil: campo vazio mostra o aviso do site e não segue para o cartão', async () => {
+    abrir({ exigeDadosBrasil: true });
+    const doc = await screen.findByLabelText('CPF/CNPJ');
+    fireEvent.submit(doc.closest('form')!);
+    expect(await screen.findByText(/Preencha todos os campos/)).toBeInTheDocument();
+    expect(screen.queryByText('formulario-stripe')).toBeNull();
   });
 });

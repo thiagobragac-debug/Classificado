@@ -197,7 +197,7 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
           maxLength={500}
           style={{ width: '100%', border: '2px solid #e2e8f0', borderRadius: '0.75rem', padding: '1rem', resize: 'vertical', minHeight: '80px', fontFamily: 'inherit', marginBottom: '0.25rem' }}
         />
-        <p style={{ fontSize: '0.78rem', color: '#94a3b8', textAlign: 'right', marginBottom: '1rem' }}>
+        <p style={{ fontSize: '0.78rem', color: '#64748b', textAlign: 'right', marginBottom: '1rem' }}>
           {comment.length}/500
         </p>
 
@@ -210,7 +210,7 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
         <button
           onClick={submitReview}
           disabled={loading}
-          style={{ width: '100%', background: '#16a34a', border: 'none', color: 'white', fontSize: '1.1rem', fontWeight: 800, padding: '1rem', borderRadius: '.75rem', cursor: loading ? 'not-allowed' : 'pointer', boxShadow: '0 8px 20px rgba(22,163,74,0.4)', opacity: loading ? 0.7 : 1 }}
+          style={{ width: '100%', background: '#15803d', border: 'none', color: 'white', fontSize: '1.1rem', fontWeight: 800, padding: '1rem', borderRadius: '.75rem', cursor: loading ? 'not-allowed' : 'pointer', boxShadow: '0 8px 20px rgba(22,163,74,0.4)', opacity: loading ? 0.7 : 1 }}
         >
           {loading ? tr.sending : tr.sendReview}
         </button>

@@ -74,6 +74,8 @@ const TRANSLATIONS = {
     startOverHint: 'O rascunho continua guardado em Meus Anúncios.',
     leaveConfirm: 'Você tem alterações que ainda não foram enviadas. Se sair agora, elas se perdem. Sair mesmo assim?',
     leaveTitle: 'Sair sem salvar?',
+    noPhotoConfirm: 'Seu anúncio está sem nenhuma foto. A foto ajuda o comprador a conhecer o que você vende. Enviar sem foto mesmo assim?',
+    noPhotoTitle: 'Enviar sem foto?',
   },
   es: {
     breadcrumbCreate: 'Nuevo Anuncio',
@@ -99,6 +101,8 @@ const TRANSLATIONS = {
     startOverHint: 'El borrador sigue guardado en Mis Anuncios.',
     leaveConfirm: 'Tienes cambios que todavía no se enviaron. Si sales ahora, se pierden. ¿Salir de todos modos?',
     leaveTitle: '¿Salir sin guardar?',
+    noPhotoConfirm: 'Tu anuncio no tiene ninguna foto. La foto ayuda al comprador a conocer lo que vendes. ¿Enviar sin foto de todos modos?',
+    noPhotoTitle: '¿Enviar sin foto?',
   },
 } as const
 
@@ -416,6 +420,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   }
 
   const onSubmit = async (data: AnuncioFormValues) => {
+    // Foto é opcional, mas o anúncio saía sem nenhuma e sem aviso.
+    if ((data.fotos || []).length === 0 && !(await confirm(tr.noPhotoConfirm, tr.noPhotoTitle))) return
     setIsSubmitting(true)
     // BUG CORRIGIDO (revisão de 2026-12-24): quem enviava o anúncio menos de
     // 1,5s depois da última alteração (subir foto, trocar a capa) tinha o

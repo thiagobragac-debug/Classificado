@@ -22,7 +22,7 @@ const TRANSLATIONS = {
     identityConfirmed: 'Identidade confirmada',
     memberSince: 'Membro desde',
     whatsappCta: 'Falar pelo WhatsApp',
-    whatsappUnavailable: 'WhatsApp não disponível',
+    whatsappUnavailable: 'Este vendedor não informou WhatsApp. Envie uma mensagem pelo site.',
     sendMessage: 'Enviar Mensagem Interna',
     closeMessage: 'Fechar Mensagem',
     share: 'Compartilhar',
@@ -48,7 +48,7 @@ const TRANSLATIONS = {
     identityConfirmed: 'Identidad confirmada',
     memberSince: 'Miembro desde',
     whatsappCta: 'Hablar por WhatsApp',
-    whatsappUnavailable: 'WhatsApp no disponible',
+    whatsappUnavailable: 'Este vendedor no informó WhatsApp. Envía un mensaje por el sitio.',
     sendMessage: 'Enviar Mensaje Interno',
     closeMessage: 'Cerrar Mensaje',
     share: 'Compartir',
@@ -259,9 +259,9 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
                   </div>
 
                   <div className="seller-badges" style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
-                    {ad.profiles?.email_verified && <span style={{ fontSize: '0.7rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', background: '#e0f2fe', color: '#0369a1', padding: '4px 8px', borderRadius: '999px', display: 'flex', alignItems: 'center', gap: '4px' }}>✓ {tr.emailVerified}</span>}
-                    {ad.profiles?.phone_verified && <span style={{ fontSize: '0.7rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', background: '#dcfce7', color: '#15803d', padding: '4px 8px', borderRadius: '999px', display: 'flex', alignItems: 'center', gap: '4px' }}>✓ {tr.phoneVerified}</span>}
-                    {ad.profiles?.kyc_status === 'approved' && <span style={{ fontSize: '0.7rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', background: 'linear-gradient(to right, #fef3c7, #fde68a)', color: '#92400e', padding: '4px 8px', borderRadius: '999px', display: 'flex', alignItems: 'center', gap: '4px' }}><ShieldCheck className="w-3 h-3"/> {tr.identityConfirmed}</span>}
+                    {ad.profiles?.email_verified && <span style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', background: '#e0f2fe', color: '#0369a1', padding: '4px 8px', borderRadius: '999px', display: 'flex', alignItems: 'center', gap: '4px' }}>✓ {tr.emailVerified}</span>}
+                    {ad.profiles?.phone_verified && <span style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', background: '#dcfce7', color: '#15803d', padding: '4px 8px', borderRadius: '999px', display: 'flex', alignItems: 'center', gap: '4px' }}>✓ {tr.phoneVerified}</span>}
+                    {ad.profiles?.kyc_status === 'approved' && <span style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', background: 'linear-gradient(to right, #fef3c7, #fde68a)', color: '#92400e', padding: '4px 8px', borderRadius: '999px', display: 'flex', alignItems: 'center', gap: '4px' }}><ShieldCheck className="w-3 h-3"/> {tr.identityConfirmed}</span>}
                   </div>
                   <div className="seller-member" style={{ fontSize: '0.85rem', color: 'var(--clr-text-muted)', marginTop: '0.75rem' }}>
                     {tr.memberSince} {ad.profiles?.created_at ? memberSince(ad.profiles.created_at, lang as SidebarLang) : '—'}
@@ -291,14 +291,14 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
                 href={`/api/contact-seller?adId=${ad.id}`}
                 target="_blank" rel="noopener noreferrer"
                 className="btn btn-primary"
-                style={{ width: '100%', padding: '1rem', fontSize: '1.1rem', fontWeight: 600, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', background: '#25D366', color: 'white', borderRadius: '0.8rem', textDecoration: 'none' }}
+                style={{ width: '100%', padding: '1rem', fontSize: '1.1rem', fontWeight: 600, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', background: '#25D366', color: '#052e16', borderRadius: '0.8rem', textDecoration: 'none' }}
               >
                 {tr.whatsappCta}
               </a>
             ) : (
-              <button className="btn" disabled style={{ width: '100%', padding: '1rem', opacity: 0.5, cursor: 'not-allowed', borderRadius: '0.8rem' }}>
+              <p style={{ width: '100%', padding: '0.9rem 1rem', margin: 0, borderRadius: '0.8rem', background: '#F3F4F6', color: '#374151', fontSize: '0.95rem', textAlign: 'center' }}>
                 {tr.whatsappUnavailable}
-              </button>
+              </p>
             )}
 
             <button
@@ -317,7 +317,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
               <button onClick={share} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>
                 <Share2 className="w-4 h-4" /> {copied ? tr.copied : tr.share}
               </button>
-              <button onClick={toggleFav} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: isFav ? '#ef4444' : 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>
+              <button onClick={toggleFav} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: isFav ? '#dc2626' : 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>
                 <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} /> {isFav ? tr.saved : tr.save}
               </button>
               <button onClick={() => setReportOpen(true)} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>

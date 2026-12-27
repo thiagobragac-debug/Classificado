@@ -66,7 +66,7 @@
   color: #15803d;
   padding: 2px 6px;
   border-radius: 99px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   border: 1px solid #bbf7d0;
 }
@@ -94,7 +94,7 @@
 }
 
 .statLabel {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: #64748b;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -111,7 +111,7 @@
 }
 
 .btnReview {
-  background: #16a34a;
+  background: #15803d;
   color: #fff;
   border: none;
   padding: 0.5rem 1rem;

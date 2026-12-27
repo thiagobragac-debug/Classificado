@@ -36,6 +36,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -60,6 +61,14 @@ supabase/.temp/
 # ads_policies.json/ads_triggers.json/funcs.json na raiz, não ignorados) —
 # generalizado pra qualquer .json/.js solto na raiz, e scripts/tmp-* pra
 # qualquer extensão (não só .mjs).
-/*.json
-/*.js
+#
+# 2026-12-27: `/*.json` e `/*.js` ignoravam também qualquer arquivo de
+# configuração NOVO na raiz, sem aviso. Trocado por padrões só das sobras.
+/scratch_*
+/tmp-*
+/out.json
+/test.json
+/*_policies.json
+/*_triggers.json
+/funcs.json
 scripts/tmp-*

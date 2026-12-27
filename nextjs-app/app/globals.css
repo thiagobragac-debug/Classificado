@@ -6,7 +6,7 @@
 :root {
   /* Brand Colors — Emerald Clean */
   --clr-primary:        #15803D;
-  --clr-primary-mid:    #16A34A;
+  --clr-primary-mid:    #15803D;
   --clr-primary-light:  #22C55E;
   --clr-primary-soft:   #86EFAC;
   --clr-primary-pale:   #F0FDF4;
@@ -31,7 +31,7 @@
   --clr-border-light:   #F1F5F9;
 
   /* Semantic */
-  --clr-success:        #16A34A;
+  --clr-success:        #15803D;
   --clr-warning:        #D97706;
   --clr-error:          #DC2626;
   --clr-info:           #2563EB;
@@ -137,7 +137,7 @@ input, select, textarea { font-family: inherit; }
 :root {
   /* Brand Colors — Emerald Clean */
   --clr-primary:        #15803D;
-  --clr-primary-mid:    #16A34A;
+  --clr-primary-mid:    #15803D;
   --clr-primary-light:  #22C55E;
   --clr-primary-soft:   #86EFAC;
   --clr-primary-pale:   #F0FDF4;
@@ -162,7 +162,7 @@ input, select, textarea { font-family: inherit; }
   --clr-border-light:   #F1F5F9;
 
   /* Semantic */
-  --clr-success:        #16A34A;
+  --clr-success:        #15803D;
   --clr-warning:        #D97706;
   --clr-error:          #DC2626;
   --clr-info:           #2563EB;
@@ -332,9 +332,11 @@ h1,h2,h3,h4,h5,h6 { font-family: var(--font-display); line-height: 1.2; font-wei
   font-size: 1.05rem; color: var(--clr-text); letter-spacing: -0.4px;
 }
 .logo-tagline {
-  font-size: 0.6rem; color: var(--clr-text-muted);
-  text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500;
-  margin-top: 1px;
+  /* sem caixa alta: maior e ainda assim mais estreito; largo demais, empurra
+     o botão do menu para fora da tela no celular */
+  font-size: 0.75rem; color: var(--clr-text-muted);
+  font-weight: 500;
+  margin-top: 2px;
 }
 
 /* Header Search */
@@ -1050,7 +1052,7 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
 
 .cat-name { font-weight: 600; font-size: var(--fs-sm); color: var(--clr-text); }
 .cat-count {
-  font-size: 11px; color: var(--clr-text-muted); font-weight: 500;
+  font-size: 12px; color: var(--clr-text-muted); font-weight: 500;
   background: var(--clr-bg-alt); padding: 2px 8px; border-radius: var(--r-full);
 }
 
@@ -1124,7 +1126,7 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
   background-size: 11px;
   background-position: 8px center;
   background-repeat: no-repeat;
-  color: white; font-size: 10px; font-weight: 700;
+  color: white; font-size: 12px; font-weight: 700;
   padding: 4px 10px 4px 24px; border-radius: var(--r-full); z-index: 2;
   text-transform: uppercase; letter-spacing: 0.06em;
   box-shadow: 0 2px 8px rgba(245,158,11,.35);
@@ -1133,7 +1135,7 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
 .ad-card__category-badge {
   position: absolute; bottom: var(--sp-3); left: var(--sp-3);
   padding: 4px 10px; border-radius: var(--r-md);
-  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.05em; z-index: 2;
   box-shadow: 0 4px 12px rgba(0,0,0,0.15);
   backdrop-filter: blur(4px);
@@ -1162,7 +1164,7 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
 .ad-card__price { font-family: var(--font-display); font-size: clamp(1.15rem, 10cqi, var(--fs-xl)); font-weight: 800; color: var(--clr-text); line-height: 1.2; margin-bottom: var(--sp-3); display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; overflow-wrap: anywhere; word-break: break-word; }
 .ad-card__price small { font-size: var(--fs-sm); font-weight: 600; color: var(--clr-text-light); font-family: var(--font-body); white-space: nowrap; word-break: normal; }
 .ad-card__tags { display: flex; gap: var(--sp-1); flex-wrap: wrap; margin-bottom: var(--sp-4); }
-.ad-tag { padding: 4px 10px; background: var(--clr-bg-alt); border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--clr-text-muted); }
+.ad-tag { padding: 4px 10px; background: var(--clr-bg-alt); border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--clr-text-muted); }
 .ad-tag--success { background: #DCFCE7; color: var(--clr-success); }
 .ad-card__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: auto; }
 /* BUG CORRIGIDO (auditoria de acessibilidade): --clr-text-light (#94A3B8)
@@ -1286,7 +1288,7 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
 .social-btn svg { width: 15px; height: 15px; }
 .footer-col h2 { font-family: var(--font-display); font-size: var(--fs-xs); font-weight: 700; color: white; margin-bottom: var(--sp-4); text-transform: uppercase; letter-spacing: 0.1em; }
 .footer-col ul { display: flex; flex-direction: column; gap: var(--sp-2); }
-.footer-col ul li a { font-size: var(--fs-sm); color: rgba(255,255,255,.62); transition: color var(--transition-fast); }
+.footer-col ul li a { display: inline-block; padding-block: 6px; font-size: var(--fs-sm); color: rgba(255,255,255,.72); transition: color var(--transition-fast); }
 .footer-col ul li a:hover { color: white; }
 .footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding-block: var(--sp-3); font-size: var(--fs-xs); color: rgba(255,255,255,.7); flex-wrap: wrap; }
 .footer-bottom a { color: rgba(255,255,255,.8); }
@@ -1532,7 +1534,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   display: flex !important;
   align-items: center;
   gap: 6px;
-  color: #dc2626 !important;
+  color: #b91c1c !important;
   font-weight: 700 !important;
 }
 .live-indicator {
@@ -1666,11 +1668,9 @@ textarea.form-input { resize: vertical; min-height: 140px; }
 .divider span { padding: 0 1rem; }
 
 .form-label {
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  color: #6B7280;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  color: #4B5563;
 }
 .input-with-icon {
   position: relative;
@@ -2478,7 +2478,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   border: none;
   background: none;
   cursor: pointer;
-  color: #16a34a;
+  color: #15803d;
   font-size: 13px;
   line-height: 1;
   padding: 0;
@@ -2810,7 +2810,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   padding: 1.1rem;
   border-radius: 1rem;
   background: #25D366;
-  color: white;
+  color: #052e16;
   font-weight: 700;
   font-size: 1.1rem;
   text-decoration: none;
@@ -2872,7 +2872,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
 .location-banner { background: var(--clr-primary-pale); border: 1px solid #bbf7d0; border-radius: 12px; padding: 1rem 1.5rem; display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
 .location-banner svg { color: var(--clr-primary); flex-shrink: 0; }
 .location-banner-text { flex: 1; }
-.location-banner-text h3 { color: #16A34A; font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+.location-banner-text h3 { color: #15803D; font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
 .location-banner-text p { color: var(--clr-primary); font-size: 0.85rem; margin: 0; }
 
 .events-section { margin-bottom: 0; }
@@ -3061,7 +3061,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   background: var(--clr-primary-extra); color: var(--clr-primary);
 }
 .seller-badge.email { background: #EFF6FF; color: #2563EB; }
-.seller-badge.phone { background: #F0FDF4; color: #16A34A; }
+.seller-badge.phone { background: #F0FDF4; color: #15803D; }
 .seller-badge.verified { background: #EFF6FF; color: #1D4ED8; }
 .seller-stars { font-size: 0.9rem; color: #F59E0B; margin-top: 0.3rem; }
 
@@ -3070,7 +3070,7 @@ textarea.form-input { resize: vertical; min-height: 140px; }
 .btn-whatsapp-large {
   display: flex; align-items: center; justify-content: center; gap: 0.8rem;
   width: 100%; padding: 1.1rem; border-radius: 1rem;
-  background: #25D366; color: white; font-weight: 700; font-size: 1.1rem;
+  background: #25D366; color: #052e16; font-weight: 700; font-size: 1.1rem;
   text-decoration: none; transition: all 0.2s; border: none; cursor: pointer;
   box-shadow: 0 4px 15px rgba(37,211,102,0.2);
 }
@@ -3509,4 +3509,13 @@ textarea.form-input { resize: vertical; min-height: 140px; }
 @media (max-width: 640px) {
   .cookie-consent { flex-direction: column; align-items: stretch; gap: 0.75rem; }
   .cookie-consent__acoes button { flex: 1; padding: 0 0.5rem; }
+}
+
+/* Com o aviso de cookies aberto, os botões fixos do rodapé da tela sobem
+   (--cookie-h vem de components/CookieConsent.tsx; ver também anuncio.css). Antes ficavam cobertos. */
+@media (max-width: 768px) {
+  .ads-sidebar-fab { bottom: calc(1.5rem + var(--cookie-h, 0px)); }
+  .mobile-filter-btn { bottom: calc(var(--sp-6) + var(--cookie-h, 0px)); }
+  .footer-col ul li a { padding-block: 11px; }
+  .footer-col ul { gap: 0; }
 }

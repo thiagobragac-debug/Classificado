@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tauze Class: o site
 
-## Getting Started
+Next.js (App Router, saída `standalone`) + Supabase (banco, login, arquivos).
+Pagamento dos planos por Pagar.me e Stripe. Hospedado no Render.
 
-First, run the development server:
+> A versão do Next.js usada aqui tem mudanças em relação às anteriores.
+> Antes de mexer em código, leia `AGENTS.md`.
+
+## Rodar na sua máquina
+
+Precisa de Node 22.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local   # e preencha os valores
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+As variáveis estão explicadas em [`.env.example`](.env.example). As chaves dos
+gateways de pagamento e do envio de e-mail não são variáveis de ambiente: são
+gravadas pelo painel de administração e ficam no banco.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Comandos
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Comando | Para quê |
+|---|---|
+| `npm run dev` | Site em modo de desenvolvimento |
+| `npx tsc --noEmit` | Conferir os tipos |
+| `npm test` | Testes automáticos (Vitest) |
+| `npm run test:e2e` | Testes de tela (Playwright) |
+| `npm run lint` | Lint (informativo; ainda há dívida antiga) |
+| `npm run build` | Versão de produção. Copia `public` e `.next/static` para `.next/standalone` |
+| `npm run start:standalone` | Sobe a versão de produção montada |
 
-## Learn More
+`npx next build` sozinho **não** copia os arquivos estáticos; use `npm run build`.
 
-To learn more about Next.js, take a look at the following resources:
+## Onde fica cada coisa
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Caminho | Conteúdo |
+|---|---|
+| `app/(public)/` | Páginas do site: início, listagem, anúncio, anunciar, planos, painel, leilões, eventos, login |
+| `app/(admin)/admin/` | Painel de administração |
+| `app/api/` | Rotas do servidor: checkout, webhooks dos gateways, mensagens, rotinas agendadas, admin |
+| `components/` | Componentes de tela reaproveitados |
+| `lib/` | Regras e utilitários: gateways (`lib/gateways/`), preços, e-mails, Supabase, segurança |
+| `proxy.ts` | Passa por todas as requisições: idioma, sessão, cabeçalhos de segurança (CSP) |
+| `supabase/migrations/` | Mudanças do banco, em ordem de data |
+| `supabase/functions/` | Funções que rodam no Supabase |
+| `scripts/` | Rotinas de manutenção e de validação (`scripts/validacao/`) |
+| `tests/` | Testes de tela (Playwright) |
+| `docs/` | Roteiros de publicação e de validação |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Os testes unitários ficam ao lado do arquivo testado (`*.test.ts` / `*.test.tsx`).
 
-## Deploy on Vercel
+## Banco de dados
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+As migrations desta pasta registram as mudanças feitas desde ago/2026. A estrutura
+inicial das tabelas principais (`ads`, `profiles`, `plans`, `subscriptions`,
+`messages`) foi criada direto no Supabase e **ainda não está no repositório**:
+hoje não é possível recriar o banco do zero só com estes arquivos. Falta exportar
+a estrutura da produção para uma migration de base.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Uma migration nova é aplicada à mão no Supabase (editor SQL) antes de publicar o
+código que depende dela.
+
+## Textos e idiomas
+
+Português e espanhol. Textos compartilhados em `lib/constants.ts`; os de cada tela
+ficam no próprio arquivo, num objeto com as chaves `pt` e `es`. O endereço em
+espanhol é o mesmo com `/es` na frente.

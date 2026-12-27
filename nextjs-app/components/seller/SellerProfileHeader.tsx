@@ -166,7 +166,7 @@ export default function SellerProfileHeader({
                       />
                     ))}
                   </div>
-                  <span style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 600 }}>{ratingText}</span>
+                  <span style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600 }}>{ratingText}</span>
                 </div>
               </div>
             </div>

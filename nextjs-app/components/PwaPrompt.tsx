@@ -73,7 +73,7 @@ export function PwaPrompt() {
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <button onClick={handleInstall} style={{
-            background: '#16A34A', color: 'white', border: 'none', padding: '6px 14px',
+            background: '#15803D', color: 'white', border: 'none', padding: '6px 14px',
             borderRadius: 6, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer'
           }}>{PWA_TEXT[lang].install}</button>
           <button onClick={handleDismiss} style={{

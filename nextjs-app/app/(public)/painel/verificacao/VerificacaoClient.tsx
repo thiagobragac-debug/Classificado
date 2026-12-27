@@ -303,7 +303,7 @@ export default function VerificacaoClient() {
             <div>
               <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                Gov.br <span style={{ fontSize: '0.8rem', fontWeight: 500, color: '#94a3b8' }}>{t.govbrSoon}</span>
+                Gov.br <span style={{ fontSize: '0.8rem', fontWeight: 500, color: '#64748b' }}>{t.govbrSoon}</span>
               </h3>
               <p style={{ color: '#64748b', margin: 0, fontSize: '0.95rem' }}>
                 {t.govbrDesc}

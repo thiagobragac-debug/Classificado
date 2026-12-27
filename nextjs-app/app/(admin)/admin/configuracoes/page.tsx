@@ -254,7 +254,7 @@ export default function AdminConfiguracoes() {
         }
         .cfg-tab:hover { background: var(--adm-surface-2); color: var(--adm-text); }
         .cfg-tab--active {
-          background: var(--adm-accent-pale); color: var(--adm-accent);
+          background: var(--adm-accent-pale); color: var(--adm-accent-dark);
           font-weight: 600;
         }
         .cfg-tab--active::before {

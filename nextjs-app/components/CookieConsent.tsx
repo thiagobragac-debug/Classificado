@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import { useLang } from '@/lib/lang-context';
@@ -39,6 +39,20 @@ export function CookieConsent({ adsenseClientId, gaId, nonce, escolhaInicial = n
   const [aberto, setAberto] = useState(!escolhaInicial);
 
   useEffect(() => aoAbrirPreferencias(() => setAberto(true)), []);
+
+  // No celular o aviso cobria o botão "Filtros" e a barra "Enviar Mensagem".
+  // Informa a altura ocupada para que esses botões fixos subam (globals.css).
+  const avisoRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const el = avisoRef.current;
+    if (!aberto || !el) { raiz.style.removeProperty('--cookie-h'); return; }
+    const medir = () => raiz.style.setProperty('--cookie-h', `${Math.ceil(el.getBoundingClientRect().height) + 24}px`);
+    medir();
+    const obs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null;
+    obs?.observe(el);
+    return () => { obs?.disconnect(); raiz.style.removeProperty('--cookie-h'); };
+  }, [aberto]);
 
   const escolher = (valor: Consentimento) => {
     const retirou = escolha === 'todos' && valor === 'essenciais';
@@ -79,7 +93,7 @@ export function CookieConsent({ adsenseClientId, gaId, nonce, escolhaInicial = n
         </>
       )}
       {aberto && (
-        <section className="cookie-consent" aria-label={t.titulo}>
+        <section ref={avisoRef} className="cookie-consent" aria-label={t.titulo}>
           <p>
             {t.texto} <Link href="/institucional?page=cookies">{t.politica}</Link>
           </p>

@@ -475,7 +475,7 @@
       font-size: 0.75rem;
       font-weight: 700;
       background: rgba(22,163,74,0.1);
-      color: #15803d;
+      color: #166534;
       letter-spacing: 0.02em;
     }
     .vaga-tag.remote {
@@ -556,7 +556,7 @@
       margin-right: 0.75rem;
       letter-spacing: 0.03em;
     }
-    .get    { background: #16a34a; color: #fff; }
+    .get    { background: #15803d; color: #fff; }
     .post   { background: #2563eb; color: #fff; }
     .put    { background: #d97706; color: #fff; }
     .delete { background: #dc2626; color: #fff; }

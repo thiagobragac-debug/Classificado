@@ -16,16 +16,16 @@
   --adm-border-light: #F1F5F9;
   --adm-text:         #0F172A;
   --adm-text-muted:   #475569;
-  --adm-text-light:   #94A3B8;
+  --adm-text-light:   #64748B;
   
-  --adm-accent:       #16A34A;
-  --adm-accent-dark:  #15803D;
+  --adm-accent:       #15803D;
+  --adm-accent-dark:  #166534;
   --adm-accent-pale:  rgba(22, 163, 74, 0.12);
   --adm-accent-glow:  rgba(22, 163, 74, 0.20);
   
-  --adm-amber:        #F59E0B;
+  --adm-amber:        #B45309;
   --adm-amber-pale:   rgba(245, 158, 11, 0.12);
-  --adm-red:          #EF4444;
+  --adm-red:          #B91C1C;
   --adm-red-pale:     rgba(239, 68, 68, 0.12);
   --adm-blue:         #3B82F6;
   --adm-blue-pale:    rgba(59, 130, 246, 0.12);

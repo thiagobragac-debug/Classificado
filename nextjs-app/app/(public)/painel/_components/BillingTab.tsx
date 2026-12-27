@@ -253,7 +253,7 @@ export function BillingTab({ user, planMeta }: { user: any, planMeta: any }) {
         <div style={{ flex: '1 1 200px', zIndex: 1, position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '.3rem' }}>
             <div style={{ fontSize: '1.5rem', fontWeight: 800, letterSpacing: '-0.02em' }}>{t.plan} {planLabel}</div>
-            <span style={{ fontSize: '.65rem', fontWeight: 800, background: 'rgba(255,255,255,.2)', padding: '.2rem .5rem', borderRadius: 4, letterSpacing: '.05em' }}>{t.current}</span>
+            <span style={{ fontSize: '.75rem', fontWeight: 800, background: 'rgba(255,255,255,.2)', padding: '.2rem .5rem', borderRadius: 4, letterSpacing: '.05em' }}>{t.current}</span>
           </div>
           <div style={{ fontSize: '.85rem', opacity: .85 }}>{planDesc}</div>
         </div>

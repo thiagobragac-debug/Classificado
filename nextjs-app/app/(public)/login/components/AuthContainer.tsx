@@ -179,7 +179,7 @@ export function AuthContainer() {
             borderRadius: 8, 
             fontSize: '0.9rem', 
             background: alertInfo.type === 'error' ? '#fef2f2' : '#f0fdf4', 
-            color: alertInfo.type === 'error' ? '#dc2626' : '#16a34a', 
+            color: alertInfo.type === 'error' ? '#dc2626' : '#15803d', 
             border: alertInfo.type === 'error' ? '1px solid #fecaca' : '1px solid #bbf7d0' 
           }}
         >

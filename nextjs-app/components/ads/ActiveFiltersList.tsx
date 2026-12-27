@@ -214,7 +214,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
                 background: b.isGeo ? 'rgba(234, 179, 8, 0.15)' : 'rgba(22,163,74,0.15)', 
                 color: b.isGeo ? 'var(--clr-accent-dark)' : 'var(--clr-primary)', 
                 border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', 
-                justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%' 
+                justifyContent: 'center', width: '28px', height: '28px', margin: '-4px -6px -4px 0', flexShrink: 0, borderRadius: '50%' 
               }}
             >✕</button>
           </span>
@@ -233,7 +233,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
           }}
           style={{
             background: 'none', border: 'none', cursor: 'pointer', 
-            fontSize: 'var(--fs-xs)', color: 'var(--clr-text-light)', 
+            fontSize: 'var(--fs-sm)', color: 'var(--clr-text-muted)', minHeight: 44, padding: '0 8px',
             textDecoration: 'underline', fontWeight: 500, marginLeft: 'var(--sp-2)' 
           }}
         >

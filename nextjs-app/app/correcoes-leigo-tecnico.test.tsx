@@ -33,7 +33,7 @@ describe('compra', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ gateway: 'pagarme', publicKey: 'pk', currency: 'BRL', unitPrice: 79, fullPrice: 79 }) })));
     const { container } = render(<CheckoutModal plan={{ id: 'p', name: 'Produtor PRO', price: 79 }} onClose={() => {}} />);
     await screen.findByLabelText('CPF/CNPJ');
-    const v: Record<string, string> = { name: 'Teste', doc, phone: '31999998888' };
+    const v: Record<string, string> = { name: 'Teste', doc, phone: '31999998888', cep: '30130-000', street: 'Rua A', num: '10', neigh: 'Centro', city: 'Belo Horizonte', state: 'MG' };
     for (const [k, x] of Object.entries(v)) fireEvent.change(container.querySelector(`#checkout-${k}`)!, { target: { value: x } });
     fireEvent.submit(container.querySelector('#checkout-name')!.closest('form')!);
     return container;
