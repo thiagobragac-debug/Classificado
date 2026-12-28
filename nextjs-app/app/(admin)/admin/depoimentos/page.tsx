@@ -213,11 +213,11 @@ export default function AdminDepoimentos() {
             </table>
             
             {/* Paginação */}
-            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
+            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
                 <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
                   Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{testimonials.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * itemsPerPage, testimonials.length)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{testimonials.length}</strong> itens
                 </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   <button 
                     className="adm-btn adm-btn--outline adm-btn--sm" 
                     disabled={currentPage === 1}

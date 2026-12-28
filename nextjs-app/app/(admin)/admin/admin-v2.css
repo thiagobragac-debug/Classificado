@@ -530,7 +530,7 @@ table.adm-table {
 .adm-textarea:focus { border-color: var(--adm-accent); background: var(--adm-surface); box-shadow: 0 0 0 3px var(--adm-accent-glow); }
 
 /* ─── PAGINATION ─────────────────────────── */
-.adm-pagination { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--adm-border); }
+.adm-pagination { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--adm-border); }
 .adm-pag-info { font-size: .8rem; color: var(--adm-text-light); }
 .adm-pag-btns { display: flex; gap: 4px; }
 .adm-pag-btn {

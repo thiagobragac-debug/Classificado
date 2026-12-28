@@ -251,7 +251,7 @@ export default function AdminEventos() {
 
         <div className="adm-pagination">
           <div className="adm-pag-info">Mostrando de <strong>{intervalo.de}</strong> até <strong>{intervalo.ate}</strong> de <strong>{total}</strong> eventos</div>
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             <button className="adm-btn adm-btn--outline adm-btn--sm" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => prev - 1)}>Anterior</button>
             <button className="adm-btn adm-btn--outline adm-btn--sm" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(prev => prev + 1)}>Próxima</button>
           </div>
