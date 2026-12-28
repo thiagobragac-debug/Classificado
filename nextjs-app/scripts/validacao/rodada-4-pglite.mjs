@@ -100,4 +100,22 @@ await avisar(); reg('cadastro ou anúncio novo: avisa', await avisos() === 2);
 const p = await um('select pendencias_admin(ate) from avisos_admin');
 reg('conteúdo do aviso', p.total_novos === 2 && p.pendentes.anuncio === 1 && p.pendentes.denuncia === 1 && p.novos.some(n => n.titulo === 'Ana, Uberaba'), p);
 reg('visitante não lê pendências', await como('anon', '', 'select pendencias_admin(now())').then(() => false, () => true));
+
+// ── pedido de leiloeira: já tem aviso próprio, não repete no resumo (20261228180000) ──
+await db.exec("delete from ads where status = 'pending'; delete from reports; delete from profiles where name = 'Ana'; update avisos_admin set ate = now()");
+const pedir = assunto => db.query("insert into contact_messages (name, subject, created_at) values ('Boa Vista', $1, now() + interval '1 second')", [assunto]);
+await pedir('Divulgar leilão'); let n = await avisos(); await avisar();
+reg('antes da mudança o pedido repetia no resumo', await avisos() === n + 1);
+const s4 = mig('20261228180000_pedido_leiloeira_sem_repetir.sql');
+await db.exec(s4); await db.exec(s4); n = await avisos(); await avisar();
+reg('pedido de leiloeira não gera resumo', await avisos() === n);
+const pl = await um('select pendencias_admin(ate) from avisos_admin');
+reg('mas segue como pendente', pl.total_novos === 0 && pl.novos.length === 0 && pl.pendentes.contato === 1, pl);
+await db.exec("update avisos_admin set ate = now() - interval '25 hours'"); await avisar();
+reg('sem resposta em um dia: entra no lembrete', await avisos() === n + 1);
+await db.exec('update avisos_admin set ate = now()'); await pedir('Dúvida'); await avisar();
+reg('mensagem comum continua avisando', await avisos() === n + 2 && (await um('select pendencias_admin(ate) from avisos_admin')).total_novos === 1);
+await db.exec("update contact_messages set replied_at = now()");
+reg('respondido sai dos pendentes', !(await um('select pendencias_admin(ate) from avisos_admin')).pendentes.contato);
+reg('visitante segue sem ler', await como('anon', '', 'select pendencias_admin(now())').then(() => false, () => true));
 console.log(falhas ? `${falhas} falha(s)` : 'Tudo certo'); process.exit(falhas ? 1 : 0);
