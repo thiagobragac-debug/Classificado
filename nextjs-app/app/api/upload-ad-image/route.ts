@@ -4,12 +4,15 @@ import { createClient } from '@/lib/supabase-server';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
 import { lerBytesLimitados } from '@/lib/read-limited-body';
 import { isForbiddenOrigin } from '@/lib/csrf-origin';
+import { aplicarMarcaDagua } from '@/lib/marca-dagua';
 import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/ad-image-variants';
 
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024; // 10 MB, mesmo limite de StepPhotos.tsx e do bucket ad-images
 const MAX_DIMENSION = 1600;
 const WEBP_QUALITY = 78;
+// Capas de leilão e de evento, enviadas pelo admin: sem marca d'água.
+const PASTAS_SEM_MARCA = new Set(['auctions', 'eventos']);
 // Teto de pixels da imagem de ENTRADA. O limite de 10 MB é do arquivo
 // comprimido: uma imagem pequena em bytes pode ter centenas de megapixels e
 // estourar a memória do processo ao ser decodificada (o padrão do sharp é
@@ -83,11 +86,16 @@ export async function POST(request: NextRequest) {
   let compressed: Buffer;
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
-    compressed = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
+    const reduzida = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
       .rotate() // aplica orientação EXIF (fotos de celular via upload direto, sem passar por canvas) antes de descartar os metadados
-      .resize(MAX_DIMENSION, MAX_DIMENSION, { fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: WEBP_QUALITY })
-      .toBuffer();
+      .resize(MAX_DIMENSION, MAX_DIMENSION, { fit: 'inside', withoutEnlargement: true });
+    if (PASTAS_SEM_MARCA.has(folder)) {
+      compressed = await reduzida.webp({ quality: WEBP_QUALITY }).toBuffer();
+    } else {
+      // PNG sem compressão no meio do caminho: só a gravação final perde qualidade.
+      const { data, info } = await reduzida.png({ compressionLevel: 0 }).toBuffer({ resolveWithObject: true });
+      compressed = await (await aplicarMarcaDagua(data, info.width, info.height)).webp({ quality: WEBP_QUALITY }).toBuffer();
+    }
   } catch {
     return NextResponse.json({ error: 'Invalid image' }, { status: 400 });
   }
