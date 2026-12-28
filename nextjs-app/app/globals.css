@@ -2052,18 +2052,19 @@ textarea.form-input { resize: vertical; min-height: 140px; }
 }
 @media (max-width: 360px) { :root { --banner-altura: 324px; } }
 /* Foto dos banners de leilão. A faixa do computador é larga e baixa demais para
-   a foto: lá ela aparece inteira ao lado do título e, desfocada, vira o fundo. */
+   a foto: lá ela ocupa só o meio e some aos poucos nas laterais, para o rosto do
+   animal não ser cortado. Cada tela ajusta a posição com --foto-largura/--foto-x. */
 .banner-fundo { position: absolute; inset: 0; overflow: hidden; }
-.banner-fundo img { object-fit: cover; object-position: 50% 42%; }
+.banner-fundo img { object-fit: cover; object-position: 50% 13%; }
 .banner-fundo::after { content: ''; position: absolute; inset: 0; background: var(--banner-sombra); }
-.banner-foto { display: none; }
-@media (min-width: 1000px) {
-  .banner-fundo img { filter: blur(18px); transform: scale(1.1); }
-  .banner-fundo::after { background: rgba(15,23,42,0.72); }
-  .banner-foto { position: relative; display: block; flex: none; align-self: stretch; width: calc(var(--banner-altura) * 1.5); margin-block: -1.25rem; }
-  .banner-foto img { object-fit: cover; }
+@media (min-width: 769px) {
+  .banner-fundo {
+    inset: 0 auto 0 calc(50% + var(--foto-x, -210px)); width: var(--foto-largura, 420px);
+    --foto-some: linear-gradient(90deg, transparent, rgba(0,0,0,0.12) 10%, rgba(0,0,0,0.55) 22%, #000 38%, #000 72%, rgba(0,0,0,0.4) 88%, transparent);
+    -webkit-mask-image: var(--foto-some); mask-image: var(--foto-some);
+  }
+  .banner-fundo::after { background: rgba(15,23,42,0.65); }
 }
-@media (min-width: 1000px) and (max-width: 1100px) { .banner-foto { width: 200px; } }
 .list-hero {
   background: linear-gradient(135deg, var(--clr-primary-mid, #16A34A), var(--clr-primary, #15803D));
   padding-block: calc(var(--sp-6) + 1rem) var(--sp-6);

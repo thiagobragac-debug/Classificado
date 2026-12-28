@@ -8,6 +8,20 @@
 .heroTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1.2; color: #fff; overflow-wrap: anywhere; text-wrap: balance; }
 .heroLado { flex: none; display: flex; flex-direction: column; gap: 0.75rem; }
 .heroAgora { margin: 0; font-weight: 600; }
+/* No computador a foto fica entre o título e a contagem; o selo já diz que é ao vivo. */
+@media (min-width: 769px) {
+  .heroInfo { max-width: 440px; }
+  .heroAgora { display: none; }
+}
+@media (min-width: 1000px) {
+  .heroSection :global(.banner-fundo)::after { background: rgba(15,23,42,0.12); }
+}
+@media (min-width: 1200px) {
+  .heroSection { --foto-x: -240px; --foto-largura: 640px; }
+}
+@media (min-width: 769px) and (max-width: 1199px) {
+  .heroTitle { font-size: 1.6rem; }
+}
 /* A faixa inteira abre o leilão: o link do título cobre o banner. */
 .heroTitle a { color: inherit; }
 .heroTitle a::after { content: ''; position: absolute; inset: -1.25rem -100vw; }
@@ -78,20 +92,11 @@
 .ver:focus-visible, .agenda:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 .agenda { flex: 1 1 auto; position: relative; z-index: 1; border: 2px solid var(--clr-primary); background: #f0fdf4; color: #166534; cursor: pointer; }
 .agenda:hover { background: #dcfce7; transform: translateY(-2px); }
-/* Ao vivo: a linha inteira, foto (sem corte) ao lado do texto e vermelho no lugar do verde. */
-.cartaoAoVivo { grid-column: 1 / -1; border: 2px solid #dc2626; box-shadow: 0 10px 30px -12px rgba(220,38,38,0.45); }
-.cartaoAoVivo:hover { border-color: #b91c1c; }
-.cartaoAoVivo .aoVivo { padding: 7px 16px; background: #b91c1c; color: #fff; font-size: 1rem; font-weight: 700; }
+/* Ao vivo: mesmo cartão dos outros, com o selo sobre a foto e o vermelho no lugar do verde. */
+.cartaoAoVivo .aoVivo { position: absolute; top: 12px; left: 12px; padding: 6px 14px; background: #b91c1c; color: #fff; font-size: 0.9rem; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
 .cartaoAoVivo .quando { color: #b42318; }
-.cartaoAoVivo .ver { flex: 0 1 auto; padding: 0 28px; background: #b91c1c; box-shadow: none; }
-.cartaoAoVivo:hover .ver { background: #991b1b; box-shadow: none; }
-@media (min-width: 601px) {
-  .cartaoAoVivo { flex-direction: row; }
-  .cartaoAoVivo .foto { flex: 0 0 46%; align-self: center; }
-  .cartaoAoVivo .corpo { justify-content: center; min-width: 0; padding: 1.5rem 2rem; }
-  .cartaoAoVivo .corpo h2 { font-size: 1.6rem; line-height: 1.25; }
-  .cartaoAoVivo .acoes { margin-top: 0.5rem; }
-}
+.cartaoAoVivo .ver, .cartaoAoVivo:hover .ver { background: #b91c1c; box-shadow: none; }
+.cartaoAoVivo:hover .ver { background: #991b1b; }
 @media (prefers-reduced-motion: reduce) {
   .ver, .agenda, .ver svg { transition: none; }
   .cartao:hover .ver svg, .agenda:hover { transform: none; }
@@ -105,7 +110,6 @@
   .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .busca { grid-column: 1 / -1; }
   .grade { grid-template-columns: minmax(0, 1fr); }
-  .cartaoAoVivo .ver { flex: 1 1 auto; }
 }
 @media (max-width: 350px) {
   .filtros { grid-template-columns: minmax(0, 1fr); }

@@ -233,12 +233,9 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
           }}
         >
           <div key={heroEvent.id} className="banner-fundo">
-            <Image src={imageUrl(heroEvent.cover)} alt="" fill sizes="(min-width: 1000px) 384px, 100vw" priority />
+            <Image src={imageUrl(heroEvent.cover)} alt="" fill sizes="(min-width: 769px) 640px, 100vw" priority />
           </div>
           <div className={`container ${styles.heroGrid}`}>
-            <div key={heroEvent.id} className="banner-foto">
-              <Image src={imageUrl(heroEvent.cover)} alt="" fill sizes="384px" />
-            </div>
             <div className={styles.heroInfo}>
               <div className={`${styles.statusBadge} ${getEventState(heroEvent).isLive ? styles.statusLive : styles.statusScheduled}`}>
                 {getEventState(heroEvent).isLive ? <><span className="live-indicator"></span> {T.liveNow}</> : T.scheduledEvent}
