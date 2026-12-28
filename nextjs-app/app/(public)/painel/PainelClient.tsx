@@ -12,6 +12,7 @@ import styles from './painel.module.css';
 import { MyAdsTab } from './_components/MyAdsTab';
 import { MessagesTab } from './_components/MessagesTab';
 import { FavoritesTab } from './_components/FavoritesTab';
+import { BidsTab } from './_components/BidsTab';
 import { ProfileTab } from './_components/ProfileTab';
 import { BillingTab } from './_components/BillingTab';
 import AvisoTermos from '@/components/AvisoTermos';
@@ -20,11 +21,11 @@ import { assinaturaParaTrocarCartao } from '@/lib/assinatura-vencida';
 // Só baixa o código da operadora quando a pessoa abre a janela.
 const TrocarCartaoModal = dynamic(() => import('@/components/ui/TrocarCartaoModal'), { ssr: false });
 
-type Tab = 'ads' | 'messages' | 'favorites' | 'profile' | 'billing';
+type Tab = 'ads' | 'messages' | 'favorites' | 'bids' | 'profile' | 'billing';
 
 const TRANSLATIONS = {
   pt: {
-    myAds: 'Meus Anúncios', messages: 'Mensagens', favorites: 'Favoritos',
+    myAds: 'Meus Anúncios', messages: 'Mensagens', favorites: 'Favoritos', bids: 'Meus lances',
     myProfile: 'Meu Perfil', billing: 'Assinatura e Faturas', logout: 'Sair',
     adsUsed: 'Anúncios usados', unlimited: 'Ilimitado',
     sections: 'Seções do painel',
@@ -37,7 +38,7 @@ const TRANSLATIONS = {
     atrasoBotao: 'Trocar cartão',
   },
   es: {
-    myAds: 'Mis Anuncios', messages: 'Mensajes', favorites: 'Favoritos',
+    myAds: 'Mis Anuncios', messages: 'Mensajes', favorites: 'Favoritos', bids: 'Mis pujas',
     myProfile: 'Mi Perfil', billing: 'Suscripción y Facturas', logout: 'Salir',
     adsUsed: 'Anuncios usados', unlimited: 'Ilimitado',
     sections: 'Secciones del panel',
@@ -72,7 +73,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   const searchParams = useSearchParams()
   const { lang } = useLang()
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt
-  const validTabs: Tab[] = ['ads', 'messages', 'favorites', 'profile', 'billing']
+  const validTabs: Tab[] = ['ads', 'messages', 'favorites', 'bids', 'profile', 'billing']
   const [subscriptionSuccess, setSubscriptionSuccess] = useState<false | 'confirming' | 'active'>(false)
   const [checkoutCancelled, setCheckoutCancelled] = useState(false)
   const [trocandoCartao, setTrocandoCartao] = useState(false)
@@ -263,6 +264,10 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
     },
     {
+      id: 'bids', label: t.bids,
+      icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>
+    },
+    {
       id: 'profile', label: t.myProfile,
       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
     },
@@ -405,6 +410,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
             {btn.id === 'ads'       && <MyAdsTab userId={user?.id} adStats={adStats} planMeta={planMeta} />}
             {btn.id === 'messages'  && <MessagesTab userId={user?.id} visivel={activeTab === 'messages'} />}
             {btn.id === 'favorites' && <FavoritesTab userId={user?.id} />}
+            {btn.id === 'bids'      && <BidsTab userId={user?.id} visivel={activeTab === 'bids'} />}
             {btn.id === 'profile'   && <ProfileTab user={user} />}
             {btn.id === 'billing'   && <BillingTab user={user} planMeta={planMeta} onTrocarCartao={() => setTrocandoCartao(true)} />}
           </div>

@@ -1,0 +1,64 @@
+.pagina { padding: calc(var(--header-h) + 1rem) 0 4rem; background: #f1f5f9; }
+/* Uma linha só: quem encolhe, com reticências, é o nome do leilão. */
+.trilha { display: flex; align-items: center; gap: 0 0.6rem; margin-bottom: 0.5rem; font-size: 0.875rem; color: #475569; white-space: nowrap; }
+.trilha > * { flex: none; }
+.trilha a:nth-of-type(2) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.trilha a { display: inline-block; padding: 0.6rem 0; text-decoration: underline; text-underline-offset: 2px; }
+.trilha a:hover { color: var(--clr-primary); }
+
+.topo { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 1.75rem; align-items: start; }
+.galeria { min-width: 0; }
+.quadro { position: relative; height: 500px; overflow: hidden; border-radius: 14px; background: #0f172a; }
+.quadro iframe, .quadro video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.quadro p { display: grid; place-items: center; height: 100%; color: #cbd5e1; }
+/* Miniaturas quebram de linha em vez de esconder fotos numa faixa que rola. */
+.miniaturas { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
+.miniaturas button { position: relative; display: grid; place-items: center; width: 112px; height: 78px; padding: 0; border: 0; border-radius: 9px; overflow: hidden; background: #0f172a; color: #fff; cursor: pointer; }
+.miniaturas button[aria-pressed='true'] { outline: 3px solid #15803d; outline-offset: 1px; }
+.miniaturas button:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+
+.cartao { border-radius: 14px; background: #fff; padding: 1.5rem; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.lado { display: grid; gap: 0.75rem; position: sticky; top: calc(var(--header-h) + 1rem); }
+.lado h1 { margin: 0; font-family: var(--font-heading); font-size: 1.75rem; font-weight: 800; line-height: 1.2; color: #0f172a; overflow-wrap: anywhere; text-wrap: balance; }
+.situacao { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: #475569; }
+.aoVivo { color: #b91c1c; }
+.aoVivo::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #b91c1c; }
+.sub, .rotulo { font-size: 0.9rem; line-height: 1.5; color: #475569; }
+.sub span { display: block; font-variant-numeric: tabular-nums; }
+.linha { width: 100%; border: 0; border-top: 1px solid #e2e8f0; margin: 0.25rem 0; }
+.valor { font-size: 2rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: #15803d; font-variant-numeric: tabular-nums; }
+.aviso { padding: 0.85rem 1rem; border-radius: 10px; background: #f1f5f9; font-size: 0.95rem; line-height: 1.5; color: #334155; }
+.avisoBom { background: #f0fdf4; color: #166534; }
+.lado > :global(.btn), .botao { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 48px; border-radius: 99px; font-size: 0.95rem; font-weight: 700; }
+.botao { border: 1px solid #15803d; background: #fff; color: #166534; }
+.botao:hover { background: #f0fdf4; }
+.botao:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.nota { font-size: 0.85rem; line-height: 1.55; color: #475569; overflow-wrap: anywhere; }
+
+.secao { margin-top: 1.5rem; }
+.secao h2, .outros h2 { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: 700; color: #0f172a; }
+.secao p { max-width: 75ch; line-height: 1.65; color: #334155; white-space: pre-line; overflow-wrap: anywhere; }
+.outros { margin-top: 2rem; }
+.outros ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; padding: 0; list-style: none; }
+.outros a { display: flex; align-items: center; gap: 1rem; height: 100%; border-radius: 12px; overflow: hidden; background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.outros a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.outros a:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.outros figure { position: relative; flex: none; align-self: stretch; width: 150px; min-height: 104px; margin: 0; background: #e2e8f0; }
+.outros a > span { min-width: 0; padding: 0.75rem 1rem 0.75rem 0; line-height: 1.45; }
+.outros small { display: block; font-size: 0.875rem; color: #475569; }
+.outros b { display: block; overflow-wrap: anywhere; }
+
+@media (max-width: 1024px) {
+  .topo { grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; }
+  .quadro { height: 400px; }
+}
+@media (max-width: 800px) {
+  .topo { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .lado { position: static; }
+  .cartao { padding: 1.25rem; }
+  .quadro { height: auto; aspect-ratio: 4 / 3; }
+  .miniaturas { gap: 0.6rem; }
+  .miniaturas button { width: 76px; height: 57px; }
+  .outros ul { grid-template-columns: minmax(0, 1fr); }
+  .outros figure { width: 112px; min-height: 92px; }
+}

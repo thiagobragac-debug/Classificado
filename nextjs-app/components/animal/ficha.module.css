@@ -36,3 +36,7 @@
 .tudoAdmin .secao { color: var(--adm-green); }
 @media (max-width: 800px) { .campos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .campos { grid-template-columns: minmax(0, 1fr); } }
+
+/* Página do lote: quadro na largura toda, então cabem três grupos por linha. */
+.claro { container-type: inline-size; }
+@container (min-width: 960px) { .grupos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

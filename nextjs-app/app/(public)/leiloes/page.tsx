@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import AuctionsBrowser from '@/components/auctions/AuctionsBrowser';
 import { AdBanner } from '@/components/AdBanner';
 import { createAnonClient } from '@/lib/supabase-server';
@@ -244,6 +245,13 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
       >
         <AuctionsBrowser events={events} loadError={loadError} />
       </Suspense>
+
+      <p className="container" style={{ paddingBottom: '2rem', color: 'var(--clr-text-muted)' }}>
+        {lang === 'es' ? '¿Sos casa de remates u organizás remates?' : 'É leiloeira ou organiza leilões?'}{' '}
+        <Link href={localizedPath('/divulgue-seu-leilao', lang)} style={{ display: 'inline-block', padding: '0.6rem 0', color: 'var(--clr-primary)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+          {lang === 'es' ? 'Publicá tu remate' : 'Divulgue seu leilão'}
+        </Link>
+      </p>
 
       {/* Banner - Rodape horizontal da listagem de leiloes */}
       <div className="container" style={{ minHeight: '120px' }}>

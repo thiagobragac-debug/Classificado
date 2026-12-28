@@ -343,6 +343,7 @@ export const FOOTER_LINKS = {
     company: [
       { label: 'Sobre Nós',         href: '/institucional?page=sobre'              },
       { label: 'Planos Premium',    href: '/planos'                        },
+      { label: 'Divulgue seu leilão', href: '/divulgue-seu-leilao'        },
       { label: 'Trabalhe Conosco',  href: '/institucional?page=trabalhe-conosco'   },
       { label: 'Imprensa',          href: '/institucional?page=imprensa'           },
       { label: 'API para Parceiros',href: '/institucional?page=api'                },
@@ -367,6 +368,7 @@ export const FOOTER_LINKS = {
     company: [
       { label: 'Sobre Nosotros',           href: '/institucional?page=sobre'            },
       { label: 'Planes Premium',           href: '/planos'                      },
+      { label: 'Publicá tu remate',        href: '/divulgue-seu-leilao'         },
       { label: 'Trabaja con Nosotros',     href: '/institucional?page=trabalhe-conosco' },
       { label: 'Prensa',                   href: '/institucional?page=imprensa'         },
       { label: 'API para Socios',          href: '/institucional?page=api'              },

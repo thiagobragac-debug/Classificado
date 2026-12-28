@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
 import { isForbiddenOrigin } from '@/lib/csrf-origin';
+import { whatsappDigitado } from '@/lib/telefone-whatsapp';
 
 // Substitui o <form> fake que vinha embutido no HTML de institutional_pages
 // (page=contato) — tinha um onsubmit puramente cosmético que fingia sucesso
@@ -46,7 +47,9 @@ export async function POST(request: NextRequest) {
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
   const lang = body?.lang === 'es' ? 'es' : 'pt';
 
-  if (!isNonEmptyString(name, 200) || !EMAIL_REGEX.test(email) || !isNonEmptyString(subject, 200) || message.length < 10 || message.length > 5000) {
+  // O pedido de divulgação de leilão é respondido por WhatsApp e vem sem e-mail.
+  const temContato = email ? EMAIL_REGEX.test(email) : !!whatsappDigitado(phone);
+  if (!isNonEmptyString(name, 200) || !temContato || !isNonEmptyString(subject, 200) || message.length < 10 || message.length > 5000) {
     return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
   }
   if (phone.length > 40) {
@@ -84,7 +87,7 @@ export async function POST(request: NextRequest) {
 
   const { error } = await admin.from('contact_messages').insert({
     name,
-    email,
+    email: email || null,
     phone: phone || null,
     subject,
     message,

@@ -701,6 +701,12 @@ export async function placeLotBid(lotId: string, amount: number | string) {
   });
   if (error) throw error;
   if (!data?.success) throw new Error(data?.error || 'Erro ao processar lance.');
+  // Avisa por e-mail quem foi superado. O lance já está gravado: falha aqui não importa a quem deu o lance.
+  if (data.bid_id) {
+    fetch('/api/auctions/bid-notice', {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bidId: data.bid_id }),
+    }).catch(() => {});
+  }
   return data;
 }
 

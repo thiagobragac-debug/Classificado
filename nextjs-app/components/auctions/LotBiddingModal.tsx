@@ -9,7 +9,7 @@ import { placeLotBid } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/lang-context';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
-import { rotuloLote } from '@/lib/rotulo-lote';
+import { rotuloLote, stripLabelPrefix } from '@/lib/rotulo-lote';
 import { idDoYoutube } from '@/lib/youtube';
 import { FichaAnimal } from '@/components/animal/FichaAnimal';
 import { lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/lance-minimo';
@@ -32,6 +32,8 @@ export interface LotData {
   description: string | null;
   description_es?: string | null;
   ficha_animal?: Record<string, string> | null;
+  // Fotos além da principal.
+  images?: string[] | null;
   // Computed fields (if we have bid tracking later)
   current_bid?: number;
 }
@@ -49,6 +51,10 @@ interface LotBiddingModalProps {
   // Incremento mínimo entre lances (auction_events.step).
   step?: number;
   organizador?: string;
+  // Na página do lote, foto e ficha já estão atrás da janela: só o lance.
+  compacto?: boolean;
+  // Aonde voltar depois de entrar na conta. Sem isto, a página atual.
+  voltarPara?: string;
 }
 
 // BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): componente inteiro
@@ -56,7 +62,7 @@ interface LotBiddingModalProps {
 // ES selecionado — nunca importava useLang(). Strings novas que não existem
 // no dicionário global (lib/constants.ts) seguem o mesmo padrão local já
 // usado em components/ads/AdsSidebar.tsx.
-const TRANSLATIONS = {
+export const TEXTO_LANCE = {
   pt: {
     closeModal: 'Fechar modal',
     noMedia: 'Sem mídia',
@@ -72,6 +78,7 @@ const TRANSLATIONS = {
     responsibility: (org: string) => `O Tauze Class divulga o leilão e registra os lances. O leilão, os lotes, o pagamento e a entrega são de responsabilidade ${org ? `de ${org}` : 'da leiloeira e do vendedor'}.`,
     commitment: 'Ao confirmar, você se compromete com este valor e concorda com os',
     terms: 'Termos de Uso',
+    contactNotice: (org: string) => `Se o seu lance for o maior, seu nome, telefone e e-mail serão passados ${org ? `a ${org}` : 'à leiloeira'} para combinar pagamento e entrega.`,
     loginLink: 'Entrar para dar lances',
     confirmBidQuestion: (amount: string) => `Confirmar lance de ${amount}?`,
     sending: 'Enviando…',
@@ -114,6 +121,7 @@ const TRANSLATIONS = {
     responsibility: (org: string) => `Tauze Class publica el remate y registra las pujas. El remate, los lotes, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y del vendedor'}.`,
     commitment: 'Al confirmar, te comprometés con este valor y aceptás los',
     terms: 'Términos de Uso',
+    contactNotice: (org: string) => `Si tu puja es la más alta, tu nombre, teléfono y correo se le pasarán a ${org || 'la casa de remates'} para coordinar el pago y la entrega.`,
     loginLink: 'Ingresar para pujar',
     confirmBidQuestion: (amount: string) => `¿Confirmar puja de ${amount}?`,
     sending: 'Enviando…',
@@ -173,24 +181,11 @@ function translateBidError(msg: string, lang: string): string {
   return msg;
 }
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): auction_lots.sire/dam
-// (e sire_es/dam_es) já vêm do banco com o rótulo embutido no próprio texto
-// (ex.: sire = "Pai: REM Armador", sire_es = "Padre: REM Armador" —
-// confirmado contra produção) — o componente prefixava "Pai:"/"Mãe:" de
-// novo por cima, duplicando ("Pai: Pai: REM Armador"). Em vez de confiar
-// que o dado SEMPRE vem com o prefixo (frágil), removemos qualquer prefixo
-// pt/es já embutido no valor e deixamos só o componente controlar o rótulo
-// — funciona tanto com dado prefixado quanto sem prefixo.
-function stripLabelPrefix(value: string | null | undefined): string {
-  if (!value) return '';
-  return value.replace(/^\s*(pai|m[aã]e|padre|madre)\s*:\s*/i, '').trim();
-}
-
-export default function LotBiddingModal({ lot, onClose, userId, isWinning = false, onBidPlaced, isLive = true, aceitaLances = true, isCancelled = false, isClosed = false, step = 0, organizador = '' }: LotBiddingModalProps) {
+export default function LotBiddingModal({ lot, onClose, userId, isWinning = false, onBidPlaced, isLive = true, aceitaLances = true, isCancelled = false, isClosed = false, step = 0, organizador = '', compacto = false, voltarPara }: LotBiddingModalProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { lang } = useLang();
-  const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
+  const T = TEXTO_LANCE[lang as keyof typeof TEXTO_LANCE] || TEXTO_LANCE.pt;
   // BUG CORRIGIDO (validação do zero, rodada 6): Intl.NumberFormat com
   // locale es-AR não tem símbolo de BRL no CLDR — mostrava "BRL 160,00" em
   // vez de "R$ 160,00" em espanhol (ver lib/currency.ts). BRL.format(x)
@@ -366,7 +361,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        style={{ background: '#0f172a', width: '100%', maxWidth: '900px', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}
+        style={{ background: '#0f172a', width: '100%', maxWidth: compacto ? '480px' : '900px', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}
       >
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 1.5rem', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
@@ -385,7 +380,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
         <div tabIndex={0} style={{ display: 'flex', flexWrap: 'wrap', overflowY: 'auto' }}>
           {/* Media Section */}
-          <div style={{ flex: '1 1 500px', background: '#000', minHeight: 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {!compacto && <div style={{ flex: '1 1 500px', background: '#000', minHeight: 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {lot.video ? (
               ytId ? (
                 // BUG CORRIGIDO (achado de usabilidade, leilões): faltava
@@ -409,7 +404,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
             ) : (
               <span style={{ color: '#94a3b8' }}>{T.noMedia}</span>
             )}
-          </div>
+          </div>}
 
           {/* Details & Bidding Section */}
           <div style={{ flex: '1 1 350px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -428,13 +423,11 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {lotDescription && (
-                <div style={{ fontSize: '0.9rem', color: '#94a3b8', marginTop: '0.5rem', lineHeight: 1.5 }}>
-                  {lotDescription}
-                </div>
-              )}
-            </div>
+            {lotDescription && !compacto && (
+              <div style={{ fontSize: '0.9rem', color: '#94a3b8', marginTop: '0.5rem', lineHeight: 1.5 }}>
+                {lotDescription}
+              </div>
+            )}
 
             <div style={{ marginTop: 'auto', paddingTop: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
               {/* Confirmation step */}
@@ -450,7 +443,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                   )}
                   <p style={{ color: '#cbd5e1', marginBottom: '0.75rem', fontSize: '0.85rem', lineHeight: 1.5 }}>
                     {T.commitment}{' '}
-                    <Link href="/institucional?page=termos" target="_blank" style={{ color: '#86efac', textDecoration: 'underline' }}>{T.terms}</Link>.
+                    <Link href="/institucional?page=termos" target="_blank" style={{ color: '#86efac', textDecoration: 'underline' }}>{T.terms}</Link>. {T.contactNotice(organizador)}
                   </p>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <button
@@ -493,7 +486,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                   {T.winningNotice}
                 </div>
               ) : !userId ? (
-                <Link href={`/login?redirectTo=${encodeURIComponent(pathname || '/leiloes')}`} className="btn btn--accent" style={{ width: '100%', justifyContent: 'center' }}>
+                <Link href={`/login?redirectTo=${encodeURIComponent(voltarPara || pathname || '/leiloes')}`} className="btn btn--accent" style={{ width: '100%', justifyContent: 'center' }}>
                   {T.loginLink}
                 </Link>
               ) : (
@@ -552,8 +545,8 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
           </div>
 
-          <FichaAnimal ficha={lot.ficha_animal} lang={lang} tema="escuro"
-            extra={{ pai: stripLabelPrefix(lotSire), mae: stripLabelPrefix(lotDam) }} />
+          {!compacto && <FichaAnimal ficha={lot.ficha_animal} lang={lang} tema="escuro"
+            extra={{ pai: stripLabelPrefix(lotSire), mae: stripLabelPrefix(lotDam) }} />}
         </div>
 
       </div>

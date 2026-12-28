@@ -5,6 +5,7 @@ import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { contemParaOr } from '../_lib/listagem'
+import { whatsappDigitado } from '@/lib/telefone-whatsapp'
 
 export default function AdminMensagensContato() {
   const [messages, setMessages] = useState<any[]>([])
@@ -131,7 +132,7 @@ export default function AdminMensagensContato() {
     <>
       <div className="adm-page-header">
         <h1 className="adm-page-title">Mensagens de Contato</h1>
-        <p className="adm-page-sub">Mensagens enviadas pelo formulário "Fale Conosco" (/institucional?page=contato).</p>
+        <p className="adm-page-sub">Mensagens enviadas pelo formulário "Fale Conosco" e pedidos da página "Divulgue seu leilão".</p>
       </div>
 
       <div className="adm-stats-grid" style={{ marginBottom: '20px' }}>
@@ -181,7 +182,7 @@ export default function AdminMensagensContato() {
                   <tr style={{ cursor: 'pointer' }} onClick={() => setExpandedId(expandedId === msg.id ? null : msg.id)}>
                     <td style={{ fontWeight: 600 }}>{msg.name}</td>
                     <td>
-                      <div>{msg.email}</div>
+                      {msg.email && <div>{msg.email}</div>}
                       {msg.phone && <div style={{ fontSize: '.8rem', color: 'var(--adm-text-secondary)' }}>{msg.phone}</div>}
                     </td>
                     <td>{msg.subject}</td>
@@ -215,7 +216,13 @@ export default function AdminMensagensContato() {
                           </div>
                         )}
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxWidth: '640px' }}>
+                        {msg.phone && whatsappDigitado(msg.phone) && (
+                          <a className="adm-btn adm-btn--outline adm-btn--sm" style={{ marginBottom: '16px' }} target="_blank" rel="noopener noreferrer" href={`https://wa.me/${whatsappDigitado(msg.phone)}`}>
+                            Responder pelo WhatsApp
+                          </a>
+                        )}
+
+                        {msg.email && <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxWidth: '640px' }}>
                           <label className="cfg-label" style={{ fontSize: '.8rem', fontWeight: 600 }}>
                             {msg.admin_reply ? 'Enviar nova resposta' : 'Responder por e-mail'}
                           </label>
@@ -238,7 +245,7 @@ export default function AdminMensagensContato() {
                               {sendingReplyId === msg.id ? 'Enviando...' : '✉️ Enviar resposta'}
                             </button>
                           </div>
-                        </div>
+                        </div>}
                       </td>
                     </tr>
                   )}

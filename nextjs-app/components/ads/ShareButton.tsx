@@ -16,10 +16,11 @@ interface ShareButtonProps {
   text: string;
   url?: string;
   className?: string;
+  style?: React.CSSProperties;
   lang?: 'pt' | 'es';
 }
 
-export function ShareButton({ title, text, url, className, lang = 'pt' }: ShareButtonProps) {
+export function ShareButton({ title, text, url, className, style, lang = 'pt' }: ShareButtonProps) {
   const T = TRANSLATIONS[lang] || TRANSLATIONS.pt;
   const [copied, setCopied] = useState(false);
 
@@ -56,7 +57,8 @@ export function ShareButton({ title, text, url, className, lang = 'pt' }: ShareB
       style={{
         display: 'flex', alignItems: 'center', gap: '0.35rem',
         background: 'transparent', border: 'none', cursor: 'pointer',
-        color: 'rgba(255,255,255,0.9)', fontSize: '0.875rem', fontWeight: 600, padding: 0
+        color: 'rgba(255,255,255,0.9)', fontSize: '0.875rem', fontWeight: 600, padding: 0,
+        ...style,
       }}
     >
       {copied ? (

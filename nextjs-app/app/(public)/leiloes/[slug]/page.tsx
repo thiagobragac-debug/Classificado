@@ -11,6 +11,7 @@ import LotGrid from '@/components/auctions/LotGrid';
 import ContagemLeilao from '@/components/auctions/ContagemLeilao';
 import styles from './topo.module.css';
 import { LotData } from '@/components/auctions/LotBiddingModal';
+import { WhatsAppLeiloeira } from '@/components/auctions/WhatsAppLeiloeira';
 import { imageUrl } from '@/lib/storage';
 import { idsDoYoutube, playerDoYoutube } from '@/lib/youtube';
 import { escapeJsonLd } from '@/lib/json-ld';
@@ -224,7 +225,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // (place_lot_bid_atomic: lance >= currentBid + step) nunca chegava à
     // UI, que calculava os "lances rápidos" só a partir do current_bid.
     // title_es: coluna nova (auditoria de i18n, 2026-08-26/27), fallback pra title.
-    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact')
+    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp')
     .eq('slug', slugParam)
     .maybeSingle();
 
@@ -409,6 +410,9 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
         <div>
           <h2 className="section-title">{lots?.length ? T.lotsCount(lots.length) : T.lotsCatalog}</h2>
           <p style={{ color: 'var(--clr-text-muted)', fontSize: '0.9rem', lineHeight: 1.6, marginTop: '0.75rem', maxWidth: '760px' }}>{T.responsibility(auction.organizer || '')}</p>
+          {auction.organizer_whatsapp && (
+            <WhatsAppLeiloeira numero={auction.organizer_whatsapp} lang={lang} assunto={auctionTitle} url={auctionUrl} className={styles.catalogo} style={{ marginRight: '0.75rem' }} />
+          )}
           {auction.catalog && (
             /* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): href
                sem validação de protocolo — sem input de UI pra este campo
@@ -428,6 +432,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
             step={auction.step || 0}
             auctionId={auctionId}
             organizador={auction.organizer || ''}
+            leilaoSlug={auction.slug}
           />
         </div>
 

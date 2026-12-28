@@ -1,19 +1,19 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import { imageUrl } from '@/lib/storage';
-import { getSupabase } from '@/lib/supabase';
 import { estaVencendo } from '@/lib/vencedores-leilao';
 import { useLang } from '@/lib/lang-context';
 import { formatPrice } from '@/lib/currency';
 import { rotuloLote } from '@/lib/rotulo-lote';
-import { compararLotes } from '@/lib/lance-minimo';
-import { showToast } from '@/lib/toast';
+import { caminhoDoLote } from '@/lib/caminho-lote';
+import { localizedPath } from '@/lib/locale';
+import { useLotesAoVivo } from './useLotesAoVivo';
 import { LotData } from './LotBiddingModal';
 import LotBiddingModal from './LotBiddingModal';
 
@@ -28,7 +28,6 @@ const TRANSLATIONS = {
     empty: 'Nenhum lote cadastrado para este leilão.',
     winning: 'Você está vencendo!',
     won: 'Seu lance foi o maior',
-    outbid: (lote: string, valor: string) => `Seu lance foi superado no ${lote}: agora está em ${valor}.`,
     currentBid: 'LANCE ATUAL',
     lastBid: 'ÚLTIMO LANCE',
     initialBid: 'LANCE INICIAL',
@@ -40,7 +39,6 @@ const TRANSLATIONS = {
     empty: 'Ningún lote registrado para este remate.',
     winning: '¡Estás ganando!',
     won: 'Tu puja fue la más alta',
-    outbid: (lote: string, valor: string) => `Superaron tu puja en el ${lote}: ahora está en ${valor}.`,
     currentBid: 'PUJA ACTUAL',
     lastBid: 'ÚLTIMA PUJA',
     initialBid: 'PUJA INICIAL',
@@ -69,108 +67,15 @@ interface LotGridProps {
   // Supabase Realtime (postgres_changes) só nos lotes deste leilão.
   auctionId?: string;
   organizador?: string;
+  // Para o endereço da página de cada lote.
+  leilaoSlug: string;
 }
 
-export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = false, aceitaLances = true, userId, step = 0, auctionId, organizador = '' }: LotGridProps) {
-  const router = useRouter();
+export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = false, aceitaLances = true, userId, step = 0, auctionId, organizador = '', leilaoSlug }: LotGridProps) {
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [selectedLot, setSelectedLot] = useState<LotData | null>(null);
-  // BUG CORRIGIDO (3ª varredura): a página é Server Component (ISR de 30s) —
-  // sem estado local aqui, current_bid só atualizavam com um F5
-  // manual ou com o router.refresh() disparado por quem acabou de dar
-  // lance. Um espectador com a aba aberta não via lances de OUTROS
-  // usuários (confirmado ao vivo: aba travada no valor antigo enquanto
-  // outro lance real avançava em outra sessão).
-  const [lotsState, setLotsState] = useState<LotData[]>(() => [...lots].sort(compararLotes));
-
-  // Quem deu cada lance não é público (2026-12-26): a pessoa só enxerga os
-  // próprios lances. Todo lance precisa superar o anterior, então ela está
-  // vencendo quando o maior lance dela é igual ao lance atual do lote.
-  const [meusLances, setMeusLances] = useState<Record<string, number>>({});
-  const registrarLance = useCallback((lotId: string, amount: number) => {
-    setMeusLances(prev => ({ ...prev, [lotId]: Math.max(prev[lotId] ?? 0, amount) }));
-  }, []);
-  const idsDosLotes = lots.map(l => l.id).join(',');
-  useEffect(() => {
-    if (!userId || !idsDosLotes) return;
-    let ativo = true;
-    getSupabase()
-      .from('auction_lot_bids')
-      .select('lot_id, amount')
-      .eq('user_id', userId)
-      .in('lot_id', idsDosLotes.split(','))
-      .order('amount', { ascending: false })
-      .then(({ data, error }: { data: { lot_id: string; amount: number }[] | null; error: { message: string } | null }) => {
-        if (error) console.error('[LotGrid] Falha ao carregar os próprios lances:', error.message);
-        if (ativo) data?.forEach(b => registrarLance(b.lot_id, Number(b.amount)));
-      });
-    return () => { ativo = false; };
-  }, [userId, idsDosLotes, registrarLance]);
-
-  // Mantém lotsState em sincronia quando o Server Component reenvia props
-  // novas (ex.: depois de um router.refresh() do próprio usuário).
-  useEffect(() => {
-    setLotsState([...lots].sort(compararLotes));
-  }, [lots]);
-
-  // Supabase Realtime: assina UPDATE em auction_lots filtrado pelo leilão
-  // atual e atualiza current_bid na tela pra todos os
-  // espectadores, sem precisar de F5.
-  useEffect(() => {
-    if (!auctionId) return;
-    const supabase = getSupabase();
-    const channel = supabase
-      .channel(`auction-lots-${auctionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'auction_lots',
-          filter: `auction_id=eq.${auctionId}`,
-        },
-        (payload: { new: { id: string; current_bid: number | null } }) => {
-          const updated = payload.new;
-          setLotsState(prev =>
-            prev.map(l =>
-              l.id === updated.id
-                ? { ...l, current_bid: updated.current_bid ?? undefined }
-                : l
-            )
-          );
-        }
-      )
-      // O leilão entrou ao vivo, encerrou, foi cancelado ou teve os lances
-      // desligados: busca o estado novo em vez de esperar um F5.
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'auction_events', filter: `id=eq.${auctionId}` },
-        () => router.refresh()
-      )
-      .subscribe();
-
-    // Celular que ficou com a tela apagada perde os avisos em tempo real.
-    const aoVoltar = () => { if (document.visibilityState === 'visible') router.refresh(); };
-    document.addEventListener('visibilitychange', aoVoltar);
-
-    return () => {
-      supabase.removeChannel(channel);
-      document.removeEventListener('visibilitychange', aoVoltar);
-    };
-  }, [auctionId, router]);
-
-  // Avisa quem estava vencendo e foi superado.
-  const vencendoAntes = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const agora = new Set(lotsState.filter(l => estaVencendo(l, meusLances, userId)).map(l => l.id));
-    for (const l of lotsState) {
-      if (isLive && vencendoAntes.current.has(l.id) && !agora.has(l.id) && Number(l.current_bid) > (meusLances[l.id] ?? 0)) {
-        showToast(T.outbid(rotuloLote(l.lot_number), formatPrice(Number(l.current_bid), 'BRL', lang as 'pt' | 'es')), 'warning');
-      }
-    }
-    vencendoAntes.current = agora;
-  }, [lotsState, meusLances, userId, isLive, T, lang]);
+  const { lotsState, meusLances, registrarLance } = useLotesAoVivo({ lots, isLive, userId, auctionId });
 
   // Mantém o modal aberto (se houver) em sincronia com atualizações em
   // tempo real do lote que ele está exibindo.
@@ -204,18 +109,10 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           const lotTitle = lang === 'es' && lot.title_es ? lot.title_es : lot.title;
 
           return (
-            // O cartão inteiro abre o lote. O botão continua sendo o caminho de quem
-            // usa teclado ou leitor de tela: o clique dele sobe até aqui, e o foco
-            // fica nele para voltar ao lugar certo quando a janela fechar.
-            <article
-              key={lot.id}
-              className="ad-card"
-              style={{ display: 'flex', flexDirection: 'column' }}
-              onClick={e => {
-                e.currentTarget.querySelector('button')?.focus({ preventScroll: true });
-                setSelectedLot(lot);
-              }}
-            >
+            // O link do título cobre o cartão inteiro e abre a página do lote. Ao
+            // vivo, "Dar Lance" fica por cima dele e abre só a janela do lance,
+            // para ninguém perder a transmissão desta página.
+            <article key={lot.id} className="ad-card" style={{ position: 'relative', display: 'flex', flexDirection: 'column' }}>
               <div className="ad-card__image" style={{ position: 'relative', height: '200px' }}>
                 <div style={{ position: 'absolute', top: '1rem', left: '1rem', background: '#020617', color: '#fff', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 700, zIndex: 10 }}>
                   {rotuloLote(lot.lot_number)}
@@ -237,7 +134,10 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
 
               <div className="ad-card__body" style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.25rem' }}>
                 <h3 className="ad-card__title" style={{ fontSize: '1.1rem', marginBottom: '1rem', lineHeight: 1.3 }}>
-                  {lotTitle}
+                  <Link href={localizedPath(caminhoDoLote(leilaoSlug, lot, lotsState), lang as 'pt' | 'es')}>
+                    {lotTitle}
+                    <span style={{ position: 'absolute', inset: 0, zIndex: 11 }} />
+                  </Link>
                 </h3>
 
                 <div style={{ background: 'var(--clr-bg-alt)', padding: '0.75rem', borderRadius: '6px', marginBottom: '1rem' }}>
@@ -256,13 +156,18 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
-                  <button
-                    type="button"
-                    className="btn btn--accent"
-                    style={{ flex: 1, justifyContent: 'center' }}
-                  >
-                    {isLive && aceitaLances ? T.placeBid : T.viewLot}
-                  </button>
+                  {isLive && aceitaLances ? (
+                    <button
+                      type="button"
+                      className="btn btn--accent"
+                      style={{ flex: 1, justifyContent: 'center', position: 'relative', zIndex: 12 }}
+                      onClick={() => setSelectedLot(lot)}
+                    >
+                      {T.placeBid}
+                    </button>
+                  ) : (
+                    <span className="btn btn--accent" aria-hidden="true" style={{ flex: 1, justifyContent: 'center' }}>{T.viewLot}</span>
+                  )}
                 </div>
               </div>
             </article>
@@ -282,6 +187,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           isClosed={isClosed}
           step={step}
           organizador={organizador}
+          voltarPara={localizedPath(caminhoDoLote(leilaoSlug, selectedLot, lotsState), lang as 'pt' | 'es')}
           onClose={() => setSelectedLot(null)}
         />
       )}

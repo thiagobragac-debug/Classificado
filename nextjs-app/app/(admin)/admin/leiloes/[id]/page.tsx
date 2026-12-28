@@ -10,6 +10,7 @@ import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { baixarCsv, montarCsv } from '../../_lib/csv'
 import { normalizarVideoDoLote } from '../../_lib/video'
 import { ESPECIES, errosDaFicha, fichaParaFormulario, limparFicha, trocarEspecie, type Especie, type FichaForm } from '@/lib/ficha-animal'
 import { FichaAnimalCampos } from '@/components/animal/FichaAnimalCampos'
@@ -17,8 +18,12 @@ import { FichaAnimalCampos } from '@/components/animal/FichaAnimalCampos'
 const mensagemFicha = (c: { tipo: string; min?: number; max?: number }) =>
   c.tipo === 'numero' ? `Digite um número entre ${String(c.min).replace('.', ',')} e ${c.max}` : 'Valor inválido'
 
+const MAX_MAIS_FOTOS = 9
+
+interface Contato { lotId: string; valor: number; nome: string; email: string; telefone: string; whatsapp: string | null; avisadoEm: string | null }
+
 const FORM_VAZIO = {
-  lot_number: '', title: '', title_es: '', min_bid: 0, image: '', video: '',
+  lot_number: '', title: '', title_es: '', min_bid: 0, image: '', images: [] as string[], video: '',
   sire: '', sire_es: '', dam: '', dam_es: '', description: '', description_es: '',
   ficha: fichaParaFormulario(null, '') as FichaForm,
 }
@@ -40,6 +45,21 @@ export default function AdminAuctionLots() {
   const [form, setForm] = useState(FORM_VAZIO)
   const [uploading, setUploading] = useState(false)
   const [historico, setHistorico] = useState<{ lote: string; lances: LanceDoLote[] | null } | null>(null)
+
+  // Contato de quem deu o maior lance: só depois de encerrado, para repassar à leiloeira.
+  const [contatos, setContatos] = useState<Record<string, Contato>>({})
+  const carregarContatos = async () => {
+    const res = await fetch('/api/admin/auction-winners', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'contatos', auctionIds: [auctionId] }),
+    }).catch(() => null)
+    if (!res?.ok) return showToast('Não foi possível carregar os contatos de quem deu o maior lance.', 'error')
+    const { contatos: lista } = await res.json() as { contatos: Contato[] }
+    setContatos(Object.fromEntries(lista.map(c => [c.lotId, c])))
+  }
+  const baixarContatos = () => baixarCsv('maiores-lances.csv', montarCsv(
+    ['Lote', 'Título', 'Maior lance (R$)', 'Nome', 'Telefone', 'E-mail'],
+    lots.filter(l => contatos[l.id]).map(l => { const c = contatos[l.id]; return [l.lot_number, l.title, c.valor.toFixed(2).replace('.', ','), c.nome, c.telefone, c.email] }),
+  ))
 
   const verLances = async (lot: any) => {
     setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lances: null })
@@ -88,6 +108,8 @@ export default function AdminAuctionLots() {
       const vencedores = await carregarVencedores(supabase, lotsData)
       for (const lot of lotsData as any[]) lot.winner = vencedores[lot.id]
       setLots([...lotsData].sort(compararLotes))
+      if (aucData.status === 'closed' && lotsData.some((l: any) => l.current_bid > 0)) await carregarContatos()
+      else setContatos({})
     }
 
     setLoading(false)
@@ -112,6 +134,7 @@ export default function AdminAuctionLots() {
       title_es: lot.title_es || '',
       min_bid: lot.min_bid || 0,
       image: lot.image || '',
+      images: lot.images || [],
       video: lot.video || '',
       sire: lot.sire || '',
       sire_es: lot.sire_es || '',
@@ -144,6 +167,7 @@ export default function AdminAuctionLots() {
       title_es: form.title_es.trim() || null,
       min_bid: Number(form.min_bid) || 0,
       image: form.image || null,
+      images: form.images,
       video,
       sire: form.sire || null,
       sire_es: form.sire_es.trim() || null,
@@ -201,6 +225,26 @@ export default function AdminAuctionLots() {
     }
   }
 
+  const enviarMaisFotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const campo = e.target
+    const vagas = MAX_MAIS_FOTOS - form.images.length
+    const arquivos = Array.from(campo.files ?? [])
+    if (!arquivos.length) return
+    if (arquivos.length > vagas) showToast(`${vagas === 1 ? 'Cabe só mais 1 foto' : `Cabem só mais ${vagas} fotos`} neste lote.`, 'error')
+    setUploading(true)
+    try {
+      for (const arquivo of arquivos.slice(0, vagas)) {
+        const url = await uploadAdImage(arquivo, 'auctions')
+        if (url) setForm(prev => ({ ...prev, images: [...prev.images, url] }))
+      }
+    } catch (err) {
+      showToast('Erro ao enviar foto: ' + (err as Error).message, 'error')
+    } finally {
+      campo.value = ''
+      setUploading(false)
+    }
+  }
+
   const handleDelete = async (id: string) => {
     // GAP CORRIGIDO: confirmação genérica não avisava quando o lote já
     // tinha lance real registrado — excluir perde current_bid/winner_id
@@ -237,6 +281,7 @@ export default function AdminAuctionLots() {
           <p className="adm-page-sub">{new Date(auction?.date).toLocaleString('pt-BR')} • {lots.length} {lots.length === 1 ? 'Lote cadastrado' : 'Lotes cadastrados'}</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
+          {Object.keys(contatos).length > 0 && <button className="adm-btn adm-btn--outline" onClick={baixarContatos}>Baixar contatos para a leiloeira</button>}
           <button className="adm-btn adm-btn--outline" onClick={loadData}>Atualizar lances</button>
           <button className="adm-btn adm-btn--primary" onClick={openNew}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -302,6 +347,15 @@ export default function AdminAuctionLots() {
                         {lot.winner && (
                           <div style={{ fontSize: '0.78rem', color: 'var(--adm-text-muted)' }}>
                             🏆 {lot.winner.display_name || lot.winner.name}
+                          </div>
+                        )}
+                        {contatos[lot.id] && (
+                          <div style={{ fontSize: '0.8rem', marginTop: '4px', lineHeight: 1.6 }}>
+                            <div>{contatos[lot.id].whatsapp
+                              ? <a href={`https://wa.me/${contatos[lot.id].whatsapp}`} target="_blank" rel="noopener noreferrer">WhatsApp {contatos[lot.id].telefone}</a>
+                              : contatos[lot.id].telefone || 'Sem telefone cadastrado'}</div>
+                            {contatos[lot.id].email && <div><a href={`mailto:${contatos[lot.id].email}`}>{contatos[lot.id].email}</a></div>}
+                            <div style={{ color: 'var(--adm-text-muted)' }}>{contatos[lot.id].avisadoEm ? 'Avisado por e-mail' : 'Aviso por e-mail pendente'}</div>
                           </div>
                         )}
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ marginTop: '6px' }} onClick={() => verLances(lot)}>Ver lances</button>
@@ -410,6 +464,27 @@ export default function AdminAuctionLots() {
                     <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} disabled={uploading} />
                   </label>
                 </div>
+              </div>
+
+              <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
+                <label>Mais fotos (Opcional)</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                  {form.images.map((foto, i) => (
+                    <div key={foto} style={{ position: 'relative' }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={imageUrl(foto)} alt={`Foto extra ${i + 1}`} style={{ width: '88px', height: '66px', objectFit: 'cover', borderRadius: '8px', display: 'block' }} />
+                      <button type="button" aria-label={`Remover foto extra ${i + 1}`} onClick={() => setForm(prev => ({ ...prev, images: prev.images.filter(x => x !== foto) }))}
+                        style={{ position: 'absolute', top: '-8px', right: '-8px', width: '26px', height: '26px', borderRadius: '50%', border: 'none', background: '#0f172a', color: '#fff', cursor: 'pointer' }}>✕</button>
+                    </div>
+                  ))}
+                  {form.images.length < MAX_MAIS_FOTOS && (
+                    <label className="adm-btn adm-btn--outline" style={{ cursor: 'pointer', whiteSpace: 'nowrap', opacity: uploading ? 0.7 : 1 }}>
+                      {uploading ? 'Enviando...' : 'Adicionar fotos'}
+                      <input type="file" accept="image/*" multiple aria-label="Adicionar mais fotos do lote" style={{ display: 'none' }} onChange={enviarMaisFotos} disabled={uploading} />
+                    </label>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Aparecem na página do lote, depois da foto principal. Até {MAX_MAIS_FOTOS}.</div>
               </div>
 
               <div className="adm-field">

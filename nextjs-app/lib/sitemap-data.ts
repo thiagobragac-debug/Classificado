@@ -374,6 +374,12 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         priority: 0.6,
         alternates: { languages: withLang(baseUrl, '/planos') },
       },
+      {
+        url: `${baseUrl}/divulgue-seu-leilao`,
+        changeFrequency: 'monthly',
+        priority: 0.6,
+        alternates: { languages: withLang(baseUrl, '/divulgue-seu-leilao') },
+      },
       // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
       // 2026-09-26): /anunciar (funil principal de captação de vendedores,
       // já com canonical/hreflang/OG próprios corrigidos numa auditoria

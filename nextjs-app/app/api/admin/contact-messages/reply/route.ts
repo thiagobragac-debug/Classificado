@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     .single()
 
   if (findError || !msg) return NextResponse.json({ error: 'Mensagem não encontrada.' }, { status: 404 })
+  if (!msg.email) return NextResponse.json({ error: 'Esta pessoa não informou e-mail. Responda pelo WhatsApp.' }, { status: 400 })
 
   try {
     await sendEmail({

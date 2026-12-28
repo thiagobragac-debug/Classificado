@@ -67,6 +67,8 @@ const TRANSLATIONS = {
     msgEmailLabel: 'Avisar por e-mail quando eu receber uma mensagem',
     msgEmailHint: 'No máximo um aviso por conversa a cada 30 minutos.',
     msgEmailError: 'Não foi possível salvar a preferência.',
+    bidEmailLabel: 'Avisar por e-mail quando meu lance for superado',
+    bidEmailHint: 'No máximo um aviso por lote a cada 30 minutos.',
   },
   es: {
     title: 'Mi Perfil', subtitle: 'Información de tu cuenta',
@@ -119,6 +121,8 @@ const TRANSLATIONS = {
     msgEmailLabel: 'Avisarme por correo cuando reciba un mensaje',
     msgEmailHint: 'Como máximo un aviso por conversación cada 30 minutos.',
     msgEmailError: 'No se pudo guardar la preferencia.',
+    bidEmailLabel: 'Avisarme por correo cuando superen mi puja',
+    bidEmailHint: 'Como máximo un aviso por lote cada 30 minutos.',
   },
 };
 
@@ -152,24 +156,26 @@ export function ProfileTab({ user }: { user: any }) {
   // Preferência de aviso por e-mail de nova mensagem no chat. Fica em
   // auth.users.user_metadata (chave lida pelo servidor em
   // lib/message-emails.ts → PREFERENCIA_AVISO_MENSAGEM); ausente = ligado.
-  const [avisoMsgEmail, setAvisoMsgEmail] = useState(true);
+  // O mesmo vale para o aviso de lance superado (lib/auction-emails.ts → PREFERENCIA_AVISO_LANCE).
+  const [avisos, setAvisos] = useState({ notify_message_email: true, notify_bid_email: true });
   const [salvandoAviso, setSalvandoAviso] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const { data } = await getSupabase().auth.getSession();
-      if (!cancelled && data?.session?.user?.user_metadata?.notify_message_email === false) setAvisoMsgEmail(false);
+      const meta = data?.session?.user?.user_metadata;
+      if (!cancelled) setAvisos({ notify_message_email: meta?.notify_message_email !== false, notify_bid_email: meta?.notify_bid_email !== false });
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const toggleAvisoMsgEmail = async (ligado: boolean) => {
-    setAvisoMsgEmail(ligado);
+  const mudarAviso = async (chave: keyof typeof avisos, ligado: boolean) => {
+    setAvisos(a => ({ ...a, [chave]: ligado }));
     setSalvandoAviso(true);
-    const { error } = await getSupabase().auth.updateUser({ data: { notify_message_email: ligado } });
+    const { error } = await getSupabase().auth.updateUser({ data: { [chave]: ligado } });
     if (error) {
-      setAvisoMsgEmail(!ligado);
+      setAvisos(a => ({ ...a, [chave]: !ligado }));
       showToast(t.msgEmailError, 'error');
     }
     setSalvandoAviso(false);
@@ -544,20 +550,25 @@ export function ProfileTab({ user }: { user: any }) {
                     {t.resendEmail}
                   </button>
                 )}
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '.6rem', marginTop: '.5rem', cursor: salvandoAviso ? 'progress' : 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    id="pref-aviso-mensagem-email"
-                    checked={avisoMsgEmail}
-                    disabled={salvandoAviso}
-                    onChange={e => toggleAvisoMsgEmail(e.target.checked)}
-                    style={{ marginTop: '.2rem' }}
-                  />
-                  <span>
-                    <span style={{ display: 'block', fontSize: '.9rem', color: 'var(--clr-text)' }}>{t.msgEmailLabel}</span>
-                    <span style={{ display: 'block', fontSize: '.8rem', color: 'var(--clr-text-muted)' }}>{t.msgEmailHint}</span>
-                  </span>
-                </label>
+                {([
+                  ['notify_message_email', 'pref-aviso-mensagem-email', t.msgEmailLabel, t.msgEmailHint],
+                  ['notify_bid_email', 'pref-aviso-lance-email', t.bidEmailLabel, t.bidEmailHint],
+                ] as const).map(([chave, id, rotulo, dica]) => (
+                  <label key={chave} style={{ display: 'flex', alignItems: 'flex-start', gap: '.6rem', marginTop: '.5rem', cursor: salvandoAviso ? 'progress' : 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      id={id}
+                      checked={avisos[chave]}
+                      disabled={salvandoAviso}
+                      onChange={e => mudarAviso(chave, e.target.checked)}
+                      style={{ marginTop: '.2rem' }}
+                    />
+                    <span>
+                      <span style={{ display: 'block', fontSize: '.9rem', color: 'var(--clr-text)' }}>{rotulo}</span>
+                      <span style={{ display: 'block', fontSize: '.8rem', color: 'var(--clr-text-muted)' }}>{dica}</span>
+                    </span>
+                  </label>
+                ))}
               </div>
             </div>
 

@@ -9,6 +9,7 @@ import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { idsDoYoutube } from '@/lib/youtube'
+import { whatsappDigitado } from '@/lib/telefone-whatsapp'
 import { intervaloPagina } from '../_lib/listagem'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -20,7 +21,7 @@ const STATUS_LABEL: Record<string, string> = {
 // advance_scheduled_auctions nas migrations).
 const EFEITO_STATUS: Record<string, string> = {
   live: 'Aparece como Ao Vivo no site e, com "Permitir lances" ligado, passa a aceitar lances na hora.',
-  closed: 'Os lances param na hora e o maior lance de cada lote fica como resultado.',
+  closed: 'Os lances param na hora e o maior lance de cada lote fica como resultado. Quem deu o maior lance recebe um e-mail.',
   scheduled: 'Os lances param e os já registrados são mantidos. Se a data do leilão passou há menos de 48 h, ele volta ao vivo sozinho em até 5 minutos; se passou há mais de 48 h, é finalizado de novo. Para remarcar, edite a data antes.',
   cancelled: 'Os lances param na hora e o leilão aparece como Cancelado no site.',
 }
@@ -56,6 +57,7 @@ export default function AdminLeiloes() {
     step: 0,
     organizer: '',
     organizer_contact: '',
+    organizer_whatsapp: '',
     accepts_bids: true
   })
   const [uploading, setUploading] = useState(false)
@@ -129,6 +131,13 @@ export default function AdminLeiloes() {
     setCounts({ total: r1.count || 0, emAndamento: r2.count || 0, agendados: r3.count || 0, finalizados: r4.count || 0, cancelados: r5.count || 0 })
   }
 
+  const avisarVencedores = async (auctionIds: string[]) => {
+    const res = await fetch('/api/admin/auction-winners', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'avisar', auctionIds }),
+    }).catch(() => null)
+    if (!res?.ok) showToast('Leilão finalizado, mas o e-mail a quem deu o maior lance não saiu. O site tenta de novo uma vez por dia.', 'warning')
+  }
+
   const handleStatusUpdate = async (id: string, newStatus: string) => {
     const leilao = auctions.find(a => a.id === id)
     if (!(await confirm(EFEITO_STATUS[newStatus], `Mudar "${leilao?.title}" para ${STATUS_LABEL[newStatus]}?`))) return
@@ -136,6 +145,7 @@ export default function AdminLeiloes() {
     const { data, error } = await supabase.from('auction_events').update({ status: newStatus }).eq('id', id).select()
     if (!error && data && data.length > 0) {
       showToast(`Status do leilão atualizado para ${STATUS_LABEL[newStatus]}!`, 'success')
+      if (newStatus === 'closed') avisarVencedores([id])
       // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
       // local deixava o leilão visível mesmo depois de deixar de bater com
       // o filtro de status atual. Recarrega de verdade.
@@ -148,7 +158,7 @@ export default function AdminLeiloes() {
     }
   }
 
-  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, organizer: '', organizer_contact: '', accepts_bids: true }
+  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, organizer: '', organizer_contact: '', organizer_whatsapp: '', accepts_bids: true }
 
   const openNew = () => {
     setEditingId(null)
@@ -181,6 +191,8 @@ export default function AdminLeiloes() {
       step: auc.step || 0,
       organizer: auc.organizer || '',
       organizer_contact: auc.organizer_contact || '',
+      // Com o +, o número já completo não ganha o 55 de novo ao salvar.
+      organizer_whatsapp: auc.organizer_whatsapp ? `+${auc.organizer_whatsapp}` : '',
       accepts_bids: auc.accepts_bids ?? true
     })
     setIsModalOpen(true)
@@ -199,6 +211,10 @@ export default function AdminLeiloes() {
     if (form.accepts_bids && !form.organizer.trim()) {
       return showToast('Informe a leiloeira ou o organizador para aceitar lances.', 'error')
     }
+    const whatsapp = whatsappDigitado(form.organizer_whatsapp)
+    if (form.organizer_whatsapp.trim() && !whatsapp) {
+      return showToast('WhatsApp da leiloeira inválido: informe o DDD e o número.', 'error')
+    }
     const supabase = getSupabase()
     const payload = {
       title: form.title,
@@ -212,6 +228,7 @@ export default function AdminLeiloes() {
       step: Number(form.step) || 0,
       organizer: form.organizer.trim() || null,
       organizer_contact: form.organizer_contact.trim() || null,
+      organizer_whatsapp: whatsapp,
       accepts_bids: form.accepts_bids
     }
 
@@ -226,6 +243,7 @@ export default function AdminLeiloes() {
         setEditingId(null)
         setForm(emptyForm)
         showToast('Leilão atualizado com sucesso!', 'success')
+        if (statusForm === 'closed' && statusForm !== statusAoAbrir.current) avisarVencedores([editingId])
         loadAuctions()
         loadCounts()
       } else if (!error) {
@@ -309,6 +327,7 @@ export default function AdminLeiloes() {
 
     if (!error && data && data.length > 0) {
       showToast(`${data.length} leilões atualizados para ${STATUS_LABEL[newStatus]}!`, 'success')
+      if (newStatus === 'closed') avisarVencedores(data.map((l: { id: string }) => l.id))
       setSelectedIds([])
       loadAuctions()
       loadCounts()
@@ -579,6 +598,12 @@ export default function AdminLeiloes() {
               <div className="adm-field">
                 <label htmlFor="organizer_contact">Contato da leiloeira (Opcional)</label>
                 <input id="organizer_contact" type="text" className="adm-input" maxLength={160} placeholder="Telefone, e-mail ou site" value={form.organizer_contact} onChange={e => setForm({ ...form, organizer_contact: e.target.value })} />
+              </div>
+
+              <div className="adm-field">
+                <label htmlFor="organizer_whatsapp">WhatsApp da leiloeira (Opcional)</label>
+                <input id="organizer_whatsapp" type="tel" className="adm-input" maxLength={40} placeholder="(34) 99999-0000" value={form.organizer_whatsapp} onChange={e => setForm({ ...form, organizer_whatsapp: e.target.value })} />
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Cria o botão "Falar com a leiloeira" no leilão e em cada lote. Número de outro país: comece com +.</div>
               </div>
               
               <div className="adm-field" style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '12px' }}>
