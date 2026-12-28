@@ -3,7 +3,8 @@ import { createClient } from '@/lib/supabase-server'
 import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
-import { SITE_URL } from '@/lib/idioma/locale'
+import { linkDeAcesso, montarEmailAcesso } from '@/lib/emails/acesso-emails'
+import { EmailNaoConfiguradoError, sendEmail } from '@/lib/emails/send-email'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // Convida um usuário por e-mail.
@@ -52,10 +53,25 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient()
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: `${SITE_URL}/login?mode=convite` })
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'invite', email })
+  const token = data?.properties?.hashed_token
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 })
+  if (error || !token) {
+    const jaExiste = error?.code === 'email_exists' || error?.code === 'user_already_exists'
+    if (!jaExiste) console.error('[invite] convite não gerado:', error?.code, error?.message)
+    return jaExiste
+      ? NextResponse.json({ error: 'Já existe uma conta com este e-mail.' }, { status: 409 })
+      : NextResponse.json({ error: 'Não foi possível criar o convite. Tente de novo em instantes.' }, { status: 500 })
+  }
+
+  try {
+    await sendEmail({ to: email, ...montarEmailAcesso('convite', linkDeAcesso('convite', token, 'pt'), 'pt') })
+  } catch (err) {
+    // A conta fica pendente; convidar de novo o mesmo e-mail gera outro link.
+    console.error('[invite] e-mail não enviado:', err instanceof Error ? err.message : err)
+    return NextResponse.json({
+      error: err instanceof EmailNaoConfiguradoError ? err.message : 'O e-mail do convite não foi enviado. Tente convidar de novo.',
+    }, { status: 502 })
   }
 
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):

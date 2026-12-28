@@ -20,36 +20,19 @@ const TRANSLATIONS = {
     accountBlocked: 'Sua conta foi suspensa temporariamente. Entre em contato com o suporte para mais informações.',
     recoverySessionBlocked: 'Este link é só para redefinir sua senha. Faça login normalmente para acessar sua conta.',
     inviteLinkFailed: 'Este convite já foi usado ou venceu. Digite abaixo o e-mail que recebeu o convite para criar sua senha.',
-    recoveryLinkFailed: 'Este link não funciona aqui: ele foi pedido em outro aparelho, já foi usado ou venceu. Digite seu e-mail abaixo para receber um novo e abra-o neste mesmo aparelho.',
+    recoveryLinkFailed: 'Este link já foi usado ou venceu. Digite seu e-mail abaixo para receber um novo.',
   },
   es: {
     accountBlocked: 'Tu cuenta fue suspendida temporalmente. Contacta al soporte para más información.',
     recoverySessionBlocked: 'Este enlace es solo para restablecer tu contraseña. Inicia sesión normalmente para acceder a tu cuenta.',
     inviteLinkFailed: 'Esta invitación ya fue usada o venció. Escribe abajo el correo que recibió la invitación para crear tu contraseña.',
-    recoveryLinkFailed: 'Este enlace no funciona aquí: fue pedido en otro dispositivo, ya fue usado o venció. Escribe tu correo abajo para recibir uno nuevo y ábrelo en este mismo dispositivo.',
+    recoveryLinkFailed: 'Este enlace ya fue usado o venció. Escribe tu correo abajo para recibir uno nuevo.',
   },
 } as const
 
-// O convite do admin chega com a sessão no # do endereço. A biblioteca, configurada
-// para o fluxo com código, recusa esse formato: a sessão é aberta aqui.
-function sessaoDoConvite(): { access_token: string; refresh_token: string } | null {
-  const h = new URLSearchParams(window.location.hash.slice(1))
-  const access_token = h.get('access_token'), refresh_token = h.get('refresh_token')
-  return h.get('type') === 'invite' && access_token && refresh_token ? { access_token, refresh_token } : null
-}
-
-// O evento PASSWORD_RECOVERY pode sair antes de esta tela estar ouvindo (o cliente nasce
-// no cabeçalho): sem a conferência abaixo, a pessoa ficava no login, sem aviso, e com a
-// sessão de recuperação sem a marca que a impede de entrar no painel. Vale uma vez por
-// carregamento de página, para nunca marcar um login normal feito depois.
+// O link do e-mail vale uma vez só; sem isto, o efeito repetido gastaria o código e a
+// segunda tentativa diria que o link venceu. Outro link recarrega a página.
 let linkConferido = false
-
-function chegouPorLinkDeRecuperacao(): boolean {
-  const [nav] = performance.getEntriesByType('navigation')
-  if (!nav?.name) return false
-  const url = new URL(nav.name)
-  return url.searchParams.get('mode') === 'reset' && url.searchParams.has('code')
-}
 
 export function AuthContainer() {
   const searchParams = useSearchParams()
@@ -71,21 +54,27 @@ export function AuthContainer() {
       setMode('register')
     }
 
-    if (searchParams.get('mode') === 'convite' && !linkConferido) {
+    // Links de recuperação e de convite, montados em lib/emails/acesso-emails.ts.
+    const modoDoLink = searchParams.get('mode')
+    if ((modoDoLink === 'convite' || modoDoLink === 'reset') && !linkConferido) {
       linkConferido = true
-      const convite = sessaoDoConvite()
-      // Os códigos de acesso não ficam no endereço nem no histórico.
+      const ehConvite = modoDoLink === 'convite'
+      const token_hash = new URLSearchParams(window.location.hash.slice(1)).get('token_hash')
+      // O código de acesso não fica no endereço nem no histórico.
       window.history.replaceState(null, '', window.location.pathname)
-      getSupabase().auth.initialize().then(async () => {
-        const { data, error } = convite ? await getSupabase().auth.setSession(convite) : { data: { session: null }, error: null }
+      const abrirLink = async () => {
+        const { data, error } = token_hash
+          ? await getSupabase().auth.verifyOtp({ token_hash, type: ehConvite ? 'invite' : 'recovery' })
+          : { data: { session: null }, error: null }
         if (error || !data.session) {
           setMode('forgot_password')
-          setAlertInfo({ msg: tr.inviteLinkFailed, type: 'error' })
+          setAlertInfo({ msg: ehConvite ? tr.inviteLinkFailed : tr.recoveryLinkFailed, type: 'error' })
           return
         }
         await abrirRecuperacao(data.session)
-        setConvidado(true)
-      })
+        setConvidado(ehConvite)
+      }
+      void abrirLink()
     }
 
     if (searchParams.get('error') === 'blocked') {
@@ -102,36 +91,6 @@ export function AuthContainer() {
     // direto pelo link do e-mail.
     if (searchParams.get('error') === 'recovery_session') {
       setAlertInfo({ msg: tr.recoverySessionBlocked, type: 'error' })
-    }
-
-    // BUG CORRIGIDO (validação adversarial final): resetPassword() usa o
-    // flowType padrão do cliente (pkce, ver lib/supabase.ts) — o
-    // code_verifier gerado por resetPasswordForEmail() fica guardado só no
-    // navegador que pediu a redefinição. Se o link do e-mail for aberto em
-    // outro navegador/aparelho (o caso mais comum: pediu no notebook, abriu
-    // o e-mail no celular) ou já tiver sido usado, a troca do código pela
-    // sessão falha DENTRO do SDK, silenciosamente — nenhum evento
-    // PASSWORD_RECOVERY dispara e a pessoa só via a tela de login normal
-    // sem entender por quê. getSupabase().auth.initialize() reaproveita a
-    // mesma promise dessa troca (já iniciada na construção do client) e
-    // devolve o erro, se houver, sem repetir a chamada.
-    //
-    // Sem o code_verifier (outro aparelho) o SDK nem tenta a troca e NÃO
-    // devolve erro: o sinal é o `code` continuar na URL, porque a troca
-    // bem-sucedida o remove.
-    if (searchParams.get('mode') === 'reset') {
-      getSupabase().auth.initialize().then(async ({ error }: { error: unknown }) => {
-        const codigoNaoUsado = new URL(window.location.href).searchParams.has('code')
-        if (error || codigoNaoUsado) {
-          setMode('forgot_password')
-          setAlertInfo({ msg: tr.recoveryLinkFailed, type: 'error' })
-          return
-        }
-        if (linkConferido || !chegouPorLinkDeRecuperacao()) return
-        linkConferido = true
-        const { data: { session } } = await getSupabase().auth.getSession()
-        if (session) await abrirRecuperacao(session)
-      })
     }
   }, [searchParams, tr])
 

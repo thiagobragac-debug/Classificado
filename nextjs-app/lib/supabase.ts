@@ -204,13 +204,13 @@ export async function loginWithGoogle(redirectTo?: string) {
   if (error) throw error;
 }
 
-export async function resetPassword(email: string, captchaToken?: string) {
-  const { data, error } = await getSupabase().auth.resetPasswordForEmail(email, {
-    redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/login?mode=reset`,
-    ...(captchaToken ? { captchaToken } : {}),
+export async function resetPassword(email: string, captchaToken?: string, lang: 'pt' | 'es' = 'pt') {
+  const res = await fetch('/api/auth/recuperar-senha', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, captchaToken, lang }),
   });
-  if (error) throw error;
-  return data;
+  if (!res.ok) throw new Error(`recuperar-senha respondeu ${res.status}`);
 }
 
 export async function logout(reason?: 'inactivity') {

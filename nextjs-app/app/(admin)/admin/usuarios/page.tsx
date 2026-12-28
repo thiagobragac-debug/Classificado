@@ -502,7 +502,7 @@ export default function AdminUsuarios() {
         >
           <div style={{ background: 'var(--adm-surface)', padding: '30px', borderRadius: '12px', width: '400px', maxWidth: '90%' }}>
             <h2 style={{ margin: '0 0 15px 0' }}>Convidar Usuário</h2>
-            <p style={{ color: 'var(--adm-text-muted)', marginBottom: '20px', fontSize: '0.9rem' }}>Um e-mail será enviado com um link mágico para o usuário configurar sua conta e senha.</p>
+            <p style={{ color: 'var(--adm-text-muted)', marginBottom: '20px', fontSize: '0.9rem' }}>Um e-mail será enviado com um link, válido por 1 hora, para a pessoa criar a senha e entrar.</p>
             
             <form onSubmit={handleInviteUser}>
               <div style={{ marginBottom: '20px' }}>

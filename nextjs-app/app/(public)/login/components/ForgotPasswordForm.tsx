@@ -17,12 +17,12 @@ interface ForgotPasswordFormProps {
 // global I18N via t()).
 const TRANSLATIONS = {
   pt: {
-    successSent: 'E-mail de redefinição enviado com sucesso. Verifique sua caixa de entrada.',
-    sendError: 'Erro ao enviar e-mail de redefinição.',
+    successSent: 'Se houver uma conta com este e-mail, o link para criar a nova senha chega em alguns minutos. Olhe também a caixa de spam.',
+    sendError: 'Não foi possível enviar agora. Confira a verificação de segurança e tente de novo em alguns minutos.',
   },
   es: {
-    successSent: 'Correo de restablecimiento enviado con éxito. Revisa tu bandeja de entrada.',
-    sendError: 'Error al enviar el correo de restablecimiento.',
+    successSent: 'Si existe una cuenta con este correo, el enlace para crear la nueva contraseña llega en unos minutos. Revisa también el spam.',
+    sendError: 'No fue posible enviarlo ahora. Revisa la verificación de seguridad e inténtalo de nuevo en unos minutos.',
   },
 } as const
 
@@ -50,10 +50,9 @@ export function ForgotPasswordForm({ onSetAlert, onBack, initialEmail = '' }: Fo
     onSetAlert('', 'success')
     setLoading(true)
     try {
-      await resetPassword(data.email, captchaToken)
+      await resetPassword(data.email, captchaToken, lang)
       onSetAlert(tr.successSent, 'success')
     } catch (err: any) {
-      // BUG CORRIGIDO (i18n): err.message do Supabase vazava cru em inglês na UI.
       console.error('[ForgotPassword] Erro ao redefinir senha:', err.message)
       onSetAlert(tr.sendError, 'error')
     } finally {
