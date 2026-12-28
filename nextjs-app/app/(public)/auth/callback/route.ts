@@ -2,17 +2,17 @@ import { NextResponse } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
-import { resolveTrustedOrigin } from '@/lib/csrf-origin'
+import { resolveTrustedOrigin } from '@/lib/seguranca/csrf-origin'
 
 // BUG CORRIGIDO (achado ao vivo, 2026-09-24): o origin usado no redirect pós-
 // login vinha de `new URL(request.url).origin`, que atrás do proxy da Render
 // em produção resolvia pra `http://0.0.0.0:10000` (o host:porta interno em
 // que o processo Next escuta) em vez do domínio público — todo login (Google
 // OAuth, inclusive o do admin, quando cai no fallback signInWithOAuth)
-// terminava num redirect morto. Ver resolveTrustedOrigin em lib/csrf-origin.ts.
+// terminava num redirect morto. Ver resolveTrustedOrigin em lib/seguranca/csrf-origin.ts.
 
 // Restaurada (2026-09-02) como FALLBACK do login com Google — ver
-// lib/google-identity.ts. O fluxo principal agora é signInWithIdToken
+// lib/seguranca/google-identity.ts. O fluxo principal agora é signInWithIdToken
 // (sem redirect nenhum), mas o seletor de conta (FedCM) depende do
 // usuário estar "logado no próprio Chrome" — testado ao vivo e confirmado
 // que isso falha em aba anônima ("Provider's accounts list is empty",

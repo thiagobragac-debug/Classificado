@@ -6,8 +6,8 @@ import { Share2, Heart, AlertTriangle, CheckCircle, ShieldCheck, Mail } from 'lu
 import { AdMessageForm } from './AdMessageForm';
 import { AdReportModal } from './AdReportModal';
 import { AdBanner } from '@/components/AdBanner';
-import { useFavorites } from '@/lib/useFavorites';
-import { useLang } from '@/lib/lang-context';
+import { useFavorites } from '@/lib/hooks/useFavorites';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
 // Traduções locais deste componente (padrão de components/ads/AdsSidebar.tsx)

@@ -3,9 +3,9 @@ import { NextRequest } from 'next/server'
 
 const m = vi.hoisted(() => ({ insert: vi.fn(), aviso: vi.fn(async () => 1) }))
 vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: (fn: () => unknown) => { void fn() } }))
-vi.mock('@/lib/aviso-leiloeira', () => ({ avisarPedidoLeiloeira: m.aviso }))
+vi.mock('@/lib/emails/aviso-leiloeira', () => ({ avisarPedidoLeiloeira: m.aviso }))
 vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => ({ from: () => ({ insert: m.insert }) }) }))
-vi.mock('@/lib/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }))
+vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }))
 
 import { POST } from './route'
 

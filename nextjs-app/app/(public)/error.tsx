@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { logError } from '@/lib/monitoring';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 // BUG CORRIGIDO (revalidação do zero da auditoria de i18n): error boundary
 // global de app/(public) inteiro hardcoded em português, sem useLang() em

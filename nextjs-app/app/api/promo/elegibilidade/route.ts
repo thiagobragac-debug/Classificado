@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 
 // Informa à vitrine (/planos) se a promoção "50% OFF no primeiro ciclo" vale para

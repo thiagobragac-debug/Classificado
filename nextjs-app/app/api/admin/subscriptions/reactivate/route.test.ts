@@ -12,8 +12,8 @@ vi.mock('@/lib/supabase-admin', () => ({
     update: (d: any) => ({ eq: async () => { e.gravados.push([t, d]); return { error: null }; } }),
   }) }),
 }));
-vi.mock('@/lib/csrf-origin', () => ({ isForbiddenOrigin: () => false }));
-vi.mock('@/lib/admin-audit', () => ({ logAdminAction: async () => { e.auditoria++; } }));
+vi.mock('@/lib/seguranca/csrf-origin', () => ({ isForbiddenOrigin: () => false }));
+vi.mock('@/lib/seguranca/admin-audit', () => ({ logAdminAction: async () => { e.auditoria++; } }));
 vi.mock('@/lib/gateways/resgate-renovacao', () => ({
   montarAdapter: (s: any, g: string) => g === 'stripe' ? { consultarPagamento: async () => { if (e.consulta instanceof Error) throw e.consulta; return e.consulta; } } : null,
 }));

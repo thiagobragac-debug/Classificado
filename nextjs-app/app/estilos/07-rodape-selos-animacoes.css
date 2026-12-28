@@ -1,0 +1,66 @@
+/* ─── CTA ─────────────────────────────────── */
+.cta-section {
+  background: linear-gradient(135deg, var(--clr-primary) 0%, #052e16 100%);
+  position: relative; overflow: hidden;
+}
+.cta-section::before {
+  content: ''; position: absolute; top: -200px; right: -150px;
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(34,197,94,.15) 0%, transparent 65%);
+  pointer-events: none;
+}
+.cta-section::after {
+  content: ''; position: absolute; bottom: -180px; left: -100px;
+  width: 350px; height: 350px;
+  background: radial-gradient(circle, rgba(245,158,11,.10) 0%, transparent 65%);
+  pointer-events: none;
+}
+.cta-section { padding-block: 0; } /* cancela o .section padding */
+.cta-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); padding-block: var(--sp-6); position: relative; z-index: 1; }
+.cta-text h2 { font-size: clamp(1.1rem, 2vw, 1.4rem); color: white; margin-bottom: var(--sp-1); letter-spacing: -0.02em; }
+.cta-text p { color: rgba(255,255,255,.65); font-size: var(--fs-xs); max-width: 380px; line-height: 1.5; }
+.cta-actions { display: flex; gap: var(--sp-3); flex-shrink: 0; flex-wrap: wrap; }
+
+/* ─── FOOTER ─────────────────────────────── */
+.site-footer { background: #020617; color: rgba(255,255,255,.6); padding-top: var(--sp-8); margin-top: auto; }
+.footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: var(--sp-6); padding-bottom: var(--sp-6); border-bottom: 1px solid rgba(255,255,255,.06); }
+.footer-logo .logo-name { color: white; font-size: 1.2rem; }
+.footer-logo .logo-tagline { color: rgba(255,255,255,.6); }
+.footer-desc { font-size: var(--fs-sm); line-height: 1.7; margin: var(--sp-4) 0; color: rgba(255,255,255,.62); }
+.footer-social { display: flex; gap: var(--sp-3); }
+.social-btn { width: 34px; height: 34px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); border-radius: var(--r-md); display: grid; place-items: center; transition: all var(--transition-fast); color: rgba(255,255,255,.4); }
+.social-btn:hover { background: rgba(255,255,255,.12); color: white; }
+.social-btn svg { width: 15px; height: 15px; }
+.footer-col h2 { font-family: var(--font-display); font-size: var(--fs-xs); font-weight: 700; color: white; margin-bottom: var(--sp-4); text-transform: uppercase; letter-spacing: 0.1em; }
+.footer-col ul { display: flex; flex-direction: column; gap: var(--sp-2); }
+.footer-col ul li a { display: inline-block; padding-block: 6px; font-size: var(--fs-sm); color: rgba(255,255,255,.72); transition: color var(--transition-fast); }
+.footer-col ul li a:hover { color: white; }
+.footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding-block: var(--sp-3); font-size: var(--fs-xs); color: rgba(255,255,255,.7); flex-wrap: wrap; }
+.footer-bottom a { color: rgba(255,255,255,.8); }
+.footer-bottom a:hover { color: white; }
+
+/* ─── BADGES ─────────────────────────────── */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--r-full); font-size: var(--fs-xs); font-weight: 600; }
+.badge--verified { background: #DCFCE7; color: #15803D; }
+.badge--premium  { background: var(--clr-accent-pale); color: var(--clr-accent-dark); }
+.badge--new      { background: #DBEAFE; color: #1D4ED8; }
+
+/* ─── ANIMATIONS ─────────────────────────── */
+.fade-in-up {
+  animation: fadeInUp 0.5s ease both;
+}
+.fade-in-up.visible { opacity: 1; transform: translateY(0); } /* compatibilidade legado */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+
+.skeleton { background: linear-gradient(90deg, var(--clr-bg-alt) 25%, var(--clr-surface-alt) 50%, var(--clr-bg-alt) 75%); background-size: 200% 100%; animation: skeleton-loading 1.4s infinite; border-radius: var(--r-sm); }
+@keyframes skeleton-loading { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+/* ─── SCROLLBAR ──────────────────────────── */
+::-webkit-scrollbar { width: 7px; }
+::-webkit-scrollbar-track { background: var(--clr-bg-alt); }
+::-webkit-scrollbar-thumb { background: var(--clr-border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--clr-text-muted); }

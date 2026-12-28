@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { useUmaVez } from '@/lib/useUmaVez'
+import { useUmaVez } from '@/lib/hooks/useUmaVez'
 
 // BUG CORRIGIDO (achado de usabilidade): o seletor de permissões era um
 // <select multiple> nativo — exige Ctrl/Cmd+clique para marcar mais de uma
@@ -38,7 +38,7 @@ export default function AdminApiKeys() {
   // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): o formulário nunca
   // enviava expires_at, então toda chave nascia com expiração nula — perpétua
   // na prática, mesmo a coluna e a checagem de expiração já existindo
-  // (lib/api-auth.ts) e havendo uma Edge Function dedicada a avisar sobre
+  // (lib/seguranca/api-auth.ts) e havendo uma Edge Function dedicada a avisar sobre
   // chaves expirando. Padrão de 12 meses; o admin pode limpar o campo pra
   // criar uma chave sem expiração, mas isso deixa de ser o padrão silencioso.
   // Valida uma data "AAAA-MM-DD" (de <input type="date"> ou de window.prompt)

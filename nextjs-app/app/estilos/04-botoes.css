@@ -1,0 +1,71 @@
+/* ─── BUTTONS ─────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--sp-2); padding: 12px 24px; border-radius: var(--r-full);
+  font-family: var(--font-body); font-weight: 700; font-size: var(--fs-sm);
+  transition: all var(--transition-base); cursor: pointer;
+  border: none; text-align: center; white-space: nowrap; letter-spacing: 0.01em;
+}
+.btn--primary {
+  background: linear-gradient(135deg, var(--clr-primary-mid) 0%, var(--clr-primary) 100%);
+  color: white; box-shadow: var(--shadow-green);
+  position: relative; overflow: hidden;
+}
+.btn--primary::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.15) 0%, transparent 60%);
+  opacity: 0; transition: opacity var(--transition-fast);
+}
+.btn--primary:hover { transform: translateY(-2px); box-shadow: var(--shadow-green-lg); }
+.btn--primary:hover::after { opacity: 1; }
+
+.btn--accent {
+  background: linear-gradient(135deg, var(--clr-accent) 0%, var(--clr-accent-dark) 100%);
+  color: white; box-shadow: var(--shadow-amber); position: relative; overflow: hidden;
+}
+.btn--accent::after { content:''; position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15) 0%,transparent 60%);opacity:0;transition:opacity var(--transition-fast); }
+.btn--accent:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(245,158,11,.4); }
+.btn--accent:hover::after { opacity:1; }
+
+/* Shimmer animation on accent CTA */
+.btn--shimmer {
+  position: relative; overflow: hidden;
+}
+.btn--shimmer::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
+  animation: shimmer-shine 2.5s infinite;
+}
+/* BUG CORRIGIDO (validação adversarial final): esta keyframe se chamava
+   'shimmer', mesmo nome de outra definição mais abaixo (skeleton de
+   loading, baseada em background-position). CSS só mantém a ÚLTIMA
+   @keyframes com um dado nome — a definição de skeleton (que vem depois
+   no arquivo) estava vencendo pra TODO uso de "shimmer" no site,
+   inclusive este, deixando o brilho deslizante dos botões CTA
+   permanentemente parado (a keyframe vencedora nunca anima `left`).
+   Renomeada pra um nome exclusivo. */
+@keyframes shimmer-shine { 0% { left:-100%; } 100% { left:200%; } }
+
+.btn--outline {
+  background: transparent; color: var(--clr-primary);
+  border: 2px solid var(--clr-primary-mid);
+}
+.btn--outline:hover { background: var(--clr-primary-pale); }
+
+.btn--ghost {
+  background: rgba(255,255,255,.12); color: white;
+  border: 1.5px solid rgba(255,255,255,.3); backdrop-filter: blur(8px);
+}
+.btn--ghost:hover { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.5); }
+
+.btn--ghost-dark {
+  background: transparent; color: var(--clr-text-muted);
+  border: 1.5px solid var(--clr-border);
+}
+.btn--ghost-dark:hover { border-color: var(--clr-primary-soft); color: var(--clr-primary-mid); background: var(--clr-primary-pale); }
+
+.btn--lg { padding: 14px 32px; font-size: var(--fs-base); }
+.btn--sm { padding: 8px 16px; font-size: var(--fs-xs); border-radius: var(--r-md); }

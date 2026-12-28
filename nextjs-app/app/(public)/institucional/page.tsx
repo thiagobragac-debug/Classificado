@@ -3,10 +3,10 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { createClient, createAnonClient } from '@/lib/supabase-server';
-import { sanitizeInstitutionalHtml } from '@/lib/sanitize';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
-import { escapeJsonLd } from '@/lib/json-ld';
+import { sanitizeInstitutionalHtml } from '@/lib/seguranca/sanitize';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
 import { t as _t } from '@/lib/constants';
 import { ContactForm } from './ContactForm';
 import './institucional.css';
@@ -74,7 +74,7 @@ export async function generateMetadata({
   const params = await searchParams;
   const pageParam = typeof params.page === 'string' ? params.page : 'sobre';
 
-  // Mesma fonte de verdade do resto do site — ver lib/locale-server.ts.
+  // Mesma fonte de verdade do resto do site — ver lib/idioma/locale-server.ts.
   const lang = await getLocale();
 
   const supabase = createAnonClient();

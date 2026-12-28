@@ -1,0 +1,129 @@
+/* ============================================
+   TAUZE CLASS — Design System v2 (Modern Clean) - FORCED UPDATE
+   ============================================ */
+
+/* ─── DESIGN TOKENS v2 ───────────────────── */
+:root {
+  /* Brand Colors — Emerald Clean */
+  --clr-primary:        #15803D;
+  --clr-primary-mid:    #15803D;
+  --clr-primary-light:  #22C55E;
+  --clr-primary-soft:   #86EFAC;
+  --clr-primary-pale:   #F0FDF4;
+  --clr-primary-extra:  #DCFCE7;
+
+  /* Accent — Amber Clean */
+  --clr-accent:         #F59E0B;
+  --clr-accent-dark:    #B45309;
+  --clr-accent-pale:    #FFFBEB;
+
+  /* Backgrounds — Ultra Clean */
+  --clr-bg:             #FFFFFF;
+  --clr-bg-alt:         #F8FAFC;
+  --clr-surface:        #FFFFFF;
+  --clr-surface-alt:    #F1F5F9;
+
+  /* Neutrals */
+  --clr-text:           #0F172A;
+  --clr-text-muted:     #56657A;
+  --clr-text-light:     #64748B;
+  --clr-border:         #E2E8F0;
+  --clr-border-light:   #F1F5F9;
+
+  /* Semantic */
+  --clr-success:        #15803D;
+  --clr-warning:        #D97706;
+  --clr-error:          #DC2626;
+  --clr-info:           #2563EB;
+
+  /* Category Colors */
+  --cat-bovinos-bg:   #FFFBEB; --cat-bovinos-clr:  #D97706;
+  --cat-equinos-bg:   #FEF3C7; --cat-equinos-clr:  #B45309;
+  --cat-suinos-bg:    #FFF7ED; --cat-suinos-clr:   #EA580C;
+  --cat-ovinos-bg:    #F0FDF4; --cat-ovinos-clr:   #16A34A;
+  --cat-aves-bg:      #EFF6FF; --cat-aves-clr:     #2563EB;
+  --cat-insumos-bg:   #F0FDF4; --cat-insumos-clr:  #15803D;
+  --cat-maquinas-bg:  #EFF6FF; --cat-maquinas-clr: #1D4ED8;
+  --cat-imoveis-bg:   #F5F3FF; --cat-imoveis-clr:  #7C3AED;
+  --cat-genetica-bg:  #FDF2F8; --cat-genetica-clr: #DB2777;
+  --cat-aquicult-bg:  #ECFEFF; --cat-aquicult-clr: #0891B2;
+  --cat-servicos-bg:  #FFF7ED; --cat-servicos-clr: #C2410C;
+  --cat-outros-bg:    #F8FAFC; --cat-outros-clr:   #475569;
+
+  /* Typography */
+  --font-display: 'Sora', sans-serif;
+  --font-body:    'Inter', sans-serif;
+
+  /* Font sizes */
+  --fs-xs:   0.75rem;
+  --fs-sm:   0.875rem;
+  --fs-base: 1rem;
+  --fs-md:   1.125rem;
+  --fs-lg:   1.25rem;
+  --fs-xl:   1.5rem;
+  --fs-2xl:  1.875rem;
+  --fs-3xl:  2.25rem;
+  --fs-4xl:  3rem;
+  --fs-5xl:  3.75rem;
+
+  /* Spacing */
+  --sp-1:  4px;  --sp-2:  8px;  --sp-3:  12px; --sp-4:  16px;
+  --sp-5:  20px; --sp-6:  24px; --sp-8:  32px; --sp-10: 40px;
+  --sp-12: 48px; --sp-16: 64px; --sp-20: 80px; --sp-24: 96px;
+
+  /* Radii */
+  --r-sm:   6px;  --r-md:  12px; --r-lg:  16px;
+  --r-xl:   24px; --r-2xl: 32px; --r-full: 9999px;
+
+  /* Shadows — softer and modern */
+  --shadow-xs:  0 1px 2px rgba(15,23,42,.04);
+  --shadow-sm:  0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04);
+  --shadow-md:  0 4px 8px rgba(15,23,42,.06), 0 2px 4px rgba(15,23,42,.04);
+  --shadow-lg:  0 8px 24px rgba(15,23,42,.08), 0 4px 8px rgba(15,23,42,.04);
+  --shadow-xl:  0 16px 48px rgba(15,23,42,.10), 0 8px 16px rgba(15,23,42,.06);
+  --shadow-card:       0 1px 4px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.04);
+  --shadow-card-hover: 0 8px 32px rgba(15,23,42,.12), 0 4px 12px rgba(15,23,42,.06);
+  --shadow-green:  0 4px 16px rgba(22,163,74,.20);
+  --shadow-green-lg: 0 8px 32px rgba(22,163,74,.28);
+  --shadow-amber:  0 4px 14px rgba(245,158,11,.25);
+
+  /* Transitions */
+  --transition-fast:  150ms cubic-bezier(.4,0,.2,1);
+  --transition-base:  250ms cubic-bezier(.4,0,.2,1);
+  --transition-slow:  400ms cubic-bezier(.4,0,.2,1);
+  --transition-spring: 350ms cubic-bezier(.34,1.56,.64,1);
+
+  /* Layout */
+  --container-max: 1280px;
+  --container-px:  clamp(16px, 4vw, 48px);
+  --header-h:      68px;
+}
+
+/* ─── RESET ──────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html {
+  font-size: 16px;
+  overflow-y: scroll;
+}
+body {
+  font-family: var(--font-body);
+  background: var(--clr-bg);
+  color: var(--clr-text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+main {
+  flex: 1;
+}
+body > main, body > .painel-wrap, body > .container, body > .login-split {
+  flex: 1;
+}
+img, video { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+ul, ol { list-style: none; }
+button { cursor: pointer; font-family: inherit; border: none; background: none; }
+input, select, textarea { font-family: inherit; }

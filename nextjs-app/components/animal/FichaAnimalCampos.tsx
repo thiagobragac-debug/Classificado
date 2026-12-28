@@ -1,7 +1,7 @@
 'use client';
 
 import type { Lang } from '@/lib/constants';
-import { gruposDaFicha, type CampoFicha, type Especie } from '@/lib/ficha-animal';
+import { gruposDaFicha, type CampoFicha, type Especie } from '@/lib/anuncios/ficha-animal';
 import styles from './ficha.module.css';
 
 /** Campos da ficha, usados no Anunciar e no cadastro de lotes do painel. */

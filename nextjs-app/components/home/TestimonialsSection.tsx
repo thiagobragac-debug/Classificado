@@ -1,6 +1,6 @@
 'use client';
 
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 export function TestimonialsSection({ testimonials }: { testimonials: any[] }) {
   const { lang, t } = useLang();

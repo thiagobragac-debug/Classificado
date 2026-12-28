@@ -11,11 +11,11 @@ import dynamic from 'next/dynamic'
 import { createAd, updateAd, deleteAdImages, deleteAdVideo } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 import styles from './page.module.css'
 import { createAnuncioSchema, AnuncioFormValues, InsertAdDTO } from './_components/schema'
 import { StepData } from './_components/StepData'
-import { especieDaCategoria, fichaParaFormulario, limparFicha } from '@/lib/ficha-animal'
+import { especieDaCategoria, fichaParaFormulario, limparFicha } from '@/lib/anuncios/ficha-animal'
 
 // Lazy load steps that are not immediately visible
 const StepLocation = dynamic(() => import('./_components/StepLocation').then(m => m.StepLocation), {
@@ -211,9 +211,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       if (localDraft) {
         // Só quem tem rascunho local baixa o sanitizador. Se o download falhar
         // (rede), o rascunho fica guardado para a próxima visita.
-        let sanitizeHtml: typeof import('@/lib/sanitize').sanitizeHtml;
+        let sanitizeHtml: typeof import('@/lib/seguranca/sanitize').sanitizeHtml;
         try {
-          ({ sanitizeHtml } = await import('@/lib/sanitize'));
+          ({ sanitizeHtml } = await import('@/lib/seguranca/sanitize'));
         } catch (e) {
           console.error('Falha ao carregar o sanitizador do rascunho', e);
           return;

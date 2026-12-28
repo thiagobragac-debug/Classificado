@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 const TRANSLATIONS = {
   pt: { activeAds: 'anúncios ativos' },

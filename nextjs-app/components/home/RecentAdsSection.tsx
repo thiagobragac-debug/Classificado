@@ -2,9 +2,9 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { useLang } from '@/lib/lang-context';
-import { useFavorites } from '@/lib/useFavorites';
-import { useRecentViews } from '@/lib/useRecentViews';
+import { useLang } from '@/lib/idioma/lang-context';
+import { useFavorites } from '@/lib/hooks/useFavorites';
+import { useRecentViews } from '@/lib/hooks/useRecentViews';
 import { AdCardHome } from './AdCardHome';
 
 const TRANSLATIONS = {

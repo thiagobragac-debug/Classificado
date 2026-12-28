@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
-import { useUmaVez } from '@/lib/useUmaVez'
+import { useUmaVez } from '@/lib/hooks/useUmaVez'
 
 // BUG CORRIGIDO (achado ao vivo removendo "Suporte VIP 24/7" do Premium):
 // /planos (público) usa ISR por tempo (`next: { revalidate: 3600 }`) e esta

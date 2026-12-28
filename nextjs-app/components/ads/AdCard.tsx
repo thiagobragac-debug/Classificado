@@ -1,4 +1,4 @@
-import { corDeSelo } from '@/lib/cor-de-selo';
+import { corDeSelo } from '@/lib/anuncios/cor-de-selo';
 import { memo } from 'react';
 import Link from 'next/link';
 import { LinkPendingOverlay } from './LinkPendingOverlay';
@@ -6,7 +6,7 @@ import { LinkPendingOverlay } from './LinkPendingOverlay';
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
-import { imageUrl } from '@/lib/storage';
+import { imageUrl } from '@/lib/anuncios/storage';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
 export interface Category { id: string; name_pt: string; name_es: string; icon: string; color: string; active: boolean; sort_order: number; }

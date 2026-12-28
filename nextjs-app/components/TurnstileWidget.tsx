@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Turnstile } from '@marsidev/react-turnstile'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 

@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { getMyMessages, sendMessage, getSupabase, SendMessageError, marcarConversaLida, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import styles from '../painel.module.css';
 
 const TRANSLATIONS = {

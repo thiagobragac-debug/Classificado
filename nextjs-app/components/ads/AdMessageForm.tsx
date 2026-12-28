@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getSupabase, sendMessage as enviarMensagem, SendMessageError } from '@/lib/supabase';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 // Mesmo padrão de components/seller/ReviewModal.tsx (textarea com
 // maxLength + contador "X/limite" visível).

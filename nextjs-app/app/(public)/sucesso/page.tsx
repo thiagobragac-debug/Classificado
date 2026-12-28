@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, Suspense } from 'react'
 import Link from 'next/link'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 import { getMyBilling } from '@/lib/supabase'
 
 const TRANSLATIONS = {

@@ -1,11 +1,11 @@
-import { lerJsonLimitado } from '@/lib/read-limited-body'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { selectGateway, asaasAdapter, GatewayAdapter } from '@/lib/gateways'
-import { resolverIpConfiavel } from '@/lib/ip-utils'
-import { resolveCountryCode } from '@/lib/geoip'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
-import { getRequestLang } from '@/lib/api-lang'
+import { resolverIpConfiavel } from '@/lib/seguranca/ip-utils'
+import { resolveCountryCode } from '@/lib/local/geoip'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
+import { getRequestLang } from '@/lib/idioma/api-lang'
 
 // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): esta
 // rota ficou fora da rodada de i18n/hardening de erro aplicada às outras 3
@@ -13,8 +13,8 @@ import { getRequestLang } from '@/lib/api-lang'
 // catch externo repassava err.message cru pro cliente (mesma classe de
 // vazamento já corrigida nas outras 3). Hoje o CheckoutModal não chama esta
 // rota (Asaas tokeniza via formulário próprio), mas é um endpoint HTTP
-// público e funcional (testado contra o sandbox real da Asaas, ver
-// docs/CHECKLIST-PRODUCAO.md) — fica com o mesmo bug no dia em que for
+// público e funcional (testado contra o sandbox real da Asaas)
+// — fica com o mesmo bug no dia em que for
 // conectado à UI se não for corrigido agora.
 const ERRORS = {
   pt: {

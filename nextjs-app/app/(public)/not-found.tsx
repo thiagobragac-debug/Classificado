@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getLocale } from '@/lib/locale-server';
+import { getLocale } from '@/lib/idioma/locale-server';
 
 // BUG CORRIGIDO (revalidação do zero da auditoria de i18n): página 404
 // inteira hardcoded em português, sem nenhuma lógica de idioma — qualquer

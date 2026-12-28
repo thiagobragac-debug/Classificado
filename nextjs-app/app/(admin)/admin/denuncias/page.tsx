@@ -6,7 +6,7 @@ import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { logAdminAction } from '@/lib/admin-audit'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { buscarTudo, emLotes, intervaloPagina } from '../_lib/listagem'
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`

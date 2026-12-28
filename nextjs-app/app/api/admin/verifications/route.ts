@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { flattenOne } from '@/lib/supabase'
 

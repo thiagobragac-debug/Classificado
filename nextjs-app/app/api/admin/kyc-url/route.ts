@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 
 // Emite URLs assinadas e de vida curta para os documentos de uma solicitação
 // de verificação.
@@ -35,7 +35,7 @@ function extrairPath(valor: string | null): string | null {
 
 export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/csrf-origin.ts — rota que emite URLs
+  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts — rota que emite URLs
   // assinadas pra documentos de identidade/selfie, alto risco.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

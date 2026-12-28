@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 // components/home/RecentAdsSection.tsx/AdCardHome.tsx (~5-6kb gzip).
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion';
 import { useCategories } from '@/lib/categories-context';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 // BUG CORRIGIDO (auditoria de cobertura de i18n em todas as páginas de
 // cliente, retomada da validação "sem exceção"): a paleta de comando

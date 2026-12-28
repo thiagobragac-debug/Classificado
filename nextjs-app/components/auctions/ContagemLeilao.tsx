@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useLang } from '@/lib/lang-context';
-import { tempoAteLeilao } from '@/lib/tempo-ate-leilao';
+import { useLang } from '@/lib/idioma/lang-context';
+import { tempoAteLeilao } from '@/lib/leiloes/tempo-ate-leilao';
 
 /**
  * Quanto falta para o leilão, em texto. Ao zerar, busca o estado novo no

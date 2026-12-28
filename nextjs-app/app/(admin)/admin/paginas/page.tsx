@@ -5,7 +5,7 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import RichTextEditor from '@/components/RichTextEditor'
-import { sanitizeInstitutionalHtml } from '@/lib/sanitize'
+import { sanitizeInstitutionalHtml } from '@/lib/seguranca/sanitize'
 
 export default function AdminInstitutionalPages() {
   const { confirm } = useConfirm()
@@ -139,8 +139,8 @@ export default function AdminInstitutionalPages() {
     //
     // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): esta tela
     // mantinha uma TERCEIRA allowlist DOMPurify hardcoded própria, divergente
-    // da de lib/sanitize.ts (a mesma inconsistência que o comentário acima
-    // já descreve como risco) — e por não importar lib/sanitize.ts, o hook
+    // da de lib/seguranca/sanitize.ts (a mesma inconsistência que o comentário acima
+    // já descreve como risco) — e por não importar lib/seguranca/sanitize.ts, o hook
     // global anti-tabnabbing não era garantido registrado neste bundle antes
     // de sanitizar. Unificado para usar a função compartilhada.
     const supabase = getSupabase()

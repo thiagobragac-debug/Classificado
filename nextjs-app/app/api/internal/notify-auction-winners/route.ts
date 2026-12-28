@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
-import { avisarVencedores } from '@/lib/auction-emails'
+import { avisarVencedores } from '@/lib/emails/auction-emails'
 
 // Avisa quem deu o maior lance nos leilões que o banco encerrou sozinho (48 h
 // depois da data) e repete os avisos que falharam. Chamada por

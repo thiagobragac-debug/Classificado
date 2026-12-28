@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { getSupabase } from '@/lib/supabase';
 import { X, CheckCircle, AlertTriangle } from 'lucide-react';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 interface AdReportModalProps {
   adId: string;

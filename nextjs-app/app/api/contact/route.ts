@@ -1,12 +1,12 @@
-import { lerJsonLimitado } from '@/lib/read-limited-body'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { after, NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils';
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
-import { isForbiddenOrigin } from '@/lib/csrf-origin';
-import { whatsappDigitado } from '@/lib/telefone-whatsapp';
-import { avisarPedidoLeiloeira } from '@/lib/aviso-leiloeira';
-import { ASSUNTO_LEILOEIRA } from '@/lib/assunto-leiloeira';
+import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/seguranca/ip-utils';
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin';
+import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp';
+import { avisarPedidoLeiloeira } from '@/lib/emails/aviso-leiloeira';
+import { ASSUNTO_LEILOEIRA } from '@/lib/emails/assunto-leiloeira';
 
 // Substitui o <form> fake que vinha embutido no HTML de institutional_pages
 // (page=contato) — tinha um onsubmit puramente cosmético que fingia sucesso
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   // real do formulário Fale Conosco vinha sendo rejeitada com 403, mostrando
   // só "Erro ao enviar. Tente novamente em instantes." sem indicar a causa
   // real (não era transitório, tentar de novo nunca funcionava). Trocado
-  // pelo utilitário compartilhado lib/csrf-origin.ts, que já tem a allowlist
+  // pelo utilitário compartilhado lib/seguranca/csrf-origin.ts, que já tem a allowlist
   // certa (com e sem www) e foi criado exatamente pra evitar essa classe de
   // divergência silenciosa entre rotas.
   if (isForbiddenOrigin(request)) {
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     // provedores residenciais/móveis, e o sufixo rotaciona fácil (privacy
     // extensions do navegador, ou de propósito por um script), permitindo
     // gerar baldes praticamente infinitos a partir da mesma conexão.
-    // ipParaRateLimit trunca no prefixo /64 (ver lib/ip-utils.ts).
+    // ipParaRateLimit trunca no prefixo /64 (ver lib/seguranca/ip-utils.ts).
     const permitido = await dentroDoLimiteFallback({
       bucket: `contact_form_${ipParaRateLimit(ip)}`,
       limit: 3,

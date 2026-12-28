@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { createClient } from '@/lib/supabase-server';
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
-import { lerBytesLimitados } from '@/lib/read-limited-body';
-import { isForbiddenOrigin } from '@/lib/csrf-origin';
-import { aplicarMarcaDagua } from '@/lib/marca-dagua';
-import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/ad-image-variants';
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
+import { lerBytesLimitados } from '@/lib/seguranca/read-limited-body';
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin';
+import { aplicarMarcaDagua } from '@/lib/anuncios/marca-dagua';
+import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/anuncios/ad-image-variants';
 
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024; // 10 MB, mesmo limite de StepPhotos.tsx e do bucket ad-images
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
   const base = `${user.id}/${folder}/${Date.now()}_${Math.random().toString(36).substring(2)}`;
   const opcoes = { cacheControl: '31536000', upsert: false, contentType: 'image/webp' };
 
-  // Miniatura para os cards (ver lib/ad-image-variants.ts). Sobe ANTES da
+  // Miniatura para os cards (ver lib/anuncios/ad-image-variants.ts). Sobe ANTES da
   // foto principal: o nome ".v2.webp" da principal é a promessa de que a
   // miniatura existe. Se gerar ou gravar a miniatura falhar, a foto sobe com
   // o nome antigo e o card usa a foto principal (ver AppImage) — a miniatura

@@ -1,13 +1,14 @@
+import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache, Suspense } from 'react';
 import { createHash } from 'crypto';
 import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { unstable_cache } from 'next/cache';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 import Link from 'next/link';
-import { sanitizeHtml } from '@/lib/sanitize';
+import { sanitizeHtml } from '@/lib/seguranca/sanitize';
 import { AdBanner } from '@/components/AdBanner';
 import { AdGallery } from '@/components/ads/AdGallery';
 import { FichaAnimal } from '@/components/animal/FichaAnimal';
@@ -18,11 +19,11 @@ import { ShareButton } from '@/components/ads/ShareButton';
 import { RecentViewTracker } from '@/components/ads/RecentViewTracker';
 import { createAnonClient, ANUNCIO_REVALIDATE_S } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { getGeoParams } from '@/lib/listagem-utils';
+import { getGeoParams } from '@/lib/anuncios/listagem-utils';
 import { t as _t, type Lang } from '@/lib/constants';
-import { escapeJsonLd } from '@/lib/json-ld';
-import { resolverIpConfiavel } from '@/lib/ip-utils';
-import { ehRobo } from '@/lib/robo';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { resolverIpConfiavel } from '@/lib/seguranca/ip-utils';
+import { ehRobo } from '@/lib/seguranca/robo';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 import '../../anuncio.css';
 
@@ -32,7 +33,6 @@ const FALLBACK_IMG = '/assets/hero_farm.webp';
 // absoluta — usar FALLBACK_IMG (path relativo) direto fazia o card de
 // WhatsApp/Facebook não mostrar imagem nenhuma pra anúncio sem foto.
 const FALLBACK_IMG_ABSOLUTE = `${SITE_URL}${FALLBACK_IMG}`;
-const SB_STORAGE = 'https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/';
 
 // Regex de validação de UUID v4
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -93,7 +93,7 @@ const PAGE_TEXT: Record<Lang, {
 function imageUrl(path: string): string {
   if (!path) return FALLBACK_IMG;
   if (path.startsWith('http')) return path;
-  return SB_STORAGE + path;
+  return STORAGE_BASE + path;
 }
 
 // BUG CORRIGIDO (auditoria de SEO): title/OG title sem limite (o campo do
@@ -412,7 +412,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   // não ter sido sanitizados.
   //
   // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): esta allowlist
-  // vivia duplicada aqui, divergente da usada na escrita (lib/sanitize.ts) —
+  // vivia duplicada aqui, divergente da usada na escrita (lib/seguranca/sanitize.ts) —
   // sem 'a'/'u'/'s', então um link ou sublinhado/tachado formatado pelo
   // usuário no editor (RichTextEditor.tsx expõe os dois) sobrevivia à
   // gravação e desaparecia só nesta página pública. Usa a mesma função

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getSupabase } from '@/lib/supabase'
 import { useAuth } from '@/components/AuthProvider'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
 import { getCurrencySymbol as sharedGetCurrencySymbol, formatCurrencyAmount } from '@/lib/currency'
 import dynamic from 'next/dynamic'
@@ -19,7 +19,7 @@ const carregarCheckout = () => import('@/components/ui/CheckoutModal')
 const CheckoutModal = dynamic(carregarCheckout, { ssr: false })
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { showToast } from '@/lib/toast'
-import { escapeJsonLd } from '@/lib/json-ld'
+import { escapeJsonLd } from '@/lib/seguranca/json-ld'
 import { planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import styles from './page.module.css'
 
@@ -277,7 +277,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   // servidor sem desligar o cache. Detecção client-side, só por IP (sem
   // pedir permissão de GPS — preço não precisa de precisão de metros,
   // /api/geoip já é o mesmo provedor usado em outros pontos do app via
-  // lib/useGeoLocation.ts). Default BRL: mesma regra seria usada mesmo que
+  // lib/hooks/useGeoLocation.ts). Default BRL: mesma regra seria usada mesmo que
   // o geoip falhasse (ver isNational em app/api/checkout/route.ts, que
   // também assume nacional quando o país não é conhecido) — visitante
   // brasileiro (a maioria) nunca vê flash de preço.

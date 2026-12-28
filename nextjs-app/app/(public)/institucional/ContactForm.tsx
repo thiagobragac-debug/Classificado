@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 // Substitui o <form> fake que vinha embutido no conteúdo de
 // institutional_pages (page=contato): tinha um onsubmit puramente cosmético

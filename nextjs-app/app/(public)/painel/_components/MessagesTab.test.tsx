@@ -6,7 +6,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import useSWR, { SWRConfig } from 'swr';
 
 const e = vi.hoisted(() => ({ msgs: [] as any[], marcadas: [] as string[] }));
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }));
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }));
 vi.mock('@/lib/toast', () => ({ showToast: vi.fn() }));
 vi.mock('@/lib/supabase', () => {
   const canal: any = { on: () => canal, subscribe: () => canal };

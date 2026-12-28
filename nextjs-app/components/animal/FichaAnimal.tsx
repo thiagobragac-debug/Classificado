@@ -1,5 +1,5 @@
 import type { Lang } from '@/lib/constants';
-import { fichaParaExibir, seloDaFicha } from '@/lib/ficha-animal';
+import { fichaParaExibir, seloDaFicha } from '@/lib/anuncios/ficha-animal';
 import styles from './ficha.module.css';
 
 const TEXTO = {

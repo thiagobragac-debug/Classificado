@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { App, type URLOpenListenerEvent } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { getSupabase, NATIVE_GOOGLE_NEXT_KEY } from '@/lib/supabase';
-import { getSafeRedirect } from '@/lib/safe-redirect';
+import { getSafeRedirect } from '@/lib/seguranca/safe-redirect';
 
 // BUG CORRIGIDO (app Android/iOS): metade do fix do login com Google
 // dentro do app nativo — a outra metade é lib/supabase.ts::loginWithGoogle,

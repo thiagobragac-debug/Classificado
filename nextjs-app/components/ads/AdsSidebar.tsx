@@ -6,9 +6,9 @@ import { useDebouncedCallback } from 'use-debounce';
 import { AdBanner } from '@/components/AdBanner';
 import { Category, COUNTRY_FLAGS } from './AdCard';
 import { useAdsFilter } from './AdsFilterContext';
-import { clearGeoCache } from '@/lib/useGeoLocation';
-import { getPurposeOptions, getSubcategoryLabels } from '@/lib/purposeOptions';
-import { RADIUS_CLOSE_KM, RADIUS_WIDE_KM, buildGeoFallbackMessage } from '@/lib/geo-cascade';
+import { clearGeoCache } from '@/lib/hooks/useGeoLocation';
+import { getPurposeOptions, getSubcategoryLabels } from '@/lib/anuncios/purposeOptions';
+import { RADIUS_CLOSE_KM, RADIUS_WIDE_KM, buildGeoFallbackMessage } from '@/lib/local/geo-cascade';
 
 const TRANSLATIONS = {
   pt: {

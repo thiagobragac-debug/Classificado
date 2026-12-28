@@ -1,11 +1,11 @@
-import { lerJsonLimitado } from '@/lib/read-limited-body'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { NextResponse } from 'next/server'
 import { devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
-import { getRequestLang } from '@/lib/api-lang'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
+import { getRequestLang } from '@/lib/idioma/api-lang'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 
 // BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem desta rota
 // voltava em português regardless do idioma ativo (tc_lang) — o

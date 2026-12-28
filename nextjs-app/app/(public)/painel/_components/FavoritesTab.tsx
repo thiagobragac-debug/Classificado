@@ -4,9 +4,9 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { getMyFavorites, rpcToggleFav } from '@/lib/supabase';
-import { definirFavorito } from '@/lib/useFavorites';
+import { definirFavorito } from '@/lib/hooks/useFavorites';
 import { showToast } from '@/lib/toast';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice } from '@/lib/currency';
 import styles from '../painel.module.css';
 

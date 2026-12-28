@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { useUmaVez } from '@/lib/useUmaVez'
+import { useUmaVez } from '@/lib/hooks/useUmaVez'
 
 export default function AdminSubcategorias() {
   const { confirm } = useConfirm()

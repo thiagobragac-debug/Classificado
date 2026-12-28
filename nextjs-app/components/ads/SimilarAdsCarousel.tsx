@@ -8,8 +8,8 @@ import { LinkPendingOverlay } from './LinkPendingOverlay';
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { imageUrl } from '@/lib/storage';
-import { useLang } from '@/lib/lang-context';
+import { imageUrl } from '@/lib/anuncios/storage';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
 // BUG CORRIGIDO (validação do zero, rodada 6): componente inteiro (título da

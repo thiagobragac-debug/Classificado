@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 
 // BUG CORRIGIDO (auditoria de usabilidade): o nome da rota ("/reset") é
 // idêntico ao que qualquer usuário esperaria de uma recuperação de senha de

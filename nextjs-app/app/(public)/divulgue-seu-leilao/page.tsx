@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AppImage as Image } from '@/components/AppImage';
-import { buildHreflangAlternates, localizedPath, SITE_URL } from '@/lib/locale';
-import { getLocale } from '@/lib/locale-server';
-import { imageUrl } from '@/lib/storage';
+import { buildHreflangAlternates, localizedPath, SITE_URL } from '@/lib/idioma/locale';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { imageUrl } from '@/lib/anuncios/storage';
 import { createAnonClient } from '@/lib/supabase-server';
 import { FormDivulgarLeilao } from './FormDivulgarLeilao';
 import styles from './divulgue.module.css';

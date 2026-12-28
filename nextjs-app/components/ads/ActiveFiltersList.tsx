@@ -1,16 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useAdsFilters } from '@/lib/useAdsFilters';
-import type { InitialGeo } from '@/lib/useAdsFilters';
-import { useAutoGeo } from '@/lib/useAutoGeo';
-import { clearGeoCache } from '@/lib/useGeoLocation';
+import { useAdsFilters } from '@/lib/hooks/useAdsFilters';
+import type { InitialGeo } from '@/lib/hooks/useAdsFilters';
+import { useAutoGeo } from '@/lib/hooks/useAutoGeo';
+import { clearGeoCache } from '@/lib/hooks/useGeoLocation';
 import { Category } from '@/components/ads/AdCard';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import { useSearchParams } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
-import { getPurposeOptions } from '@/lib/purposeOptions';
-import type { GeoFallbackInfo } from '@/lib/geo-cascade';
+import { getPurposeOptions } from '@/lib/anuncios/purposeOptions';
+import type { GeoFallbackInfo } from '@/lib/local/geo-cascade';
 
 const TRANSLATIONS = {
   pt: {

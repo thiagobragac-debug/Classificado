@@ -31,8 +31,8 @@ jobs:
       - name: Testes unitários
         run: npm test
 
-      # 228 erros preexistentes na base (majoritariamente no-explicit-any) —
-      # cobertos em docs/CHECKLIST-PRODUCAO.md, não em escopo desta correção.
+      # 228 erros preexistentes na base (majoritariamente no-explicit-any),
+      # a pagar aos poucos.
       # Roda e reporta, mas não derruba o CI enquanto essa dívida não for paga.
       - name: Lint (informativo — não bloqueia)
         run: npm run lint

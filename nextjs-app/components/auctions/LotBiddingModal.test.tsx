@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const m = vi.hoisted(() => ({ lance: vi.fn(), toast: vi.fn(), lang: 'pt' }));
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: m.lang, t: (k: string) => k }) }));
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: m.lang, t: (k: string) => k }) }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/leiloes/teste', useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock('@/components/AppImage', () => ({ AppImage: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} /> }));
 vi.mock('@/lib/toast', () => ({ showToast: m.toast }));

@@ -45,8 +45,8 @@ vi.mock('@/lib/supabase-admin', () => ({
   createAdminClient: () => criarSupabase(),
   getSettings: async () => ({ pagarme_api_key: 'sk_test_fake', pagarme_webhook_secret: 'usuario:senha' }),
 }));
-vi.mock('@/lib/ip-utils', () => ({ resolverIpConfiavel: () => null, ipParaRateLimit: (x: string) => x }));
-vi.mock('@/lib/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
+vi.mock('@/lib/seguranca/ip-utils', () => ({ resolverIpConfiavel: () => null, ipParaRateLimit: (x: string) => x }));
+vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
 vi.mock('./webhook-failure-log', () => ({ logWebhookFailure: vi.fn(async () => {}) }));
 vi.mock('./promo-reajuste', () => ({ tentarReajustarPrimeiroCiclo: vi.fn(async () => ({ ok: true, reason: 'reajustado' })) }));
 vi.mock('./ad-quota-grace', () => ({ reavaliarCotaAnuncios: vi.fn(async () => {}) }));

@@ -3,11 +3,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
-import { estaVencendo } from '@/lib/vencedores-leilao';
-import { useLang } from '@/lib/lang-context';
+import { estaVencendo } from '@/lib/leiloes/vencedores-leilao';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice } from '@/lib/currency';
-import { rotuloLote } from '@/lib/rotulo-lote';
-import { compararLotes } from '@/lib/lance-minimo';
+import { rotuloLote } from '@/lib/leiloes/rotulo-lote';
+import { compararLotes } from '@/lib/leiloes/lance-minimo';
 import { showToast } from '@/lib/toast';
 import type { LotData } from './LotBiddingModal';
 

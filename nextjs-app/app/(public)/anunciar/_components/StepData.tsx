@@ -7,9 +7,9 @@ import RichTextEditor from '@/components/RichTextEditor'
 import { AnuncioFormValues } from './schema'
 import { CurrencyInput } from './CurrencyInput'
 import { getSupabase } from '@/lib/supabase'
-import { useLang } from '@/lib/lang-context'
-import { getPurposeOptions, getSubcategoryLabels } from '@/lib/purposeOptions'
-import { errosDaFicha, especieDaCategoria, trocarEspecie } from '@/lib/ficha-animal'
+import { useLang } from '@/lib/idioma/lang-context'
+import { getPurposeOptions, getSubcategoryLabels } from '@/lib/anuncios/purposeOptions'
+import { errosDaFicha, especieDaCategoria, trocarEspecie } from '@/lib/anuncios/ficha-animal'
 import { ChaveFicha, DicaFicha, FichaAnimalCampos } from '@/components/animal/FichaAnimalCampos'
 
 interface StepDataProps {
@@ -184,7 +184,7 @@ export function StepData({ onNext }: StepDataProps) {
   }, [categoria])
 
   // Finalidade é um conjunto fixo por categoria (sem fetch — ver
-  // lib/purposeOptions.ts), diferente de `subcategories` (que vem do banco).
+  // lib/anuncios/purposeOptions.ts), diferente de `subcategories` (que vem do banco).
   const purposeOptions = getPurposeOptions(categoria)
   const subcategoryLabels = getSubcategoryLabels(categoria)
 

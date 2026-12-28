@@ -51,7 +51,7 @@ serve(async (req) => {
     const fotos: string[] = (data ?? []).flatMap((l: any) => l.fotos_sem_uso ?? [])
     const paths = [...new Set(fotos)].map((url) => url.split('/ad-images/')[1]).filter(Boolean)
       // Cada foto tem uma miniatura ao lado: ".v2.thumb.webp" nas novas,
-      // "<arquivo>.thumb.webp" nas antigas (lib/ad-image-variants.ts).
+      // "<arquivo>.thumb.webp" nas antigas (lib/anuncios/ad-image-variants.ts).
       .flatMap((p) => p.endsWith('.v2.webp') ? [p, p.slice(0, -'.v2.webp'.length) + '.v2.thumb.webp'] : [p, p + '.thumb.webp'])
     if (paths.length > 0) {
       const { error: removeError } = await supabaseClient.storage.from('ad-images').remove(paths)

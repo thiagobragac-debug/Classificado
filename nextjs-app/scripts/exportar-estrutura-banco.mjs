@@ -32,7 +32,7 @@ const CONSULTAS = {
   defacl: `select pg_get_userbyid(defaclrole) r, defaclobjtype::text o, defaclacl::text acl from pg_default_acl where defaclnamespace='public'::regnamespace`,
 };
 // Dados de referência do site (nada de usuário, anúncio ou configuração secreta).
-const REFERENCIA = ['paises', 'estados', 'categories', 'subcategories', 'plans'];
+const REFERENCIA = ['paises', 'estados', 'categories', 'subcategories', 'plans', 'institutional_pages'];
 
 const b = Object.fromEntries(await Promise.all(Object.entries(CONSULTAS).map(async ([k, s]) => [k, await consulta(s)])));
 const dados = await Promise.all(REFERENCIA.map(async t => [t, await consulta(`select * from public.${t} order by 1`)]));

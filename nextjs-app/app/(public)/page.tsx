@@ -14,9 +14,9 @@ import { EventsAuctionsSection } from '@/components/home/EventsAuctionsSection';
 import { AdBanner } from '@/components/AdBanner';
 import dynamic from 'next/dynamic';
 import { t } from '@/lib/constants';
-import { escapeJsonLd } from '@/lib/json-ld';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, SITE_URL } from '@/lib/locale';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, SITE_URL } from '@/lib/idioma/locale';
 
 // Descrição-base por idioma (mesmo texto do fallback em app/(public)/layout.tsx).
 const HOME_METADATA_I18N = {

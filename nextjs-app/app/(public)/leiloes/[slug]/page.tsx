@@ -5,18 +5,18 @@ import type { Metadata } from 'next';
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import { createClient, createAnonClient } from '@/lib/supabase-server';
-import { isSafeExternalUrl } from '@/lib/sanitize';
+import { isSafeExternalUrl } from '@/lib/seguranca/sanitize';
 import { AdBanner } from '@/components/AdBanner';
 import LotGrid from '@/components/auctions/LotGrid';
 import ContagemLeilao from '@/components/auctions/ContagemLeilao';
 import styles from './topo.module.css';
 import { LotData } from '@/components/auctions/LotBiddingModal';
 import { WhatsAppLeiloeira } from '@/components/auctions/WhatsAppLeiloeira';
-import { imageUrl } from '@/lib/storage';
-import { idsDoYoutube, playerDoYoutube } from '@/lib/youtube';
-import { escapeJsonLd } from '@/lib/json-ld';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { imageUrl, STORAGE_BASE } from '@/lib/anuncios/storage';
+import { idsDoYoutube, playerDoYoutube } from '@/lib/leiloes/youtube';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -139,7 +139,7 @@ export async function generateMetadata({
   const coverUrl = data.cover
     ? data.cover.startsWith('http')
       ? data.cover
-      : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${data.cover}`
+      : `${STORAGE_BASE}${data.cover}`
     : undefined;
 
   const dateLocale = lang === 'es' ? 'es-AR' : 'pt-BR';
@@ -318,7 +318,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     image: auction.cover
       ? auction.cover.startsWith('http')
         ? auction.cover
-        : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${auction.cover}`
+        : `${STORAGE_BASE}${auction.cover}`
       : `${SITE_URL}/assets/hero_farm.webp`,
     // Só o organizador informado: o Tauze Class divulga, não organiza.
     ...(auction.organizer ? { organizer: { '@type': 'Organization', name: auction.organizer } } : {}),

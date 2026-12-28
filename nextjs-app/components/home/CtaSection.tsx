@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getLocale } from '@/lib/locale-server';
+import { getLocale } from '@/lib/idioma/locale-server';
 import { t as _t } from '@/lib/constants';
 import { createClient } from '@/lib/supabase-server';
 

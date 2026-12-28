@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AppImage as Image } from '@/components/AppImage';
-import { idDoYoutube } from '@/lib/youtube';
+import { idDoYoutube } from '@/lib/leiloes/youtube';
 import type { Lang } from '@/lib/constants';
 import { FotoDoLote } from './FotoDoLote';
 import styles from './lote.module.css';

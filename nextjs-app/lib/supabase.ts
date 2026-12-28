@@ -4,7 +4,7 @@
 //   agora tipada e compatível com SSR.
 // ============================================
 
-import { consultaDeBusca } from '@/lib/busca-texto'
+import { consultaDeBusca } from '@/lib/anuncios/busca-texto'
 import { createBrowserClient } from '@supabase/ssr';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -111,7 +111,7 @@ async function waitForSessionCookie(timeoutMs = 2000): Promise<void> {
 // BUG CORRIGIDO (feature aprovada pelo usuário, 2026-09-02): caminho
 // PRINCIPAL do login com Google agora é este — signInWithIdToken aceita o
 // ID token que o Google Identity Services devolve direto no navegador (ver
-// lib/google-identity.ts), sem nenhum redirect, então a tela "Prosseguir
+// lib/seguranca/google-identity.ts), sem nenhum redirect, então a tela "Prosseguir
 // para <projeto>.supabase.co" nunca aparece. Não precisa de rota de
 // callback (não existe /auth/callback?code=... pra trocar por sessão) — o
 // resultado já vem pronto aqui, o chamador só decide pra onde navegar.
@@ -297,22 +297,6 @@ export async function getAds({
   const nextCursor = hasMore ? currentPage + 1 : null;
   return { ads: data || [], total: null, nextCursor, hasMore };
 }
-
-export async function getAdById(id: string) {
-  const { data, error } = await getSupabase()
-    .from('ads')
-    // BUG CORRIGIDO (varredura de segurança, vazamento de dados): função
-    // sem chamador hoje (código morto), mas o mesmo padrão desta query já
-    // vazou telefone de vendedor pro RSC payload público em
-    // app/(public)/anuncio/[id]/page.tsx antes de ser corrigido lá (ver
-    // comentário "GAP DE SEGURANÇA CORRIGIDO" naquele arquivo). Removido
-    // preventivamente aqui também.
-    .select('*, profiles(id, name, display_name, avatar_url, verified, country, created_at), categories(name_pt, name_es, icon)')
-    .eq('id', id)
-    .maybeSingle();
-  if (error) throw error;
-  return data;
-}
 // ─── Tipos do Payload de Anúncio ──────────────────────────────
 
 /** Campos permitidos ao criar/editar um anúncio via cliente */
@@ -366,8 +350,8 @@ export async function createAd(payload: AdPayload) {
     // Hoje isso só não vira XSS porque a leitura pública (anuncio/[id]/page.tsx)
     // re-sanitiza com allowlist restrita antes de renderizar — mas depender de
     // um único choke point de leitura é frágil. Usa a mesma allowlist restrita
-    // do resto do projeto (lib/sanitize.ts), escrita e leitura consistentes.
-    const { sanitizeHtml } = await import('./sanitize');
+    // do resto do projeto (lib/seguranca/sanitize.ts), escrita e leitura consistentes.
+    const { sanitizeHtml } = await import('./seguranca/sanitize');
     safePayload.description = sanitizeHtml(safePayload.description);
   }
 
@@ -382,7 +366,7 @@ export async function updateAd(id: string, payload: AdPayload) {
 
   if (payload.description) {
     // Ver comentário equivalente em createAd() — mesma correção.
-    const { sanitizeHtml } = await import('./sanitize');
+    const { sanitizeHtml } = await import('./seguranca/sanitize');
     payload.description = sanitizeHtml(payload.description);
   }
 
@@ -446,8 +430,8 @@ export async function deleteAdImages(urls: string[]): Promise<void> {
     .map(url => url.split('/ad-images/')[1])
     .filter((p): p is string => !!p);
   if (paths.length === 0) return;
-  // Junto com cada foto vai a miniatura dela (ver lib/ad-image-variants.ts).
-  const { comMiniaturas } = await import('./ad-image-variants');
+  // Junto com cada foto vai a miniatura dela (ver lib/anuncios/ad-image-variants.ts).
+  const { comMiniaturas } = await import('./anuncios/ad-image-variants');
   const { error } = await getSupabase().storage.from('ad-images').remove(comMiniaturas(paths));
   if (error) console.error('[deleteAdImages] Falha ao limpar fotos removidas:', error.message);
 }
@@ -597,7 +581,7 @@ export class SendMessageError extends Error {
 }
 
 // Passa pela rota do servidor em vez de gravar direto na tabela: é o que
-// permite avisar o destinatário por e-mail (lib/message-emails.ts). A rota
+// permite avisar o destinatário por e-mail (lib/emails/message-emails.ts). A rota
 // grava com a sessão do próprio usuário (cookie), então as regras do banco
 // (policy de INSERT + limite de envio) continuam valendo iguais.
 export async function sendMessage(adId: string, receiverId: string, content: string) {
@@ -636,30 +620,6 @@ export async function contarNaoLidas(userId: string): Promise<number> {
 export async function marcarConversaLida(adId: string, outroId: string): Promise<void> {
   const { error } = await getSupabase().rpc('marcar_conversa_lida', { p_ad_id: adId, p_outro_id: outroId });
   if (error) throw error;
-}
-
-export function subscribeToMessages(userId: string, callback: (payload: any) => void) {
-  const channel = getSupabase()
-    .channel('messages')
-    .on('postgres_changes', {
-      event: 'INSERT', schema: 'public', table: 'messages',
-      filter: `receiver_id=eq.${userId}`
-    }, callback);
-  channel.subscribe();
-  return channel;
-}
-
-// ─── LEILÕES ───────────────────────────────────────────────────
-
-export async function getAuctions({ status = 'live', limit = 20 } = {}) {
-  const { data, error } = await getSupabase()
-    .from('auctions')
-    .select('*, ads(title_pt, images, price, category_id), profiles(name)')
-    .eq('status', status)
-    .order('end_at', { ascending: true })
-    .limit(limit);
-  if (error) throw error;
-  return data;
 }
 
 export async function placeBid(auctionId: string, amount: number | string) {
@@ -787,7 +747,7 @@ export async function getBanners(position: string, userLoc: any = null) {
       const targetCity = norm(rawParts[0] || '');
       // BUG CRITICO CORRIGIDO (teste completo de monetizacao de banners,
       // 2026-09-01): a UI de cadastro so permite digitar a UF (2 letras, ex.
-      // "SP") neste campo, mas userLoc.state (useGeoLocation/lib/geoip.ts)
+      // "SP") neste campo, mas userLoc.state (useGeoLocation/lib/local/geoip.ts)
       // vem como o NOME COMPLETO do estado (ex. "Sao Paulo") - a UF nunca
       // batia com o nome completo e nenhum banner de cidade jamais era
       // exibido a ninguem. Corrigido com o MESMO criterio ja usado pela
@@ -811,50 +771,6 @@ export async function getBanners(position: string, userLoc: any = null) {
   }
   const winner = cityB.length ? cityB : stateB.length ? stateB : countryB.length ? countryB : mercosulB.length ? mercosulB : globalB;
   return shuffleBanners(winner);
-}
-
-// ─── GEO ────────────────────────────────────────────────────────
-
-export async function getCountries() {
-  const { data, error } = await getSupabase().from('paises').select('*').order('nome', { ascending: true });
-  if (error) throw error;
-  return data;
-}
-
-export async function getStates(paisId: string) {
-  const { data, error } = await getSupabase().from('estados').select('*').eq('pais_id', paisId).order('nome', { ascending: true });
-  if (error) throw error;
-  return data;
-}
-
-export async function getCities(estadoId: string) {
-  const { data, error } = await getSupabase().from('cidades').select('*').eq('estado_id', estadoId).order('nome', { ascending: true });
-  if (error) throw error;
-  return data;
-}
-
-// ─── PERFIL ─────────────────────────────────────────────────────
-
-export async function getSellerProfile(userId: string) {
-  // BUG CORRIGIDO (varredura de segurança, vazamento de dados): função sem
-  // chamador hoje (código morto), mas expunha phone_whatsapp de OUTRO
-  // usuário pra quem chamasse — mesma classe de vazamento já corrigida em
-  // app/(public)/anuncio/[id]/page.tsx. Removido preventivamente.
-  const { data, error } = await getSupabase()
-    .from('profiles')
-    .select('id, name, display_name, avatar_url, verified, country, created_at')
-    .eq('id', userId).maybeSingle();
-  if (error) throw error;
-  return data;
-}
-
-export async function getSellerAds(userId: string) {
-  const { data, error } = await getSupabase()
-    .from('ads')
-    .select('id, title_pt, title_es, price, currency, category_id, location, status, images, is_featured, created_at, categories(name_pt, name_es, icon)')
-    .eq('user_id', userId).eq('status', 'active').order('created_at', { ascending: false }).limit(50);
-  if (error) throw error;
-  return data || [];
 }
 
 // ─── PAINEL ─────────────────────────────────────────────────────
@@ -887,28 +803,6 @@ export async function updateProfile(userId: string, updates: Record<string, any>
       .eq('id', userId);
     if (error) throw error;
   }
-}
-
-export async function getProfile(userId: string) {
-  const [profileResult, secretsResult] = await Promise.all([
-    // Selecionar colunas específicas — sem select('*') que exporia campos sensíveis
-    getSupabase()
-      .from('profiles')
-      .select('id, name, display_name, avatar_url, bio, city, state, country, verified, kyc_status, created_at')
-      .eq('id', userId)
-      .maybeSingle(),
-    // user_secrets: apenas dados que o próprio usuário precisa ver no painel
-    // NUNCA retornar: is_admin (client não deve saber), kyc_doc_url/kyc_selfie_url (URLs de storage privado)
-    getSupabase()
-      .from('user_secrets')
-      .select('plan, document_type, zip_code, street, number, complement, neighborhood, phone_whatsapp')
-      .eq('id', userId)
-      .maybeSingle(),
-  ]);
-  if (profileResult.error) throw profileResult.error;
-  const data: any = profileResult.data || {};
-  if (secretsResult.data) Object.assign(data, secretsResult.data);
-  return data;
 }
 
 export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): Promise<{ data: any[], total: number }> {

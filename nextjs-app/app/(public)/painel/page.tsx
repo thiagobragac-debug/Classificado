@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { getLocale } from '@/lib/locale-server';
+import { getLocale } from '@/lib/idioma/locale-server';
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { rebaixarSeVencido } from '@/lib/plano-vencido';
+import { rebaixarSeVencido } from '@/lib/contas/plano-vencido';
 import { PLAN_META } from '@/lib/supabase';
 import PainelClient from './PainelClient';
 import type { Metadata } from 'next';

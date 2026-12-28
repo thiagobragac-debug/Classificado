@@ -1,7 +1,7 @@
 'use client';
 
-import { useAdsFilters } from '@/lib/useAdsFilters';
-import { useLang } from '@/lib/lang-context';
+import { useAdsFilters } from '@/lib/hooks/useAdsFilters';
+import { useLang } from '@/lib/idioma/lang-context';
 import Link from 'next/link';
 
 // GAP CORRIGIDO (auditoria de usabilidade): só mostrava "Página N", sem

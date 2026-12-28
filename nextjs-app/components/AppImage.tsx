@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image, { type ImageProps, type ImageLoaderProps } from 'next/image';
-import { adThumbUrl } from '@/lib/ad-image-variants';
+import { adThumbUrl } from '@/lib/anuncios/ad-image-variants';
 
 // Wrapper fino sobre next/image, criado pra responder a uma pergunta real do
 // usuário: "dá pra deixar o Supabase Image Transformations pronto pro futuro
@@ -33,7 +33,7 @@ const SUPABASE_TRANSFORM_ENABLED = process.env.NEXT_PUBLIC_SUPABASE_IMAGE_TRANSF
 // serving/image-transformations): troca só o segmento /object/ por
 // /render/image/ na MESMA URL pública já usada hoje — bucket e path
 // continuam idênticos, então nenhuma outra parte do código (imageUrl() em
-// lib/storage.ts, upload, etc.) precisa mudar.
+// lib/anuncios/storage.ts, upload, etc.) precisa mudar.
 function isSupabaseStorageUrl(src: string): boolean {
   return src.includes('/storage/v1/object/public/');
 }

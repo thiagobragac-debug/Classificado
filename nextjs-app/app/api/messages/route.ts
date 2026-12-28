@@ -1,16 +1,16 @@
-import { lerJsonLimitado } from '@/lib/read-limited-body'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { NextRequest, NextResponse, after } from 'next/server';
 import { createClient, createClientForToken } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { isForbiddenOrigin } from '@/lib/csrf-origin';
-import { avisarNovaMensagemPorEmail } from '@/lib/message-emails';
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin';
+import { avisarNovaMensagemPorEmail } from '@/lib/emails/message-emails';
 
 // POST /api/messages — envia uma mensagem do chat comprador↔vendedor.
 //
 // Por que existe (2026-12-24): as telas gravavam a mensagem DIRETO do
 // navegador na tabela `messages`. Funciona, mas o servidor nunca ficava
 // sabendo que uma mensagem foi enviada — e por isso não havia como avisar o
-// destinatário (ver lib/message-emails.ts). Esta rota faz o MESMO insert,
+// destinatário (ver lib/emails/message-emails.ts). Esta rota faz o MESMO insert,
 // com a sessão do próprio usuário (não usa service role pra gravar): quem
 // decide se a mensagem pode ser enviada continuam sendo as regras do banco —
 // a policy de INSERT de `messages` (só pro dono do anúncio, ou em resposta a

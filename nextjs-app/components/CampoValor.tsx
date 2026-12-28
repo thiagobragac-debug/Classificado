@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type InputHTMLAttributes, type Ref } from 'react'
-import { lerValorDigitado } from '@/lib/valor-digitado'
+import { lerValorDigitado } from '@/lib/anuncios/valor-digitado'
 
 interface CampoValorProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'prefix'> {
   value: string | number | null | undefined

@@ -1,0 +1,28 @@
+/* ─── LAYOUT ─────────────────────────────── */
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--container-px);
+}
+.section { padding-block: var(--sp-12) var(--sp-16); }
+.section--lg { padding-block: var(--sp-16) var(--sp-20); }
+
+/* ─── TYPOGRAPHY ─────────────────────────── */
+h1,h2,h3,h4,h5,h6 { font-family: var(--font-display); line-height: 1.2; font-weight: 700; }
+.text-muted    { color: var(--clr-text-muted); }
+
+/* ─── UTILITIES ──────────────────────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+.text-accent   { color: var(--clr-accent); }
+.text-primary  { color: var(--clr-primary-mid); }

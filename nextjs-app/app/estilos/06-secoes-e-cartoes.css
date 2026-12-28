@@ -1,0 +1,266 @@
+/* ─── SECTION HEADERS ─────────────────────── */
+.section-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-8); }
+.section-label {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  font-size: var(--fs-xs); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--clr-primary); margin-bottom: var(--sp-2);
+}
+.section-label::before { content: ''; width: 16px; height: 2px; background: var(--clr-primary-mid); border-radius: 2px; }
+.section-title { font-size: clamp(1.5rem, 3vw, 2.1rem); color: var(--clr-text); font-weight: 700; letter-spacing: -0.02em; }
+.section-title span { color: var(--clr-primary-mid); }
+.section-subtitle { color: var(--clr-text-muted); font-size: var(--fs-base); margin-top: var(--sp-2); max-width: 480px; line-height: 1.7; }
+.view-all {
+  display: flex; align-items: center; gap: var(--sp-2);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--clr-primary);
+  white-space: nowrap; transition: gap var(--transition-fast), color var(--transition-fast); flex-shrink: 0;
+  padding: 6px 14px; border-radius: var(--r-full);
+  border: 1.5px solid var(--clr-primary-soft);
+  background: var(--clr-primary-pale);
+}
+.view-all:hover { gap: var(--sp-3); background: var(--clr-primary-extra); border-color: var(--clr-primary-mid); }
+
+/* ─── CATEGORIES ──────────────────────────── */
+.categories-section { background: var(--clr-bg-alt); }
+
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--sp-3);
+  padding-bottom: 1rem;
+}
+@media (max-width: 1024px) {
+  .cat-grid {
+    grid-template-rows: repeat(2, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 140px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+.cat-grid::-webkit-scrollbar { height: 6px; }
+.cat-grid::-webkit-scrollbar-track { background: transparent; }
+.cat-grid::-webkit-scrollbar-thumb { background: var(--clr-border); border-radius: 10px; }
+.cat-grid:hover::-webkit-scrollbar-thumb { background: var(--clr-primary-soft); }
+
+.cat-card {
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-5) var(--sp-3);
+  background: white; border-radius: var(--r-lg);
+  cursor: pointer; transition: all var(--transition-spring);
+  text-align: center; border: 1.5px solid transparent;
+  box-shadow: var(--shadow-xs);
+  will-change: transform, box-shadow;
+}
+.cat-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
+
+.cat-icon {
+  width: 52px; height: 52px; border-radius: var(--r-md);
+  display: grid; place-items: center;
+  transition: all var(--transition-base);
+}
+.cat-icon svg { width: 24px; height: 24px; transition: all var(--transition-base); }
+
+.cat-name { font-weight: 600; font-size: var(--fs-sm); color: var(--clr-text); }
+.cat-count {
+  font-size: 12px; color: var(--clr-text-muted); font-weight: 500;
+  background: var(--clr-bg-alt); padding: 2px 8px; border-radius: var(--r-full);
+}
+
+/* ─── AD CARDS ────────────────────────────── */
+.ads-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-4); }
+.ads-grid--compact { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-3); }
+
+.ad-card {
+  background: white; border-radius: var(--r-xl); overflow: hidden;
+  box-shadow: var(--shadow-card); border: none;
+  transition: all var(--transition-base); cursor: pointer; position: relative;
+  will-change: transform, box-shadow;
+}
+.ad-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-card-hover); }
+
+.ad-card__link-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Barra de progresso global de navegação (components/NavigationProgress.tsx). */
+.nav-progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 100%;
+  background: var(--clr-primary-mid, #16A34A);
+  box-shadow: 0 0 8px rgba(22, 163, 74, 0.5);
+  z-index: 100001; pointer-events: none;
+  opacity: 0; transition: opacity 0.3s ease 0.1s;
+}
+.nav-progress--on {
+  opacity: 1; transition: none;
+  animation: nav-progress-grow 8s cubic-bezier(0.1, 0.6, 0.3, 1) forwards;
+}
+@keyframes nav-progress-grow { from { width: 0; } to { width: 85%; } }
+
+/* Spinner por cima do card enquanto a navegação pro anúncio está pendente
+   (components/ads/LinkPendingOverlay.tsx). Começa invisível e só aparece
+   após 120ms pra não piscar em navegação rápida. */
+.link-pending-overlay {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: inherit;
+  opacity: 0; pointer-events: none;
+  animation: link-pending-in 0.15s ease 0.12s forwards;
+}
+.link-pending-overlay::after {
+  content: '';
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 3px solid var(--clr-border, #e2e8f0);
+  border-top-color: var(--clr-primary-mid, #16A34A);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes link-pending-in { to { opacity: 1; } }
+
+.ad-card__title-link {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ad-card--featured {
+  border: 2px solid var(--clr-accent);
+}
+
+.ad-card--featured::before {
+  content: 'Destaque';
+  position: absolute; top: var(--sp-3); left: var(--sp-3);
+  background-color: var(--clr-accent);
+  background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 24 24" fill="white" xmlns="http://www.w3.org/2000/svg"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>');
+  background-size: 11px;
+  background-position: 8px center;
+  background-repeat: no-repeat;
+  color: white; font-size: 12px; font-weight: 700;
+  padding: 4px 10px 4px 24px; border-radius: var(--r-full); z-index: 2;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  box-shadow: 0 2px 8px rgba(245,158,11,.35);
+}
+
+.ad-card__category-badge {
+  position: absolute; bottom: var(--sp-3); left: var(--sp-3);
+  padding: 4px 10px; border-radius: var(--r-md);
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; z-index: 2;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  backdrop-filter: blur(4px);
+}
+
+.ad-card__image {
+  position: relative; aspect-ratio: 4/3; overflow: hidden; background: var(--clr-bg-alt);
+}
+.ad-card__image img { width: 100%; height: 100%; object-fit: cover; transition: transform var(--transition-slow); }
+.ad-card:hover .ad-card__image img { transform: scale(1.05); }
+
+.ad-card__fav {
+  position: absolute; top: var(--sp-3); right: var(--sp-3);
+  width: 34px; height: 34px;
+  background: rgba(255,255,255,.75); border-radius: var(--r-full);
+  display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08); transition: all var(--transition-fast); z-index: 2;
+  backdrop-filter: blur(8px);
+}
+.ad-card__fav:hover { background: white; transform: scale(1.1); box-shadow: var(--shadow-md); }
+.ad-card__fav svg { width: 18px; height: 18px; stroke: var(--clr-text-muted); stroke-width: 2.2; transition: all var(--transition-fast); }
+.ad-card__fav.active svg { stroke: #EF4444; fill: #EF4444; animation: heart-pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+.ad-card__body { padding: var(--sp-4) var(--sp-4) var(--sp-5); display: flex; flex-direction: column; flex-grow: 1; container-type: inline-size; }
+.ad-card__title { font-size: var(--fs-base); font-weight: 600; color: var(--clr-text); margin-bottom: 2px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ad-card__price { font-family: var(--font-display); font-size: clamp(1.15rem, 10cqi, var(--fs-xl)); font-weight: 800; color: var(--clr-text); line-height: 1.2; margin-bottom: var(--sp-3); display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; overflow-wrap: anywhere; word-break: break-word; }
+.ad-card__price small { font-size: var(--fs-sm); font-weight: 600; color: var(--clr-text-light); font-family: var(--font-body); white-space: nowrap; word-break: normal; }
+.ad-card__tags { display: flex; gap: var(--sp-1); flex-wrap: wrap; margin-bottom: var(--sp-4); }
+.ad-tag { padding: 4px 10px; background: var(--clr-bg-alt); border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--clr-text-muted); }
+.ad-tag--success { background: #DCFCE7; color: var(--clr-success); }
+.ad-card__meta { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: auto; }
+/* BUG CORRIGIDO (auditoria de acessibilidade): --clr-text-light (#94A3B8)
+   sobre o fundo branco do card mede ~2.6:1 de contraste — abaixo do mínimo
+   WCAG AA (4.5:1) pra texto pequeno. --clr-text-muted (#64748B) já é usada
+   em dezenas de outros lugares do site com ~4.6:1 e é a cor padrão de
+   texto secundário; trocada só aqui (não na variável --clr-text-light em
+   si, que segue usada de propósito em contextos decorativos/placeholder
+   onde AA não se aplica). */
+.ad-card__location { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--clr-text-muted); min-width: 0; }
+.ad-card__location svg { width: 14px; height: 14px; flex-shrink: 0; }
+.ad-card__location span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ad-card__time { font-size: 12px; font-weight: 600; color: var(--clr-text-muted); flex-shrink: 0; }
+
+
+/* ─── TRUST — White + Colored Cards ──────── */
+.trust-section { background: white; }
+.trust-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-5); }
+
+.trust-item {
+  display: flex; flex-direction: column;
+  padding: var(--sp-6);
+  border-radius: var(--r-xl);
+  border: 1.5px solid var(--clr-border);
+  transition: all var(--transition-base);
+  cursor: default;
+}
+.trust-item:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+/* Each trust card with subtle color */
+.trust-item:nth-child(1) { background: var(--clr-primary-pale); border-color: #BBF7D0; }
+.trust-item:nth-child(2) { background: #EFF6FF; border-color: #BFDBFE; }
+.trust-item:nth-child(3) { background: #F5F3FF; border-color: #DDD6FE; }
+.trust-item:nth-child(4) { background: var(--clr-accent-pale); border-color: #FDE68A; }
+
+.trust-icon {
+  width: 48px; height: 48px; border-radius: var(--r-lg);
+  display: grid; place-items: center; margin-bottom: var(--sp-4);
+  box-shadow: var(--shadow-xs);
+}
+.trust-item:nth-child(1) .trust-icon { background: #DCFCE7; }
+.trust-item:nth-child(2) .trust-icon { background: #DBEAFE; }
+.trust-item:nth-child(3) .trust-icon { background: #EDE9FE; }
+.trust-item:nth-child(4) .trust-icon { background: #FEF3C7; }
+
+.trust-item:nth-child(1) .trust-icon svg { stroke: var(--clr-primary-mid); }
+.trust-item:nth-child(2) .trust-icon svg { stroke: #2563EB; }
+.trust-item:nth-child(3) .trust-icon svg { stroke: #7C3AED; }
+.trust-item:nth-child(4) .trust-icon svg { stroke: var(--clr-accent-dark); }
+
+.trust-icon svg { width: 24px; height: 24px; }
+.trust-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-base); color: var(--clr-text); margin-bottom: var(--sp-2); }
+.trust-desc { font-size: var(--fs-sm); color: var(--clr-text-muted); line-height: 1.65; }
+
+/* ─── MERCOSUL ────────────────────────────── */
+.mercosul-section { background: var(--clr-bg-alt); }
+/* BUG CORRIGIDO (achado pelo teste automatizado de responsividade —
+   mesma classe de bug de .hero-grid/.hero-popular-tags): filho de grid
+   tem min-width:auto por padrão, ou seja, não encolhe abaixo da largura
+   do próprio conteúdo. .section-title usa clamp() com fonte grande — sem
+   min-width:0, o texto "Conectamos o Agronegócio de 4 países" recusava
+   quebrar linha no mobile (grid-template-columns:1fr, 1 coluna só) e
+   vazava ~10px da tela. */
+.mercosul-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-12); align-items: center; }
+.mercosul-grid > * { min-width: 0; }
+.country-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.country-card {
+  /* BUG CORRIGIDO (mesma classe de bug, achada pelo mesmo teste
+     automatizado): "Argentina" é a palavra mais longa dos 4 países e,
+     sem min-width:0, o cartão dela (e o da coluna que ele compartilha,
+     já que é grid 1fr/1fr) recusava encolher — a coluna toda ficava
+     ~10px mais larga que a tela no mobile. */
+  min-width: 0;
+  padding: var(--sp-5); background: white; border-radius: var(--r-xl);
+  border: 1.5px solid var(--clr-border); transition: all var(--transition-base); cursor: pointer;
+  box-shadow: var(--shadow-xs);
+}
+.country-card > div:last-child {
+  /* O wrapper do nome do país (flex child, sem classe própria em
+     MercosulSection.tsx) também precisa disso — é ele quem carrega o
+     texto que não encolhia. */
+  min-width: 0;
+}
+.country-card:hover { border-color: var(--clr-primary-soft); box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.country-flag { font-size: 2rem; margin-bottom: var(--sp-2); }
+.country-name { font-weight: 700; font-size: var(--fs-base); color: var(--clr-text); }
+.country-ads { font-size: var(--fs-xs); color: var(--clr-text-muted); font-weight: 500; margin-top: 2px; }

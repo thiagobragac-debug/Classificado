@@ -6,7 +6,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 
 const sessao = { session: { access_token: 't' } }
 vi.mock('@/components/AuthProvider', () => ({ useAuth: () => sessao }))
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }))
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }))
 vi.mock('@stripe/stripe-js', () => ({ loadStripe: async () => ({}) }))
 vi.mock('@stripe/react-stripe-js', () => ({ Elements: ({ children }: any) => <div>{children}</div>, PaymentElement: () => <div>formulario-stripe</div>, useStripe: () => ({}), useElements: () => ({}) }))
 

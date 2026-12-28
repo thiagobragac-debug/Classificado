@@ -13,7 +13,7 @@ vi.mock('@/lib/supabase-admin', () => ({
     auth: { admin: { getUserById: async () => ({ data: { user: { email: 'adm@teste.invalid' } } }) } },
   }),
 }))
-vi.mock('@/lib/subscription-emails', () => ({
+vi.mock('@/lib/emails/subscription-emails', () => ({
   enviarSemBloquear: async (to: string, m: any) => { e.enviados.push([to, m.subject]); return e.envia },
 }))
 import { GET } from './route'

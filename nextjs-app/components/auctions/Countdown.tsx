@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import styles from '@/app/(public)/leiloes/leiloes.module.css';
 
 interface CountdownProps {

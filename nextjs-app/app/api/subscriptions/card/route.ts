@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
-import { lerJsonLimitado } from '@/lib/read-limited-body'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import type { BillingAddress, GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { encerrarLocalmente } from '@/lib/gateways/resgate-renovacao'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
-import { assinaturaParaTrocarCartao } from '@/lib/assinatura-vencida'
-import { getRequestLang } from '@/lib/api-lang'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
+import { assinaturaParaTrocarCartao } from '@/lib/contas/assinatura-vencida'
+import { getRequestLang } from '@/lib/idioma/api-lang'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 
 const TEXTOS = {
   pt: {

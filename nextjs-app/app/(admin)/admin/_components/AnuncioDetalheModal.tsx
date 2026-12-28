@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { imageUrl } from '@/lib/storage'
-import { isSafeExternalUrl } from '@/lib/safe-url'
+import { imageUrl } from '@/lib/anuncios/storage'
+import { isSafeExternalUrl } from '@/lib/seguranca/safe-url'
 import { getCurrencySymbol } from '@/lib/currency'
 import { FichaAnimal } from '@/components/animal/FichaAnimal'
 
@@ -31,7 +31,7 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
   const [descricao, setDescricao] = useState('')
   useEffect(() => {
     let vivo = true
-    import('@/lib/sanitize').then(m => { if (vivo) setDescricao(m.sanitizeHtml(ad.description)) })
+    import('@/lib/seguranca/sanitize').then(m => { if (vivo) setDescricao(m.sanitizeHtml(ad.description)) })
     return () => { vivo = false }
   }, [ad.description])
 

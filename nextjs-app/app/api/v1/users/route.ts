@@ -9,7 +9,7 @@ import {
   rateLimitHeaders,
   getServiceClient,
   parsePagination,
-} from '@/lib/api-auth'
+} from '@/lib/seguranca/api-auth'
 import { flattenOne } from '@/lib/supabase'
 
 export async function OPTIONS() {

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { showToast } from '@/lib/toast'
-import { normalizeCountry } from '@/lib/geo-utils'
+import { normalizeCountry } from '@/lib/local/geo-utils'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { baixarCsv, montarCsv } from '../_lib/csv'
 

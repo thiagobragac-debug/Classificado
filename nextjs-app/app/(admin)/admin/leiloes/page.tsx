@@ -3,13 +3,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
-import { imageUrl } from '@/lib/storage'
-import { useUmaVez } from '@/lib/useUmaVez'
+import { imageUrl } from '@/lib/anuncios/storage'
+import { useUmaVez } from '@/lib/hooks/useUmaVez'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { idsDoYoutube } from '@/lib/youtube'
-import { whatsappDigitado } from '@/lib/telefone-whatsapp'
+import { idsDoYoutube } from '@/lib/leiloes/youtube'
+import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
 import { intervaloPagina } from '../_lib/listagem'
 
 const STATUS_LABEL: Record<string, string> = {

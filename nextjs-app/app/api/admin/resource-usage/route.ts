@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 
 // Alimenta o bloco "Uso de Recursos" em /admin (app/(admin)/admin/page.tsx) —

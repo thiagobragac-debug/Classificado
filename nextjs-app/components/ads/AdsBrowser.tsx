@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react';
 import { Ad, Category } from '@/components/ads/AdCard';
 import AdsSidebar from '@/components/ads/AdsSidebar';
 import { AdsFilterContext } from '@/components/ads/AdsFilterContext';
-import { useAdsFilters } from '@/lib/useAdsFilters';
-import type { InitialGeo } from '@/lib/useAdsFilters';
-import { useGeoCascading } from '@/lib/useGeoCascading';
-import { clearGeoCache } from '@/lib/useGeoLocation';
-import { buildGeoFallbackMessage, type GeoFallbackInfo } from '@/lib/geo-cascade';
-import { useLang } from '@/lib/lang-context';
+import { useAdsFilters } from '@/lib/hooks/useAdsFilters';
+import type { InitialGeo } from '@/lib/hooks/useAdsFilters';
+import { useGeoCascading } from '@/lib/hooks/useGeoCascading';
+import { clearGeoCache } from '@/lib/hooks/useGeoLocation';
+import { buildGeoFallbackMessage, type GeoFallbackInfo } from '@/lib/local/geo-cascade';
+import { useLang } from '@/lib/idioma/lang-context';
 import { getSupabase } from '@/lib/supabase';
-import { getPurposeOptions } from '@/lib/purposeOptions';
+import { getPurposeOptions } from '@/lib/anuncios/purposeOptions';
 import ActiveFiltersList from './ActiveFiltersList';
 import AdsGrid from './AdsGrid';
 import ListagemPagination from './ListagemPagination';
@@ -95,7 +95,7 @@ export default function AdsBrowser({
   hideHeroBreadcrumb?: boolean,
   // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário): em
   // /categoria/[slug], a categoria vem do SLUG da rota, não de `?categoria=`
-  // — `categoria` (lido só de useSearchParams, ver lib/useAdsFilters.ts)
+  // — `categoria` (lido só de useSearchParams, ver lib/hooks/useAdsFilters.ts)
   // nascia sempre '' nessa rota, igual a "nenhuma categoria escolhida".
   // Efeito em cascata: a sidebar mostrava "Todas as Categorias" marcado
   // (enganoso, já que a página inteira é só Bovinos) E as seções

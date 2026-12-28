@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import useSWR, { mutate as mutateGlobal } from 'swr';
 import { getAdQuotaPending, getMyAds, applyAdQuotaGraceSelection } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import styles from '../painel.module.css';
 

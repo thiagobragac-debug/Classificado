@@ -1,0 +1,74 @@
+/* ==========================================================================
+   PUBLIC PAGES STYLES (Anunciar, Anuncio, Pesquisa, Login, Painel)
+   ========================================================================== */
+
+/* --- LAYOUT AUXILIAR --- */
+.page-header { background: var(--clr-primary-light); color: white; padding: calc(var(--header-h) + 3rem) 0 4rem; text-align: center; border-radius: 0 0 2rem 2rem; margin-bottom: -2rem; position: relative; z-index: 0; }
+.page-header h1 { font-size: 2.5rem; font-weight: 800; margin-bottom: 0.5rem; }
+.page-header p { color: rgba(255,255,255,0.8); font-size: 1.1rem; }
+.container--page { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; position: relative; z-index: 1; }
+
+/* --- BREADCRUMB --- */
+.breadcrumb { display: flex; gap: 0.5rem; align-items: center; color: rgba(255,255,255,0.7); font-size: 0.95rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.page-header .breadcrumb { justify-content: center; margin-top: 1rem; }
+.breadcrumb a { color: white; font-weight: 700; text-decoration: none; transition: opacity 0.2s; }
+.breadcrumb a:hover { opacity: 0.8; }
+.breadcrumb span { opacity: 0.5; color: white; }
+
+/* --- FORMS (Anunciar / Login) --- */
+.form-card { background: white; border-radius: 1.5rem; padding: 3rem; box-shadow: 0 20px 40px rgba(0,0,0,0.08); margin-bottom: 3rem; border: 1px solid rgba(0,0,0,0.05); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.form-group { position: relative; display: flex; flex-direction: column; gap: 0.6rem; }
+.form-group.full { grid-column: 1 / -1; }
+.form-label { font-size: 0.95rem; font-weight: 700; color: var(--clr-text); }
+.form-input { width: 100%; padding: 1.1rem 1.2rem; border: 2px solid #CBD5E1; border-radius: 0.8rem; font-family: inherit; font-size: 1rem; color: var(--clr-text); transition: all 0.3s; background: white; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); }
+.form-input:focus { outline: none; border-color: var(--clr-primary); background: white; box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.15); }
+.form-input::placeholder { color: #94A3B8; }
+textarea.form-input { resize: vertical; min-height: 140px; }
+
+/* Drag and Drop Zone */
+.dropzone { border: 2px dashed var(--clr-primary); border-radius: 1rem; padding: 3.5rem 2rem; text-align: center; cursor: pointer; transition: all 0.3s; background: #F0FDF4; display: flex; flex-direction: column; align-items: center; gap: 1rem; color: var(--clr-primary); font-weight: 600; }
+.dropzone:hover { background: #DCFCE7; transform: translateY(-2px); }
+.dropzone svg { width: 54px; height: 54px; stroke-width: 1.5; color: var(--clr-primary); }
+
+/* --- SINGLE ANUNCIO --- */
+.product-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 2.5rem; margin-bottom: 4rem; align-items: start; }
+.gallery-main { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 1.5rem; margin-bottom: 1rem; background: #F1F5F9; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+.gallery-thumbs { display: flex; gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem; }
+.gallery-thumbs img { width: 100px; height: 75px; object-fit: cover; border-radius: 0.8rem; cursor: pointer; border: 3px solid transparent; transition: all 0.2s; }
+.gallery-thumbs img:hover, .gallery-thumbs img.active { border-color: var(--clr-accent); }
+
+.product-info h1 { font-size: 2rem; font-weight: 800; margin-bottom: 1rem; color: var(--clr-text); line-height: 1.2; }
+.product-price { font-size: 2.5rem; font-weight: 800; color: var(--clr-primary); margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem; }
+.product-price span { font-size: 1rem; background: #FEF3C7; color: #D97706; padding: 0.3rem 0.8rem; border-radius: 2rem; font-weight: 700; }
+.product-meta { display: flex; gap: 1.5rem; color: var(--clr-text-light); font-size: 0.95rem; margin-bottom: 2rem; border-bottom: 1px solid #E2E8F0; padding-bottom: 2rem; flex-wrap: wrap; }
+.product-meta div { display: flex; align-items: center; gap: 0.5rem; }
+
+.seller-card { background: #F8FAFC; border-radius: 1rem; padding: 1.5rem; border: 1px solid #E2E8F0; margin-bottom: 2rem; }
+.seller-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.seller-avatar { width: 50px; height: 50px; border-radius: 50%; background: var(--clr-accent); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; font-weight: 700; }
+.seller-name { font-weight: 700; color: var(--clr-text); font-size: 1.1rem; }
+.seller-member { font-size: 0.85rem; color: var(--clr-text-light); }
+
+/* --- PESQUISA (Search) --- */
+.search-layout { display: grid; grid-template-columns: 280px 1fr; gap: 2.5rem; margin-bottom: 4rem; }
+.filters-sidebar { background: white; border-radius: 1.5rem; padding: 1.5rem; box-shadow: 0 4px 20px rgba(0,0,0,0.03); height: fit-content; position: sticky; top: 100px; }
+.filter-block { border-bottom: 1px solid #E2E8F0; padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
+.filter-block:last-child { border: none; margin: 0; padding: 0; }
+.filter-title { font-weight: 700; margin-bottom: 1rem; font-size: 1.1rem; }
+.filter-list { display: flex; flex-direction: column; gap: 0.8rem; }
+.filter-list label { display: flex; align-items: center; gap: 0.8rem; cursor: pointer; color: var(--clr-text); font-size: 0.95rem; }
+.filter-list input[type="checkbox"] { width: 1.2rem; height: 1.2rem; border-radius: 4px; accent-color: var(--clr-primary); cursor: pointer; }
+
+.search-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+.search-sort { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--clr-text); }
+.search-sort select { border: 1px solid #E2E8F0; border-radius: 0.5rem; padding: 0.5rem 1rem; font-family: inherit; outline: none; }
+
+/* --- LOGIN SPLIT --- */
+.login-split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+.login-banner { background: linear-gradient(135deg, var(--clr-primary), var(--clr-primary-light)); color: white; padding: 4rem; display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden; }
+
+.login-banner h2 { font-size: 3.5rem; font-weight: 800; line-height: 1.1; margin-bottom: 1.5rem; position: relative; z-index: 1; }
+.login-banner p { font-size: 1.2rem; opacity: 0.9; max-width: 400px; position: relative; z-index: 1; }
+.login-form-area { padding: 4rem; display: flex; flex-direction: column; justify-content: center; background: white; }
+.login-form-area .logo { margin-bottom: 3rem; display: inline-flex; }

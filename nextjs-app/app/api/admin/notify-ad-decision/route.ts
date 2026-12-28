@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { lerJsonLimitado } from '@/lib/read-limited-body'
-import { sendEmail } from '@/lib/send-email'
-import { idiomaDoDestinatario, urlDaImagem } from '@/lib/message-emails'
-import { montarEmailDecisao, type Decisao } from '@/lib/ad-decision-email'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
+import { sendEmail } from '@/lib/emails/send-email'
+import { idiomaDoDestinatario, urlDaImagem } from '@/lib/emails/message-emails'
+import { montarEmailDecisao, type Decisao } from '@/lib/emails/ad-decision-email'
 import { formatPrice } from '@/lib/currency'
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i

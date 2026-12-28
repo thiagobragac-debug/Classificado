@@ -5,8 +5,8 @@ import dynamic from 'next/dynamic';
 import useSWR, { mutate } from 'swr';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { logout, getMyBilling, getSupabase, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
-import { aplicarCadastroPendente } from '@/lib/cadastro-pendente';
-import { useLang } from '@/lib/lang-context';
+import { aplicarCadastroPendente } from '@/lib/contas/cadastro-pendente';
+import { useLang } from '@/lib/idioma/lang-context';
 import styles from './painel.module.css';
 
 import { MyAdsTab } from './_components/MyAdsTab';
@@ -16,7 +16,7 @@ import { BidsTab } from './_components/BidsTab';
 import { ProfileTab } from './_components/ProfileTab';
 import { BillingTab } from './_components/BillingTab';
 import AvisoTermos from '@/components/AvisoTermos';
-import { assinaturaParaTrocarCartao } from '@/lib/assinatura-vencida';
+import { assinaturaParaTrocarCartao } from '@/lib/contas/assinatura-vencida';
 
 // Só baixa o código da operadora quando a pessoa abre a janela.
 const TrocarCartaoModal = dynamic(() => import('@/components/ui/TrocarCartaoModal'), { ssr: false });

@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('@/components/AppImage', () => ({ AppImage: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} /> }));
 
 import { AdGallery } from './AdGallery';

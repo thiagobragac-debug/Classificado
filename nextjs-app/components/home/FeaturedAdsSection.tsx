@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useLang } from '@/lib/lang-context';
-import { useFavorites } from '@/lib/useFavorites';
+import { useLang } from '@/lib/idioma/lang-context';
+import { useFavorites } from '@/lib/hooks/useFavorites';
 import { AdCardHome } from './AdCardHome';
 
 const TRANSLATIONS = {

@@ -5,9 +5,9 @@ import { useFormContext } from 'react-hook-form'
 import { MapPin, Target } from 'lucide-react'
 import styles from '../page.module.css'
 import { AnuncioFormValues } from './schema'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 import { showToast } from '@/lib/toast'
-import { STATE_OPTIONS, acharEstado } from '@/lib/estados'
+import { STATE_OPTIONS, acharEstado } from '@/lib/local/estados'
 
 // Strings exclusivas deste passo do wizard — padrão local de TRANSLATIONS,
 // igual components/ads/AdsSidebar.tsx. Os `value` dos países permanecem em

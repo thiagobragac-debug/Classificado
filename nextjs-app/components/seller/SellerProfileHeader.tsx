@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import ReviewModal from './ReviewModal';
 import { Star, Share2, ShieldCheck } from 'lucide-react';
 import styles from './SellerProfileHeader.module.css';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 const TRANSLATIONS = {
   pt: {

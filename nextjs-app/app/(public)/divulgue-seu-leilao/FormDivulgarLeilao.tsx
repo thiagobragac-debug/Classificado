@@ -2,10 +2,10 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { useLang } from '@/lib/lang-context';
-import { localizedPath } from '@/lib/locale';
-import { whatsappDigitado } from '@/lib/telefone-whatsapp';
-import { ASSUNTO_LEILOEIRA } from '@/lib/assunto-leiloeira';
+import { useLang } from '@/lib/idioma/lang-context';
+import { localizedPath } from '@/lib/idioma/locale';
+import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp';
+import { ASSUNTO_LEILOEIRA } from '@/lib/emails/assunto-leiloeira';
 import styles from './divulgue.module.css';
 
 const TEXTO = {

@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import useSWR from 'swr';
-import { useLang } from '@/lib/lang-context';
-import { switchLocalePath, switchLocaleQuery, stripLocale, localizedPath } from '@/lib/locale';
+import { useLang } from '@/lib/idioma/lang-context';
+import { switchLocalePath, switchLocaleQuery, stripLocale, localizedPath } from '@/lib/idioma/locale';
 import { getSupabase, getSession, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
-import { SECRET_SETTING_KEYS } from '@/lib/secret-settings';
+import { SECRET_SETTING_KEYS } from '@/lib/seguranca/secret-settings';
 
 // ─── Sanitiza URL do logo (mesmo critério do main.js original) ────────────────
 function sanitizeLogoUrl(url: string | null): string | null {
@@ -111,7 +111,7 @@ export default function Header({
   // diferente de window.location), senão trocar de idioma no meio de uma
   // busca/filtro (?categoria=X) perderia o filtro ativo. switchLocaleQuery
   // mescla esses parâmetros com o `setLocale` que o proxy precisa pra
-  // resolver a troca de idioma de verdade (ver comentário em lib/locale.ts).
+  // resolver a troca de idioma de verdade (ver comentário em lib/idioma/locale.ts).
   const currentSearch = searchParamsForLang.toString();
   const ptHref = switchLocalePath(pathname, 'pt') + switchLocaleQuery('pt', currentSearch);
   const esHref = switchLocalePath(pathname, 'es') + switchLocaleQuery('es', currentSearch);

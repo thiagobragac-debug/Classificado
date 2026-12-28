@@ -3,9 +3,9 @@ import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { createClient as createSupabaseAnonClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase';
-import { SECURITY_HEADERS } from '@/lib/security-headers';
-import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils';
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
+import { SECURITY_HEADERS } from '@/lib/seguranca/security-headers';
+import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/seguranca/ip-utils';
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 
@@ -35,8 +35,8 @@ if (redisUrl && redisToken) {
 const LIMITE_TENTATIVAS = 30;
 const JANELA_SEGUNDOS = 60;
 
-// resolverIpConfiavel vive em lib/ip-utils.ts, testada em
-// lib/ip-utils.test.ts. Extraída daqui porque a mesma lógica de "não confiar
+// resolverIpConfiavel vive em lib/seguranca/ip-utils.ts, testada em
+// lib/seguranca/ip-utils.test.ts. Extraída daqui porque a mesma lógica de "não confiar
 // no primeiro item do x-forwarded-for" (ver histórico do git) também existia
 // duplicada, com bug próprio, em app/(public)/api/geoip/route.ts.
 
@@ -109,7 +109,7 @@ const MP_CONNECT = ['https://api.mercadopago.com', 'https://api.mercadolibre.com
 const PAGARME_CONNECT = ['https://api.pagar.me'];
 
 // Login com Google via Google Identity Services (One Tap / botão
-// customizado, lib/google-identity.ts) — troca o fluxo antigo de redirect
+// customizado, lib/seguranca/google-identity.ts) — troca o fluxo antigo de redirect
 // (supabase.auth.signInWithOAuth) por signInWithIdToken: o script da
 // Google roda inteiramente na própria página (sem sair do domínio nem
 // mostrar a tela "Prosseguir para <projeto>.supabase.co" no meio do
@@ -458,7 +458,7 @@ export async function proxy(request: NextRequest) {
   // es". Sem este sinal explícito, o redirect de cookie/geo mais abaixo
   // devolvia IMEDIATAMENTE pro /es antes do cookie ter qualquer chance de
   // virar 'pt' — o seletor parecia simplesmente não fazer nada. `setLocale`
-  // só é gerado pelo próprio seletor (switchLocaleQuery, lib/locale.ts),
+  // só é gerado pelo próprio seletor (switchLocaleQuery, lib/idioma/locale.ts),
   // nunca por um link externo; resolvido e removido da URL aqui, antes de
   // qualquer outra decisão de locale, com o cookie atualizado no mesmo
   // redirect (senão a PRÓXIMA navegação, sem o parâmetro, ainda leria o
@@ -667,7 +667,7 @@ export async function proxy(request: NextRequest) {
   // Sempre o path SEM prefixo de locale — é o que bate com a estrutura
   // real de rotas do app/(public)/.
   requestHeaders.set('x-pathname', pathname);
-  // Locale efetivo desta requisição — ver lib/locale.ts (getLocale()), o
+  // Locale efetivo desta requisição — ver lib/idioma/locale.ts (getLocale()), o
   // único lugar que qualquer Server Component deveria ler o idioma ativo
   // a partir de agora, em vez de cada página reimplementar sua própria
   // leitura de cookie/searchParams (foi exatamente essa duplicação que

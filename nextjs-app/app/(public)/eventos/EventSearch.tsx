@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { detectLocation } from '@/lib/useGeoLocation'
-import { siglaDoEstado } from '@/lib/estados'
+import { detectLocation } from '@/lib/hooks/useGeoLocation'
+import { siglaDoEstado } from '@/lib/local/estados'
 import { showToast } from '@/lib/toast'
 import { t as _t, Lang } from '@/lib/constants'
 

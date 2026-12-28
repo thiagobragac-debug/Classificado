@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { logAdminAction } from '@/lib/admin-audit'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // Bloqueia/desbloqueia usuários.
 //
@@ -22,7 +22,7 @@ import { logAdminAction } from '@/lib/admin-audit'
 
 export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/csrf-origin.ts — rota admin mais
+  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts — rota admin mais
   // privilegiada, sem checagem de Origin antes desta correção.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
   }
 
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // ver lib/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
+  // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
   await logAdminAction(supabase, blocked ? 'block_user' : 'unblock_user', 'user', userIds.join(','), { userIds })
 
   return NextResponse.json({ success: true, updated: userIds.length })

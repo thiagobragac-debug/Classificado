@@ -20,8 +20,8 @@ vi.mock('@/lib/supabase-admin', () => ({
     },
   }),
 }))
-vi.mock('@/lib/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => e.limite }))
-vi.mock('@/lib/api-lang', () => ({ getRequestLang: async () => 'pt' }))
+vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => e.limite }))
+vi.mock('@/lib/idioma/api-lang', () => ({ getRequestLang: async () => 'pt' }))
 vi.mock('@/lib/gateways/webhook-handler', () => ({ aplicarEventoPagamento: async (p: any) => { e.aplicados.push(p.event); return { ok: e.aplicarOk } } }))
 
 import { POST } from './route'

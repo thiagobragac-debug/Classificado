@@ -47,7 +47,7 @@ Cada chave:
 Parceiro Externo
   --> Request com X-API-Key: tk_abc123...
         |
-        +-> lib/api-auth.ts
+        +-> lib/seguranca/api-auth.ts
               authenticateApiKey()   SHA-256 lookup no banco
               hasPermission()        verifica permissions[]
               checkRateLimit()       Redis OU DB sliding window
@@ -164,7 +164,7 @@ IMPORTANTE: Se o token for perdido, deve-se revogar a chave e gerar uma nova.
 ## 6. Fluxo de Autenticacao (Cada Request)
 
 `
-lib/api-auth.ts :: authenticateApiKey(request)
+lib/seguranca/api-auth.ts :: authenticateApiKey(request)
 
 1. Extrai token:
    - Header X-API-Key: tk_...
@@ -550,7 +550,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 
 | Arquivo                                               | Descricao                                         |
 |-------------------------------------------------------|---------------------------------------------------|
-| lib/api-auth.ts                                       | Biblioteca central: auth SHA-256, rate limit, log |
+| lib/seguranca/api-auth.ts                                       | Biblioteca central: auth SHA-256, rate limit, log |
 | app/(admin)/admin/api-keys/page.tsx                   | Painel: CRUD de chaves + 4 KPIs + paginacao       |
 | app/(admin)/admin/api-keys/usage/page.tsx             | Dashboard de uso com graficos SVG                 |
 | app/api/v1/ads/route.ts                               | GET (lista) + POST (cria) anuncios                |

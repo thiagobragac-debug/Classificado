@@ -1,7 +1,7 @@
 import React from 'react'
 import type { Metadata } from 'next'
 import VerificacaoClient from './VerificacaoClient'
-import { getRequestLang } from '@/lib/api-lang'
+import { getRequestLang } from '@/lib/idioma/api-lang'
 
 // BUG CORRIGIDO (validação do zero, rodada 6): metadata estática — o título
 // da aba ficava fixo em português mesmo com o corpo da página inteiro

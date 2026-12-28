@@ -9,7 +9,7 @@ import {
   apiError,
   corsHeaders,
   rateLimitHeaders,
-} from '@/lib/api-auth'
+} from '@/lib/seguranca/api-auth'
 
 // ─── OPTIONS (CORS preflight) ─────────────────────────────────────────────────
 export async function OPTIONS() {

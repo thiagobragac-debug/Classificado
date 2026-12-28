@@ -8,7 +8,7 @@ import {
   corsHeaders,
   rateLimitHeaders,
   getServiceClient,
-} from '@/lib/api-auth'
+} from '@/lib/seguranca/api-auth'
 import { flattenOne } from '@/lib/supabase'
 
 // ─── OPTIONS (CORS preflight) ─────────────────────────────────────────────────

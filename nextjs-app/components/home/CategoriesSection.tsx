@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { CAT_COLORS, CAT_SVG_PATHS } from '@/lib/constants';
 import { useCategories } from '@/lib/categories-context';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24): esta
 // seção buscava categories() e lang (via cookies()) do zero num Server

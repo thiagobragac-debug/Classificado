@@ -5,8 +5,8 @@ import React from 'react'
 import { ImagemComReserva as Image } from '@/components/ImagemComReserva'
 import Link from 'next/link'
 import { t as _t, Lang } from '@/lib/constants'
-import { parseEventDate } from '@/lib/event-date'
-import { imageUrl } from '@/lib/storage'
+import { parseEventDate } from '@/lib/leiloes/event-date'
+import { imageUrl } from '@/lib/anuncios/storage'
 
 export interface AuctionEvent {
   id: string
@@ -41,7 +41,7 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
   // regex próprio, mais simples que o já corrigido em page.tsx (usado só
   // pra ordenação) — pegava a primeira palavra depois do número, sem pular
   // conectivos como "de"/"a", então "12 de Novembro" virava "12 DE" em vez
-  // de "12 NOV". Reusa a mesma função (lib/event-date.ts) que já lida com
+  // de "12 NOV". Reusa a mesma função (lib/leiloes/event-date.ts) que já lida com
   // isso corretamente, pra badge e ordenação nunca mais divergirem.
   if (ev.date) {
     const parsed = parseEventDate(ev.date);

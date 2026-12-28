@@ -1,13 +1,13 @@
 import { Metadata } from 'next';
 import AdsBrowser from '@/components/ads/AdsBrowser';
-import { getGeoParams, getAllCategories } from '@/lib/listagem-utils';
+import { getGeoParams, getAllCategories } from '@/lib/anuncios/listagem-utils';
 import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema } from '@/lib/services/ads.service';
 import { logError } from '@/lib/monitoring';
 import { t as _t } from '@/lib/constants';
-import { escapeJsonLd } from '@/lib/json-ld';
-import { imageUrl } from '@/lib/storage';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { imageUrl } from '@/lib/anuncios/storage';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
 // Imagem genérica do site pra OG/Twitter/JSON-LD quando não há categoria ou
 // foto específica — mesmo asset (existente de fato em public/assets) usado
@@ -176,7 +176,7 @@ function ListagemSkeleton({ lang }: { lang: 'pt' | 'es' }) {
 // PÁGINA ATUAL (a mesma leva de `ads` já buscada acima pro grid — não refaz
 // a busca nem muda paginação/filtro nenhum). Mesmo padrão de
 // escapeJsonLd()/<script type="application/ld+json"> já usado nas outras
-// páginas do projeto (agora centralizado em lib/json-ld.ts, como em
+// páginas do projeto (agora centralizado em lib/seguranca/json-ld.ts, como em
 // eventos/page.tsx) para manter a mesma sanitização contra fechamento
 // prematuro da tag <script>.
 function buildItemListJsonLd(ads: any[], lang: 'pt' | 'es') {

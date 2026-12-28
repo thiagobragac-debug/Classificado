@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { loadStripe, type Stripe } from '@stripe/stripe-js'
 import { Elements } from '@stripe/react-stripe-js'
 import { useAuth } from '@/components/AuthProvider'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 import { formatPrice } from '@/lib/currency'
 import { StripeCartaoForm } from './StripeCartaoForm'
 

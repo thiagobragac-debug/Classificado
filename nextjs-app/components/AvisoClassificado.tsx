@@ -1,6 +1,6 @@
 'use client';
 
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 const TEXTO = {
   pt: 'O Tauze Class é um site de classificados. Os anúncios são de responsabilidade de quem os publica. Não vendemos, não intermediamos e não garantimos os produtos, animais ou serviços anunciados.',

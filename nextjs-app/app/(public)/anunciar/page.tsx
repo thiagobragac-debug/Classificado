@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { AnunciarWizard } from './AnunciarWizard';
-import { normalizeCountry } from '@/lib/geo-utils';
-import { acharEstado, STATE_OPTIONS } from '@/lib/estados';
-import { sanitizeHtml } from '@/lib/sanitize';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { normalizeCountry } from '@/lib/local/geo-utils';
+import { acharEstado, STATE_OPTIONS } from '@/lib/local/estados';
+import { sanitizeHtml } from '@/lib/seguranca/sanitize';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
 export const dynamic = 'force-dynamic';
 

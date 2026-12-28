@@ -1,0 +1,143 @@
+/* ─── RESPONSIVE ─────────────────────────── */
+@media (max-width: 1024px) {
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+  .mercosul-grid { grid-template-columns: 1fr; }
+  .hero-float-card { transform: scale(0.85); transform-origin: center center; }
+  .hero-float-card--1 { left: -8%; top: 5%; }
+  .hero-float-card--2 { right: -8%; bottom: 15%; }
+  .hero-float-card--3 { left: -10%; top: 45%; }
+  .hero-float-card--4 { right: -5%; top: 12%; }
+  .hero-float-card--5 { left: 20%; bottom: -6%; }
+}
+
+@media (max-width: 900px) {
+  /* BUG CORRIGIDO (achado ao vivo pelo usuário: espaço vazio grande
+     acima do badge Mercosul): padding-block:clamp(...,6vh,...) foi
+     calibrado pensando na coluna da imagem (bem mais alta) ocupando o
+     grid ao lado — sozinho, com .hero-right oculto (ver abaixo), esse
+     respiro vertical de ~49px em cima E embaixo (mais os 32px/48px que
+     .hero já tem) sobra como espaço morto antes do conteúdo de texto. */
+  .hero-grid { grid-template-columns: 1fr; gap: var(--sp-10); padding-block: var(--sp-8); }
+  /* DECISÃO DO USUÁRIO (depois de testar ao vivo esconder tudo, cartões
+     flutuando embaixo, meio-termo com sobreposição parcial, selos
+     compactos flutuando de verdade, e reordenar pra busca/CTA vir
+     primeiro): nenhuma das tentativas de manter a imagem+selos no mobile
+     agradou — a decisão final foi simplesmente ocultar a coluna toda.
+     .hero-left (headline, busca, CTA, mini-stats) fica sozinha ocupando
+     a única coluna do grid no mobile. */
+  .hero-right { display: none; }
+  .hero-mini-stats { gap: var(--sp-5); }
+}
+
+/* Os itens do menu não cabem em telas de até uns 1030px: passavam da borda e
+   cortavam o PT/ES e o botão Anunciar. Tablet usa o mesmo botão de menu do celular. */
+@media (max-width: 1100px) {
+  .header-inner { gap: var(--sp-3); }
+  .header-nav { gap: 0; }
+}
+@media (max-width: 1024px) {
+  .header-nav, .header-inner > .lang-toggle { display: none; }
+  .header-inner .logo { margin-right: auto; }
+  .hamburger { display: flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .mobile-menu .lang-toggle a[data-lang] { min-height: 44px; min-width: 44px; padding: 10px 14px; }
+}
+@media (max-width: 768px) {
+  :root { --header-h: 62px; }
+  .header-search { display: none; }
+  .header-nav { display: none; }
+  /* BUG CORRIGIDO (validação do zero, rodada 6): esta regra escondia
+     QUALQUER elemento .lang-toggle no mobile — inclusive o toggle fixo de
+     app/(public)/login/components/LangToggle.tsx, que usa a MESMA classe e
+     é a ÚNICA forma de trocar de idioma em /login (Header.tsx retorna null
+     nessa rota). Resultado: nenhuma forma de trocar idioma em /login no
+     mobile, e nas demais páginas o toggle do header some sem nenhum
+     substituto (o menu mobile abaixo não tinha um). Escopar a regra só pro
+     header restaura o toggle fixo do login; o do header ganhou uma cópia
+     dentro do menu mobile (reaproveita a mesma classe .lang-toggle — o
+     seletor abaixo só afasta o filho direto de .header-inner, então a
+     instância dentro de .mobile-menu não é afetada). */
+  .header-inner > .lang-toggle { display: none; }
+  /* BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): os
+     botões PT/ES mediam ~38×25px CSS (getBoundingClientRect real) — abaixo
+     do alvo de toque mínimo recomendado (44×44px, WCAG 2.5.5/Material
+     Design). Só no mobile (onde o toque é o único jeito de interagir);
+     desktop mantém o tamanho compacto original. Afeta os dois lugares que
+     usam .lang-toggle no mobile: o menu do Header.tsx e o toggle fixo do
+     login (components/login/LangToggle.tsx). */
+  .lang-toggle button,
+  .lang-toggle a[data-lang] { min-height: 44px; min-width: 44px; padding: 10px 14px; }
+  /* BUG CORRIGIDO (varredura cruzada de cenários): mesmo problema de alvo
+     de toque já corrigido acima pro .lang-toggle — .hamburger media
+     ~38×32px (22px de ícone + 8px de padding), abaixo dos 44×44px mínimos
+     recomendados (WCAG 2.5.5). */
+  .hamburger { display: flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .btn-anunciar-header { padding: 7px 14px; font-size: var(--fs-xs); }
+
+  .hero { min-height: auto; padding-block: var(--sp-8) var(--sp-12); }
+  .hero-h1 { font-size: clamp(2rem, 9vw, 3rem); }
+  .hero-search-inner { flex-wrap: wrap; }
+  .hero-search-inner select { border-right: none; border-bottom: 1.5px solid var(--clr-border); width: 100%; }
+  .hero-search-btn { width: 100%; justify-content: center; }
+  /* BUG CORRIGIDO (varredura cruzada de cenários): o botão de GPS de
+     EventSearch.tsx compartilha .hero-search-btn com o botão "Buscar" —
+     nesta largura, os dois viravam width:100%, e o de GPS (só um ícone,
+     fundo transparente) ficava como uma barra vazia em cima do de busca. */
+  .hero-search-btn-icon { width: auto; flex-shrink: 0; }
+  .hero-mini-stats { flex-wrap: wrap; gap: var(--sp-4); }
+
+  .cat-grid { grid-auto-columns: 140px; }
+  .ads-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .trust-grid { grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+
+  .cta-inner { flex-direction: column; text-align: center; }
+  .cta-text p { margin-inline: auto; }
+
+  .footer-grid { grid-template-columns: 1fr; }
+  .footer-bottom { flex-direction: column; text-align: center; }
+  .section { padding-block: var(--sp-10) var(--sp-12); }
+  .section-header { flex-direction: column; align-items: flex-start; }
+  .country-cards { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 480px) {
+  .cat-grid { grid-auto-columns: 130px; }
+  .ads-grid { grid-template-columns: 1fr; }
+  .hero-actions { flex-direction: column; }
+  .cta-actions { width: 100%; }
+  .cta-actions .btn { width: 100%; justify-content: center; }
+  .trust-grid { grid-template-columns: 1fr; }
+  /* BUG CORRIGIDO (achado pelo teste automatizado de responsividade, tela
+     de 320px): 2 colunas de ~136px cada não sobram espaço suficiente pro
+     nome do país (ex.: "Argentina", "Uruguai" — palavra única, sem onde
+     quebrar) ao lado do ícone da bandeira + "Cobertura Nacional" —
+     min-width:0 (acima) já deixa o cartão encolher certo, mas forçar
+     quebra de palavra (overflow-wrap) ficava feio ("Arg-enti-na"). 1
+     coluna só dá o dobro do espaço, sem precisar quebrar nome nenhum. */
+  .country-cards { grid-template-columns: 1fr; }
+  /* BUG CORRIGIDO (achado ao vivo pelo usuário, viewport bem estreito):
+     .header-inner não quebra linha — logo + "Anunciar Grátis" (texto sem
+     quebra) + .hamburger (piso de 44px, WCAG 2.5.5) somados passavam da
+     largura da tela, empurrando o hamburger pra fora da viewport visível
+     (cortado). Troca pro texto curto "Anunciar" (sem "Grátis") aqui,
+     liberando espaço suficiente pro hamburger caber inteiro sem sair da
+     tela — só ícone (tentativa anterior) ficava ambíguo demais (achado
+     ao vivo pelo usuário: "faz sentido colocar ao menos a palavra
+     anunciar?"). */
+  .btn-anunciar-header .btn-anunciar-full { display: none; }
+  .btn-anunciar-header .btn-anunciar-short { display: inline; }
+  /* Tela de até 344px ou letra aumentada: quem encolhe é o nome do site, nunca
+     o botão do menu, que saía da tela. */
+  .header-inner { gap: var(--sp-3); }
+  .header-inner .logo { flex: 0 1 auto; min-width: 36px; margin-right: auto; overflow: hidden; }
+  .header-inner .logo-text { min-width: 0; }
+  .header-inner .logo-name,
+  .header-inner .logo-tagline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-inner .btn-anunciar-header,
+  .header-inner .hamburger { flex-shrink: 0; }
+}
+
+@media (max-width: 350px) {
+  .header-inner .logo-tagline { display: none; }
+  /* O seletor PT/ES do login cobria o nome do site. */
+  .login-banner .logo { margin-top: 48px; }
+}

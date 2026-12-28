@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice } from '@/lib/currency';
-import { estaVencendo } from '@/lib/vencedores-leilao';
+import { estaVencendo } from '@/lib/leiloes/vencedores-leilao';
 import LotBiddingModal, { TEXTO_LANCE, type LotData } from './LotBiddingModal';
 import { useLotesAoVivo } from './useLotesAoVivo';
 import styles from './lote.module.css';

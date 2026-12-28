@@ -9,7 +9,7 @@ import { LinkPendingOverlay } from '@/components/ads/LinkPendingOverlay';
 import { AppImage as Image } from '@/components/AppImage';
 import { CAT_COLORS } from '@/lib/constants';
 import { useCategories } from '@/lib/categories-context';
-import { imageUrl } from '@/lib/storage';
+import { imageUrl } from '@/lib/anuncios/storage';
 import { formatPrecoAnuncio } from '@/lib/currency';
 
 const TRANSLATIONS = {

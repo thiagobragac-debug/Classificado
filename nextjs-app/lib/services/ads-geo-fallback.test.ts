@@ -35,7 +35,7 @@ vi.mock('@/lib/supabase-server', () => ({ createClient: async () => ({ from: () 
 vi.mock('@/lib/monitoring', () => ({ logError: vi.fn() }));
 
 import { getAdsListagemComFallbackGeografico } from './ads.service';
-import { buildGeoFallbackMessage } from '@/lib/geo-cascade';
+import { buildGeoFallbackMessage } from '@/lib/local/geo-cascade';
 
 const params: any = { pais: 'PaisX', estado: 'EstadoX', cidade: 'CidadeX' };
 

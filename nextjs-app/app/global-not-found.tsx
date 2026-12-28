@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Inter, Sora } from 'next/font/google';
-import { getLocale } from '@/lib/locale-server';
+import { getLocale } from '@/lib/idioma/locale-server';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });

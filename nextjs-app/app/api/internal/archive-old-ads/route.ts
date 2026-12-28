@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
-import { comMiniaturas } from '@/lib/ad-image-variants'
+import { comMiniaturas } from '@/lib/anuncios/ad-image-variants'
 
 // Arquiva anúncios parados há mais de 180 dias, até 50 por dia. A regra e a
 // proteção das conversas estão em arquivar_anuncios_antigos() (migration

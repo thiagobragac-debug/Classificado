@@ -1,11 +1,11 @@
-import { lerJsonLimitado } from '@/lib/read-limited-body'
-import { consultaDeBusca } from '@/lib/busca-texto'
-import { normalizeCountry } from '@/lib/geo-utils'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
+import { consultaDeBusca } from '@/lib/anuncios/busca-texto'
+import { normalizeCountry } from '@/lib/local/geo-utils'
 import { NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
-import { sanitizeHtml } from '@/lib/sanitize'
-import { urlDoStoragePublico } from '@/lib/storage-url'
+import { sanitizeHtml } from '@/lib/seguranca/sanitize'
+import { urlDoStoragePublico } from '@/lib/anuncios/storage-url'
 import {
   authenticateApiKey,
   hasPermission,
@@ -16,7 +16,7 @@ import {
   rateLimitHeaders,
   getServiceClient,
   parsePagination,
-} from '@/lib/api-auth'
+} from '@/lib/seguranca/api-auth'
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders('GET, POST, OPTIONS') })
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
     title_es:      body.title_es ? String(body.title_es).slice(0, 200) : null,
     // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): DOMPurify.sanitize()
     // sem config (allowlist default, permite <img>/style/etc.) trocado pela
-    // mesma allowlist restrita usada no resto do projeto (lib/sanitize.ts).
+    // mesma allowlist restrita usada no resto do projeto (lib/seguranca/sanitize.ts).
     description:   body.description ? sanitizeHtml(String(body.description).slice(0, 5000)) : null,
     price:         Number(body.price),
     currency:      String(body.currency || 'BRL').toUpperCase().slice(0, 3),

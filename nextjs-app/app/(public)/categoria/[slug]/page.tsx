@@ -3,14 +3,14 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import AdsBrowser from '@/components/ads/AdsBrowser';
-import { getGeoParams, getAllCategories } from '@/lib/listagem-utils';
+import { getGeoParams, getAllCategories } from '@/lib/anuncios/listagem-utils';
 import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema } from '@/lib/services/ads.service';
 import { logError } from '@/lib/monitoring';
 import { t as _t, type Lang } from '@/lib/constants';
-import { escapeJsonLd } from '@/lib/json-ld';
-import { imageUrl } from '@/lib/storage';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { imageUrl } from '@/lib/anuncios/storage';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
 // Página de categoria (/categoria/[slug]) — landing pública, indexável, de
 // uma categoria específica. Reaproveita a MESMA lógica de busca/paginação de
@@ -142,7 +142,7 @@ type Props = {
 // teria NENHUM efeito nos resultados (ficaria preso na categoria do slug).
 // Limitação conhecida e não resolvida nesta rodada: escolher "Todas as
 // Categorias" no filtro (categoria = '') não gera querystring nenhuma (ver
-// getPageUrl em lib/useAdsFilters.ts, que omite parâmetros falsy do
+// getPageUrl em lib/hooks/useAdsFilters.ts, que omite parâmetros falsy do
 // URLSearchParams) — nesse caso específico a navegação cai de volta no slug
 // da rota em vez de esvaziar o filtro. Corrigir isso de verdade exigiria
 // alterar AdsSidebar/useAdsFilters para conhecer rotas por slug, o que fica

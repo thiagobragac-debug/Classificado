@@ -25,10 +25,10 @@ vi.mock('@/lib/supabase-server', () => ({
     }) },
   }),
 }));
-vi.mock('@/lib/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
+vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
 
 import { POST } from './route';
-import { adThumbUrl } from '@/lib/ad-image-variants';
+import { adThumbUrl } from '@/lib/anuncios/ad-image-variants';
 
 const foto = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: '#3a7' } }).png().toBuffer();
 

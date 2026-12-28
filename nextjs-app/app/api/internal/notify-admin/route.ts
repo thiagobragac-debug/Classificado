@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
-import { montarEmailAdmin, type PendenciasAdmin } from '@/lib/admin-aviso-email'
-import { enviarSemBloquear } from '@/lib/subscription-emails'
+import { montarEmailAdmin, type PendenciasAdmin } from '@/lib/emails/admin-aviso-email'
+import { enviarSemBloquear } from '@/lib/emails/subscription-emails'
 
 // Aviso ao administrador: cadastros novos e itens esperando decisão. Quem decide QUANDO
 // chamar é o banco (avisar_admin(), a cada 10 min, só se houver novidade). A marca

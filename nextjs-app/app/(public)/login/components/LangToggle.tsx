@@ -2,8 +2,8 @@
 
 import React from 'react'
 import { usePathname } from 'next/navigation'
-import { useLang } from '@/lib/lang-context'
-import { switchLocalePath, switchLocaleQuery } from '@/lib/locale'
+import { useLang } from '@/lib/idioma/lang-context'
+import { switchLocalePath, switchLocaleQuery } from '@/lib/idioma/locale'
 
 // BUG CORRIGIDO (migração de SEO): igual ao seletor do Header — botões que só
 // trocavam cookie/estado, sem gerar nenhuma URL seguível, viraram links reais.

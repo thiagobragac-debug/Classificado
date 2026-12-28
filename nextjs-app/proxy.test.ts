@@ -56,7 +56,7 @@ describe('stripLocalePrefix', () => {
     });
   });
 
-  // BUG-CLASSE evitado (mesma lógica de lib/locale.ts::stripLocale, testada
+  // BUG-CLASSE evitado (mesma lógica de lib/idioma/locale.ts::stripLocale, testada
   // lá): um path que só COMEÇA com "es" não pode ser confundido com o
   // prefixo de locale.
   it('não confunde /estacionamento com o prefixo /es', () => {

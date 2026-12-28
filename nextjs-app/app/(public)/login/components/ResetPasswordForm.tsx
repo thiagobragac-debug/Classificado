@@ -3,8 +3,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
-import { sessaoDoJwt } from '@/lib/jwt-payload'
-import { useLang } from '@/lib/lang-context'
+import { sessaoDoJwt } from '@/lib/seguranca/jwt-payload'
+import { useLang } from '@/lib/idioma/lang-context'
 
 interface ResetPasswordFormProps {
   convidado?: boolean

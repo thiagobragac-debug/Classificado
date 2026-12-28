@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 import { emCredito } from '@/lib/gateways/credito'
-import { montarEmailAvisoRenovacao, montarEmailDiasExtras, enviarSemBloquear, idiomaPorPais } from '@/lib/subscription-emails'
+import { montarEmailAvisoRenovacao, montarEmailDiasExtras, enviarSemBloquear, idiomaPorPais } from '@/lib/emails/subscription-emails'
 
 // Aviso ANTES da 1ª cobrança cheia -- F11 da auditoria de 12/out/2026.
 //

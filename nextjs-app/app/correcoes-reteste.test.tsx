@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const m = vi.hoisted(() => ({ signup: vi.fn(), rpcAdmin: vi.fn() }));
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('@/components/TurnstileWidget', () => ({ TurnstileWidget: () => null }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/anuncio/touro-nelore' }));
 vi.mock('next/script', () => ({ default: ({ src, id }: { src?: string; id?: string }) => <i data-testid="script" data-src={src ?? id} /> }));
@@ -18,7 +18,7 @@ vi.mock('@/lib/supabase', () => ({
 }));
 
 import { CookieConsent } from '@/components/CookieConsent';
-import { abrirPreferenciasDeCookies, lerConsentimento } from '@/lib/cookie-consent';
+import { abrirPreferenciasDeCookies, lerConsentimento } from '@/lib/seguranca/cookie-consent';
 import { AdMessageForm } from '@/components/ads/AdMessageForm';
 import { RegisterForm } from '@/app/(public)/login/components/RegisterForm';
 

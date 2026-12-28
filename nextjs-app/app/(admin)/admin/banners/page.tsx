@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase, getSession, safeFileExt } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { useUmaVez } from '@/lib/useUmaVez'
+import { useUmaVez } from '@/lib/hooks/useUmaVez'
 
 // GAP CORRIGIDO (achado de usabilidade #3): "Local Alvo" era texto livre pra
 // Estado/País, mas o filtro público (getBanners() em lib/supabase.ts) compara

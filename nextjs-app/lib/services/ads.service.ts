@@ -1,8 +1,8 @@
-import { consultaAmpla, consultaDeBusca } from '@/lib/busca-texto'
+import { consultaAmpla, consultaDeBusca } from '@/lib/anuncios/busca-texto'
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase-server';
 import { logError } from '@/lib/monitoring';
-import { MINIMO_PERTO, RADIUS_CLOSE_KM, RADIUS_WIDE_KM, type GeoFallbackLevel } from '@/lib/geo-cascade';
+import { MINIMO_PERTO, RADIUS_CLOSE_KM, RADIUS_WIDE_KM, type GeoFallbackLevel } from '@/lib/local/geo-cascade';
 
 const PAGE_SIZE = 24;
 
@@ -177,7 +177,7 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
   if (params.destaque === 'true') q = q.eq('featured', true);
   if (params.negociavel === 'true') q = q.eq('negotiable', true);
   
-  // search_vector é gravado sem acentos e inclui cidade/estado (ver lib/busca-texto.ts)
+  // search_vector é gravado sem acentos e inclui cidade/estado (ver lib/anuncios/busca-texto.ts)
   if (params.busca) {
     q = q.textSearch('search_vector', ampla ? consultaAmpla(params.busca) : consultaDeBusca(params.busca), { config: 'portuguese' });
   }
@@ -283,7 +283,7 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
   const estado = params.estado || geoContext.estado;
   const pais = params.pais || geoContext.pais;
   // BUG CORRIGIDO (plano cascata+raio): quando a localização do visitante
-  // tem coordenadas (GPS ou IP-geo — ver lib/useGeoLocation.ts/geoip.ts),
+  // tem coordenadas (GPS ou IP-geo — ver lib/hooks/useGeoLocation.ts/geoip.ts),
   // raio em KM substitui o match exato de cidade como critério padrão de
   // "Perto de você" — cidade é uma fronteira administrativa arbitrária,
   // alguém a poucos km fora do limite não deveria ficar de fora. Sem

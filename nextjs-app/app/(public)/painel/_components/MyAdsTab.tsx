@@ -12,8 +12,8 @@ import { deleteAd } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
 import { AdQuotaGraceBanner } from './AdQuotaGraceBanner';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
-import { imageUrl } from '@/lib/storage';
-import { useLang } from '@/lib/lang-context';
+import { imageUrl } from '@/lib/anuncios/storage';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice } from '@/lib/currency';
 import styles from '../painel.module.css';
 

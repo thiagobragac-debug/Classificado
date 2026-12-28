@@ -9,15 +9,15 @@ import {
   GatewayAdapter,
   WebhookEvent,
 } from '@/lib/gateways'
-import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
+import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/seguranca/ip-utils'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { logWebhookFailure } from './webhook-failure-log'
 import { tentarReajustarPrimeiroCiclo } from './promo-reajuste'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { emCredito } from './credito'
 import { montarAdapter } from './montar-adapter'
-import { lerCorpoLimitado } from '@/lib/read-limited-body'
-import { montarEmailConfirmacao, enviarSemBloquear, avisarCliente, idiomaPorPais } from '@/lib/subscription-emails'
+import { lerCorpoLimitado } from '@/lib/seguranca/read-limited-body'
+import { montarEmailConfirmacao, enviarSemBloquear, avisarCliente, idiomaPorPais } from '@/lib/emails/subscription-emails'
 
 const MAX_CORPO_WEBHOOK = 1024 * 1024 // 1 MB
 

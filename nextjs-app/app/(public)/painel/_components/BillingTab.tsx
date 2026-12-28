@@ -5,8 +5,8 @@ import Link from 'next/link';
 import useSWR from 'swr';
 import { getMyBilling, getSupabase } from '@/lib/supabase';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
-import { useLang } from '@/lib/lang-context';
-import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } from '@/lib/assinatura-vencida';
+import { useLang } from '@/lib/idioma/lang-context';
+import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } from '@/lib/contas/assinatura-vencida';
 import { formatPrice } from '@/lib/currency';
 import styles from '../painel.module.css';
 

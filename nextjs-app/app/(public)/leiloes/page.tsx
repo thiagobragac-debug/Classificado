@@ -1,12 +1,13 @@
+import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import AuctionsBrowser from '@/components/auctions/AuctionsBrowser';
 import { AdBanner } from '@/components/AdBanner';
 import { createAnonClient } from '@/lib/supabase-server';
-import { escapeJsonLd } from '@/lib/json-ld';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
 
 // BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): metadata era um objeto
@@ -215,7 +216,7 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
         image: ev.cover
           ? ev.cover.startsWith('http')
             ? ev.cover
-            : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${ev.cover}`
+            : `${STORAGE_BASE}${ev.cover}`
           : `${SITE_URL}/assets/hero_farm.webp`,
         // Só o organizador informado: o Tauze Class divulga, não organiza.
         ...(ev.organizer ? { organizer: { '@type': 'Organization', name: ev.organizer } } : {}),

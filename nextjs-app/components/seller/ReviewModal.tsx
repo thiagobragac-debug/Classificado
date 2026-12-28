@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { getSupabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import { showToast } from '@/lib/toast';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 const TRANSLATIONS = {
   pt: {

@@ -2,16 +2,16 @@ import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 import Script from 'next/script';
 import '../globals.css';
-import { LangProvider } from '@/lib/lang-context';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { LangProvider } from '@/lib/idioma/lang-context';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { AuthProvider } from '@/components/AuthProvider';
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider';
 import { PwaPrompt } from '@/components/PwaPrompt';
 import { CookieConsent } from '@/components/CookieConsent';
-import { COOKIE_CONSENTIMENTO, validarConsentimento } from '@/lib/cookie-consent';
+import { COOKIE_CONSENTIMENTO, validarConsentimento } from '@/lib/seguranca/cookie-consent';
 import { CapacitorAuthBridge } from '@/components/CapacitorAuthBridge';
 import { CommandPaletteLazy } from '@/components/CommandPaletteLazy';
 import { NavigationProgress } from '@/components/NavigationProgress';
@@ -183,7 +183,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={tcLang === 'es' ? 'es' : 'pt-BR'} className={isLogged ? 'user-logged-in' : ''}>
       <head>
         {/* Preconnects — elimina latência de handshake TLS */}
-        <link rel="preconnect" href="https://rfzuzuobwuanmbrcthqe.supabase.co" crossOrigin="anonymous" />
+        <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://ipapi.co" />
         <link rel="dns-prefetch" href="https://flagcdn.com" />
         {/* PWA */}

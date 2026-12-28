@@ -6,8 +6,8 @@ vi.mock('@/lib/supabase-server', () => ({ createClient: async () => ({
   auth: { getUser: async () => ({ data: { user: h.user } }) },
   from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { is_admin: h.admin } }) }) }) }),
 }) }));
-vi.mock('@/lib/admin-mfa', () => ({ sessaoComDuasEtapas: async () => h.mfa }));
-vi.mock('@/lib/send-email', () => ({ sendEmail: async (m: any) => { if (h.falhar) throw new Error('x'); h.enviados.push(m); } }));
+vi.mock('@/lib/seguranca/admin-mfa', () => ({ sessaoComDuasEtapas: async () => h.mfa }));
+vi.mock('@/lib/emails/send-email', () => ({ sendEmail: async (m: any) => { if (h.falhar) throw new Error('x'); h.enviados.push(m); } }));
 vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => ({
   auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: id + '@x.y' } } }) } },
   from: (t: string) => ({ insert: async (l: any) => { h.registros.push(l); return { error: null }; }, select: () => ({ in: (_c: string, ids: string[]) => t === 'profiles'

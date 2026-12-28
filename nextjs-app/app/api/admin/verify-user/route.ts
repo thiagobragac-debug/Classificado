@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { logAdminAction } from '@/lib/admin-audit'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // Concede ou remove o selo de verificação de um usuário.
 //
@@ -17,7 +17,7 @@ import { logAdminAction } from '@/lib/admin-audit'
 
 export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/csrf-origin.ts.
+  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
   }
 
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // ver lib/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
+  // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
   await logAdminAction(supabase, verified ? 'kyc_approve' : 'kyc_reject', 'user', userId, { requestId: requestId ?? null, reason: typeof reason === 'string' ? reason : null })
 
   return NextResponse.json({ success: true })

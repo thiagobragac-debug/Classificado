@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({ cobrancas: [] as any[], signup: vi.fn(), perfil: v
 const consulta: any = new Proxy({}, {
   get: (_, k) => k === 'then' ? (ok: any) => Promise.resolve({ data: null }).then(ok) : () => consulta,
 });
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('@/components/AuthProvider', () => ({ useAuth: () => ({ session: { access_token: 't', user: { email: 'a@b.c' } } }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('@/components/TurnstileWidget', () => ({ TurnstileWidget: () => null }));

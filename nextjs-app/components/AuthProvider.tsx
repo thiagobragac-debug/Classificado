@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react'
 import { getSupabase, logout } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 
 type AuthContextType = {
   session: any | null

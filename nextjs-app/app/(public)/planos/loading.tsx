@@ -1,4 +1,4 @@
-import { getLocale } from '@/lib/locale-server';
+import { getLocale } from '@/lib/idioma/locale-server';
 import { RouteSkeleton, SkeletonBlock } from '@/components/ui/RouteSkeleton';
 
 // Aparece no instante do clique em "Planos" enquanto o servidor busca a

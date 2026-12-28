@@ -5,7 +5,7 @@ import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { contemParaOr } from '../_lib/listagem'
-import { whatsappDigitado } from '@/lib/telefone-whatsapp'
+import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
 
 export default function AdminMensagensContato() {
   const [messages, setMessages] = useState<any[]>([])

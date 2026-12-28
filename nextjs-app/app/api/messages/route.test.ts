@@ -37,7 +37,7 @@ vi.mock('@/lib/supabase-server', () => ({
 
 vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => ({}) }));
 
-vi.mock('@/lib/message-emails', () => ({
+vi.mock('@/lib/emails/message-emails', () => ({
   avisarNovaMensagemPorEmail: async (m: unknown) => { estado.avisos.push(m); return 'enviado'; },
 }));
 

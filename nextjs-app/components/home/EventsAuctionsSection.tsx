@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { getLocale } from '@/lib/locale-server';
+import { getLocale } from '@/lib/idioma/locale-server';
 import EventCard, { AuctionEvent } from '@/app/(public)/eventos/EventCard';
 
 interface EventsAuctionsSectionProps {

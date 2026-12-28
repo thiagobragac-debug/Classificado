@@ -4,11 +4,11 @@ import { Metadata } from 'next';
 import AdsBrowser from '@/components/ads/AdsBrowser';
 import SellerProfileHeader from '@/components/seller/SellerProfileHeader';
 import { getAdsListagem, adsSearchParamsSchema } from '@/lib/services/ads.service';
-import { getAllCategories } from '@/lib/listagem-utils';
+import { getAllCategories } from '@/lib/anuncios/listagem-utils';
 import { createAnonClient, ANUNCIO_REVALIDATE_S } from '@/lib/supabase-server';
-import { escapeJsonLd } from '@/lib/json-ld';
-import { getLocale } from '@/lib/locale-server';
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { getLocale } from '@/lib/idioma/locale-server';
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 import { t as _t, type Lang } from '@/lib/constants';
 
 type Props = {
@@ -71,7 +71,7 @@ function toAbsoluteImageUrl(url: string | null | undefined): string | null {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
-  // Mesma fonte de verdade do resto do site — ver lib/locale-server.ts.
+  // Mesma fonte de verdade do resto do site — ver lib/idioma/locale-server.ts.
   const lang = await getLocale();
   const profile = await resolveProfileBySlug(params.slug, lang);
 
@@ -245,9 +245,9 @@ async function SellerContent({ sellerId, sellerName, parsedParams, geoContext, p
   };
 
   // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): reimplementava o
-  // mesmo escape localmente em vez de reusar lib/json-ld.ts, como as outras
+  // mesmo escape localmente em vez de reusar lib/seguranca/json-ld.ts, como as outras
   // 9 páginas que injetam JSON-LD já fazem — mesma classe de risco que
-  // lib/sanitize.ts documenta (lógica duplicada diverge silenciosamente
+  // lib/seguranca/sanitize.ts documenta (lógica duplicada diverge silenciosamente
   // quando um dos dois pontos é atualizado e o outro é esquecido).
   const safeJsonLd = escapeJsonLd(jsonLd);
 

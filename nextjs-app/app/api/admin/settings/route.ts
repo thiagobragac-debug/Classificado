@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { revalidateTag } from 'next/cache'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { SECRET_SETTING_KEYS } from '@/lib/secret-settings'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { logAdminAction } from '@/lib/admin-audit'
+import { SECRET_SETTING_KEYS } from '@/lib/seguranca/secret-settings'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // Leitura e escrita de platform_settings pelo painel administrativo.
 //
@@ -19,7 +19,7 @@ import { logAdminAction } from '@/lib/admin-audit'
 // Aqui os segredos nunca saem do servidor: a leitura devolve apenas se estão
 // preenchidos, e a escrita aceita valor novo sem nunca ter mostrado o antigo.
 
-// Lista compartilhada com components/Header.tsx (lib/secret-settings.ts) —
+// Lista compartilhada com components/Header.tsx (lib/seguranca/secret-settings.ts) —
 // se uma chave secreta nova for criada, precisa entrar lá, não só aqui.
 const CHAVES_SECRETAS = new Set<string>(SECRET_SETTING_KEYS)
 
@@ -74,7 +74,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/csrf-origin.ts — esta rota grava as
+  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts — esta rota grava as
   // chaves secretas dos gateways de pagamento, a mais privilegiada de
   // todas as rotas admin.
   if (isForbiddenOrigin(request)) {
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
   revalidateTag('platform-settings', 'max')
 
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // ver lib/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
+  // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
   // NUNCA loga o valor em si (details só tem os nomes das chaves alteradas
   // e se cada uma era secreta) — o log de auditoria não pode virar mais um
   // lugar onde um segredo de gateway vaza.

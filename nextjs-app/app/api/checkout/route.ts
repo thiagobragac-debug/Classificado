@@ -1,10 +1,10 @@
-import { lerJsonLimitado } from '@/lib/read-limited-body'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { NextResponse } from 'next/server'
-import { documentoValido } from '@/lib/documento'
+import { documentoValido } from '@/lib/contas/documento'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
-import { resolverIpConfiavel } from '@/lib/ip-utils'
-import { resolveCountryCode } from '@/lib/geoip'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
+import { resolverIpConfiavel } from '@/lib/seguranca/ip-utils'
+import { resolveCountryCode } from '@/lib/local/geoip'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import {
   selectGateway,
   isNativePlanSwitchEligible,
@@ -16,7 +16,7 @@ import {
   GatewayPlan,
   GatewayUser,
 } from '@/lib/gateways'
-import { getRequestLang } from '@/lib/api-lang'
+import { getRequestLang } from '@/lib/idioma/api-lang'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
@@ -217,7 +217,7 @@ export async function POST(req: Request) {
     // Brasil setando country="US" no próprio perfil bastava pra ser cobrado
     // em USD (ou o oposto) — confirmado explorável, sem nenhuma corroboração
     // contra o IP real da requisição em lugar nenhum do fluxo de checkout.
-    // resolveCountryCode() (lib/geoip.ts, mesma cascata de 2 provedores já
+    // resolveCountryCode() (lib/local/geoip.ts, mesma cascata de 2 provedores já
     // usada pela pré-visualização pública de preços em /planos) agora é a
     // fonte AUTORITATIVA — profiles.country só entra como fallback se os 3
     // provedores de geoip falharem ao mesmo tempo (degradação, não normal),

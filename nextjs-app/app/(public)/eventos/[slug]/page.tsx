@@ -1,3 +1,4 @@
+import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { notFound, permanentRedirect } from 'next/navigation'
 import { createAnonClient } from '@/lib/supabase-server'
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
@@ -5,14 +6,14 @@ import { createAnonClient } from '@/lib/supabase-server'
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { ImagemComReserva as Image } from '@/components/ImagemComReserva'
 import Link from 'next/link'
-import { isSafeExternalUrl } from '@/lib/sanitize'
+import { isSafeExternalUrl } from '@/lib/seguranca/sanitize'
 import type { Metadata } from 'next'
-import { imageUrl } from '@/lib/storage'
+import { imageUrl } from '@/lib/anuncios/storage'
 import { t as _t } from '@/lib/constants'
-import { eventoEncerrado, periodoIso } from '@/lib/event-date'
-import { escapeJsonLd } from '@/lib/json-ld'
-import { getLocale } from '@/lib/locale-server'
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale'
+import { eventoEncerrado, periodoIso } from '@/lib/leiloes/event-date'
+import { escapeJsonLd } from '@/lib/seguranca/json-ld'
+import { getLocale } from '@/lib/idioma/locale-server'
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -214,7 +215,7 @@ export async function generateMetadata({
   const coverUrl = data.cover
     ? data.cover.startsWith('http')
       ? data.cover
-      : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${data.cover}`
+      : `${STORAGE_BASE}${data.cover}`
     : undefined;
 
   const description = `${tt.eventOn} ${formatEventDate(data.date, lang)}`;
@@ -342,7 +343,7 @@ export default async function EventDetailPage({
         image: event.cover
           ? event.cover.startsWith('http')
             ? event.cover
-            : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${event.cover}`
+            : `${STORAGE_BASE}${event.cover}`
           : FALLBACK_IMG_ABSOLUTE,
         organizer: event.organizer
           ? { '@type': 'Organization', name: event.organizer }

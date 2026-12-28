@@ -7,7 +7,7 @@ import styles from '../page.module.css'
 import { AnuncioFormValues } from './schema'
 import { uploadAdImage, uploadAdVideo, getSupabase, getSession } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
 
 interface StepPhotosProps {

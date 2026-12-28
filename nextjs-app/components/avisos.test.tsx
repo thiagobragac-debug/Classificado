@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { FormProvider, useForm } from 'react-hook-form';
 
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('@/lib/supabase', async orig => ({ ...(await orig<object>()), getSession: async () => null, getSupabase: () => ({ auth: { getSession: async () => ({ data: { session: null } }) } }) }));
 
 import AvisoTermos from './AvisoTermos';

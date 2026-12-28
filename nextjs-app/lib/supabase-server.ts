@@ -1,10 +1,10 @@
-import { consultaDeBusca } from '@/lib/busca-texto'
+import { consultaDeBusca } from '@/lib/anuncios/busca-texto'
 import { createServerClient } from '@supabase/ssr';
 import { createClient as createJsClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { unstable_cache } from 'next/cache';
 import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
-import { compararAgenda, eventoEncerrado } from './event-date';
+import { compararAgenda, eventoEncerrado } from './leiloes/event-date';
 import { createAdminClient } from './supabase-admin';
 
 // Tempo de cache curto pra dado que o dono/admin muda e precisa aparecer
@@ -52,7 +52,7 @@ export async function createClient() {
       // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): sem cookieOptions,
       // o cookie de sessão usa o DEFAULT_COOKIE_OPTIONS da própria lib
       // (@supabase/ssr/dist/main/utils/constants.js), que não seta `secure`.
-      // HSTS com preload (lib/security-headers.ts) já reduz bastante o risco,
+      // HSTS com preload (lib/seguranca/security-headers.ts) já reduz bastante o risco,
       // mas é uma camada independente — sem `secure`, o cookie sairia em
       // texto claro numa conexão HTTP não protegida (ex.: primeiro acesso de
       // um dispositivo cujo navegador ainda não tem o domínio na lista de

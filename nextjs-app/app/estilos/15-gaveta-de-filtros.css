@@ -1,0 +1,205 @@
+/* ─── AdsSidebar Mobile FAB & Drawer ──────────────────────────────────────── */
+
+/* Desktop sidebar wrapper — visible by default */
+.ads-sidebar-desktop {
+  display: block;
+}
+
+/* FAB — hidden on desktop, shown on mobile */
+.ads-sidebar-fab {
+  display: none;
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 400;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 2rem;
+  background: var(--clr-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  transition: background var(--transition-fast), transform 0.2s ease, opacity 0.2s ease;
+}
+.ads-sidebar-fab:hover { background: var(--clr-primary-mid); transform: translateY(-2px); }
+/* Com o foco do teclado nele, continua visível. */
+.ads-sidebar-fab--escondido:not(:focus-visible) { transform: translateY(-150%); opacity: 0; pointer-events: none; }
+.ads-sidebar-fab-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--clr-accent);
+  border: 2px solid #fff;
+}
+
+/* Overlay */
+.ads-sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1090; /* acima do .site-header (1000), que cobria o botão de fechar */
+  background: rgba(0,0,0,.45);
+  backdrop-filter: blur(2px);
+}
+
+/* Drawer */
+.ads-sidebar-drawer {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 1100;
+  width: min(340px, 90vw);
+  background: var(--clr-bg);
+  box-shadow: 8px 0 32px rgba(0,0,0,.15);
+  transform: translateX(-100%);
+  transition: transform 0.28s cubic-bezier(.4,0,.2,1), visibility 0s 0.28s;
+  visibility: hidden; /* fechado, não recebe Tab nem leitor de tela */
+  flex-direction: column;
+  overflow: hidden;
+}
+.ads-sidebar-drawer--open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.28s cubic-bezier(.4,0,.2,1), visibility 0s;
+}
+/* A gaveta já tem o título "Filtros" no topo. */
+.ads-sidebar-drawer .filter-title { display: none; }
+.ads-sidebar-drawer .filter-header { justify-content: flex-end; }
+.ads-sidebar-drawer .filter-header:not(:has(.filter-clear)) { display: none; }
+.ads-sidebar-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--clr-border-light);
+  flex-shrink: 0;
+}
+.ads-sidebar-drawer-title {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--clr-text);
+}
+.ads-sidebar-drawer-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: var(--clr-bg-alt);
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--clr-text-muted);
+  transition: background var(--transition-fast);
+}
+.ads-sidebar-drawer-close:hover { background: var(--clr-border); }
+.ads-sidebar-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem;
+}
+
+/* No celular rola com a página: grudada, disputaria o topo com o botão Filtros. */
+.ads-filtros-ativos { position: relative; }
+@media (min-width: 769px) {
+  .ads-filtros-ativos { position: sticky; top: calc(var(--header-h) + var(--sp-4)); }
+}
+
+/* Mobile breakpoint */
+@media (max-width: 768px) {
+  .ads-sidebar-desktop { display: none; }
+  /* No celular o botão ocupa a própria faixa acima da lista (e gruda sob o cabeçalho):
+     flutuando no canto, cobria preço e data dos cartões. */
+  .ads-lista-colunas { flex-wrap: wrap; row-gap: var(--sp-4); }
+  .ads-sidebar-fab {
+    display: flex; justify-content: center; flex: 0 0 100%; align-self: flex-start;
+    position: sticky; top: calc(var(--header-h) + 8px); right: auto; bottom: auto;
+    min-height: 48px; border-radius: var(--r-md); box-shadow: 0 2px 10px rgba(0,0,0,.14);
+  }
+  .ads-sidebar-fab:hover { transform: none; }
+  .ads-sidebar-overlay { display: block; }
+  .ads-sidebar-drawer { display: flex; }
+}
+
+/* BUG CORRIGIDO (validação de 2026-08-26): components/ads/AdsBrowser.tsx
+   envolvia <AdsSidebar/> num <aside className="desktop-only"
+   style={{width:280px}}> — a classe nunca teve definição em lugar
+   nenhum do CSS, então a sidebar nunca escondia no mobile, espremendo o
+   grid de anúncios pra ~31px de largura real em /listagem e
+   /vendedor/[id]. Simplesmente esconder esse wrapper no mobile via CSS
+   não bastaria: o FAB/drawer mobile de AdsSidebar (`.ads-sidebar-fab`/
+   `.ads-sidebar-drawer`, position:fixed) são filhos do MESMO componente
+   — escondê-lo escondia o FAB junto. A correção certa é abaixo: o
+   width/sticky que vivia no wrapper externo agora é da própria
+   `.ads-sidebar-desktop` (o único filho de AdsSidebar que participa do
+   fluxo normal — os outros são position:fixed), e AdsBrowser.tsx renderiza
+   <AdsSidebar/> direto, sem wrapper nenhum. */
+.ads-sidebar-desktop {
+  width: 280px;
+  flex-shrink: 0;
+  position: sticky;
+  top: calc(var(--header-h) + var(--sp-8));
+  align-self: flex-start;
+}
+
+
+/* Aviso de cookies — acima do header (1000), abaixo da gaveta de filtros (1090+).
+   Os dois botões têm o mesmo peso visual: recusar é tão fácil quanto aceitar. */
+.cookie-consent {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 1050;
+  width: min(760px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  background: #fff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+}
+.cookie-consent p { margin: 0; font-size: 0.85rem; line-height: 1.45; }
+.cookie-consent a { color: #15803d; text-decoration: underline; }
+.cookie-consent__acoes { display: flex; gap: 0.5rem; flex-shrink: 0; }
+.cookie-consent button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid #15803d;
+  border-radius: 10px;
+  background: #fff;
+  color: #15803d;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cookie-consent button:hover { background: #f0fdf4; }
+@media (max-width: 640px) {
+  .cookie-consent { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  .cookie-consent__acoes button { flex: 1; padding: 0 0.5rem; }
+}
+
+/* Com o aviso de cookies aberto, os botões fixos do rodapé da tela sobem
+   (--cookie-h vem de components/CookieConsent.tsx; ver também anuncio.css). Antes ficavam cobertos. */
+@media (max-width: 768px) {
+  .mobile-filter-btn { bottom: calc(var(--sp-6) + var(--cookie-h, 0px)); }
+  .footer-col ul li a { padding-block: 11px; }
+  .footer-col ul { gap: 0; }
+}
+
+/* Espaço no fim da página enquanto o aviso de cookies está aberto: em telas
+   baixas, "Entrar na Conta" e "Criar conta" ficavam atrás dele mesmo com a
+   página toda rolada. */
+body { padding-bottom: var(--cookie-h, 0px); }

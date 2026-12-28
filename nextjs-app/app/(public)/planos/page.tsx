@@ -2,8 +2,8 @@ import React, { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
 import PricingClientUI, { Plan } from './PricingClientUI'
-import { getLocale } from '@/lib/locale-server'
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale'
+import { getLocale } from '@/lib/idioma/locale-server'
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale'
 
 type Lang = 'pt' | 'es'
 

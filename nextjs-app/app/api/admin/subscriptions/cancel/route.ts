@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import {
   stripeAdapter,
@@ -10,8 +10,8 @@ import {
   GatewayAdapter,
   GatewayName,
 } from '@/lib/gateways'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { logAdminAction } from '@/lib/admin-audit'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): o botão
 // "Cancelar" de app/(admin)/admin/assinaturas/page.tsx fazia só
@@ -43,7 +43,7 @@ async function exigirAdmin() {
 export async function POST(request: Request) {
   try {
     // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/
-    // RLS, 2026-09-24): ver comentário em lib/csrf-origin.ts — rota que
+    // RLS, 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts — rota que
     // cancela a assinatura de QUALQUER usuário chamando o gateway real.
     if (isForbiddenOrigin(request)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -172,7 +172,7 @@ export async function POST(request: Request) {
     await admin.from('profiles').update({ subscription_status: 'cancelled' }).eq('id', sub.user_id)
 
     // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-    // ver lib/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
+    // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
     if (supabase) await logAdminAction(supabase, 'subscription_cancel', 'subscription', sub.id, { userId: sub.user_id, gateway: sub.gateway })
 
     return NextResponse.json({ success: true })

@@ -1,5 +1,5 @@
-import { idDoYoutube } from '@/lib/youtube'
-import { isSafeExternalUrl } from '@/lib/safe-url'
+import { idDoYoutube } from '@/lib/leiloes/youtube'
+import { isSafeExternalUrl } from '@/lib/seguranca/safe-url'
 
 /** Vídeo de lote: YouTube (vira ID) ou arquivo de vídeo direto. null = o site não consegue tocar. */
 export function normalizarVideoDoLote(valor: string): string | null {

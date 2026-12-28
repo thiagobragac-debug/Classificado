@@ -1,5 +1,5 @@
 import { t as _t } from '@/lib/constants'
-import { getLocale } from '@/lib/locale-server'
+import { getLocale } from '@/lib/idioma/locale-server'
 
 // BUG CORRIGIDO (auditoria de cobertura de i18n em todas as páginas de
 // cliente, retomada da validação "sem exceção"): fallback de loading

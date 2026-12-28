@@ -3,7 +3,7 @@
 import React from 'react'
 import dynamic from 'next/dynamic'
 import 'react-quill-new/dist/quill.snow.css'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 
 // BUG CORRIGIDO (auditoria de cobertura de i18n, revalidação do zero):
 // placeholder de loading hardcoded em PT. A primeira tentativa de correção

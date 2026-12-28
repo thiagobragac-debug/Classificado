@@ -1,7 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react'
-import { useLang } from '@/lib/lang-context'
+import { useLang } from '@/lib/idioma/lang-context'
 
 type ConfirmContextType = {
   confirm: (message: string, title?: string) => Promise<boolean>

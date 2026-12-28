@@ -20,8 +20,8 @@
  * O bucket `site-assets` já nasceu com esta configuração e serve de referência.
  *
  * BUG CORRIGIDO (achado em auditoria de imagens): os valores abaixo tinham
- * ficado PARA TRÁS — este script rodou uma vez em 2026-08-22 (ver
- * docs/CHECKLIST-PRODUCAO.md), e desde então três migrations corrigiram os
+ * ficado PARA TRÁS — este script rodou uma vez em 2026-08-22,
+ * e desde então três migrations corrigiram os
  * limites de verdade (`ad-images` foi de 5 para 10 MB e ganhou GIF;
  * `kyc-docs` perdeu PDF e ganhou HEIC/HEIF — ver
  * supabase/migrations/20260830170200_enforce_upload_type_size_limits.sql,

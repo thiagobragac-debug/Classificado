@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { logAdminAction } from '@/lib/admin-audit'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // Modo de manutenção do Render (PATCH /v1/services/{id} -- não existe
 // endpoint dedicado, é um campo dentro de serviceDetails). Sugerido pelo

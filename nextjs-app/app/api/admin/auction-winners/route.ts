@@ -1,11 +1,11 @@
 import { NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { lerJsonLimitado } from '@/lib/read-limited-body'
-import { telefoneParaWhatsApp } from '@/lib/telefone-whatsapp'
-import { avisarVencedores, lancesVencedores } from '@/lib/auction-emails'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
+import { telefoneParaWhatsApp } from '@/lib/contas/telefone-whatsapp'
+import { avisarVencedores, lancesVencedores } from '@/lib/emails/auction-emails'
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 

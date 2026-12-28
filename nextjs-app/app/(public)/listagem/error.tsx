@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 // Dummy helper for error logging as a placeholder if it doesn't exist
 const logError = (error: any, context: any) => console.error('Logged Error:', error, context);
@@ -22,7 +22,7 @@ export default function ListagemError({
 
   useEffect(() => {
     logError(error, { component: 'ListagemErrorBoundary' });
-    fetch('/api/test-error', { method: 'POST', body: error.stack || error.message });
+    fetch('/api/client-error', { method: 'POST', body: error.stack || error.message });
   }, [error]);
 
   return (

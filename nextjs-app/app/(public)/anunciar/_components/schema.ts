@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Lang } from '@/lib/constants';
-import { errosDaFicha } from '@/lib/ficha-animal';
+import { errosDaFicha } from '@/lib/anuncios/ficha-animal';
 
 // Mensagens de validação Zod deste formulário — dependem do idioma ativo.
 // Padrão local de TRANSLATIONS (mesmo usado em components/ads/AdsSidebar.tsx),
@@ -81,7 +81,7 @@ export function createAnuncioSchema(lang: Lang = 'pt') {
     // Coordenadas opcionais — só preenchidas quando o vendedor usa "Usar
     // minha localização" (StepLocation.tsx). Nunca exigidas (quem digita a
     // cidade na mão publica normalmente, só fica fora da busca por raio em
-    // KM). Ver lib/geo-cascade.ts / lib/services/ads.service.ts.
+    // KM). Ver lib/local/geo-cascade.ts / lib/services/ads.service.ts.
     lat: z.number().nullable().optional(),
     lng: z.number().nullable().optional(),
     // O máximo de 6 aqui é só um teto de segurança (evita payload gigante) —
@@ -96,7 +96,7 @@ export function createAnuncioSchema(lang: Lang = 'pt') {
     // "Publicar Anúncio" ficava mudo (sem toast, sem navegação) porque o
     // react-hook-form nunca considerava o formulário válido.
     video: z.union([z.literal(''), z.string().url(m.videoUrl)]).nullable().optional(),
-    // Ficha do animal (lib/ficha-animal.ts): tudo opcional, só valida o preenchido.
+    // Ficha do animal (lib/anuncios/ficha-animal.ts): tudo opcional, só valida o preenchido.
     ficha: z.record(z.string(), z.any()).optional().superRefine((ficha, ctx) => {
       for (const c of errosDaFicha(ficha)) {
         const n = (v?: number) => String(v ?? '').replace('.', ',');

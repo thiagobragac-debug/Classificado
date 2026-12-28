@@ -22,11 +22,11 @@ function banco(){ return {
    single:async()=>{const r=run();return{data:r.data?.[0]??null,error:r.error}}, maybeSingle:async()=>{const r=run();return{data:r.data?.[0]??null,error:r.error}}, then:(a:any,b:any)=>Promise.resolve(run()).then(a,b) }
   return q } } }
 vi.mock('@/lib/supabase-admin',()=>({createAdminClient:()=>banco(),getSettings:async()=>h.settings}))
-vi.mock('@/lib/rate-limit-fallback',()=>({dentroDoLimiteFallback:async()=>true}))
-vi.mock('@/lib/geoip',()=>({resolveCountryCode:async()=>h.pais}))
-vi.mock('@/lib/api-lang',()=>({getRequestLang:async()=>'pt'}))
+vi.mock('@/lib/seguranca/rate-limit-fallback',()=>({dentroDoLimiteFallback:async()=>true}))
+vi.mock('@/lib/local/geoip',()=>({resolveCountryCode:async()=>h.pais}))
+vi.mock('@/lib/idioma/api-lang',()=>({getRequestLang:async()=>'pt'}))
 vi.mock('@/lib/gateways/ad-quota-grace',()=>({reavaliarCotaAnuncios:async(_:any,u:string,p:any)=>{h.quota.push(p)}}))
-vi.mock('@/lib/send-email',()=>({sendEmail:async(m:any)=>{h.emails.push(m.subject)}}))
+vi.mock('@/lib/emails/send-email',()=>({sendEmail:async(m:any)=>{h.emails.push(m.subject)}}))
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { POST } from '@/app/api/checkout/route'
 import { POST as INIT } from '@/app/api/checkout/init/route'

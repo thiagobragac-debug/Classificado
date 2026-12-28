@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 
 const PWA_TEXT = {
   pt: { title: 'Instale o App', bodyPrefix: 'Adicione o', bodySuffix: 'à sua tela inicial para acesso rápido!', install: 'Instalar App', dismiss: 'Agora não' },

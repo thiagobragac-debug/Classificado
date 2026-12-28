@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { updateProfile, getSupabase, safeFileExt } from '@/lib/supabase';
 import { resendVerificationEmail } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
-import { documentoValido } from '@/lib/documento';
-import { useLang } from '@/lib/lang-context';
+import { documentoValido } from '@/lib/contas/documento';
+import { useLang } from '@/lib/idioma/lang-context';
 import styles from '../painel.module.css';
 import { Lock } from 'lucide-react';
 
@@ -155,8 +155,8 @@ export function ProfileTab({ user }: { user: any }) {
   const [saving, setSaving] = useState(false);
   // Preferência de aviso por e-mail de nova mensagem no chat. Fica em
   // auth.users.user_metadata (chave lida pelo servidor em
-  // lib/message-emails.ts → PREFERENCIA_AVISO_MENSAGEM); ausente = ligado.
-  // O mesmo vale para o aviso de lance superado (lib/auction-emails.ts → PREFERENCIA_AVISO_LANCE).
+  // lib/emails/message-emails.ts → PREFERENCIA_AVISO_MENSAGEM); ausente = ligado.
+  // O mesmo vale para o aviso de lance superado (lib/emails/auction-emails.ts → PREFERENCIA_AVISO_LANCE).
   const [avisos, setAvisos] = useState({ notify_message_email: true, notify_bid_email: true });
   const [salvandoAviso, setSalvandoAviso] = useState(false);
 

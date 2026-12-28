@@ -1,6 +1,6 @@
 import { MetadataRoute } from 'next';
 import { createAnonClient } from '@/lib/supabase-server';
-import { buildHreflangAlternates, SITE_URL } from '@/lib/locale';
+import { buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
 // Extraído de app/sitemap.ts (auditoria de SEO, 2026-09-08) pra ser
 // compartilhado entre app/sitemap.ts (generateSitemaps + as fatias) e
@@ -19,7 +19,7 @@ export const SITEMAP_CHUNK_SIZE = 45_000;
 
 // Cada entrada aponta pra URL canônica em PT e declara a variante ES via
 // alternates.languages (mesmo mecanismo de generateMetadata em cada página —
-// ver lib/locale.ts) — NÃO duplica uma entrada <url> própria por locale.
+// ver lib/idioma/locale.ts) — NÃO duplica uma entrada <url> própria por locale.
 // Documentação oficial do Next (sitemap.md) e o próprio schema do
 // sitemaps.org recomendam exatamente esse padrão: uma entrada por URL
 // canônica, com <xhtml:link rel="alternate" hreflang="..."> apontando pras
@@ -81,7 +81,7 @@ async function safeQuery<T>(label: string, fn: () => Promise<T>, fallback: T): P
 export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
   // 2026-09-26): tinha sua própria cópia divergente do fallback de SITE_URL
-  // (sem www) — ver comentário completo em lib/locale.ts.
+  // (sem www) — ver comentário completo em lib/idioma/locale.ts.
   const baseUrl = SITE_URL;
 
   // Fallback de EMERGÊNCIA — só usado se a consulta ao banco falhar por

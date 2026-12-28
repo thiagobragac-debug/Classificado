@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import useSWR from 'swr';
-import { getMeusLances, type SituacaoLance } from '@/lib/meus-lances';
-import { useLang } from '@/lib/lang-context';
-import { localizedPath } from '@/lib/locale';
+import { getMeusLances, type SituacaoLance } from '@/lib/leiloes/meus-lances';
+import { useLang } from '@/lib/idioma/lang-context';
+import { localizedPath } from '@/lib/idioma/locale';
 import { formatPrice } from '@/lib/currency';
-import { imageUrl } from '@/lib/storage';
-import { rotuloLote } from '@/lib/rotulo-lote';
+import { imageUrl } from '@/lib/anuncios/storage';
+import { rotuloLote } from '@/lib/leiloes/rotulo-lote';
 import styles from '../painel.module.css';
 
 const TRANSLATIONS = {

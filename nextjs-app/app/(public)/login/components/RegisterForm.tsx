@@ -3,9 +3,9 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { signupWithEmail, updateProfile } from '@/lib/supabase'
-import { documentoValido } from '@/lib/documento'
-import { guardarCadastroPendente } from '@/lib/cadastro-pendente'
-import { useLang } from '@/lib/lang-context'
+import { documentoValido } from '@/lib/contas/documento'
+import { guardarCadastroPendente } from '@/lib/contas/cadastro-pendente'
+import { useLang } from '@/lib/idioma/lang-context'
 import { TurnstileWidget } from '@/components/TurnstileWidget'
 
 // Cidade/UF a partir do CEP, para o perfil não nascer sem localização. Qualquer

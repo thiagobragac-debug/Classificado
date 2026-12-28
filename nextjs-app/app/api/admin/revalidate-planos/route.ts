@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 
 // BUG CORRIGIDO (achado ao vivo tentando verificar a remoção de "Suporte VIP
@@ -30,7 +30,7 @@ async function exigirAdmin() {
 
 export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/csrf-origin.ts. Não afeta o caminho
+  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts. Não afeta o caminho
   // do CRON_SECRET abaixo — um caller interno (curl/script) não manda
   // header Origin, e a checagem só bloqueia quando o header EXISTE e não
   // bate com a allowlist.

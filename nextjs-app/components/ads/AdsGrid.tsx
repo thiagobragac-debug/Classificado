@@ -2,8 +2,8 @@
 
 import { Ad, Category } from '@/components/ads/AdCard';
 import AdCard from '@/components/ads/AdCard';
-import { useLang } from '@/lib/lang-context';
-import { useFavorites } from '@/lib/useFavorites';
+import { useLang } from '@/lib/idioma/lang-context';
+import { useFavorites } from '@/lib/hooks/useFavorites';
 
 export default function AdsGrid({
   ads,

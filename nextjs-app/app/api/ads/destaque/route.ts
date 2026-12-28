@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { createClient } from '@/lib/supabase-server'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { getRequestLang } from '@/lib/api-lang'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
-import { lerJsonLimitado } from '@/lib/read-limited-body'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { getRequestLang } from '@/lib/idioma/api-lang'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
+import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 
 const TEXTOS = {
   pt: {

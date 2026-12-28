@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { getLocale } from '@/lib/locale-server'
+import { getLocale } from '@/lib/idioma/locale-server'
 import { getServerPlatformStats } from '@/lib/supabase-server'
 
 interface LoginBannerProps {

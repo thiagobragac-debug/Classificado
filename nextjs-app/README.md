@@ -42,7 +42,13 @@ gravadas pelo painel de administração e ficam no banco.
 | `app/(admin)/admin/` | Painel de administração |
 | `app/api/` | Rotas do servidor: checkout, webhooks dos gateways, mensagens, rotinas agendadas, admin |
 | `components/` | Componentes de tela reaproveitados |
-| `lib/` | Regras e utilitários: gateways (`lib/gateways/`), preços, e-mails, Supabase, segurança |
+| `app/estilos/` | Estilos globais por assunto; a ordem está em `app/globals.css` |
+| `lib/` | O que é comum a tudo: Supabase, textos, moeda, avisos de tela |
+| `lib/gateways/` | Pagamento: operadoras, webhooks, cobrança |
+| `lib/anuncios/`, `lib/leiloes/`, `lib/contas/` | Regras de cada assunto |
+| `lib/emails/` | Montagem e envio dos e-mails |
+| `lib/seguranca/` | Acesso, limites de uso, limpeza de textos e endereços |
+| `lib/idioma/`, `lib/local/`, `lib/hooks/` | Português/espanhol, estado e cidade, hooks do React |
 | `proxy.ts` | Passa por todas as requisições: idioma, sessão, cabeçalhos de segurança (CSP) |
 | `supabase/migrations/` | Mudanças do banco, em ordem de data |
 | `supabase/functions/` | Funções que rodam no Supabase |
@@ -54,11 +60,10 @@ Os testes unitários ficam ao lado do arquivo testado (`*.test.ts` / `*.test.tsx
 
 ## Banco de dados
 
-As migrations desta pasta registram as mudanças feitas desde ago/2026. A estrutura
-inicial das tabelas principais (`ads`, `profiles`, `plans`, `subscriptions`,
-`messages`) foi criada direto no Supabase e **ainda não está no repositório**:
-hoje não é possível recriar o banco do zero só com estes arquivos. Falta exportar
-a estrutura da produção para uma migration de base.
+`supabase/estrutura-inicial.sql` é a fotografia da estrutura da produção (tabelas, funções,
+regras de acesso e dados de referência; nenhum dado de pessoa). Para montar um banco novo,
+rode esse arquivo e depois só as migrations com data posterior à do cabeçalho dele. Para
+atualizá-lo: `node scripts/exportar-estrutura-banco.mjs` (só leitura).
 
 Uma migration nova é aplicada à mão no Supabase (editor SQL) antes de publicar o
 código que depende dela.

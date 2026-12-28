@@ -24,9 +24,9 @@ vi.mock('@/lib/supabase-admin', () => ({
 }))
 vi.mock('@/lib/gateways', () => ({ pagarmeAdapter: () => ({ cancelSubscription: async () => { e.cancelados++ } }), stripeAdapter: vi.fn(), mercadoPagoAdapter: vi.fn(), asaasAdapter: vi.fn() }))
 vi.mock('@/lib/gateways/webhook-failure-log', () => ({ logWebhookFailure: async (_a: any, _b: any, _c: any, motivo: string) => { e.registros.push(motivo) } }))
-vi.mock('@/lib/subscription-emails', () => ({ avisarCliente: async () => {} }))
-vi.mock('@/lib/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }))
-vi.mock('@/lib/api-lang', () => ({ getRequestLang: async () => 'pt' }))
+vi.mock('@/lib/emails/subscription-emails', () => ({ avisarCliente: async () => {} }))
+vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }))
+vi.mock('@/lib/idioma/api-lang', () => ({ getRequestLang: async () => 'pt' }))
 
 import { POST } from './route'
 const cancelar = () => POST(new Request('http://x', { method: 'POST', headers: { Authorization: 'Bearer t' } }))

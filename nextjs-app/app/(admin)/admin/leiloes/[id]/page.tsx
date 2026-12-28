@@ -2,17 +2,17 @@
 
 import React, { useEffect, useState } from 'react'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
-import { imageUrl } from '@/lib/storage'
-import { carregarLances, carregarVencedores, type LanceDoLote } from '@/lib/vencedores-leilao'
-import { compararLotes } from '@/lib/lance-minimo'
-import { useUmaVez } from '@/lib/useUmaVez'
+import { imageUrl } from '@/lib/anuncios/storage'
+import { carregarLances, carregarVencedores, type LanceDoLote } from '@/lib/leiloes/vencedores-leilao'
+import { compararLotes } from '@/lib/leiloes/lance-minimo'
+import { useUmaVez } from '@/lib/hooks/useUmaVez'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { baixarCsv, montarCsv } from '../../_lib/csv'
 import { normalizarVideoDoLote } from '../../_lib/video'
-import { ESPECIES, errosDaFicha, fichaParaFormulario, limparFicha, trocarEspecie, type Especie, type FichaForm } from '@/lib/ficha-animal'
+import { ESPECIES, errosDaFicha, fichaParaFormulario, limparFicha, trocarEspecie, type Especie, type FichaForm } from '@/lib/anuncios/ficha-animal'
 import { FichaAnimalCampos } from '@/components/animal/FichaAnimalCampos'
 
 const mensagemFicha = (c: { tipo: string; min?: number; max?: number }) =>

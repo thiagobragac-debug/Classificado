@@ -1,7 +1,7 @@
 import type { createAdminClient } from '@/lib/supabase-admin'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { logWebhookFailure } from './webhook-failure-log'
-import { enviarSemBloquear, idiomaPorPais, montarEmailDiasExtras } from '@/lib/subscription-emails'
+import { enviarSemBloquear, idiomaPorPais, montarEmailDiasExtras } from '@/lib/emails/subscription-emails'
 
 // Dias já pagos que viram dias do plano novo (decisão do dono, 26/12/2026).
 //

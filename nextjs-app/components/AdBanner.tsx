@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useGeoLocation } from '@/lib/useGeoLocation';
+import { useGeoLocation } from '@/lib/hooks/useGeoLocation';
 import { getBanners } from '@/lib/supabase';
-import { useLang } from '@/lib/lang-context';
-import { aoMudarConsentimento, lerConsentimento } from '@/lib/cookie-consent';
+import { useLang } from '@/lib/idioma/lang-context';
+import { aoMudarConsentimento, lerConsentimento } from '@/lib/seguranca/cookie-consent';
 
 const FALLBACK_NAME = { pt: 'Anuncie Aqui', es: 'Anúnciese Aquí' } as const;
 

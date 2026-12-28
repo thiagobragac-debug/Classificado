@@ -7,12 +7,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { CampoValor } from '@/components/CampoValor';
 import { placeLotBid } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
-import { rotuloLote, stripLabelPrefix } from '@/lib/rotulo-lote';
-import { idDoYoutube } from '@/lib/youtube';
+import { rotuloLote, stripLabelPrefix } from '@/lib/leiloes/rotulo-lote';
+import { idDoYoutube } from '@/lib/leiloes/youtube';
 import { FichaAnimal } from '@/components/animal/FichaAnimal';
-import { lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/lance-minimo';
+import { lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/leiloes/lance-minimo';
 
 export interface LotData {
   id: string;

@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 // completo).
 import { AppImage as Image } from '@/components/AppImage';
 import { ChevronLeft, ChevronRight, Play, X, Grid } from 'lucide-react';
-import { imageUrl } from '@/lib/storage';
+import { imageUrl } from '@/lib/anuncios/storage';
 
 const FALLBACK_IMG = '/assets/hero_farm.webp';
 

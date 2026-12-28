@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
-import { sendEmail, EmailNaoConfiguradoError } from '@/lib/send-email'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { sendEmail, EmailNaoConfiguradoError } from '@/lib/emails/send-email'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 
 // Botão "Enviar e-mail de teste" da aba E-mail em /admin/configuracoes — lê a
 // config JÁ SALVA (não os campos ainda não salvos no formulário, pra nunca
@@ -25,7 +25,7 @@ async function exigirAdmin() {
 
 export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/csrf-origin.ts.
+  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

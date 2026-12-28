@@ -21,7 +21,7 @@ vi.mock('@/lib/supabase-admin', () => ({
     },
   }),
 }));
-vi.mock('@/lib/subscription-emails', () => ({
+vi.mock('@/lib/emails/subscription-emails', () => ({
   idiomaPorPais: (p: string) => (p === 'Brasil' ? 'pt' : 'es'),
   montarEmailAvisoRenovacao: (d: any) => d,
   montarEmailDiasExtras: (d: any, momento: string) => ({ ...d, momento }),

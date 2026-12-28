@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { avisarCliente } from '@/lib/subscription-emails'
+import { avisarCliente } from '@/lib/emails/subscription-emails'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import {
   stripeAdapter,
@@ -10,9 +10,9 @@ import {
   GatewayName,
 } from '@/lib/gateways'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
-import { DIAS_CANCELAR_VENCIDA } from '@/lib/assinatura-vencida'
-import { getRequestLang } from '@/lib/api-lang'
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
+import { DIAS_CANCELAR_VENCIDA } from '@/lib/contas/assinatura-vencida'
+import { getRequestLang } from '@/lib/idioma/api-lang'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 
 // BUG CORRIGIDO (auditoria de i18n, achados de cliente): toda resposta desta
 // rota (erro/sucesso) era hardcoded, a maioria em português e algumas em

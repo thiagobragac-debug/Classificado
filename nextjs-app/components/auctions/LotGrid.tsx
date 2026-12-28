@@ -6,13 +6,13 @@ import Link from 'next/link';
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
-import { imageUrl } from '@/lib/storage';
-import { estaVencendo } from '@/lib/vencedores-leilao';
-import { useLang } from '@/lib/lang-context';
+import { imageUrl } from '@/lib/anuncios/storage';
+import { estaVencendo } from '@/lib/leiloes/vencedores-leilao';
+import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice } from '@/lib/currency';
-import { rotuloLote } from '@/lib/rotulo-lote';
-import { caminhoDoLote } from '@/lib/caminho-lote';
-import { localizedPath } from '@/lib/locale';
+import { rotuloLote } from '@/lib/leiloes/rotulo-lote';
+import { caminhoDoLote } from '@/lib/leiloes/caminho-lote';
+import { localizedPath } from '@/lib/idioma/locale';
 import { useLotesAoVivo } from './useLotesAoVivo';
 import { LotData } from './LotBiddingModal';
 import LotBiddingModal from './LotBiddingModal';

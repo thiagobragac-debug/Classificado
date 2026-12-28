@@ -79,9 +79,9 @@ import { montarAdapter } from './montar-adapter';
 import { reconciliarPlanos } from './reconciliar-plano';
 import { devolverCupomDaCompra, devolverCuponsSemPagamento } from './cupom-devolucao';
 import { isNativePlanSwitchEligible } from './index';
-import { rebaixarSeVencido } from '@/lib/plano-vencido';
-import { recolherDestaques } from '@/lib/destaques';
-import { vencidaAindaCobravel } from '@/lib/assinatura-vencida';
+import { rebaixarSeVencido } from '@/lib/contas/plano-vencido';
+import { recolherDestaques } from '@/lib/anuncios/destaques';
+import { vencidaAindaCobravel } from '@/lib/contas/assinatura-vencida';
 
 const H = 3600000, DIA = 24 * H;
 const em = (ms: number) => new Date(Date.now() + ms).toISOString();

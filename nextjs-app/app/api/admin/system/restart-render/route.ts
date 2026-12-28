@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
-import { isForbiddenOrigin } from '@/lib/csrf-origin'
-import { logAdminAction } from '@/lib/admin-audit'
+import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // Reinicia o Web Service no Render (achado ao vivo, 26-27/set/2026: 3
 // crashes de OOM em ~36h no plano Free, 512MB RAM). O Render já reinicia

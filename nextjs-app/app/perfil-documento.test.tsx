@@ -8,7 +8,7 @@ const consulta: any = new Proxy({}, {
 })
 vi.mock('@/lib/supabase', () => ({ updateProfile, getSupabase: () => consulta, safeFileExt: () => 'png' }))
 vi.mock('@/lib/supabase-panel', () => ({ resendVerificationEmail: vi.fn() }))
-vi.mock('@/lib/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }))
+vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }))
 
 import { ProfileTab } from './(public)/painel/_components/ProfileTab'
 

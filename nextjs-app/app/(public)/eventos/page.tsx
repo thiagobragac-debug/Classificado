@@ -1,14 +1,15 @@
+import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import React from 'react'
 import type { Metadata } from 'next'
 import { createAnonClient } from '@/lib/supabase-server'
 import { t as _t } from '@/lib/constants'
-import { compararAgenda, periodoIso, eventoEncerrado } from '@/lib/event-date'
-import { escapeJsonLd } from '@/lib/json-ld'
+import { compararAgenda, periodoIso, eventoEncerrado } from '@/lib/leiloes/event-date'
+import { escapeJsonLd } from '@/lib/seguranca/json-ld'
 import EventCard, { AuctionEvent } from './EventCard'
 import EventSearch from './EventSearch'
 import Link from 'next/link'
-import { getLocale } from '@/lib/locale-server'
-import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale'
+import { getLocale } from '@/lib/idioma/locale-server'
+import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale'
 
 
 // Achado do teste completo do site (2026-08-24) sobre "loading.tsx duplicado
@@ -309,7 +310,7 @@ export default async function EventosPage({
         image: ev.cover
           ? ev.cover.startsWith('http')
             ? ev.cover
-            : `https://rfzuzuobwuanmbrcthqe.supabase.co/storage/v1/object/public/ad-images/${ev.cover}`
+            : `${STORAGE_BASE}${ev.cover}`
           : `${SITE_URL}/assets/hero_farm.webp`,
         organizer: ORGANIZER,
       };

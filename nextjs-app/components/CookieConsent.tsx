@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
-import { useLang } from '@/lib/lang-context';
-import { aoAbrirPreferencias, gravarConsentimento, type Consentimento } from '@/lib/cookie-consent';
+import { useLang } from '@/lib/idioma/lang-context';
+import { aoAbrirPreferencias, gravarConsentimento, type Consentimento } from '@/lib/seguranca/cookie-consent';
 
 const TEXTOS = {
   pt: {

@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { resgatarRenovacoes } from '@/lib/gateways/resgate-renovacao'
 import { reconciliarPlanos } from '@/lib/gateways/reconciliar-plano'
-import { recolherDestaques } from '@/lib/destaques'
-import { MARGEM_VENCIMENTO_MS } from '@/lib/plano-vencido'
+import { recolherDestaques } from '@/lib/anuncios/destaques'
+import { MARGEM_VENCIMENTO_MS } from '@/lib/contas/plano-vencido'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 
 // Varredura de planos com período pago vencido.
@@ -25,7 +25,7 @@ const LOTE_MAX = 500
 // Margem antes de a varredura rebaixar: o webhook de renovação pode chegar
 // com horas de atraso (retentativas do gateway), e enforce_plan_expiration
 // não tem folga própria — sem esta margem o cron rebaixaria um assinante que
-// acabou de pagar. A visita ao /painel usa a mesma margem (lib/plano-vencido.ts).
+// acabou de pagar. A visita ao /painel usa a mesma margem (lib/contas/plano-vencido.ts).
 
 export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET

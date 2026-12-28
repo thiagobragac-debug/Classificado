@@ -134,7 +134,7 @@ export interface PaymentData {
   phone?: string
   // IP do cliente que está pagando — a Asaas marca `remoteIp` como campo
   // obrigatório na criação de assinatura por cartão. Populado em
-  // app/api/checkout/route.ts via lib/ip-utils.ts; os demais gateways ignoram.
+  // app/api/checkout/route.ts via lib/seguranca/ip-utils.ts; os demais gateways ignoram.
   ip?: string
 }
 

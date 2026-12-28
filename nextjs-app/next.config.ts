@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { SECURITY_HEADERS } from './lib/security-headers';
+import { SECURITY_HEADERS } from './lib/seguranca/security-headers';
 
 function supabaseHostDoAmbiente() {
   try {
@@ -71,7 +71,7 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'images.unsplash.com' },
       // BUG CORRIGIDO: via.placeholder.com nunca foi usado em lugar nenhum do
       // código — o placeholder real (fallback de imagem em telas de admin,
-      // ver lib/storage.ts) é placehold.co, já liberado na CSP (proxy.ts
+      // ver lib/anuncios/storage.ts) é placehold.co, já liberado na CSP (proxy.ts
       // img-src) mas ausente aqui. As duas listas precisam concordar.
       { protocol: 'https', hostname: 'placehold.co' },
     ],

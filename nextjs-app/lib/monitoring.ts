@@ -72,24 +72,3 @@ export function logError(error: Error | unknown, context?: ErrorContext) {
     console.error(`[🔴 ERROR]`, msg, context ? `\n[Context]` : '', context || '');
   }
 }
-
-export function logWarn(message: string, context?: Record<string, unknown>) {
-  const payload = createLogPayload('warn', message, context);
-
-  if (process.env.NODE_ENV === 'production') {
-    console.warn(JSON.stringify(payload));
-    enviarAoSentry(s => s.captureMessage(message, { level: 'warning', extra: context }));
-  } else {
-    console.warn(`[🟡 WARN]`, message, context || '');
-  }
-}
-
-export function logInfo(message: string, context?: Record<string, unknown>) {
-  const payload = createLogPayload('info', message, context);
-
-  if (process.env.NODE_ENV === 'production') {
-    console.info(JSON.stringify(payload));
-  } else {
-    console.info(`[🔵 INFO]`, message, context || '');
-  }
-}

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { telefoneParaWhatsApp } from '@/lib/telefone-whatsapp';
+import { telefoneParaWhatsApp } from '@/lib/contas/telefone-whatsapp';
 import { createClient, createClientForToken } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
-import { getRequestLang } from '@/lib/api-lang';
-import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
-import { isForbiddenOrigin, resolveTrustedOrigin } from '@/lib/csrf-origin';
+import { getRequestLang } from '@/lib/idioma/api-lang';
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
+import { isForbiddenOrigin, resolveTrustedOrigin } from '@/lib/seguranca/csrf-origin';
 
 // ─── Rate Limiting ──────────────────────────────────────────────
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
   // target="_blank">, navegação de topo normalmente não manda header Origin
   // — diferente do POST via fetch() de app/api/contact), mas ainda assim
   // divergia da allowlist certa. Trocado pelo utilitário compartilhado
-  // lib/csrf-origin.ts.
+  // lib/seguranca/csrf-origin.ts.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }

@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useLang } from '@/lib/lang-context';
+import { useLang } from '@/lib/idioma/lang-context';
 import { FOOTER_LINKS } from '@/lib/constants';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import AvisoClassificado from '@/components/AvisoClassificado';
-import { stripLocale } from '@/lib/locale';
-import { abrirPreferenciasDeCookies } from '@/lib/cookie-consent';
+import { stripLocale } from '@/lib/idioma/locale';
+import { abrirPreferenciasDeCookies } from '@/lib/seguranca/cookie-consent';
 
 const TRANSLATIONS = {
   pt: {
