@@ -9,7 +9,7 @@ import { signInWithGooglePrompt, GoogleSignInCancelled, GoogleIdentityUnavailabl
 import { resendVerificationEmail } from '@/lib/supabase-panel'
 import { useLang } from '@/lib/idioma/lang-context'
 import { getSafeRedirect } from '@/lib/seguranca/safe-redirect'
-import { TurnstileWidget } from '@/components/TurnstileWidget'
+import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
 import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react'
 
 interface LoginFormProps {
@@ -85,6 +85,8 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
   const emailValue = watch('email')
 
   const onSubmit = async (data: LoginData) => {
+    const falta = verificacaoPendente(captchaToken, lang)
+    if (falta) return onSetAlert(falta, 'error')
     onSetAlert('', 'success')
     setLoading(true)
     try {
@@ -125,6 +127,8 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
 
   // O captcha também vale para o reenvio; o token é de uso único.
   const reenviarConfirmacao = async () => {
+    const falta = verificacaoPendente(captchaToken, lang)
+    if (falta) return onSetAlert(falta, 'error')
     try {
       await resendVerificationEmail(naoConfirmado, captchaToken)
       onSetAlert(tr.resent, 'success')

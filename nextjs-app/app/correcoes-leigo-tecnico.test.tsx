@@ -12,7 +12,7 @@ const consulta: any = new Proxy({}, {
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('@/components/AuthProvider', () => ({ useAuth: () => ({ session: { access_token: 't', user: { email: 'a@b.c' } } }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('@/components/TurnstileWidget', () => ({ TurnstileWidget: () => null }));
+vi.mock('@/components/TurnstileWidget', () => ({ verificacaoPendente: () => null, TurnstileWidget: () => null }));
 vi.mock('@mercadopago/sdk-react', () => ({ initMercadoPago: vi.fn(), CardPayment: () => null }));
 vi.mock('@/lib/supabase', () => ({
   getSupabase: () => consulta, getMyBilling: async () => m.cobrancas,

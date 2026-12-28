@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { resetPassword } from '@/lib/supabase'
 import { useLang } from '@/lib/idioma/lang-context'
-import { TurnstileWidget } from '@/components/TurnstileWidget'
+import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
 
 interface ForgotPasswordFormProps {
   onSetAlert: (msg: string, type: 'success' | 'error') => void
@@ -47,6 +47,8 @@ export function ForgotPasswordForm({ onSetAlert, onBack, initialEmail = '' }: Fo
   })
 
   const onSubmit = async (data: ForgotData) => {
+    const falta = verificacaoPendente(captchaToken, lang)
+    if (falta) return onSetAlert(falta, 'error')
     onSetAlert('', 'success')
     setLoading(true)
     try {

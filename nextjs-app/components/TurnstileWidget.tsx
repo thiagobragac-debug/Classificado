@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Turnstile } from '@marsidev/react-turnstile'
 import { useLang } from '@/lib/idioma/lang-context'
 
@@ -31,20 +31,34 @@ interface TurnstileWidgetProps {
 // assustaria usuário à toa numa falha que se resolveria sozinha no retry.
 const TRANSLATIONS = {
   pt: {
-    message: 'A verificação de segurança não carregou.',
+    aguarde: 'Aguarde a verificação de segurança terminar.',
+    marque: 'Marque a caixa "Confirme que é humano" para continuar.',
+    pendente: 'Falta concluir a verificação de segurança, logo acima do botão. Conclua e toque de novo.',
+    message: 'A verificação de segurança não terminou.',
     reload: 'Recarregar página',
     tip: 'Se persistir, tente uma aba anônima ou desative bloqueadores de anúncio/privacidade para este site.',
     help: 'Nada disso resolveu?',
     helpLink: 'Fale com o suporte',
   },
   es: {
-    message: 'La verificación de seguridad no cargó.',
+    aguarde: 'Espera a que termine la verificación de seguridad.',
+    marque: 'Marca la casilla de verificación para continuar.',
+    pendente: 'Falta completar la verificación de seguridad, justo encima del botón. Complétala y toca de nuevo.',
+    message: 'La verificación de seguridad no terminó.',
     reload: 'Recargar página',
     tip: 'Si persiste, prueba una pestaña anónima o desactiva bloqueadores de anuncios/privacidad para este sitio.',
     help: '¿Nada de esto funcionó?',
     helpLink: 'Habla con soporte',
   },
 } as const
+
+// Tempo sem resposta até oferecer ajuda: a verificação às vezes fica girando sem acusar erro.
+const ESPERA_MS = 15_000
+
+/** Texto a mostrar quando o formulário é enviado antes da verificação; null = pode enviar. */
+export function verificacaoPendente(token: string | undefined, lang: 'pt' | 'es'): string | null {
+  return TURNSTILE_SITE_KEY && !token ? TRANSLATIONS[lang].pendente : null
+}
 
 // CAPTCHA (Cloudflare Turnstile) em login/cadastro/reset de senha —
 // habilitado no Supabase Auth (Attack Protection) em 2026-09-25, contra
@@ -70,11 +84,19 @@ export function TurnstileWidget({ onVerify, onExpire }: TurnstileWidgetProps) {
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const [showHelp, setShowHelp] = useState(false)
+  const [fase, setFase] = useState<'aguarde' | 'marque' | 'pronto'>('aguarde')
   const errorCountRef = useRef(0)
+
+  useEffect(() => {
+    if (fase !== 'aguarde') return
+    const espera = setTimeout(() => setShowHelp(true), ESPERA_MS)
+    return () => clearTimeout(espera)
+  }, [fase])
 
   if (!TURNSTILE_SITE_KEY) return null
 
   const handleError = () => {
+    setFase('aguarde')
     errorCountRef.current += 1
     if (errorCountRef.current >= 2) setShowHelp(true)
     onExpire?.()
@@ -84,10 +106,17 @@ export function TurnstileWidget({ onVerify, onExpire }: TurnstileWidgetProps) {
     <div style={{ margin: '0.5rem 0' }}>
       <Turnstile
         siteKey={TURNSTILE_SITE_KEY}
-        onSuccess={(token) => { errorCountRef.current = 0; setShowHelp(false); onVerify(token) }}
-        onExpire={() => onExpire?.()}
+        onSuccess={(token) => { errorCountRef.current = 0; setShowHelp(false); setFase('pronto'); onVerify(token) }}
+        onExpire={() => { setFase('aguarde'); onExpire?.() }}
+        onBeforeInteractive={() => setFase('marque')}
+        onAfterInteractive={() => setFase((f) => (f === 'pronto' ? f : 'aguarde'))}
+        onTimeout={() => setShowHelp(true)}
+        onUnsupported={() => setShowHelp(true)}
         onError={handleError}
       />
+      {fase !== 'pronto' && (
+        <p role="status" style={{ fontSize: '0.85rem', color: 'var(--clr-text-muted)', margin: '0.4rem 0 0', lineHeight: 1.4 }}>{tr[fase]}</p>
+      )}
       {showHelp && (
         <div role="alert" style={{ fontSize: '0.8rem', color: 'var(--clr-text-muted)', marginTop: '0.5rem', lineHeight: 1.4 }}>
           <div style={{ marginBottom: '0.4rem' }}>

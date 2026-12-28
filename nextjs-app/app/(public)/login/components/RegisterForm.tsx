@@ -6,7 +6,7 @@ import { signupWithEmail, updateProfile } from '@/lib/supabase'
 import { documentoValido } from '@/lib/contas/documento'
 import { guardarCadastroPendente } from '@/lib/contas/cadastro-pendente'
 import { useLang } from '@/lib/idioma/lang-context'
-import { TurnstileWidget } from '@/components/TurnstileWidget'
+import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
 
 // Cidade/UF a partir do CEP, para o perfil não nascer sem localização. Qualquer
 // falha devolve vazio: o cadastro nunca depende do ViaCEP.
@@ -138,6 +138,8 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
   const noBrasil = watch('country') === 'BR'
 
   const onSubmit = async (data: RegisterData) => {
+    const falta = verificacaoPendente(captchaToken, lang)
+    if (falta) return onSetAlert(falta, 'error')
     onSetAlert('', 'success')
     setLoading(true)
     try {
