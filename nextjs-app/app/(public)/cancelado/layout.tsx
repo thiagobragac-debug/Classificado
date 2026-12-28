@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 // diretamente (restrição do Next.js); um layout de segmento server-side é
 // o jeito idiomático de aplicar metadata só a esta rota, sem afetar outras.
 export const metadata: Metadata = {
+  title: 'Pagamento não concluído',
   robots: { index: false, follow: false },
 };
 

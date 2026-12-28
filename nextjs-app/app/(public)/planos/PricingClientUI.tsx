@@ -15,8 +15,10 @@ import dynamic from 'next/dynamic'
 // code-splitting. dynamic(..., {ssr:false}) baixa o módulo (e os 2 SDKs de
 // pagamento) só quando o modal realmente abre, mesmo padrão já usado em
 // components/RichTextEditor.tsx pro react-quill-new.
-const CheckoutModal = dynamic(() => import('@/components/ui/CheckoutModal'), { ssr: false })
+const carregarCheckout = () => import('@/components/ui/CheckoutModal')
+const CheckoutModal = dynamic(carregarCheckout, { ssr: false })
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { showToast } from '@/lib/toast'
 import { escapeJsonLd } from '@/lib/json-ld'
 import { planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import styles from './page.module.css'
@@ -77,6 +79,9 @@ const TRANSLATIONS = {
     subscribeBtn: 'Assinar',
     resubscribeBtn: 'Assinar de novo',
     descerMsg: (atual: string, novo: string) => `Ao trocar ${atual} por ${novo}, os limites do plano menor passam a valer na hora. Nada é cobrado agora e o preço menor vale a partir da próxima renovação.`,
+    descerMsgComCobranca: (atual: string, novo: string) => `Ao trocar ${atual} por ${novo}, os limites do plano menor passam a valer na hora. Na próxima tela você vê o valor a pagar antes de confirmar.`,
+    semInternet: 'Sem conexão com a internet. Confira o sinal e toque de novo.',
+    freeAtEndBtn: 'Seu próximo plano',
     toAnnualBtn: 'Mudar para o anual',
     currentAnnualBtn: 'Seu plano é anual',
     cancelledBadge: 'Cancelado: ativo até o fim do período',
@@ -139,6 +144,9 @@ const TRANSLATIONS = {
     subscribeBtn: 'Elegir',
     resubscribeBtn: 'Elegir de nuevo',
     descerMsg: (atual: string, novo: string) => `Al cambiar ${atual} por ${novo}, los límites del plan menor rigen de inmediato. No se cobra nada ahora y el precio menor vale a partir de la próxima renovación.`,
+    descerMsgComCobranca: (atual: string, novo: string) => `Al cambiar ${atual} por ${novo}, los límites del plan menor valen de inmediato. En la próxima pantalla ves el valor a pagar antes de confirmar.`,
+    semInternet: 'Sin conexión a internet. Revisa la señal y toca de nuevo.',
+    freeAtEndBtn: 'Tu próximo plan',
     toAnnualBtn: 'Cambiar al anual',
     currentAnnualBtn: 'Tu plan es anual',
     cancelledBadge: 'Cancelado: activo hasta el fin del período',
@@ -340,14 +348,27 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
       const planToResume = initialPlans.find(p => p.id === intentPlanId)
       if (planToResume && planToResume.price > 0) {
         if (searchParams?.get('ciclo') === 'annual') setBillingCycle('annual')
-        setSelectedPlan(planToResume)
+        carregarCheckout().then(() => setSelectedPlan(planToResume), () => showToast(TRANSLATIONS[lang].semInternet, 'error'))
       }
     }
   }, [session, searchParams, initialPlans])
 
   const [downgrading, setDowngrading] = useState(false)
 
+  // A tela de pagamento é baixada só aqui. Sem internet ela não chega, e abrir
+  // mesmo assim derrubava a página inteira.
+  const abrirCheckout = async (plan: Plan) => {
+    try {
+      if (!navigator.onLine) throw new Error('offline')
+      await carregarCheckout()
+      setSelectedPlan(plan)
+    } catch {
+      showToast(t.semInternet, 'error')
+    }
+  }
+
   const handlePlanClick = async (plan: Plan) => {
+    if (!navigator.onLine) { showToast(t.semInternet, 'error'); return }
     if (!session) {
       // BUG CORRIGIDO (varredura cruzada de cenários): LoginForm.tsx só lê
       // (e propaga de volta) o parâmetro redirect/next/redirectTo em si —
@@ -392,9 +413,11 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
       }
     } else {
       const atual = initialPlans.find(p => p.id === userPlanId)
+      // Em atraso ou mudando de ciclo, o servidor cobra na hora (api/checkout).
+      const semCobrancaAgora = assinaturaViva && !assinaturaViva.emAtraso && assinaturaViva.ciclo === billingCycle
       if (assinaturaViva && atual && atual.price > plan.price
-        && !(await confirm(t.descerMsg(atual.name, plan.name), t.confirmTitle))) return
-      setSelectedPlan(plan)
+        && !(await confirm((semCobrancaAgora ? t.descerMsg : t.descerMsgComCobranca)(atual.name, plan.name), t.confirmTitle))) return
+      await abrirCheckout(plan)
     }
   }
 
@@ -453,8 +476,11 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     const cancelado = isCurrent && !isFree && assinaturaLida && !assinaturaViva
     const mudarParaAnual = isCurrent && !isFree && assinaturaViva?.ciclo === 'monthly' && anual
     const pagarAtraso = isCurrent && !isFree && !!assinaturaViva?.emAtraso
-    const travado = isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso
-    const texto = travado ? (!isFree && assinaturaViva?.ciclo === 'annual' && !anual ? t.currentAnnualBtn : t.currentPlanBtn)
+    // Quem já cancelou vai para o Grátis no fim do período: não há o que pedir.
+    const gratisAgendado = isFree && !!userPlanId && !isCurrent && assinaturaLida && !assinaturaViva
+    const travado = gratisAgendado || (isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso)
+    const texto = gratisAgendado ? t.freeAtEndBtn
+      : travado ? (!isFree && assinaturaViva?.ciclo === 'annual' && !anual ? t.currentAnnualBtn : t.currentPlanBtn)
       : (cancelado || pagarAtraso) ? t.resubscribeBtn
       : mudarParaAnual ? t.toAnnualBtn
       : isFree ? (userPlanId ? (downgrading ? t.processing : t.downgradeBtn) : t.startFreeBtn)

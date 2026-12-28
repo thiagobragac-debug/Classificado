@@ -9,6 +9,7 @@ import {
   GatewayAdapter,
   GatewayName,
 } from '@/lib/gateways'
+import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { DIAS_CANCELAR_VENCIDA } from '@/lib/assinatura-vencida'
 import { getRequestLang } from '@/lib/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback'
@@ -219,7 +220,7 @@ export async function POST(req: Request) {
     // verdade (não faz sentido dizer que a operação falhou), mas o estado
     // local pode precisar de revisão manual — loga como erro real.
     const now = new Date().toISOString()
-    const { data: cancelResult } = await supabase
+    const gravarCancelamento = () => supabase
       .from('subscriptions')
       .update({
         status: 'cancelled',
@@ -237,6 +238,15 @@ export async function POST(req: Request) {
       .eq('id', sub.id)
       .eq('status', sub.status)
       .select('id')
+    let { data: cancelResult, error: cancelErr } = await gravarCancelamento()
+    if (cancelErr) ({ data: cancelResult, error: cancelErr } = await gravarCancelamento())
+    // O gateway já parou de cobrar, mas aqui o plano seguiria "ativo". Repetir é
+    // seguro: cancelar de novo no gateway é tratado como sucesso.
+    if (cancelErr) {
+      console.error(`[Cancel Subscription] ${sub.id} cancelada no gateway, mas o banco não gravou:`, cancelErr.message)
+      await logWebhookFailure(supabase, sub.gateway || 'site', 'subscription.cancelled', 'cancel_not_saved', { subscriptionId: sub.id })
+      return NextResponse.json({ error: tx.cancelFailed }, { status: 503 })
+    }
 
     if (!cancelResult || cancelResult.length === 0) {
       // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a

@@ -46,7 +46,7 @@ interface RegisterFormProps {
 const TRANSLATIONS = {
   pt: {
     successCreated: 'Conta criada com sucesso! Você já pode fazer login.',
-    confirmEmail: 'Conta criada! Enviamos um link para o seu e-mail: abra-o para confirmar e depois entre. Se não chegar em alguns minutos, olhe a caixa de spam.',
+    confirmEmail: 'Conta criada! Enviamos um link para o seu e-mail: abra-o para confirmar e depois entre. Seu CPF/CNPJ será pedido depois, no perfil. Se não chegar em alguns minutos, olhe a caixa de spam.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT ou CI)',
     docOtherPh: 'Número do documento',
@@ -70,7 +70,7 @@ const TRANSLATIONS = {
   },
   es: {
     successCreated: '¡Cuenta creada con éxito! Ya puedes iniciar sesión.',
-    confirmEmail: '¡Cuenta creada! Enviamos un enlace a tu correo: ábrelo para confirmar y luego ingresa. Si no llega en unos minutos, revisa el correo no deseado.',
+    confirmEmail: '¡Cuenta creada! Enviamos un enlace a tu correo: ábrelo para confirmar y luego ingresa. Tu documento se pedirá después, en el perfil. Si no llega en unos minutos, revisa el correo no deseado.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT o CI)',
     docOtherPh: 'Número de documento',

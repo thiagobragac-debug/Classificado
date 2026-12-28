@@ -15,6 +15,16 @@ const FOLGA_ANTES = 3 * DIA
 const DIAS_NA_DUVIDA = 4
 const LOTE_MAX = 200
 
+/** A assinatura já não existe no gateway: fecha aqui também, sem mexer no período pago. */
+export async function encerrarLocalmente(supabase: ReturnType<typeof createAdminClient>, id: string) {
+  const { error } = await supabase
+    .from('subscriptions')
+    .update({ status: 'expired', cancel_at_period_end: true, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('status', 'past_due')
+  if (error) console.error(`[Assinatura encerrada] ${id}: não gravou:`, error.message)
+}
+
 /**
  * Renovação PAGA cujo aviso (webhook) nunca chegou (2026-12-25): o plano caía no
  * vencimento e o gateway seguia cobrando todo mês. Antes de rebaixar, pergunta ao
@@ -31,7 +41,7 @@ export async function resgatarRenovacoes(
   const agora = Date.now()
   const { data: vencidas, error } = await supabase
     .from('subscriptions')
-    .select('id, user_id, gateway, gateway_subscription_id, current_period_end')
+    .select('id, user_id, gateway, gateway_subscription_id, current_period_end, status')
     .in('status', ['active', 'past_due', 'expired'])
     .not('gateway_subscription_id', 'is', null)
     .lt('current_period_end', new Date(agora).toISOString())
@@ -44,6 +54,7 @@ export async function resgatarRenovacoes(
     const gateway = sub.gateway as GatewayName
     const fim = new Date(sub.current_period_end).getTime()
     let duvida: string | null = null
+    let renovada = false
     try {
       const adapter = montarAdapter(settings, gateway)
       if (!adapter) throw new Error(`Gateway '${gateway}' sem credenciais configuradas`)
@@ -57,6 +68,7 @@ export async function resgatarRenovacoes(
           .filter(p => new Date(p.em).getTime() >= fim - FOLGA_ANTES)
           .sort((x, y) => new Date(y.em).getTime() - new Date(x.em).getTime())[0]
         if (novo) {
+          renovada = true
           const resposta = await aplicarEventoPagamento({
             supabase, gateway, adapter,
             event: { type: 'subscription.activated', eventId: '', paymentId: novo.id, gatewaySubscriptionId: sub.gateway_subscription_id, raw: null },
@@ -69,6 +81,11 @@ export async function resgatarRenovacoes(
             await logWebhookFailure(supabase, gateway, 'subscription.renewed', 'renewed_by_reconciliation', { subscriptionId: sub.id })
           }
         }
+      }
+      // A operadora desistiu e encerrou, e o aviso se perdeu: sem isto a assinatura
+      // seguia "em atraso" por semanas, oferecendo trocar um cartão que não resolve.
+      if (sub.status === 'past_due' && !renovada && !duvida && (await adapter.consultarCobranca?.(sub.gateway_subscription_id))?.encerrada) {
+        await encerrarLocalmente(supabase, sub.id)
       }
     } catch (err) {
       duvida = err instanceof Error ? err.message : String(err)

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useUmaVez } from '@/lib/useUmaVez'
 
 export default function AdminCategorias() {
   const { confirm } = useConfirm()
@@ -128,6 +129,7 @@ export default function AdminCategorias() {
       }
     }
   }
+  const [salvar, salvando] = useUmaVez(handleSave)
 
   const handleToggleActive = async (id: string, currentActive: boolean) => {
     const supabase = getSupabase()
@@ -349,7 +351,7 @@ export default function AdminCategorias() {
             {/* 3. FIXED FOOTER */}
             <div className="adm-modal-footer" style={{ margin: 0, padding: '20px 32px', borderTop: '1px solid var(--adm-border)', background: 'var(--adm-surface-2)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
               <button className="adm-btn adm-btn--outline" onClick={() => setIsModalOpen(false)}>Cancelar</button>
-              <button className="adm-btn adm-btn--primary" onClick={handleSave}>Salvar Categoria</button>
+              <button className="adm-btn adm-btn--primary" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar Categoria'}</button>
             </div>
           </div>
         </div>

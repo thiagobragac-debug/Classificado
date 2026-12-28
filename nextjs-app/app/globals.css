@@ -3472,6 +3472,10 @@ textarea.form-input { resize: vertical; min-height: 140px; }
   visibility: visible;
   transition: transform 0.28s cubic-bezier(.4,0,.2,1), visibility 0s;
 }
+/* A gaveta já tem o título "Filtros" no topo. */
+.ads-sidebar-drawer .filter-title { display: none; }
+.ads-sidebar-drawer .filter-header { justify-content: flex-end; }
+.ads-sidebar-drawer .filter-header:not(:has(.filter-clear)) { display: none; }
 .ads-sidebar-drawer-header {
   display: flex;
   align-items: center;

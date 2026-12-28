@@ -3,9 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const e = vi.hoisted(() => ({
   linhas: [] as any[], consulta: null as any, aplicados: [] as any[], falhas: [] as string[],
   resposta: { status: 200, corpo: { handled: true } as any }, erroBanco: null as any, filtros: {} as Record<string, any>,
+  encerrada: false, gravados: [] as any[],
 }));
 vi.mock('@/lib/gateways', () => ({
-  stripeAdapter: () => ({ consultarPagamento: async () => { if (e.consulta instanceof Error) throw e.consulta; return e.consulta; } }),
+  stripeAdapter: () => ({ consultarCobranca: async () => ({ encerrada: e.encerrada, atraso: null }), consultarPagamento: async () => { if (e.consulta instanceof Error) throw e.consulta; return e.consulta; } }),
   mercadoPagoAdapter: vi.fn(), pagarmeAdapter: vi.fn(), asaasAdapter: vi.fn(),
 }));
 vi.mock('@/lib/gateways/webhook-handler', () => ({
@@ -19,7 +20,8 @@ const DIA = 86400000;
 const ha = (dias: number) => new Date(Date.now() - dias * DIA).toISOString();
 const banco: any = { from: () => {
   const q: any = {
-    select: () => q, not: () => q, order: () => q,
+    select: () => q, not: () => q, order: () => q, eq: () => q,
+    update: (d: any) => { e.gravados.push(d); return q; },
     in: (c: string, v: any) => { e.filtros[c] = v; return q; },
     lt: (c: string, v: any) => { e.filtros['lt_' + c] = v; return q; },
     gt: (c: string, v: any) => { e.filtros['gt_' + c] = v; return q; },
@@ -31,7 +33,7 @@ const rodar = (s: any = { stripe_secret_key: 'k' }) => resgatarRenovacoes(banco,
 const linha = (fim: string) => ({ id: 'a', user_id: 'u', gateway: 'stripe', gateway_subscription_id: 'sub_a', current_period_end: fim });
 
 beforeEach(() => {
-  e.linhas = [linha(ha(1.5))]; e.aplicados.length = 0; e.falhas.length = 0; e.erroBanco = null;
+  e.linhas = [linha(ha(1.5))]; e.aplicados.length = 0; e.falhas.length = 0; e.erroBanco = null; e.encerrada = false; e.gravados.length = 0;
   e.resposta = { status: 200, corpo: { handled: true } };
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -95,5 +97,25 @@ describe('renovação paga cujo aviso não chegou', () => {
   it('erro de banco sobe, para a rotina não rebaixar ninguém', async () => {
     e.erroBanco = { message: 'fora' };
     await expect(rodar()).rejects.toThrow('fora');
+  });
+});
+
+describe('operadora encerrou a assinatura em atraso e o aviso se perdeu', () => {
+  it.each([
+    ['em atraso e encerrada lá: fecha aqui', 'past_due', true, 1],
+    ['em atraso, mas ainda viva lá: não mexe', 'past_due', false, 0],
+    ['ativa: não mexe', 'active', true, 0],
+  ])('%s', async (_n, status, encerrada, vezes) => {
+    e.linhas = [{ ...linha(ha(2)), status }]; e.consulta = { situacao: 'nao_pago' }; e.encerrada = encerrada;
+    await rodar();
+    expect(e.gravados).toHaveLength(vezes);
+    if (vezes) expect(e.gravados[0]).toMatchObject({ status: 'expired', cancel_at_period_end: true });
+  });
+
+  it('em atraso, mas com pagamento novo: renova e não fecha', async () => {
+    e.linhas = [{ ...linha(ha(2)), status: 'past_due' }]; e.encerrada = true;
+    e.consulta = { situacao: 'pago', paymentId: 'n', pagamentos: [{ id: 'n', em: ha(1) }] };
+    expect((await rodar()).resgatadas).toBe(1);
+    expect(e.gravados).toEqual([]);
   });
 });

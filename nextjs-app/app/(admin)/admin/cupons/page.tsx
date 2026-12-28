@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useUmaVez } from '@/lib/useUmaVez'
 
 export default function AdminCupons() {
   const { confirm } = useConfirm()
@@ -214,6 +215,7 @@ export default function AdminCupons() {
       showToast('Erro: ' + error?.message, 'error')
     }
   }
+  const [salvar, salvando] = useUmaVez(handleSave)
 
   // KPIs: globais, vindos de loadCounts() — não dependem da página atual
   const { total, ativas, inativas, totalUsos } = counts
@@ -425,7 +427,7 @@ export default function AdminCupons() {
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '24px' }}>
               <button className="adm-btn adm-btn--outline" onClick={() => setIsModalOpen(false)}>Cancelar</button>
-              <button className="adm-btn adm-btn--primary" onClick={handleSave}>{editingId ? 'Salvar Alterações' : 'Criar Cupom'}</button>
+              <button className="adm-btn adm-btn--primary" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : editingId ? 'Salvar Alterações' : 'Criar Cupom'}</button>
             </div>
           </div>
         </div>

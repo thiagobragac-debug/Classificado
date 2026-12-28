@@ -212,3 +212,20 @@ describe('pagamento de assinatura já substituída', () => {
     expect(e.cancelados).toEqual([]);
   });
 });
+
+describe('fatura paga com atraso', () => {
+  const venceu = (dias: number) => new Date(Date.now() - dias * 86400000);
+  it('conta o ciclo a partir do vencimento, não do dia do pagamento', async () => {
+    const fim = venceu(8);
+    Object.assign(e.sub, { status: 'past_due', current_period_end: fim.toISOString() });
+    expect((await enviar('atraso1')).status).toBe(200);
+    const esperado = new Date(fim); esperado.setMonth(esperado.getMonth() + 1);
+    expect([e.sub.status, e.sub.current_period_end]).toEqual(['active', esperado.toISOString()]);
+  });
+
+  it('paga depois de mais de um ciclo: vale a partir de hoje, nunca nasce vencida', async () => {
+    Object.assign(e.sub, { status: 'past_due', current_period_end: venceu(70).toISOString() });
+    expect((await enviar('atraso2')).status).toBe(200);
+    expect(new Date(e.sub.current_period_end).getTime()).toBeGreaterThan(Date.now() + 27 * 86400000);
+  });
+});

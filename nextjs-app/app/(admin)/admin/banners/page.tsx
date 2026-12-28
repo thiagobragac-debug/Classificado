@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase, getSession, safeFileExt } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useUmaVez } from '@/lib/useUmaVez'
 
 // GAP CORRIGIDO (achado de usabilidade #3): "Local Alvo" era texto livre pra
 // Estado/País, mas o filtro público (getBanners() em lib/supabase.ts) compara
@@ -315,6 +316,7 @@ export default function AdminBanners() {
       }
     }
   }
+  const [salvar, salvando] = useUmaVez(handleSave)
 
   // KPIs: globais, vindos de loadCounts() — não dependem da página atual
   const { ativos, inativos, globais } = counts
@@ -595,7 +597,7 @@ export default function AdminBanners() {
             {/* 3. FIXED FOOTER */}
             <div className="adm-modal-footer" style={{ margin: 0, padding: '20px 32px', borderTop: '1px solid var(--adm-border)', background: 'var(--adm-surface-2)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
               <button className="adm-btn adm-btn--outline" onClick={() => setIsModalOpen(false)}>Cancelar</button>
-              <button className="adm-btn adm-btn--primary" onClick={handleSave}>Salvar Banner</button>
+              <button className="adm-btn adm-btn--primary" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar Banner'}</button>
             </div>
           </div>
         </div>

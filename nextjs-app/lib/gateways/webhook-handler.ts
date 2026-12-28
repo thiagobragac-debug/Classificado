@@ -311,7 +311,10 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // transitória. Não registra nada aqui; só registra depois de achar
       // a assinatura, pra um retry real da Stripe poder de fato reprocessar.
       console.warn(`[Webhook:${gateway}] Subscription not found for event`, event.type, event.gatewaySubscriptionId)
-      await logWebhookFailure(supabase, gateway, event.type, 'subscription_not_found', { gatewaySubscriptionId: event.gatewaySubscriptionId })
+      // A conta da Pagar.me é dividida com o ERP, e toda assinatura daqui leva a nossa
+      // referência. Sem ela, fica registrado à parte e fora do alarme de falhas.
+      const deOutroSistema = gateway === 'pagarme' && !event.externalReference
+      await logWebhookFailure(supabase, gateway, event.type, deOutroSistema ? 'sem_vinculo' : 'subscription_not_found', { gatewaySubscriptionId: event.gatewaySubscriptionId })
       return NextResponse.json({ error: 'Subscription not found' }, { status: 404 })
     }
 
@@ -378,7 +381,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
     // Asaas and MP send the same event for first payment and recurring payments.
     // If subscription is already 'active', treat 'activated' as 'renewed' to extend period correctly.
     let effectiveType = event.type
-    if (event.type === 'subscription.activated' && sub.status === 'active') {
+    // Em atraso também: o período pago é o que venceu, e contar da data do pagamento
+    // desencontrava a data daqui da cobrança seguinte no gateway.
+    if (event.type === 'subscription.activated' && (sub.status === 'active' || (sub.status === 'past_due' && sub.current_period_end))) {
       effectiveType = 'subscription.renewed'
       console.info(`[Webhook:${gateway}] Sub ${sub.id} already active — treating as renewal`)
     }
@@ -543,6 +548,12 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         const base = subAtual.current_period_end ? new Date(subAtual.current_period_end) : now
         if (subAtual.billing_cycle === 'annual') base.setFullYear(base.getFullYear() + 1)
         else base.setMonth(base.getMonth() + 1)
+        // Pagou depois de um ciclo inteiro de atraso: o plano vale a partir de hoje.
+        if (base.getTime() <= now.getTime()) {
+          base.setTime(now.getTime())
+          if (subAtual.billing_cycle === 'annual') base.setFullYear(base.getFullYear() + 1)
+          else base.setMonth(base.getMonth() + 1)
+        }
 
         let query = supabase
           .from('subscriptions')
@@ -751,6 +762,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       if (effectiveType === 'subscription.activated') {
         await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
         await encerrarSubstituidas({ supabase, sub, tipo: event.type })
+      }
+      // Quem regularizou um atraso também recebe a confirmação.
+      if (effectiveType === 'subscription.activated' || (event.type === 'subscription.activated' && sub.status === 'past_due')) {
 
         // F11 (auditoria 12/out/2026): confirmação de compra com o valor cobrado e,
         // quando a promoção de 50% valeu, o valor e a data da próxima cobrança.

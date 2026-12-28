@@ -188,7 +188,17 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     }
   })
 
-  const { handleSubmit, watch, getValues, reset, formState: { isDirty } } = methods
+  const { handleSubmit, watch, getValues, getFieldState, trigger, reset, formState: { isDirty } } = methods
+
+  // Os erros aparecem ao tocar em "Próximo"; corrigido o campo, o aviso some na hora.
+  useEffect(() => {
+    const inscricao = watch((_, { name }) => {
+      if (!name) return
+      if (getFieldState(name).invalid) void trigger(name)
+      if (name === 'aNegociar' && getFieldState('preco').invalid) void trigger('preco')
+    })
+    return () => inscricao.unsubscribe()
+  }, [watch, getFieldState, trigger])
 
   useEffect(() => {
     // Progressive Profiling: check for local draft if no initialData

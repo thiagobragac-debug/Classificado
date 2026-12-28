@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const e = vi.hoisted(() => ({ linhas: [] as any[], usuario: { id: 'u1' } as any, limite: true, aplicados: [] as any[], aplicarOk: true }))
+const e = vi.hoisted(() => ({ linhas: [] as any[], usuario: { id: 'u1' } as any, limite: true, aplicados: [] as any[], aplicarOk: true, gravados: [] as any[] }))
 
 vi.mock('@/lib/supabase-admin', () => ({
   getSettings: async () => ({ stripe_secret_key: 'sk', stripe_pub_key: 'pk_s', pagarme_api_key: 'sk', pagarme_pub_key: 'pk_p' }),
@@ -10,6 +10,7 @@ vi.mock('@/lib/supabase-admin', () => ({
       const f: Array<(l: any) => boolean> = []
       const q: any = {
         select: () => q, order: () => q,
+        update: (d: any) => { e.gravados.push(d); return q },
         eq: (c: string, v: any) => { f.push(l => l[c] === v); return q },
         in: (c: string, v: any[]) => { f.push(l => v.includes(l[c])); return q },
         limit: async () => ({ data: e.linhas.filter(l => f.every(x => x(l))), error: null }),
@@ -85,8 +86,9 @@ describe('quem pode trocar', () => {
     expect((await trocar()).status).toBe(200)
   })
   it('encerrada na operadora: manda assinar de novo', async () => {
-    op.existe = false
+    op.existe = false; e.gravados = []
     expect(await trocar()).toMatchObject({ status: 409, corpo: { code: 'assinatura_encerrada' } })
+    expect(e.gravados).toEqual([expect.objectContaining({ status: 'expired', cancel_at_period_end: true })])
     expect(pedidos).toEqual([])
   })
   it.each([[undefined], [''], ['../../x'], [{ a: 1 }]])('token inválido %j: 400', async (token) => {

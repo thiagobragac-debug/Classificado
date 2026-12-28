@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase-server'
 import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/csrf-origin'
+import { SITE_URL } from '@/lib/locale'
 import { logAdminAction } from '@/lib/admin-audit'
 
 // Convida um usuário por e-mail.
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient()
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email)
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: `${SITE_URL}/login?mode=convite` })
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 })

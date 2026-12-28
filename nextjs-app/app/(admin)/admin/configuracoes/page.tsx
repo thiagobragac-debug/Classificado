@@ -491,6 +491,7 @@ export default function AdminConfiguracoes() {
                     <div className="cfg-color-row">
                       <input
                         type="color"
+                        aria-label="Cor primária"
                         className="cfg-color-picker"
                         value={primaryColor}
                         onChange={e => set('primary_color', e.target.value)}
@@ -1024,68 +1025,17 @@ export default function AdminConfiguracoes() {
                     </p>
                   </div>
 
-                  <FieldGroup label="Estratégia de Retenção">
+                  <FieldGroup label="Fotos de anúncios antigos">
                     <select
                       className="adm-select"
                       value={get('retention_strategy', 'metadata')}
                       onChange={e => set('retention_strategy', e.target.value)}
                     >
-                      <option value="metadata">Opção A — Destruir mídia (salvar metadados JSON)</option>
-                      <option value="cold_storage">Opção B — Mover para Cold Storage (S3/B2)</option>
+                      <option value="metadata">Apagar as fotos e guardar os dados do anúncio</option>
+                      <option value="cold_storage">Manter as fotos onde estão</option>
                     </select>
                   </FieldGroup>
 
-                  {get('retention_strategy') === 'cold_storage' && (
-                    <div className="cfg-gateway-block">
-                      <div className="cfg-gateway-header">
-                        <span>Credenciais de Cold Storage</span>
-                      </div>
-
-                      <FieldGroup label="Provedor S3 Compatível">
-                        <select
-                          className="adm-select"
-                          value={get('s3_provider', 'aws')}
-                          onChange={e => set('s3_provider', e.target.value)}
-                        >
-                          <option value="aws">Amazon AWS Glacier / S3</option>
-                          <option value="backblaze">Backblaze B2</option>
-                          <option value="digitalocean">DigitalOcean Spaces</option>
-                        </select>
-                      </FieldGroup>
-
-                      <FieldGroup label="Endpoint / Região">
-                        <input
-                          type="text"
-                          className="adm-input"
-                          value={get('s3_endpoint')}
-                          onChange={e => set('s3_endpoint', e.target.value)}
-                          placeholder="s3.us-east-1.amazonaws.com"
-                        />
-                      </FieldGroup>
-
-                      <FieldGroup label="Nome do Bucket">
-                        <input
-                          type="text"
-                          className="adm-input"
-                          value={get('s3_bucket')}
-                          onChange={e => set('s3_bucket', e.target.value)}
-                          placeholder="meu-bucket-frio"
-                        />
-                      </FieldGroup>
-
-                      <PasswordField
-                        label="Access Key ID"
-                        value={get('s3_access_key')}
-                        onChange={v => set('s3_access_key', v)}
-                      />
-
-                      <PasswordField
-                        label="Secret Access Key"
-                        value={get('s3_secret_key')}
-                        onChange={v => set('s3_secret_key', v)}
-                      />
-                    </div>
-                  )}
                 </div>
               )}
 

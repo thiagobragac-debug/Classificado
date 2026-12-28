@@ -3,6 +3,7 @@ import { lerJsonLimitado } from '@/lib/read-limited-body'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import type { BillingAddress, GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
+import { encerrarLocalmente } from '@/lib/gateways/resgate-renovacao'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { assinaturaParaTrocarCartao } from '@/lib/assinatura-vencida'
 import { getRequestLang } from '@/lib/api-lang'
@@ -77,7 +78,10 @@ export async function POST(req: Request) {
     if (!adapter?.trocarCartao || !adapter.consultarCobranca || !adapter.cobrarAtraso) return erro(tx.unsupported, 503)
 
     const cobranca = await adapter.consultarCobranca(sub.gateway_subscription_id)
-    if (cobranca.encerrada) return erro(tx.ended, 409, 'assinatura_encerrada')
+    if (cobranca.encerrada) {
+      await encerrarLocalmente(supabase, sub.id)
+      return erro(tx.ended, 409, 'assinatura_encerrada')
+    }
     // Em dia aqui e recusada lá (aviso ainda a caminho) também conta: a tela mostra o valor.
     const atraso = cobranca.atraso
 

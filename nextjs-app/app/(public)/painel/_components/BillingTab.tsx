@@ -28,7 +28,7 @@ const TRANSLATIONS = {
     noInvoices: 'Nenhuma assinatura encontrada.',
     subscription: 'Assinatura',
     statusApproved: 'Ativa', statusPending: 'Pendente', statusFailed: 'Inativa',
-    statusPastDue: 'Pagamento atrasado', statusCancelling: 'Cancela ao fim do período',
+    statusPastDue: 'Pagamento atrasado', statusCancelled: 'Cancelada', statusCancelling: 'Cancela ao fim do período',
     cycleMonthly: 'Mensal', cycleAnnual: 'Anual',
     creditNote: 'Você está usando {dias} já pagos do plano anterior. Primeira cobrança, de {valor}, em {data}.',
     creditOneDay: '1 dia', creditDays: '{n} dias',
@@ -61,7 +61,7 @@ const TRANSLATIONS = {
     noInvoices: 'Ninguna suscripción encontrada.',
     subscription: 'Suscripción',
     statusApproved: 'Activa', statusPending: 'Pendiente', statusFailed: 'Inactiva',
-    statusPastDue: 'Pago atrasado', statusCancelling: 'Cancela al final del período',
+    statusPastDue: 'Pago atrasado', statusCancelled: 'Cancelada', statusCancelling: 'Cancela al final del período',
     cycleMonthly: 'Mensual', cycleAnnual: 'Anual',
     creditNote: 'Estás usando {dias} ya pagados del plan anterior. Primer cobro, de {valor}, el {data}.',
     creditOneDay: '1 día', creditDays: '{n} días',
@@ -171,6 +171,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
       if (!res.ok) throw new Error(data.error || t.cancelError);
 
       setCancelMessage({ type: 'success', text: data.message || t.cancelSuccess });
+      void recarregar();
     } catch(err: any) {
       // BUG CORRIGIDO (validação adversarial final): todo `throw new
       // Error(...)` acima já usa texto traduzido (t.sessionExpired,
@@ -197,7 +198,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
     }
   }, []);
 
-  const { data: billing = [], isLoading, error: billingError } = useSWR(
+  const { data: billing = [], isLoading, error: billingError, mutate: recarregar } = useSWR(
     userId ? ['myBilling', userId] : null,
     () => getMyBilling(),
     // A confirmação chega por webhook: enquanto houver algo pendente, atualiza sozinho.
@@ -370,7 +371,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontWeight: 800, color: 'var(--clr-text)', fontSize: '1.05rem', marginBottom: '.2rem' }}>{amount}</div>
                     <div className={`${styles.statusBadge} ${isApproved ? styles.statusActive : ((isPending || isPastDue) ? styles.statusPending : styles.statusExpired)}`}>
-                      {isApproved ? t.statusApproved : (isPending ? t.statusPending : (isPastDue ? t.statusPastDue : t.statusFailed))}
+                      {isApproved ? t.statusApproved : sub.status === 'cancelled' ? t.statusCancelled : (isPending ? t.statusPending : (isPastDue ? t.statusPastDue : t.statusFailed))}
                     </div>
                   </div>
 

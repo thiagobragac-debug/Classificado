@@ -19,14 +19,24 @@ const TRANSLATIONS = {
   pt: {
     accountBlocked: 'Sua conta foi suspensa temporariamente. Entre em contato com o suporte para mais informações.',
     recoverySessionBlocked: 'Este link é só para redefinir sua senha. Faça login normalmente para acessar sua conta.',
+    inviteLinkFailed: 'Este convite já foi usado ou venceu. Digite abaixo o e-mail que recebeu o convite para criar sua senha.',
     recoveryLinkFailed: 'Este link não funciona aqui: ele foi pedido em outro aparelho, já foi usado ou venceu. Digite seu e-mail abaixo para receber um novo e abra-o neste mesmo aparelho.',
   },
   es: {
     accountBlocked: 'Tu cuenta fue suspendida temporalmente. Contacta al soporte para más información.',
     recoverySessionBlocked: 'Este enlace es solo para restablecer tu contraseña. Inicia sesión normalmente para acceder a tu cuenta.',
+    inviteLinkFailed: 'Esta invitación ya fue usada o venció. Escribe abajo el correo que recibió la invitación para crear tu contraseña.',
     recoveryLinkFailed: 'Este enlace no funciona aquí: fue pedido en otro dispositivo, ya fue usado o venció. Escribe tu correo abajo para recibir uno nuevo y ábrelo en este mismo dispositivo.',
   },
 } as const
+
+// O convite do admin chega com a sessão no # do endereço. A biblioteca, configurada
+// para o fluxo com código, recusa esse formato: a sessão é aberta aqui.
+function sessaoDoConvite(): { access_token: string; refresh_token: string } | null {
+  const h = new URLSearchParams(window.location.hash.slice(1))
+  const access_token = h.get('access_token'), refresh_token = h.get('refresh_token')
+  return h.get('type') === 'invite' && access_token && refresh_token ? { access_token, refresh_token } : null
+}
 
 // O evento PASSWORD_RECOVERY pode sair antes de esta tela estar ouvindo (o cliente nasce
 // no cabeçalho): sem a conferência abaixo, a pessoa ficava no login, sem aviso, e com a
@@ -54,10 +64,28 @@ export function AuthContainer() {
   // tinha que redigitá-lo na tela de login. Guarda o último e-mail conhecido
   // para repassar como initialEmail à LoginForm nesses dois retornos.
   const [knownEmail, setKnownEmail] = useState('')
+  const [convidado, setConvidado] = useState(false)
 
   useEffect(() => {
     if (searchParams.get('mode') === 'register') {
       setMode('register')
+    }
+
+    if (searchParams.get('mode') === 'convite' && !linkConferido) {
+      linkConferido = true
+      const convite = sessaoDoConvite()
+      // Os códigos de acesso não ficam no endereço nem no histórico.
+      window.history.replaceState(null, '', window.location.pathname)
+      getSupabase().auth.initialize().then(async () => {
+        const { data, error } = convite ? await getSupabase().auth.setSession(convite) : { data: { session: null }, error: null }
+        if (error || !data.session) {
+          setMode('forgot_password')
+          setAlertInfo({ msg: tr.inviteLinkFailed, type: 'error' })
+          return
+        }
+        await abrirRecuperacao(data.session)
+        setConvidado(true)
+      })
     }
 
     if (searchParams.get('error') === 'blocked') {
@@ -247,6 +275,7 @@ export function AuthContainer() {
         {mode === 'reset_password' && (
           <m.div key="reset" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}>
             <ResetPasswordForm
+              convidado={convidado}
               onSetAlert={handleSetAlert}
               onSuccess={() => setMode('login')}
               onBack={async () => {

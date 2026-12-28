@@ -52,6 +52,7 @@ const TRANSLATIONS = {
     photoTypeError: (n: number) => `${n === 1 ? 'Um arquivo não foi aceito' : `${n} arquivos não foram aceitos`}. Use fotos JPG, PNG ou WebP.`,
     photoSizeError: (name: string) => `A imagem ${name} deve ter no máximo 10 MB.`,
     loginRequiredForMedia: 'Você precisa estar logado para enviar fotos ou vídeo. Faça login e continue de onde parou.',
+    photoUnreadable: (name: string) => `Não conseguimos abrir ${name}. O arquivo não é uma foto ou está com defeito. Escolha outra.`,
     photoUploadError: (name: string) => `Erro ao fazer upload da imagem ${name}. Tente novamente.`,
     videoUploadError: 'Erro ao fazer upload do vídeo. Tente novamente.',
     planLimitsWarning: 'Não foi possível confirmar os limites do seu plano agora. Os valores exibidos podem estar incorretos — recarregue a página.',
@@ -90,6 +91,7 @@ const TRANSLATIONS = {
     photoTypeError: (n: number) => `${n === 1 ? 'Un archivo no fue aceptado' : `${n} archivos no fueron aceptados`}. Usa fotos JPG, PNG o WebP.`,
     photoSizeError: (name: string) => `La imagen ${name} debe tener un máximo de 10 MB.`,
     loginRequiredForMedia: 'Necesitas iniciar sesión para subir fotos o video. Inicia sesión y continúa donde lo dejaste.',
+    photoUnreadable: (name: string) => `No pudimos abrir ${name}. El archivo no es una foto o está dañado. Elige otra.`,
     photoUploadError: (name: string) => `Error al subir la imagen ${name}. Inténtalo de nuevo.`,
     videoUploadError: 'Error al subir el video. Inténtalo de nuevo.',
     planLimitsWarning: 'No fue posible confirmar los límites de tu plan ahora. Los valores mostrados pueden ser incorrectos — recarga la página.',
@@ -209,7 +211,8 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
             resolve(new File([blob], file.name, { type: mime, lastModified: Date.now() }))
           }, mime, quality)
         }
-        img.onerror = () => fallbackToOriginal()
+        // O navegador não abriu: não é foto (ou está corrompida), e o servidor recusaria.
+        img.onerror = () => reject(new Error('PHOTO_UNREADABLE'))
         if (ev.target?.result) img.src = ev.target.result as string
         else fallbackToOriginal()
       }
@@ -280,6 +283,10 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
           }
           if (err?.message === 'PHOTO_TOO_LARGE') {
             showToast(tr.photoSizeError(file.name), 'error')
+            continue
+          }
+          if (err?.message === 'PHOTO_UNREADABLE') {
+            showToast(tr.photoUnreadable(file.name), 'error')
             continue
           }
           console.error('[StepPhotos] Falha ao enviar imagem:', err.message)

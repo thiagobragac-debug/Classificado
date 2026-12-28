@@ -47,6 +47,7 @@ const TRANSLATIONS = {
     sentBody: 'Nossa equipe irá analisar em breve.',
     rateLimited: 'Muitas denúncias em pouco tempo. Aguarde um momento.',
     genericError: 'Erro ao enviar denúncia. Tente novamente.',
+    already: 'Você já denunciou este anúncio. Nossa equipe está analisando.',
     cancel: 'Cancelar',
     send: 'Enviar Denúncia',
     sending: 'Enviando...',
@@ -66,6 +67,7 @@ const TRANSLATIONS = {
     sentBody: 'Nuestro equipo la revisará pronto.',
     rateLimited: 'Demasiadas denuncias en poco tiempo. Espera un momento.',
     genericError: 'Error al enviar la denuncia. Inténtalo de nuevo.',
+    already: 'Ya denunciaste este anuncio. Nuestro equipo lo está analizando.',
     cancel: 'Cancelar',
     send: 'Enviar Denuncia',
     sending: 'Enviando...',
@@ -170,11 +172,11 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
       // Valor gravado continua o código estável em PT (REASON_DB_VALUE),
       // independente do idioma em que o motivo foi exibido/selecionado.
       reason: REASON_DB_VALUE[reportReason],
-      severity: 'low',
     });
 
     if (error) {
-      setErrorMsg(tr.genericError);
+      // 23505: esta pessoa já tem uma denúncia deste anúncio em análise.
+      setErrorMsg(error.code === '23505' ? tr.already : tr.genericError);
       setIsSending(false);
       return;
     }

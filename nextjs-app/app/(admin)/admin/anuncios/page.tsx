@@ -192,7 +192,7 @@ export default function AdminAnuncios() {
     const results = await Promise.all(recusaIds.map(async id => {
       const { data, error } = await supabase.from('ads')
         .update({ status: 'rejected', rejection_reason: motivo })
-        .eq('id', id).neq('status', 'deleted').select('id')
+        .eq('id', id).not('status', 'in', '(draft,deleted)').select('id')
       const erro = error?.message ?? (data?.length ? null : 'anúncio não encontrado, já excluído ou sem permissão')
       return { id, erro }
     }))
@@ -331,6 +331,19 @@ export default function AdminAnuncios() {
     loadAds()
     loadCounts()
     if (newStatus === 'active') void avisarVendedores(succeededIds, 'aprovado')
+  }
+
+  // Mesmo critério do botão da linha: rascunho nunca foi enviado, e o já recusado
+  // receberia outro e-mail.
+  const abrirRecusaEmMassa = () => {
+    const alvo = ads.filter(a => selectedIds.includes(a.id) && !['draft', 'rejected', 'deleted'].includes(a.status)).map(a => a.id)
+    const fora = selectedIds.length - alvo.length
+    if (alvo.length === 0) {
+      showToast('Nenhum dos selecionados pode ser recusado: são rascunhos, excluídos ou já estão recusados.', 'warning')
+      return
+    }
+    if (fora > 0) showToast(`${fora} ${fora === 1 ? 'fica' : 'ficam'} de fora (rascunho, excluído ou já recusado).`, 'info')
+    setRecusaIds(alvo)
   }
 
   const toggleSelectAll = () => {
@@ -608,7 +621,7 @@ export default function AdminAnuncios() {
             <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleBulkStatusUpdate('active')}>
               Aprovar Todos
             </button>
-            <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setRecusaIds(selectedIds)}>
+            <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={abrirRecusaEmMassa}>
               Rejeitar Todos
             </button>
           </div>

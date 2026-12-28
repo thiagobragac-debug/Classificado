@@ -149,28 +149,12 @@ export function StepData({ onNext }: StepDataProps) {
   // fetch+erro+retry usado acima para `categories`.
   const [subcategories, setSubcategories] = useState<any[]>([])
   const [subcategoriesError, setSubcategoriesError] = useState(false)
-  const prevCategoriaRef = React.useRef<string | undefined>(undefined)
-  // BUG CORRIGIDO (teste de estresse final, 2026-09-02): o guard abaixo
-  // ("só zera subcategoria/finalidade depois do mount") não bastava — o
-  // pai (AnunciarWizard.tsx) restaura rascunho salvo via reset() num
-  // useEffect PRÓPRIO, que roda DEPOIS do efeito deste componente na mesma
-  // leva de commit (React roda efeitos de filho antes do de pai). Sequência
-  // real observada: 1) este efeito monta com categoria='' e já grava
-  // prevCategoriaRef.current=''; 2) o reset() do pai então seta categoria
-  // pro valor do rascunho; 3) este efeito dispara de novo por causa da
-  // dependência mudar, vê prevCategoriaRef.current('') !== categoria(valor
-  // restaurado) e concluí (errado) que foi uma troca manual do usuário —
-  // apaga subcategoria/finalidade que acabaram de ser restauradas. Um
-  // `readyRef` armado só no próximo macrotask (setTimeout 0) deixa toda a
-  // cascata síncrona de efeitos do mount (incluindo o reset do pai)
-  // assentar antes de tratar qualquer mudança como intencional do usuário.
-  const readyRef = React.useRef(false)
-  useEffect(() => {
-    const t = setTimeout(() => { readyRef.current = true }, 0)
-    return () => clearTimeout(t)
-  }, [])
+  // Só a resposta da última categoria escolhida vale: na internet lenta a
+  // anterior pode chegar depois.
+  const buscaSubRef = React.useRef(0)
 
   async function loadSubcategories(categoryId?: string) {
+    const busca = ++buscaSubRef.current
     setSubcategoriesError(false)
     if (!categoryId) {
       setSubcategories([])
@@ -183,6 +167,7 @@ export function StepData({ onNext }: StepDataProps) {
       .eq('category_id', categoryId)
       .eq('active', true)
       .order('sort_order', { ascending: true })
+    if (busca !== buscaSubRef.current) return
 
     if (!error && data) {
       setSubcategories(data)
@@ -193,14 +178,8 @@ export function StepData({ onNext }: StepDataProps) {
   }
 
   useEffect(() => {
-    // Só zera a subcategoria quando a categoria REALMENTE muda depois do
-    // mount — no mount, `categoria` pode já vir de um rascunho restaurado
-    // (junto com a subcategoria correspondente), que não pode ser apagada.
-    if (readyRef.current && prevCategoriaRef.current !== undefined && prevCategoriaRef.current !== categoria) {
-      setValue('subcategoria', '', { shouldValidate: false })
-      setValue('finalidade', '', { shouldValidate: false })
-    }
-    prevCategoriaRef.current = categoria
+    // As opções de finalidade mudam com a categoria: ressincroniza o <select>.
+    setValue('finalidade', getValues('finalidade'), { shouldDirty: false, shouldTouch: false })
     loadSubcategories(categoria)
   }, [categoria])
 
@@ -312,7 +291,14 @@ export function StepData({ onNext }: StepDataProps) {
         </div>
         <div>
           <label htmlFor="step-categoria" className={styles.inputLabel}>{tr.categoryLabel} <span>*</span></label>
-          <select id="step-categoria" className={styles.formInput} {...register('categoria')}>
+          <select id="step-categoria" className={styles.formInput} {...register('categoria', {
+            // Só a troca feita pela pessoa limpa os campos que dependem da categoria.
+            // Restaurar o rascunho também muda a categoria, e não pode apagá-los.
+            onChange: () => {
+              setValue('subcategoria', '', { shouldValidate: false })
+              setValue('finalidade', '', { shouldValidate: false })
+            },
+          })}>
             <option value="">{tr.selectPlaceholder}</option>
             {categories.map(c => <option key={c.id} value={c.id}>{lang === 'es' && c.name_es ? c.name_es : c.name_pt}</option>)}
           </select>

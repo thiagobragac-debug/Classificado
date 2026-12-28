@@ -75,8 +75,11 @@ vi.mock('@/lib/supabase', () => ({
 function Harness({
   onNext,
   defaultValues,
+  rascunho,
 }: {
   onNext: () => void;
+  /** Rascunho aplicado depois de a tela abrir, como no AnunciarWizard. */
+  rascunho?: Partial<AnuncioFormValues>;
   defaultValues?: Partial<AnuncioFormValues>;
 }) {
   const methods = useForm<AnuncioFormValues>({
@@ -102,6 +105,12 @@ function Harness({
       ...defaultValues,
     } as AnuncioFormValues,
   });
+  React.useEffect(() => {
+    if (!rascunho) return;
+    const t = setTimeout(() => methods.reset({ ...methods.getValues(), ...rascunho }), 60);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <FormProvider {...methods}>
@@ -138,17 +147,12 @@ describe('StepData — cascata categoria → subcategoria', () => {
   // BUG-CLASSE evitado (já documentado no código, "GAP CORRIGIDO, auditoria
   // 2026-08-25"): trocar de categoria precisa LIMPAR a subcategoria antiga
   // (senão o form fica com um category_id/subcategory_id incompatíveis) —
-  // mas só depois do mount assentar, pra não apagar um rascunho restaurado
-  // (ver readyRef/prevCategoriaRef no componente).
+  // mas só quando é a pessoa que troca, pra não apagar um rascunho restaurado.
   it('trocar de categoria depois do mount zera a subcategoria e carrega as novas opções', async () => {
     render(<Harness onNext={vi.fn()} defaultValues={{ categoria: 'cat-bovinos', subcategoria: 'sub-nelore' }} />);
 
     const subSelect = screen.getByLabelText(/Raça|Subcategoria/i) as HTMLSelectElement;
     await waitFor(() => expect(subSelect.value).toBe('sub-nelore'));
-
-    // Deixa o readyRef (setTimeout 0) assentar antes de simular a troca —
-    // espelha o tempo real entre o mount e uma interação do usuário.
-    await new Promise((r) => setTimeout(r, 10));
 
     const catSelect = screen.getByLabelText(/^Categoria/i) as HTMLSelectElement;
     fireEvent.change(catSelect, { target: { value: 'cat-equinos' } });
@@ -158,6 +162,16 @@ describe('StepData — cascata categoria → subcategoria', () => {
     });
     // A subcategoria antiga (de Bovinos) não pode sobreviver à troca.
     expect(subSelect.value).not.toBe('sub-nelore');
+  });
+
+  it('rascunho restaurado depois de a tela abrir mantém subcategoria e finalidade', async () => {
+    render(<Harness onNext={vi.fn()} rascunho={{ categoria: 'cat-equinos', subcategoria: 'sub-crioulo', finalidade: 'esporte' }} />);
+    const cat = screen.getByLabelText(/^Categoria/i) as HTMLSelectElement;
+    await waitFor(() => expect(cat.value).toBe('cat-equinos'));
+    const sub = document.getElementById('step-subcategoria') as HTMLSelectElement;
+    await waitFor(() => expect(sub.value).toBe('sub-crioulo'));
+    const fin = document.getElementById('step-finalidade') as HTMLSelectElement | null;
+    if (fin) expect(fin.value).toBe('esporte');
   });
 
   it('categoria sem NENHUMA subcategoria cadastrada ainda permite avançar (exceção documentada)', async () => {

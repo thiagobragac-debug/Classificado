@@ -6,6 +6,7 @@ import type { Metadata } from 'next';
 // idiomático de aplicar metadata só a esta rota, sem afetar outras. Mesmo padrão
 // já usado em app/(public)/sucesso/layout.tsx e app/(public)/cancelado/layout.tsx.
 export const metadata: Metadata = {
+  title: 'Limpar dados do navegador',
   robots: { index: false, follow: false },
 };
 
