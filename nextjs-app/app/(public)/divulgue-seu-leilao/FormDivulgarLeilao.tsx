@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLang } from '@/lib/lang-context';
 import { localizedPath } from '@/lib/locale';
 import { whatsappDigitado } from '@/lib/telefone-whatsapp';
+import { ASSUNTO_LEILOEIRA } from '@/lib/assunto-leiloeira';
 import styles from './divulgue.module.css';
 
 const TEXTO = {
@@ -61,7 +62,7 @@ export function FormDivulgarLeilao() {
     try {
       const res = await fetch('/api/contact', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: form.leiloeira, phone: form.whatsapp, subject: 'Divulgar leilão', message: linhas.join('\n'), lang }),
+        body: JSON.stringify({ name: form.leiloeira, phone: form.whatsapp, subject: ASSUNTO_LEILOEIRA, message: linhas.join('\n'), lang }),
       });
       if (!res.ok) {
         setErros({ geral: res.status === 429 ? T.limite : T.erro });

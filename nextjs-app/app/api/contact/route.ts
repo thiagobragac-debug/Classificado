@@ -1,10 +1,12 @@
 import { lerJsonLimitado } from '@/lib/read-limited-body'
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/ip-utils';
 import { dentroDoLimiteFallback } from '@/lib/rate-limit-fallback';
 import { isForbiddenOrigin } from '@/lib/csrf-origin';
 import { whatsappDigitado } from '@/lib/telefone-whatsapp';
+import { avisarPedidoLeiloeira } from '@/lib/aviso-leiloeira';
+import { ASSUNTO_LEILOEIRA } from '@/lib/assunto-leiloeira';
 
 // Substitui o <form> fake que vinha embutido no HTML de institutional_pages
 // (page=contato) — tinha um onsubmit puramente cosmético que fingia sucesso
@@ -98,6 +100,9 @@ export async function POST(request: NextRequest) {
     console.error('[contact] Erro ao salvar mensagem:', error.message);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
+
+  // Depois da resposta: o e-mail não atrasa nem derruba o pedido.
+  if (subject === ASSUNTO_LEILOEIRA) after(() => avisarPedidoLeiloeira({ nome: name, telefone: phone, mensagem: message }));
 
   return NextResponse.json({ ok: true });
 }
