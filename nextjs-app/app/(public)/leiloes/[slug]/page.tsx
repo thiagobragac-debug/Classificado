@@ -346,20 +346,26 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
           </div>
           <div className={`container ${styles.dados}`}>
             <div className={styles.titulo}>
-            {isLive && <span className={`${styles.selo} ${styles.aoVivo}`}><span className="live-indicator"></span>{T.liveBadge}</span>}
             {isScheduled && <span className={`${styles.selo} ${styles.agendado}`}>{T.scheduledBadge}</span>}
             {isCancelled && <span className={`${styles.selo} ${styles.cancelado}`}>{T.cancelledBadge}</span>}
             {isClosed && <span className={`${styles.selo} ${styles.encerrado}`}>{T.closedBadge}</span>}
             <h1>{auctionTitle}</h1>
             </div>
-            <dl className={styles.fatos}>
-              <div>
-                <dt>{T.when}</dt>
-                <dd>
-                  {isLive ? T.now : T.whenText(dataPorExtenso, hora, minuto)}
-                  {isScheduled && <span><ContagemLeilao data={auction.date} /></span>}
-                </dd>
-              </div>
+            <dl className={isLive ? `${styles.fatos} ${styles.fatosAoVivo}` : styles.fatos}>
+              {isLive ? (
+                <div className={styles.quadroAoVivo}>
+                  <dt>{T.liveBadge}</dt>
+                  <dd>{T.now}</dd>
+                </div>
+              ) : (
+                <div>
+                  <dt>{T.when}</dt>
+                  <dd>
+                    {T.whenText(dataPorExtenso, hora, minuto)}
+                    {isScheduled && <span><ContagemLeilao data={auction.date} /></span>}
+                  </dd>
+                </div>
+              )}
               {auction.organizer && (
                 <div>
                   <dt>{T.organizedBy}</dt>
