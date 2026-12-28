@@ -11,6 +11,7 @@ import { useLang } from '@/lib/lang-context';
 import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { rotuloLote } from '@/lib/rotulo-lote';
 import { idDoYoutube } from '@/lib/youtube';
+import { FichaAnimal } from '@/components/animal/FichaAnimal';
 import { lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/lance-minimo';
 
 export interface LotData {
@@ -30,6 +31,7 @@ export interface LotData {
   dam_es?: string | null;
   description: string | null;
   description_es?: string | null;
+  ficha_animal?: Record<string, string> | null;
   // Computed fields (if we have bid tracking later)
   current_bid?: number;
 }
@@ -71,7 +73,6 @@ const TRANSLATIONS = {
     commitment: 'Ao confirmar, você se compromete com este valor e concorda com os',
     terms: 'Termos de Uso',
     loginLink: 'Entrar para dar lances',
-    notInformed: 'Não informado',
     confirmBidQuestion: (amount: string) => `Confirmar lance de ${amount}?`,
     sending: 'Enviando…',
     confirm: 'Confirmar',
@@ -89,8 +90,6 @@ const TRANSLATIONS = {
     lotTitle: (num: string, title: string) => `${rotuloLote(num)} — ${title}`,
     lotVideoTitle: (num: string) => `Vídeo do lote ${num}`,
     lotPhotoAlt: (num: string, title: string) => `Foto do lote ${num}: ${title}`,
-    sire: 'Pai',
-    dam: 'Mãe',
     // Avisos antecipados de UI (o RPC continua sendo a validação real)
     cancelledToast: 'Este leilão foi cancelado — não é possível dar lances.',
     notLiveToast: 'Este leilão ainda não está ao vivo — lances abrem quando a transmissão iniciar.',
@@ -116,7 +115,6 @@ const TRANSLATIONS = {
     commitment: 'Al confirmar, te comprometés con este valor y aceptás los',
     terms: 'Términos de Uso',
     loginLink: 'Ingresar para pujar',
-    notInformed: 'No informado',
     confirmBidQuestion: (amount: string) => `¿Confirmar puja de ${amount}?`,
     sending: 'Enviando…',
     confirm: 'Confirmar',
@@ -134,8 +132,6 @@ const TRANSLATIONS = {
     lotTitle: (num: string, title: string) => `${rotuloLote(num)} — ${title}`,
     lotVideoTitle: (num: string) => `Video del lote ${num}`,
     lotPhotoAlt: (num: string, title: string) => `Foto del lote ${num}: ${title}`,
-    sire: 'Padre',
-    dam: 'Madre',
     cancelledToast: 'Este remate fue cancelado — no es posible pujar.',
     notLiveToast: 'Este remate todavía no está en vivo — las pujas abren cuando comience la transmisión.',
     loginRequired: 'Necesitás iniciar sesión para pujar.',
@@ -433,18 +429,6 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {/* BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): sire/dam já
-                  vêm do banco com o rótulo embutido no texto ("Pai: REM
-                  Armador") — remove qualquer prefixo pt/es pré-existente e
-                  deixa só o componente controlar o rótulo, evitando
-                  duplicação ("Pai: Pai: REM Armador"). */}
-              {/* Máquina e imóvel não têm filiação: sem nenhum dos dois, some. */}
-              {(stripLabelPrefix(lotSire) || stripLabelPrefix(lotDam)) && (
-                <>
-                  <div style={{ fontSize: '0.9rem', color: '#cbd5e1' }}><strong>{T.sire}:</strong> {stripLabelPrefix(lotSire) || T.notInformed}</div>
-                  <div style={{ fontSize: '0.9rem', color: '#cbd5e1' }}><strong>{T.dam}:</strong> {stripLabelPrefix(lotDam) || T.notInformed}</div>
-                </>
-              )}
               {lotDescription && (
                 <div style={{ fontSize: '0.9rem', color: '#94a3b8', marginTop: '0.5rem', lineHeight: 1.5 }}>
                   {lotDescription}
@@ -567,6 +551,9 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
             </div>
 
           </div>
+
+          <FichaAnimal ficha={lot.ficha_animal} lang={lang} tema="escuro"
+            extra={{ pai: stripLabelPrefix(lotSire), mae: stripLabelPrefix(lotDam) }} />
         </div>
 
       </div>

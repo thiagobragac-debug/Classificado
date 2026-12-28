@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { AdBanner } from '@/components/AdBanner';
 import { AdGallery } from '@/components/ads/AdGallery';
+import { FichaAnimal } from '@/components/animal/FichaAnimal';
 import { AdSidebar } from '@/components/ads/AdSidebar';
 import { StickyMobileCta } from '@/components/ads/StickyMobileCta';
 import { SimilarAds } from '@/components/ads/SimilarAds';
@@ -152,7 +153,7 @@ const resolveAdBySlug = cache(async (slugParam: string) => {
   const supabase = createAnonClient(ANUNCIO_REVALIDATE_S);
   const { data } = await supabase
     .from('ads')
-    .select('id, slug, title_pt, title_es, description, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified, kyc_status), categories!inner(name_pt, name_es, icon)')
+    .select('id, slug, title_pt, title_es, description, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified, kyc_status), categories!inner(name_pt, name_es, icon)')
     .eq('slug', slugParam)
     .maybeSingle();
   return data as any;
@@ -592,6 +593,8 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
                 </div>
               )}
             </div>
+
+            <FichaAnimal ficha={ad.ficha_animal} lang={lang} />
 
             {safeDescription && (
               <div className="details-section ad-details-section" style={{ border: '1px solid var(--clr-border)', boxShadow: 'none', marginTop: '1.5rem' }}>

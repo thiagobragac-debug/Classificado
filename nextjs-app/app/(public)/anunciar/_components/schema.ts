@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Lang } from '@/lib/constants';
+import { errosDaFicha } from '@/lib/ficha-animal';
 
 // Mensagens de validação Zod deste formulário — dependem do idioma ativo.
 // Padrão local de TRANSLATIONS (mesmo usado em components/ads/AdsSidebar.tsx),
@@ -19,6 +20,9 @@ const MESSAGES = {
     fotoMax: 'Você pode enviar no máximo 30 fotos',
     videoUrl: 'O vídeo deve ser uma URL válida',
     precoInvalido: 'O preço deve ser um número válido e não negativo',
+    fichaNumero: (min: string, max: string) => `Digite um número entre ${min} e ${max}`,
+    fichaData: 'Confira a data: ela não pode ser futura',
+    fichaValor: 'Escolha uma das opções',
   },
   es: {
     tituloMin: 'El título debe tener al menos 5 caracteres',
@@ -34,6 +38,9 @@ const MESSAGES = {
     fotoMax: 'Puedes enviar un máximo de 30 fotos',
     videoUrl: 'El video debe ser una URL válida',
     precoInvalido: 'El precio debe ser un número válido y no negativo',
+    fichaNumero: (min: string, max: string) => `Escribe un número entre ${min} y ${max}`,
+    fichaData: 'Revisa la fecha: no puede ser futura',
+    fichaValor: 'Elige una de las opciones',
   },
 } as const;
 
@@ -89,6 +96,16 @@ export function createAnuncioSchema(lang: Lang = 'pt') {
     // "Publicar Anúncio" ficava mudo (sem toast, sem navegação) porque o
     // react-hook-form nunca considerava o formulário válido.
     video: z.union([z.literal(''), z.string().url(m.videoUrl)]).nullable().optional(),
+    // Ficha do animal (lib/ficha-animal.ts): tudo opcional, só valida o preenchido.
+    ficha: z.record(z.string(), z.any()).optional().superRefine((ficha, ctx) => {
+      for (const c of errosDaFicha(ficha)) {
+        const n = (v?: number) => String(v ?? '').replace('.', ',');
+        ctx.addIssue({
+          code: 'custom', path: [c.id],
+          message: c.tipo === 'numero' ? m.fichaNumero(n(c.min), n(c.max)) : c.tipo === 'data' ? m.fichaData : m.fichaValor,
+        });
+      }
+    }),
   });
 }
 

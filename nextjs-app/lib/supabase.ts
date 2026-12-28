@@ -338,6 +338,7 @@ export interface AdPayload {
   status: 'draft' | 'pending';
   images: string[];
   video_url?: string | null;
+  ficha_animal?: Record<string, string> | null;
 }
 
 export async function createAd(payload: AdPayload) {

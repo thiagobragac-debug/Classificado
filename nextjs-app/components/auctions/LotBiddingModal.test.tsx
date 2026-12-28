@@ -66,3 +66,17 @@ it('em espanhol, aviso de responsabilidade traduzido', () => {
   expect(texto()).toContain('son responsabilidad de Leiloeira X');
   expect(texto()).not.toContain('são de responsabilidade');
 });
+
+it('ficha do animal: aparece com pai e mãe do lote, em português e espanhol, e some sem dados', () => {
+  const { rerender } = render(tela());
+  expect(texto()).not.toContain('Ficha do animal');
+  const comFicha = { ...lote(1000), sire: 'Pai: REM Armador', sire_es: 'Padre: REM Armador ES', ficha_animal: { especie: 'bovino', categoria: 'PO', peso: '1050' } } as unknown as LotData;
+  rerender(tela({ lot: comFicha }));
+  expect(texto()).toContain('Ficha do animalPO');
+  expect(texto()).toContain('PaiREM Armador');
+  expect(texto()).toContain('Peso1.050 kg');
+  m.lang = 'es';
+  rerender(tela({ lot: { ...comFicha } }));
+  expect(texto()).toContain('Ficha del animal');
+  expect(texto()).toContain('PadreREM Armador ES');
+});

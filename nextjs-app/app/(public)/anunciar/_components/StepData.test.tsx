@@ -203,3 +203,40 @@ describe('StepData — validação ao avançar', () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 });
+
+describe('StepData — ficha do animal', () => {
+  const abrir = async () => {
+    const onNext = vi.fn();
+    state.subcategoriesByCategory['cat-bovinos'] = [{ id: 'sub-nelore', name_pt: 'Nelore', name_es: 'Nelore' }];
+    render(<Harness onNext={onNext} defaultValues={{ titulo: 'Touro Nelore PO', categoria: 'cat-bovinos', subcategoria: 'sub-nelore', descricao: 'Descrição com mais de dez letras.' }} />);
+    await waitFor(() => expect((screen.getByLabelText(/Raça/i) as HTMLSelectElement).value).toBe('sub-nelore'));
+    return onNext;
+  };
+
+  it('fica escondida até ligar, aponta o valor inválido e avança depois de corrigir', async () => {
+    const onNext = await abrir();
+    expect(screen.queryByLabelText('RGD')).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Este animal tem registro/));
+    expect(screen.getByLabelText('RGD')).toBeInTheDocument();
+    const peso = screen.getByLabelText('Peso (kg)');
+    fireEvent.change(peso, { target: { value: 'mil' } });
+    fireEvent.click(screen.getByRole('button', { name: /Próximo Passo/i }));
+    await waitFor(() => expect(screen.getByText(/número entre 0,5 e 2500/)).toBeInTheDocument());
+    expect(onNext).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(peso);
+    fireEvent.change(peso, { target: { value: '1.050' } });
+    await waitFor(() => expect(screen.queryByText(/número entre/)).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /Próximo Passo/i }));
+    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
+  });
+
+  it('desligada, um valor inválido não impede de avançar', async () => {
+    const onNext = await abrir();
+    const chave = screen.getByLabelText(/Este animal tem registro/);
+    fireEvent.click(chave);
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: 'mil' } });
+    fireEvent.click(chave);
+    fireEvent.click(screen.getByRole('button', { name: /Próximo Passo/i }));
+    await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
+  });
+});

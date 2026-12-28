@@ -9,6 +9,8 @@ import { CurrencyInput } from './CurrencyInput'
 import { getSupabase } from '@/lib/supabase'
 import { useLang } from '@/lib/lang-context'
 import { getPurposeOptions, getSubcategoryLabels } from '@/lib/purposeOptions'
+import { errosDaFicha, especieDaCategoria, trocarEspecie } from '@/lib/ficha-animal'
+import { ChaveFicha, DicaFicha, FichaAnimalCampos } from '@/components/animal/FichaAnimalCampos'
 
 interface StepDataProps {
   onNext: () => void;
@@ -207,6 +209,18 @@ export function StepData({ onNext }: StepDataProps) {
   const purposeOptions = getPurposeOptions(categoria)
   const subcategoryLabels = getSubcategoryLabels(categoria)
 
+  // A ficha só existe para animais; os campos seguem a espécie da categoria.
+  const especie = especieDaCategoria(categoria)
+  const ficha: Record<string, unknown> = watch('ficha') || {}
+  const errosFicha = (errors.ficha || {}) as Record<string, { message?: string } | undefined>
+  const mudarFicha = (campo: string, valor: string | boolean) => {
+    setValue('ficha', { ...getValues('ficha'), especie, [campo]: valor }, { shouldDirty: true, shouldValidate: !!errors.ficha })
+  }
+  useEffect(() => {
+    const atual = getValues('ficha')
+    if (atual?.ativa && atual.especie !== especie) setValue('ficha', trocarEspecie(atual, especie))
+  }, [especie, getValues, setValue])
+
   // Mesmo GAP CORRIGIDO do efeito de `categoria` logo abaixo, aplicado à
   // subcategoria: ressincroniza o <select> depois que as options chegam.
   useEffect(() => {
@@ -235,7 +249,7 @@ export function StepData({ onNext }: StepDataProps) {
 
   const handleNext = async () => {
     // Validate only this step's fields
-    const fields = ['titulo', 'categoria', 'subcategoria', 'descricao', 'moeda', 'preco', 'aNegociar', 'unidadePreco', 'condicao'] as const
+    const fields = ['titulo', 'categoria', 'subcategoria', 'descricao', 'moeda', 'preco', 'aNegociar', 'unidadePreco', 'condicao', 'ficha'] as const
     const isStepValid = await trigger(fields)
 
     // GAP CORRIGIDO (teste de estresse full-system, 2026-08-31): subcategoria
@@ -258,7 +272,9 @@ export function StepData({ onNext }: StepDataProps) {
       // foco (ou quando o form é mais alto que a viewport) — o usuário
       // não sabia qual campo corrigir. Foca o primeiro campo com erro.
       const firstInvalid = fields.find((f) => methods.getFieldState(f).invalid)
-      if (firstInvalid) {
+      if (firstInvalid === 'ficha') {
+        document.getElementById(`ficha-${errosDaFicha(getValues('ficha'))[0]?.id}`)?.focus()
+      } else if (firstInvalid) {
         setFocus(firstInvalid)
       } else {
         document.querySelector('form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -344,6 +360,19 @@ export function StepData({ onNext }: StepDataProps) {
               <option value="">{tr.purposeNone}</option>
               {purposeOptions.map(p => <option key={p.value} value={p.value}>{lang === 'es' ? p.label_es : p.label_pt}</option>)}
             </select>
+          </div>
+        )}
+
+        {especie && (
+          <div className={styles.colFull}>
+            <ChaveFicha ligada={!!ficha.ativa} onMudar={v => mudarFicha('ativa', v)} lang={lang} />
+            {!!ficha.ativa && (
+              <>
+                <DicaFicha lang={lang} />
+                <FichaAnimalCampos especie={especie} valores={ficha} onMudar={mudarFicha} lang={lang} classeInput={styles.formInput}
+                  erros={Object.fromEntries(Object.entries(errosFicha).map(([k, e]) => [k, e?.message]))} />
+              </>
+            )}
           </div>
         )}
 

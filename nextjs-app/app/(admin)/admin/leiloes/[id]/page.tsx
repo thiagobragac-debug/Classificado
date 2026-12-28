@@ -11,10 +11,16 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { normalizarVideoDoLote } from '../../_lib/video'
+import { ESPECIES, errosDaFicha, fichaParaFormulario, limparFicha, trocarEspecie, type Especie, type FichaForm } from '@/lib/ficha-animal'
+import { FichaAnimalCampos } from '@/components/animal/FichaAnimalCampos'
+
+const mensagemFicha = (c: { tipo: string; min?: number; max?: number }) =>
+  c.tipo === 'numero' ? `Digite um número entre ${String(c.min).replace('.', ',')} e ${c.max}` : 'Valor inválido'
 
 const FORM_VAZIO = {
   lot_number: '', title: '', title_es: '', min_bid: 0, image: '', video: '',
   sire: '', sire_es: '', dam: '', dam_es: '', description: '', description_es: '',
+  ficha: fichaParaFormulario(null, '') as FichaForm,
 }
 
 export default function AdminAuctionLots() {
@@ -112,7 +118,8 @@ export default function AdminAuctionLots() {
       dam: lot.dam || '',
       dam_es: lot.dam_es || '',
       description: lot.description || '',
-      description_es: lot.description_es || ''
+      description_es: lot.description_es || '',
+      ficha: fichaParaFormulario(lot.ficha_animal, lot.ficha_animal?.especie || '')
     })
     setIsModalOpen(true)
   }
@@ -124,6 +131,11 @@ export default function AdminAuctionLots() {
     const video = normalizarVideoDoLote(form.video)
     if (form.video.trim() && !video) {
       return showToast('Vídeo inválido: use o endereço ou ID do YouTube, ou o link direto de um arquivo .mp4 ou .webm.', 'error')
+    }
+    const erroFicha = errosDaFicha(form.ficha)[0]
+    if (erroFicha) {
+      document.getElementById(`ficha-${erroFicha.id}`)?.focus()
+      return showToast(`Ficha do animal, ${erroFicha.rotulo.pt}: ${mensagemFicha(erroFicha)}.`, 'error')
     }
     const supabase = getSupabase()
     const payload = {
@@ -138,7 +150,8 @@ export default function AdminAuctionLots() {
       dam: form.dam || null,
       dam_es: form.dam_es.trim() || null,
       description: form.description || null,
-      description_es: form.description_es.trim() || null
+      description_es: form.description_es.trim() || null,
+      ficha_animal: limparFicha(form.ficha)
     }
 
     if (editingId) {
@@ -410,6 +423,24 @@ export default function AdminAuctionLots() {
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>
                 <label>Lance Inicial (R$)</label>
                 <input aria-label="Lance Inicial (R$)" type="number" className="adm-input" min="0" step="50" value={form.min_bid} onChange={e => setForm({ ...form, min_bid: Number(e.target.value) })} />
+              </div>
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <div className="adm-field">
+                  <label htmlFor="ficha-especie">Ficha do animal (Opcional)</label>
+                  <select id="ficha-especie" className="adm-input" value={form.ficha.especie} onChange={e => {
+                    const especie = e.target.value as Especie | ''
+                    setForm({ ...form, ficha: { ...trocarEspecie(form.ficha, especie), ativa: !!especie } as FichaForm })
+                  }}>
+                    <option value="">Sem ficha (máquina, imóvel ou gado comum)</option>
+                    {ESPECIES.map(e => <option key={e.value} value={e.value}>{e.pt}</option>)}
+                  </select>
+                </div>
+                {form.ficha.especie && (
+                  <FichaAnimalCampos admin especie={form.ficha.especie} valores={form.ficha} lang="pt" classeInput="adm-input" ocultar={['pai', 'mae']}
+                    erros={Object.fromEntries(errosDaFicha(form.ficha).map(c => [c.id, mensagemFicha(c)]))}
+                    onMudar={(campo, valor) => setForm(f => ({ ...f, ficha: { ...f.ficha, [campo]: valor } as FichaForm }))} />
+                )}
               </div>
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>

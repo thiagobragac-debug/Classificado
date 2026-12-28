@@ -246,7 +246,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // title_es/description_es/sire_es/dam_es: colunas novas (auditoria de
     // i18n, 2026-08-26/27) — LotGrid/LotBiddingModal (client) escolhem a
     // coluna certa sozinhos via useLang(), com fallback pras colunas _pt.
-    .select('id, lot_number, title, title_es, description, description_es, image, video, sire, sire_es, dam, dam_es, min_bid, current_bid, auction_id')
+    .select('id, lot_number, title, title_es, description, description_es, image, video, sire, sire_es, dam, dam_es, min_bid, current_bid, auction_id, ficha_animal')
     .eq('auction_id', auctionId)
     .order('lot_number', { ascending: true });
 

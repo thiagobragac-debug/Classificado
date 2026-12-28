@@ -15,6 +15,7 @@ import { useLang } from '@/lib/lang-context'
 import styles from './page.module.css'
 import { createAnuncioSchema, AnuncioFormValues, InsertAdDTO } from './_components/schema'
 import { StepData } from './_components/StepData'
+import { especieDaCategoria, fichaParaFormulario, limparFicha } from '@/lib/ficha-animal'
 
 // Lazy load steps that are not immediately visible
 const StepLocation = dynamic(() => import('./_components/StepLocation').then(m => m.StepLocation), {
@@ -183,6 +184,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       lng: typeof initialData?.lng === 'number' ? initialData.lng : null,
       fotos: initialData?.images || [],
       video: initialData?.video_url || '',
+      ficha: fichaParaFormulario(initialData?.ficha_animal, especieDaCategoria(initialData?.category_id)),
     }
   })
 
@@ -241,6 +243,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             lng: typeof parsed.lng === 'number' ? parsed.lng : null,
             fotos: parsed.images || [],
             video: parsed.video_url || '',
+            ficha: fichaParaFormulario(parsed.ficha_animal, especieDaCategoria(parsed.category_id)),
           });
           // É um anúncio novo: não gravar por cima do rascunho antigo da conta.
           // O rascunho local só é apagado depois de salvo na conta.
@@ -316,7 +319,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       titulo: '', categoria: '', subcategoria: '', finalidade: '', descricao: '', moeda: 'BRL', preco: '',
       aNegociar: false, unidadePreco: '', condicao: '',
       pais: userProfile?.country || 'Brasil', estado: userProfile?.state || '', cidade: userProfile?.city || '',
-      lat: null, lng: null, fotos: [], video: '',
+      lat: null, lng: null, fotos: [], video: '', ficha: fichaParaFormulario(null, ''),
     })
     if (draftTimer.current) clearTimeout(draftTimer.current)
     setSaveStatus('idle')
@@ -448,6 +451,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       status: status,
       images: data.fotos,
       video_url: data.video || null,
+      ficha_animal: limparFicha(data.ficha, especieDaCategoria(finalCategoryId)),
     }
   }
 

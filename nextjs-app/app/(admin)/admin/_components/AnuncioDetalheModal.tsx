@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { imageUrl } from '@/lib/storage'
 import { isSafeExternalUrl } from '@/lib/safe-url'
 import { getCurrencySymbol } from '@/lib/currency'
+import { FichaAnimal } from '@/components/animal/FichaAnimal'
 
 const STATUS: Record<string, string> = {
   active: 'Ativo', pending: 'Pendente', rejected: 'Recusado', paused: 'Pausado',
@@ -82,6 +83,8 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
           <Campo rotulo="Vendedor">{ad.profiles?.name || 'Desconhecido'}</Campo>
           <Campo rotulo="Criado em">{new Date(ad.created_at).toLocaleString('pt-BR')}</Campo>
         </div>
+
+        <FichaAnimal ficha={ad.ficha_animal} lang="pt" tema="admin" />
 
         <Campo rotulo="Descrição">
           {descricao
