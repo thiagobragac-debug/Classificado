@@ -204,7 +204,18 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           const lotTitle = lang === 'es' && lot.title_es ? lot.title_es : lot.title;
 
           return (
-            <article key={lot.id} className="ad-card" style={{ display: 'flex', flexDirection: 'column' }}>
+            // O cartão inteiro abre o lote. O botão continua sendo o caminho de quem
+            // usa teclado ou leitor de tela: o clique dele sobe até aqui, e o foco
+            // fica nele para voltar ao lugar certo quando a janela fechar.
+            <article
+              key={lot.id}
+              className="ad-card"
+              style={{ display: 'flex', flexDirection: 'column' }}
+              onClick={e => {
+                e.currentTarget.querySelector('button')?.focus({ preventScroll: true });
+                setSelectedLot(lot);
+              }}
+            >
               <div className="ad-card__image" style={{ position: 'relative', height: '200px' }}>
                 <div style={{ position: 'absolute', top: '1rem', left: '1rem', background: '#020617', color: '#fff', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 700, zIndex: 10 }}>
                   {rotuloLote(lot.lot_number)}
@@ -246,7 +257,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
 
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
                   <button
-                    onClick={() => setSelectedLot(lot)}
+                    type="button"
                     className="btn btn--accent"
                     style={{ flex: 1, justifyContent: 'center' }}
                   >
