@@ -22,6 +22,7 @@ import { getGeoParams } from '@/lib/listagem-utils';
 import { t as _t, type Lang } from '@/lib/constants';
 import { escapeJsonLd } from '@/lib/json-ld';
 import { resolverIpConfiavel } from '@/lib/ip-utils';
+import { ehRobo } from '@/lib/robo';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 import '../../anuncio.css';
 
@@ -370,7 +371,8 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   const rawIp = resolverIpConfiavel(headersList) || '127.0.0.1';
   // Hash SHA-256 truncado do IP + adId para deduplicação real por visitante
   const ipHash = createHash('sha256').update(rawIp + id).digest('hex').slice(0, 16);
-  after(async () => {
+  // Robô não conta como visita: buscadores percorrem os anúncios o dia inteiro.
+  if (!ehRobo(headersList.get('user-agent'))) after(async () => {
     try {
       // Chave de serviço: a função fica fechada para o público, senão qualquer
       // um chamaria a API direto e inflaria as visitas.
