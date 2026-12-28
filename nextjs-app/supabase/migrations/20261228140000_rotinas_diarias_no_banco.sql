@@ -43,7 +43,8 @@ insert into public.rotinas_diarias (rota, ordem) values
   ('reconcile-promo-pricing', 30),
   ('enforce-plan-expiration', 40),
   ('notify-upcoming-renewals', 50),
-  ('archive-old-ads', 60)
+  ('archive-old-ads', 60),
+  ('notify-auction-winners', 70)
 on conflict (rota) do nothing;
 
 create or replace function public.executar_rotinas_diarias()

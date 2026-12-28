@@ -1,10 +1,10 @@
-// Exercita 20261228160000 num Postgres em memória. Uso: PGLITE_DIR=<pasta com node_modules> node scripts/validacao/avisos-de-anuncio-pglite.mjs
+// Exercita 20261228170000 num Postgres em memória. Uso: PGLITE_DIR=<pasta com node_modules> node scripts/validacao/avisos-de-anuncio-pglite.mjs
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const { PGlite } = await import('@electric-sql/pglite').catch(() =>
   import(pathToFileURL(`${process.env.PGLITE_DIR}/node_modules/@electric-sql/pglite/dist/index.js`).href));
 const db = new PGlite();
-const mig = fs.readFileSync(new URL('../../supabase/migrations/20261228160000_avisos_de_anuncio.sql', import.meta.url), 'utf8');
+const mig = fs.readFileSync(new URL('../../supabase/migrations/20261228170000_avisos_de_anuncio.sql', import.meta.url), 'utf8');
 let falhas = 0;
 const reg = (n, ok) => { console.log(ok ? 'OK   ' : 'FALHA', n); if (!ok) falhas++; };
 const AD = '11111111-0000-0000-0000-000000000000';

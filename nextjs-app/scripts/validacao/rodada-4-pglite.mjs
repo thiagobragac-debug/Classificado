@@ -71,9 +71,9 @@ await responde(200, '{"processed":2,"falhas":1}'); await passo();
 reg('200 com itens falhos é registrado', await um(`select count(*)::int from webhook_failures where reason = 'itens_com_falha'`) === 1);
 await db.exec(`update rotinas_diarias set chamada_em = now() - interval '11 minutes' where request_id is not null`); await passo();
 reg('sem resposta em 10 min: tenta de novo', await um(`select tentativas from rotinas_diarias where rota = 'enforce-plan-expiration'`) === 2);
-for (let i = 0; i < 3; i++) { await responde(200); await passo(); }
+for (let i = 0; i < 4; i++) { await responde(200); await passo(); }
 const total = await pedidos(); await passo(); await passo();
-reg('concluído o dia, não chama mais', await pedidos() === total && await um(`select count(*)::int from rotinas_diarias where sucesso_em is not null`) === 5, total);
+reg('concluído o dia, não chama mais', await pedidos() === total && await um(`select count(*)::int from rotinas_diarias where sucesso_em is not null`) === 6, total);
 await db.exec(`update rotinas_diarias set dia = dia - 1`); await passo();
 reg('no dia seguinte recomeça', await pedidos() === total + 1);
 reg('visitante não executa nem lê', await como('anon', '', 'select executar_rotinas_diarias()').then(() => false, () => true) && await como('anon', '', 'select count(*) from rotinas_diarias').then(() => false, () => true));
