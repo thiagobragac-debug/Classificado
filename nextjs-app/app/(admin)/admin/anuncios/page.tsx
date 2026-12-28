@@ -17,9 +17,28 @@ const STATUS_LABEL: Record<string, string> = {
   active: 'Ativo', pending: 'Pendente', rejected: 'Rejeitado', paused: 'Pausado', expired: 'Expirado', draft: 'Rascunho', deleted: 'Excluído',
 }
 
+type Aviso = { ad_id: string; decisao: 'aprovado' | 'recusado'; enviado: boolean; criado_em: string }
+const DECISAO_DO_STATUS: Record<string, Aviso['decisao']> = { active: 'aprovado', rejected: 'recusado' }
+
+function AvisoPorEmail({ aviso, status }: { aviso?: Aviso; status: string }) {
+  // Aviso de uma decisão que já não vale (ex.: aprovado e depois recusado) não aparece.
+  if (!aviso || aviso.decisao !== DECISAO_DO_STATUS[status]) return null
+  const quando = new Date(aviso.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return (
+    <div
+      style={{ fontSize: '12px', marginTop: '4px', color: aviso.enviado ? 'var(--adm-text-muted)' : 'var(--adm-red)' }}
+      title={`E-mail de anúncio ${aviso.decisao}: ${aviso.enviado ? 'enviado ao vendedor' : 'não saiu'}`}
+    >
+      {aviso.enviado ? `✓ E-mail enviado ${quando}` : `E-mail não saiu ${quando}`}
+    </div>
+  )
+}
+
 export default function AdminAnuncios() {
   const { confirm } = useConfirm()
   const [ads, setAds] = useState<any[]>([])
+  // Último e-mail de aprovação/recusa de cada anúncio da página.
+  const [avisos, setAvisos] = useState<Record<string, Aviso>>({})
   const [loading, setLoading] = useState(true)
 
   // Filters
@@ -103,6 +122,7 @@ export default function AdminAnuncios() {
 
     if (!error && data) {
       setAds(data)
+      void loadAvisos(data.map((a: any) => a.id))
       if (count !== null) setTotalFiltered(count)
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "0 anúncios" sem
@@ -110,6 +130,16 @@ export default function AdminAnuncios() {
       showToast('Erro ao carregar anúncios: ' + error.message, 'error')
     }
     setLoading(false)
+  }
+
+  // Falha aqui só deixa a lista sem o registro do e-mail.
+  async function loadAvisos(ids: string[]) {
+    if (ids.length === 0) return
+    const { data, error } = await getSupabase().from('avisos_anuncio')
+      .select('ad_id, decisao, enviado, criado_em').in('ad_id', ids).order('criado_em', { ascending: true })
+    if (error) { console.warn('[Anúncios] avisos por e-mail:', error.message); return }
+    const ultimos = Object.fromEntries(((data || []) as Aviso[]).map(a => [a.ad_id, a]))
+    setAvisos(antes => ({ ...antes, ...ultimos }))
   }
 
   async function loadCounts() {
@@ -130,6 +160,29 @@ export default function AdminAnuncios() {
     const { data, error } = await supabase.from('categories').select('id, name_pt').order('sort_order', { ascending: true })
     if (data) setCategories(data)
     else if (error) showToast('Erro ao carregar categorias: ' + error.message, 'error')
+  }
+
+  // A decisão já está gravada quando isto roda: falha no e-mail só gera aviso.
+  const avisarVendedores = async (ids: string[], decisao: 'aprovado' | 'recusado') => {
+    let semEmail = 0
+    for (const lote of emLotes(ids, 50)) {
+      try {
+        const res = await fetch('/api/admin/notify-ad-decision', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ adIds: lote, decisao }),
+        })
+        const corpo = await res.json().catch(() => null)
+        semEmail += res.ok ? (corpo?.falhas || 0) : lote.length
+      } catch {
+        semEmail += lote.length
+      }
+    }
+    void loadAvisos(ids)
+    if (semEmail > 0) showToast(decisao === 'recusado'
+      ? `A recusa foi gravada, mas o e-mail de aviso não saiu (${semEmail}). O motivo aparece no painel do vendedor.`
+      : `A aprovação foi gravada, mas o e-mail de aviso ao vendedor não saiu (${semEmail}).`, 'warning', 7000)
   }
 
   const handleRecusar = async (motivo: string) => {
@@ -155,23 +208,7 @@ export default function AdminAnuncios() {
     loadAds()
     loadCounts()
 
-    // A recusa já está gravada: falha no e-mail só gera aviso.
-    let semEmail = 0
-    for (const lote of emLotes(recusados, 50)) {
-      try {
-        const res = await fetch('/api/admin/notify-rejection', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ adIds: lote }),
-        })
-        const corpo = await res.json().catch(() => null)
-        semEmail += res.ok ? (corpo?.falhas || 0) : lote.length
-      } catch {
-        semEmail += lote.length
-      }
-    }
-    if (semEmail > 0) showToast(`A recusa foi gravada, mas o e-mail de aviso não saiu (${semEmail}). O motivo aparece no painel do vendedor.`, 'warning', 7000)
+    void avisarVendedores(recusados, 'recusado')
   }
 
   // O banco não aplica ao admin o limite de anúncios do plano: avisa antes de
@@ -209,6 +246,7 @@ export default function AdminAnuncios() {
       // era refiltrada em memória a cada render). Recarrega de verdade.
       loadAds()
       loadCounts()
+      if (newStatus === 'active') void avisarVendedores([adId], 'aprovado')
     } else if (!error) {
       showToast('Nada mudou: o anúncio pode ter virado rascunho ou sido excluído. Recarregue a lista.', 'error')
       loadAds()
@@ -292,6 +330,7 @@ export default function AdminAnuncios() {
     // de bater com o filtro atual sumirem da tela.
     loadAds()
     loadCounts()
+    if (newStatus === 'active') void avisarVendedores(succeededIds, 'aprovado')
   }
 
   const toggleSelectAll = () => {
@@ -471,6 +510,7 @@ export default function AdminAnuncios() {
                     {ad.status === 'rejected' && <span className="adm-badge adm-badge--red">Rejeitado</span>}
                     {ad.status === 'paused' && <span className="adm-badge" style={{ background: 'var(--adm-surface-3)' }}>Pausado</span>}
                     {!['active', 'pending', 'rejected', 'paused'].includes(ad.status) && <span className="adm-badge">{STATUS_LABEL[ad.status] || ad.status}</span>}
+                    <AvisoPorEmail aviso={avisos[ad.id]} status={ad.status} />
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{new Date(ad.created_at).toLocaleDateString()}</td>
                   <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>

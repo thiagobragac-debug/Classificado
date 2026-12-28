@@ -189,8 +189,8 @@ export default function AdminDenuncias() {
 
       // Aviso ao vendedor: a remoção já está gravada, então falha aqui não a desfaz.
       for (const lote of emLotes([...idsRemovidos], 50)) {
-        void fetch('/api/admin/notify-rejection', {
-          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adIds: lote }),
+        void fetch('/api/admin/notify-ad-decision', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adIds: lote, decisao: 'recusado' }),
         }).then(r => r.json()).then(c => { if (c?.error || c?.falhas) throw new Error() })
           .catch(() => showToast('O anúncio foi removido, mas o e-mail de aviso ao vendedor não saiu.', 'warning'))
       }
