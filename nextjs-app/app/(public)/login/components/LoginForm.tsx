@@ -205,7 +205,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
         </button>
       </div>
 
-      <p style={{ fontSize: '0.78rem', color: 'var(--clr-text-muted)', textAlign: 'center', margin: '0.6rem 0 0' }}>
+      <p style={{ fontSize: '0.78rem', color: 'var(--clr-text-muted)', textAlign: 'center', margin: '0.85rem 0 0' }}>
         {tr.googleTermsPre} <Link href="/institucional?page=termos" style={{ textDecoration: 'underline' }}>{tr.terms}</Link> {tr.termsAnd} <Link href="/institucional?page=privacidade" style={{ textDecoration: 'underline' }}>{tr.privacy}</Link>.
       </p>
 
