@@ -23,5 +23,7 @@ describe('aplicarMarcaDagua', () => {
     expect(r.x1).toBeLessThanOrEqual((w + cw) / 2)
     expect(r.y0).toBeGreaterThanOrEqual((h - ch) / 2)
     expect(r.y1).toBeLessThanOrEqual((h + ch) / 2)
+    // Fica na metade de baixo, para não cobrir o animal.
+    expect(r.y0).toBeGreaterThan(h / 2)
   })
 })

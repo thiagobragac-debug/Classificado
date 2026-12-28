@@ -1,16 +1,29 @@
 import sharp, { type Sharp } from 'sharp'
 
-// Marca d'água das fotos de anúncio: logotipo branco transparente no CENTRO. A página e os
-// cartões cortam as bordas da foto (object-fit: cover); no canto, ela sumia nas fotos em pé.
+// Marca d'água das fotos de anúncio: logotipo branco transparente, pequeno e ABAIXO do centro,
+// para não cobrir o animal. Não vai para o canto: a página e os cartões cortam as bordas da
+// foto (object-fit: cover, 4:3) e ela sumia nas fotos em pé.
 // Embutida em base64 (WebP 640×361) para não depender de arquivo no servidor publicado.
+
+const OPACIDADE = 0.8
 
 /** Aplica a marca numa imagem já no tamanho e na orientação finais. */
 export async function aplicarMarcaDagua(imagem: Buffer, largura: number, altura: number): Promise<Sharp> {
-  // Metade da largura; em foto muito larga, quem limita é a altura.
-  const w = Math.max(1, Math.round(Math.min(largura * 0.5, altura * 0.75)))
+  // Cerca de um quarto da largura; em foto muito larga, quem limita é a altura.
+  const w = Math.max(1, Math.round(Math.min(largura * 0.26, altura * 0.39)))
   const h = Math.max(1, Math.min(altura, Math.round((w * 361) / 640)))
-  const marca = await sharp(MARCA).resize(w, h, { fit: 'fill' }).png().toBuffer()
-  return sharp(imagem).composite([{ input: marca, gravity: 'centre' }])
+  // Distância do centro da foto ao centro da marca. O limite pela largura mantém a marca
+  // dentro do recorte 4:3 do cartão nas fotos bem altas (print de celular, 9:16).
+  const abaixo = Math.min(altura * 0.22, largura * 0.29)
+  const top = Math.max(0, Math.min(altura - h, Math.round((altura - h) / 2 + abaixo)))
+  const left = Math.max(0, Math.round((largura - w) / 2))
+  const marca = await sharp(MARCA)
+    .resize(w, h, { fit: 'fill' })
+    .ensureAlpha()
+    .linear([1, 1, 1, OPACIDADE], [0, 0, 0, 0])
+    .png()
+    .toBuffer()
+  return sharp(imagem).composite([{ input: marca, left, top }])
 }
 
 const MARCA = Buffer.from([
