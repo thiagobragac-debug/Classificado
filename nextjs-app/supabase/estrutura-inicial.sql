@@ -1971,8 +1971,18 @@ begin
     new.read_at := null;
   elsif tg_table_name = 'reports' then
     new.status      := 'pending';
-    new.severity    := 'low';
+    -- Pelo motivo, e nunca pelo que o navegador mandar: golpe acende o alerta do admin.
+    new.severity    := case new.reason
+      when 'Golpe ou fraude' then 'high'
+      when 'Produto inexistente ou falso' then 'high'
+      when 'Preço enganoso' then 'medium'
+      when 'Conteúdo inapropriado' then 'medium'
+      else 'low' end;
     new.resolved_at := null;
+    if new.reporter_id is not null and exists (
+      select 1 from public.reports r where r.ad_id = new.ad_id and r.reporter_id = new.reporter_id and r.status = 'pending') then
+      raise exception 'denuncia: ja existe uma em analise.' using errcode = '23505';
+    end if;
   elsif tg_table_name = 'verification_requests' then
     new.status     := 'pending';
     new.reason     := null;
@@ -2496,7 +2506,7 @@ BEGIN
     (SELECT count(*)::INTEGER FROM pg_stat_activity),
     (SELECT setting::INTEGER FROM pg_settings WHERE name = 'max_connections'),
     pg_database_size(current_database()),
-    (SELECT count(*)::INTEGER FROM public.webhook_failures WHERE created_at > now() - interval '24 hours');
+    (SELECT count(*)::INTEGER FROM public.webhook_failures WHERE created_at > now() - interval '24 hours' and reason <> 'sem_vinculo');
 END;
 $function$;
 revoke all on function public.get_system_health_metrics() from public, anon, authenticated, service_role;
@@ -4433,7 +4443,7 @@ create policy "Public read active plans" on public.plans as permissive for selec
 create policy "Admins atualizam configurações não sensíveis" on public.platform_settings as permissive for update to public using ((is_admin() AND (NOT is_secret_setting_key(key)))) with check ((is_admin() AND (NOT is_secret_setting_key(key))));
 create policy "Admins criam configurações não sensíveis" on public.platform_settings as permissive for insert to public with check ((is_admin() AND (NOT is_secret_setting_key(key))));
 create policy "Admins removem configurações não sensíveis" on public.platform_settings as permissive for delete to public using ((is_admin() AND (NOT is_secret_setting_key(key))));
-create policy "Configurações públicas são visíveis a qualquer um" on public.platform_settings as permissive for select to public using ((NOT is_secret_setting_key(key)));
+create policy "Configurações públicas são visíveis a qualquer um" on public.platform_settings as permissive for select to public using (((NOT is_secret_setting_key(key)) AND (is_admin() OR (key !~ '^(smtp_|s3_|email_)'::text))));
 create policy "Admins leem todos os segredos" on public.profile_secrets as permissive for select to public using ((is_admin() OR (id = ( SELECT auth.uid() AS uid))));
 create policy "Usuários atualizam seus próprios segredos" on public.profile_secrets as permissive for update to authenticated using ((id = ( SELECT auth.uid() AS uid))) with check ((id = ( SELECT auth.uid() AS uid)));
 create policy "Usuários inserem seus próprios segredos" on public.profile_secrets as permissive for insert to authenticated with check ((id = ( SELECT auth.uid() AS uid)));
