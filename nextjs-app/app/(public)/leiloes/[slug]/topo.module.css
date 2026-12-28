@@ -24,6 +24,10 @@
 .catalogo:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 .conteudo { padding-block: 2.5rem 4rem; }
 .video { position: relative; aspect-ratio: 16 / 9; margin-bottom: 2.5rem; border-radius: 16px; overflow: hidden; background: #000; }
+/* Gravação costuma ter resolução menor: ampliada na largura toda, embaça. */
+.gravado { max-width: 860px; margin: 0 auto; }
+.videoNota { max-width: 860px; margin: 0.75rem auto 2.5rem; color: var(--clr-text-muted); font-size: 0.875rem; line-height: 1.6; }
+.videoNota a { color: var(--clr-primary); text-decoration: underline; text-underline-offset: 2px; }
 .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 /* Título à esquerda, foto no meio, dados à direita. */

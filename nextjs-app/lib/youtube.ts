@@ -15,3 +15,23 @@ export function idDoYoutube(valor: string | null | undefined): string | null {
       : null;
   return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
 }
+
+const MAX_VIDEOS = 20;
+
+/** Um ou mais vídeos separados por vírgula, espaço ou linha. Um inválido invalida todos. */
+export function idsDoYoutube(valor: string | null | undefined): string[] {
+  const partes = (valor ?? '').split(/[\s,]+/).filter(Boolean);
+  const ids = partes.map(idDoYoutube);
+  if (!ids.length || ids.length > MAX_VIDEOS || ids.includes(null)) return [];
+  return [...new Set(ids as string[])];
+}
+
+/**
+ * Endereço do player. Com vários vídeos (gravações), toca em sequência e
+ * recomeça; o primeiro também precisa estar na lista, senão é pulado. Um só
+ * fica sem repetir, porque costuma ser a transmissão ao vivo.
+ */
+export function playerDoYoutube(ids: string[]): string {
+  const base = `https://www.youtube.com/embed/${ids[0]}?autoplay=1&mute=1`;
+  return ids.length > 1 ? `${base}&loop=1&playlist=${ids.join(',')}` : base;
+}

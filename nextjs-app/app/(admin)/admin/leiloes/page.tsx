@@ -8,7 +8,7 @@ import { useUmaVez } from '@/lib/useUmaVez'
 import { showToast } from '@/lib/toast'
 import Link from 'next/link'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { idDoYoutube } from '@/lib/youtube'
+import { idsDoYoutube } from '@/lib/youtube'
 import { intervaloPagina } from '../_lib/listagem'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -190,7 +190,7 @@ export default function AdminLeiloes() {
     if (!form.title || !form.date) {
       return showToast('Preencha o título e a data', 'error')
     }
-    const youtubeId = idDoYoutube(form.youtube)
+    const youtubeId = idsDoYoutube(form.youtube).join(',') || null
     if (form.youtube.trim() && !youtubeId) {
       return showToast('Vídeo inválido: cole o endereço do YouTube ou o ID de 11 caracteres.', 'error')
     }
@@ -542,9 +542,10 @@ export default function AdminLeiloes() {
               <div className="adm-field">
                 <label>Vídeo do YouTube: endereço ou ID (Opcional)</label>
                 <input aria-label="Vídeo do YouTube: endereço ou ID (Opcional)" type="text" className="adm-input" placeholder="Ex: https://youtu.be/dQw4w9WgXcQ" value={form.youtube} onChange={e => setForm({ ...form, youtube: e.target.value })} />
-                {form.youtube.trim() && !idDoYoutube(form.youtube) && (
+                {form.youtube.trim() && !idsDoYoutube(form.youtube).length && (
                   <div role="alert" style={{ fontSize: '0.75rem', color: 'var(--adm-red)', marginTop: '6px' }}>Não reconheci um vídeo do YouTube neste endereço.</div>
                 )}
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Vários vídeos separados por vírgula tocam em sequência, como gravação.</div>
               </div>
 
               <div className="adm-field" style={{ gridColumn: '1 / -1' }}>

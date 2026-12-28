@@ -12,7 +12,7 @@ import ContagemLeilao from '@/components/auctions/ContagemLeilao';
 import styles from './topo.module.css';
 import { LotData } from '@/components/auctions/LotBiddingModal';
 import { imageUrl } from '@/lib/storage';
-import { idDoYoutube } from '@/lib/youtube';
+import { idsDoYoutube, playerDoYoutube } from '@/lib/youtube';
 import { escapeJsonLd } from '@/lib/json-ld';
 import { getLocale } from '@/lib/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/locale';
@@ -65,6 +65,9 @@ const TRANSLATIONS = {
     lotsCount: (n: number) => (n === 1 ? '1 lote neste leilão' : `${n} lotes neste leilão`),
     lotsCatalog: 'Catálogo de Lotes',
     liveVideoTitle: (title: string) => `Leilão ao vivo: ${title}`,
+    recordedVideoTitle: (title: string) => `Vídeos gravados: ${title}`,
+    recordedNote: 'Vídeos gravados, apenas para ilustração. Não é uma transmissão ao vivo e os animais não são os dos lotes abaixo.',
+    recordedCredit: 'Ver autor e licença no YouTube',
     coverAlt: (title: string) => `Capa do leilão: ${title}`,
     descriptionText: (date: string, time: string) => `Leilão em ${date} às ${time}`,
     liveOgPrefix: (title: string) => `AO VIVO: ${title}`,
@@ -87,6 +90,9 @@ const TRANSLATIONS = {
     lotsCount: (n: number) => (n === 1 ? '1 lote en este remate' : `${n} lotes en este remate`),
     lotsCatalog: 'Catálogo de Lotes',
     liveVideoTitle: (title: string) => `Remate en vivo: ${title}`,
+    recordedVideoTitle: (title: string) => `Videos grabados: ${title}`,
+    recordedNote: 'Videos grabados, solo a modo ilustrativo. No es una transmisión en vivo y los animales no son los de los lotes de abajo.',
+    recordedCredit: 'Ver autor y licencia en YouTube',
     coverAlt: (title: string) => `Portada del remate: ${title}`,
     descriptionText: (date: string, time: string) => `Remate el ${date} a las ${time}`,
     liveOgPrefix: (title: string) => `EN VIVO: ${title}`,
@@ -273,8 +279,10 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
   const isClosed = auction.status === 'closed';
 
   // Extrai ID do YouTube com validação mais rigorosa
-  const ytId = idDoYoutube(auction.youtube);
-  const comVideo = isLive && !!ytId;
+  const videos = idsDoYoutube(auction.youtube);
+  const comVideo = isLive && videos.length > 0;
+  // Vários vídeos em sequência são gravações: a página precisa dizer isso.
+  const gravados = videos.length > 1;
 
   const inicio = new Date(auction.date);
   const dataPorExtenso = inicio.toLocaleDateString(dateLocale, { dateStyle: 'long', timeZone: 'America/Sao_Paulo' });
@@ -381,14 +389,20 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
 
         <div className={`container ${styles.conteudo}`}>
         {comVideo && (
-          <div className={styles.video}>
+          <div className={gravados ? `${styles.video} ${styles.gravado}` : styles.video}>
             <iframe
-              src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1`}
+              src={playerDoYoutube(videos)}
               allow="autoplay; encrypted-media"
               allowFullScreen
-              title={T.liveVideoTitle(auctionTitle)}
+              title={gravados ? T.recordedVideoTitle(auctionTitle) : T.liveVideoTitle(auctionTitle)}
             ></iframe>
           </div>
+        )}
+        {comVideo && gravados && (
+          <p className={styles.videoNota}>
+            {T.recordedNote}{' '}
+            <a href={`https://www.youtube.com/watch?v=${videos[0]}`} target="_blank" rel="noopener noreferrer">{T.recordedCredit}</a>
+          </p>
         )}
 
         {/* Lista de Lotes */}
