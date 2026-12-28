@@ -35,6 +35,7 @@ vi.mock('@/lib/supabase-server', () => ({ createClient: async () => ({ from: () 
 vi.mock('@/lib/monitoring', () => ({ logError: vi.fn() }));
 
 import { getAdsListagemComFallbackGeografico } from './ads.service';
+import { buildGeoFallbackMessage } from '@/lib/geo-cascade';
 
 const params: any = { pais: 'PaisX', estado: 'EstadoX', cidade: 'CidadeX' };
 
@@ -67,6 +68,33 @@ describe('escada geográfica da listagem', () => {
   it('erro no nível que seria usado continua aparecendo', async () => {
     responder = (c) => (c === 'estado' ? { erro: 'timeout' } : { count: c === 'cidade' ? 0 : 5 });
     await expect(getAdsListagemComFallbackGeografico(params, {})).rejects.toThrow();
+  });
+
+  it('local detectado sozinho com poucos anúncios: amplia e explica', async () => {
+    responder = (c) => ({ count: c === 'cidade' ? 2 : c === 'estado' ? 3 : 110 });
+    const r = await getAdsListagemComFallbackGeografico({} as any, params);
+    expect(r.total).toBe(110);
+    expect(r.geoFallback).toEqual({ level: 'country', fromLabel: 'CidadeX', toLabel: 'PaisX', poucos: 2 });
+    expect(buildGeoFallbackMessage(r.geoFallback!, 'pt')).toBe('Só 2 anúncios perto de CidadeX — exibindo resultados de PaisX');
+  });
+
+  it('local detectado com poucos e nada a ganhar ampliando: fica no que é perto', async () => {
+    responder = () => ({ count: 2 });
+    const r = await getAdsListagemComFallbackGeografico({} as any, params);
+    expect(r.total).toBe(2);
+    expect(r.geoFallback).toBeNull();
+  });
+
+  it('cidade escolhida pela pessoa com poucos anúncios: respeita a escolha', async () => {
+    responder = (c) => ({ count: c === 'cidade' ? 2 : 110 });
+    const r = await getAdsListagemComFallbackGeografico(params, {});
+    expect(consultas).toEqual(['cidade']);
+    expect(r.total).toBe(2);
+  });
+
+  it('falha ao ampliar não apaga o que já havia perto', async () => {
+    responder = (c) => (c === 'cidade' ? { count: 2 } : { erro: 'timeout' });
+    expect((await getAdsListagemComFallbackGeografico({} as any, params)).total).toBe(2);
   });
 
   it('tudo vazio: total 0 e sem aviso', async () => {

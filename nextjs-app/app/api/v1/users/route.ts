@@ -76,12 +76,15 @@ export async function GET(request: NextRequest) {
   // profiles pra user_secrets (migration 20260829130000, RLS self-only) —
   // service_role ignora RLS, então só o embed precisa acompanhar a coluna.
   const secretFields = isFullAccess ? 'plan, phone_whatsapp' : 'plan'
-  const embed = plan ? `user_secrets!inner(${secretFields})` : `user_secrets(${secretFields})`
+  // Esta rota usa service_role, que ignora a policy que esconde bloqueados: o
+  // filtro precisa estar aqui, e só funciona com !inner.
+  const embed = `user_secrets!inner(${secretFields}, is_blocked)`
   const selectFields = `id, name, avatar_url, bio, country, state, city, verified, ads_count, created_at, banner_url, ${embed}`
 
   let q = supabase
     .from('profiles')
     .select(selectFields, { count: 'exact' })
+    .not('user_secrets.is_blocked', 'is', true)
     .order('created_at', { ascending: false })
     .range(from, from + limit - 1)
 

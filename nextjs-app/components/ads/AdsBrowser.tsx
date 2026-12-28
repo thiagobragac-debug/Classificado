@@ -340,11 +340,11 @@ export default function AdsBrowser({
         {children}
 
       <div className="container" style={{ paddingBlock: hideHero ? 'var(--sp-4) var(--sp-16)' : 'var(--sp-8) var(--sp-16)' }}>
-        <div style={{ display: 'flex', gap: 'var(--sp-8)', alignItems: 'stretch' }}>
+        <div className="ads-lista-colunas" style={{ display: 'flex', columnGap: 'var(--sp-8)', alignItems: 'stretch' }}>
           {/* SIDEBAR — AdsSidebar já é responsivo por conta própria (o
               width/sticky do desktop mora em .ads-sidebar-desktop, no
-              CSS global; o FAB/drawer mobile são position:fixed, saem do
-              fluxo normal). Sem wrapper aqui — um <aside> externo
+              CSS global; no celular o botão ocupa a linha de cima e o
+              drawer é position:fixed). Sem wrapper aqui — um <aside> externo
               escondendo isso no mobile esconderia o FAB/drawer junto. */}
           <AdsSidebar />
 

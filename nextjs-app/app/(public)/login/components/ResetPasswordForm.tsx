@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
+import { sessaoDoJwt } from '@/lib/jwt-payload'
 import { useLang } from '@/lib/lang-context'
 
 interface ResetPasswordFormProps {
@@ -94,9 +95,9 @@ export function ResetPasswordForm({ onSetAlert, onSuccess, onBack }: ResetPasswo
       // signOut() logo abaixo já invalide a sessão de qualquer forma.
       try {
         const { data: { session } } = await getSupabase().auth.getSession()
-        const payload = session?.access_token ? JSON.parse(atob(session.access_token.split('.')[1])) : null
-        if (payload?.session_id) {
-          await getSupabase().from('pending_password_recovery').delete().eq('session_id', payload.session_id)
+        const sessionId = sessaoDoJwt(session?.access_token)
+        if (sessionId) {
+          await getSupabase().from('pending_password_recovery').delete().eq('session_id', sessionId)
         }
       } catch (cleanupErr) {
         console.error('[ResetPassword] Falha ao limpar marcação de recuperação (não bloqueia o fluxo):', cleanupErr)

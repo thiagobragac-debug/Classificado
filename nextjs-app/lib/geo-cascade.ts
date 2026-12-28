@@ -14,25 +14,37 @@ export type GeoFallbackLevel = 'radius_close' | 'radius_wide' | 'city' | 'state'
 export const RADIUS_CLOSE_KM = 100;
 export const RADIUS_WIDE_KM = 300;
 
+// Localização detectada sozinha (a pessoa não escolheu cidade): com menos anúncios
+// que isto por perto, a busca amplia. "Equinos" abria com 2 de 110.
+export const MINIMO_PERTO = 12;
+
 export interface GeoFallbackInfo {
   level: GeoFallbackLevel;
   fromLabel: string;
   toLabel: string | null;
+  /** Quantos havia no local de origem, quando a busca ampliou por haver poucos. */
+  poucos?: number;
 }
 
 type Lang = 'pt' | 'es';
 
 const MESSAGES: Record<Lang, {
-  toPlace: (from: string, to: string) => string;
-  toAll: (from: string) => string;
+  toPlace: (inicio: string, to: string) => string;
+  toAll: (inicio: string) => string;
+  nenhum: (from: string) => string;
+  poucos: (from: string, n: number) => string;
 }> = {
   pt: {
-    toPlace: (from, to) => `Nenhum anúncio em ${from} — exibindo resultados de ${to}`,
-    toAll: (from) => `Nenhum anúncio em ${from} — exibindo todos os anúncios`,
+    toPlace: (inicio, to) => `${inicio} — exibindo resultados de ${to}`,
+    toAll: (inicio) => `${inicio} — exibindo todos os anúncios`,
+    nenhum: (from) => `Nenhum anúncio em ${from}`,
+    poucos: (from, n) => `Só ${n} ${n === 1 ? 'anúncio' : 'anúncios'} perto de ${from}`,
   },
   es: {
-    toPlace: (from, to) => `Ningún anuncio en ${from} — mostrando resultados de ${to}`,
-    toAll: (from) => `Ningún anuncio en ${from} — mostrando todos los anuncios`,
+    toPlace: (inicio, to) => `${inicio} — mostrando resultados de ${to}`,
+    toAll: (inicio) => `${inicio} — mostrando todos los anuncios`,
+    nenhum: (from) => `Ningún anuncio en ${from}`,
+    poucos: (from, n) => `Solo ${n} ${n === 1 ? 'anuncio' : 'anuncios'} cerca de ${from}`,
   },
 };
 
@@ -46,6 +58,7 @@ const MESSAGES: Record<Lang, {
 // nenhum) em vez da que nomeia origem e destino.
 export function buildGeoFallbackMessage(info: GeoFallbackInfo, lang: Lang = 'pt'): string {
   const T = MESSAGES[lang] || MESSAGES.pt;
-  if (info.level === 'all' || !info.toLabel || info.fromLabel === info.toLabel) return T.toAll(info.fromLabel);
-  return T.toPlace(info.fromLabel, info.toLabel);
+  const inicio = info.poucos ? T.poucos(info.fromLabel, info.poucos) : T.nenhum(info.fromLabel);
+  if (info.level === 'all' || !info.toLabel || info.fromLabel === info.toLabel) return T.toAll(inicio);
+  return T.toPlace(inicio, info.toLabel);
 }

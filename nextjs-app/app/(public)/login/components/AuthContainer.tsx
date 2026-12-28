@@ -8,6 +8,7 @@ import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
 import { useLang } from '@/lib/lang-context'
 import { getSupabase } from '@/lib/supabase'
+import { sessaoDoJwt } from '@/lib/jwt-payload'
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 
 type AuthMode = 'login' | 'register' | 'forgot_password' | 'reset_password'
@@ -18,14 +19,27 @@ const TRANSLATIONS = {
   pt: {
     accountBlocked: 'Sua conta foi suspensa temporariamente. Entre em contato com o suporte para mais informações.',
     recoverySessionBlocked: 'Este link é só para redefinir sua senha. Faça login normalmente para acessar sua conta.',
-    recoveryLinkFailed: 'Não foi possível validar este link. Abra-o no mesmo navegador em que você pediu a redefinição de senha, ou solicite um novo link.',
+    recoveryLinkFailed: 'Este link não funciona aqui: ele foi pedido em outro aparelho, já foi usado ou venceu. Digite seu e-mail abaixo para receber um novo e abra-o neste mesmo aparelho.',
   },
   es: {
     accountBlocked: 'Tu cuenta fue suspendida temporalmente. Contacta al soporte para más información.',
     recoverySessionBlocked: 'Este enlace es solo para restablecer tu contraseña. Inicia sesión normalmente para acceder a tu cuenta.',
-    recoveryLinkFailed: 'No fue posible validar este enlace. Ábrelo en el mismo navegador en el que pediste el restablecimiento de contraseña, o solicita uno nuevo.',
+    recoveryLinkFailed: 'Este enlace no funciona aquí: fue pedido en otro dispositivo, ya fue usado o venció. Escribe tu correo abajo para recibir uno nuevo y ábrelo en este mismo dispositivo.',
   },
 } as const
+
+// O evento PASSWORD_RECOVERY pode sair antes de esta tela estar ouvindo (o cliente nasce
+// no cabeçalho): sem a conferência abaixo, a pessoa ficava no login, sem aviso, e com a
+// sessão de recuperação sem a marca que a impede de entrar no painel. Vale uma vez por
+// carregamento de página, para nunca marcar um login normal feito depois.
+let linkConferido = false
+
+function chegouPorLinkDeRecuperacao(): boolean {
+  const [nav] = performance.getEntriesByType('navigation')
+  if (!nav?.name) return false
+  const url = new URL(nav.name)
+  return url.searchParams.get('mode') === 'reset' && url.searchParams.has('code')
+}
 
 export function AuthContainer() {
   const searchParams = useSearchParams()
@@ -73,11 +87,22 @@ export function AuthContainer() {
     // sem entender por quê. getSupabase().auth.initialize() reaproveita a
     // mesma promise dessa troca (já iniciada na construção do client) e
     // devolve o erro, se houver, sem repetir a chamada.
+    //
+    // Sem o code_verifier (outro aparelho) o SDK nem tenta a troca e NÃO
+    // devolve erro: o sinal é o `code` continuar na URL, porque a troca
+    // bem-sucedida o remove.
     if (searchParams.get('mode') === 'reset') {
-      getSupabase().auth.initialize().then(({ error }: { error: unknown }) => {
-        if (error) {
+      getSupabase().auth.initialize().then(async ({ error }: { error: unknown }) => {
+        const codigoNaoUsado = new URL(window.location.href).searchParams.has('code')
+        if (error || codigoNaoUsado) {
+          setMode('forgot_password')
           setAlertInfo({ msg: tr.recoveryLinkFailed, type: 'error' })
+          return
         }
+        if (linkConferido || !chegouPorLinkDeRecuperacao()) return
+        linkConferido = true
+        const { data: { session } } = await getSupabase().auth.getSession()
+        if (session) await abrirRecuperacao(session)
       })
     }
   }, [searchParams, tr])
@@ -91,53 +116,54 @@ export function AuthContainer() {
   // código de recuperação da URL por uma sessão temporária) é o sinal
   // confiável — a query string por si só não garante que o link era
   // válido/não expirou.
+  async function abrirRecuperacao(session: any) {
+    // BUG CORRIGIDO (validação adversarial final, achado crítico): o
+    // Supabase não marca uma sessão de recuperação de forma distinguível
+    // no JWT (testado ao vivo: amr vem como [{"method":"otp"}], igual
+    // qualquer outro fluxo de OTP) — sem isso, essa sessão dá acesso
+    // total à conta via /painel, sem nunca precisar trocar a senha.
+    // Marca explicitamente esta sessão (pelo session_id do próprio JWT)
+    // em pending_password_recovery; proxy.ts bloqueia /painel e /admin
+    // enquanto essa marcação existir. ResetPasswordForm.tsx apaga a
+    // linha ao trocar a senha com sucesso.
+    //
+    // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): o insert era
+    // fire-and-forget (`.then(() => {})`, sem checar `error`) — a ÚNICA
+    // barreira deste controle inteiro. Qualquer falha (rede, corrida
+    // entre o evento disparar e o client atualizar a sessão, RLS) fazia
+    // a marcação nunca existir e liberava a sessão de recuperação como
+    // se fosse um login normal, em silêncio. Agora é aguardado e
+    // verificado antes de avançar para a tela de troca de senha — se
+    // falhar, a sessão é encerrada por segurança em vez de prosseguir.
+    try {
+      const sessionId = sessaoDoJwt(session?.access_token)
+      if (!sessionId || !session?.user?.id) {
+        throw new Error('JWT de recuperação sem session_id ou user.id')
+      }
+      const { error } = await getSupabase()
+        .from('pending_password_recovery')
+        .insert({ session_id: sessionId, user_id: session.user.id })
+      // 23505 = esta sessão JÁ está marcada. A biblioteca de auth pode
+      // emitir PASSWORD_RECOVERY mais de uma vez pro mesmo link (na troca
+      // do código e de novo na inicialização); o segundo insert batia na
+      // chave primária, caía no catch abaixo e ENCERRAVA a sessão — o
+      // usuário via 'não foi possível validar este link' com um link
+      // perfeitamente válido. Já marcada é o estado que queremos.
+      if (error && error.code !== '23505') throw error
+
+      setMode('reset_password')
+      setAlertInfo(null)
+    } catch (e) {
+      console.error('[AuthContainer] Falha ao marcar sessão de recuperação, encerrando por segurança:', e)
+      await getSupabase().auth.signOut()
+      setAlertInfo({ msg: tr.recoveryLinkFailed, type: 'error' })
+      setMode('forgot_password')
+    }
+  }
+
   useEffect(() => {
     const { data: { subscription } } = getSupabase().auth.onAuthStateChange(async (event: string, session: any) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        // BUG CORRIGIDO (validação adversarial final, achado crítico): o
-        // Supabase não marca uma sessão de recuperação de forma distinguível
-        // no JWT (testado ao vivo: amr vem como [{"method":"otp"}], igual
-        // qualquer outro fluxo de OTP) — sem isso, essa sessão dá acesso
-        // total à conta via /painel, sem nunca precisar trocar a senha.
-        // Marca explicitamente esta sessão (pelo session_id do próprio JWT)
-        // em pending_password_recovery; proxy.ts bloqueia /painel e /admin
-        // enquanto essa marcação existir. ResetPasswordForm.tsx apaga a
-        // linha ao trocar a senha com sucesso.
-        //
-        // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): o insert era
-        // fire-and-forget (`.then(() => {})`, sem checar `error`) — a ÚNICA
-        // barreira deste controle inteiro. Qualquer falha (rede, corrida
-        // entre o evento disparar e o client atualizar a sessão, RLS) fazia
-        // a marcação nunca existir e liberava a sessão de recuperação como
-        // se fosse um login normal, em silêncio. Agora é aguardado e
-        // verificado antes de avançar para a tela de troca de senha — se
-        // falhar, a sessão é encerrada por segurança em vez de prosseguir.
-        try {
-          const payload = JSON.parse(atob(session?.access_token?.split('.')[1] || ''))
-          const sessionId = payload?.session_id
-          if (!sessionId || !session?.user?.id) {
-            throw new Error('JWT de recuperação sem session_id ou user.id')
-          }
-          const { error } = await getSupabase()
-            .from('pending_password_recovery')
-            .insert({ session_id: sessionId, user_id: session.user.id })
-          // 23505 = esta sessão JÁ está marcada. A biblioteca de auth pode
-          // emitir PASSWORD_RECOVERY mais de uma vez pro mesmo link (na troca
-          // do código e de novo na inicialização); o segundo insert batia na
-          // chave primária, caía no catch abaixo e ENCERRAVA a sessão — o
-          // usuário via 'não foi possível validar este link' com um link
-          // perfeitamente válido. Já marcada é o estado que queremos.
-          if (error && error.code !== '23505') throw error
-
-          setMode('reset_password')
-          setAlertInfo(null)
-        } catch (e) {
-          console.error('[AuthContainer] Falha ao marcar sessão de recuperação, encerrando por segurança:', e)
-          await getSupabase().auth.signOut()
-          setAlertInfo({ msg: tr.recoveryLinkFailed, type: 'error' })
-          setMode('login')
-        }
-      }
+      if (event === 'PASSWORD_RECOVERY') await abrirRecuperacao(session)
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -240,8 +266,7 @@ export function AuthContainer() {
                 // sessão, já que aqui ainda temos o session_id em mãos.
                 try {
                   const { data: { session } } = await getSupabase().auth.getSession()
-                  const payload = JSON.parse(atob(session?.access_token?.split('.')[1] || ''))
-                  const sessionId = payload?.session_id
+                  const sessionId = sessaoDoJwt(session?.access_token)
                   if (sessionId) {
                     await getSupabase().from('pending_password_recovery').delete().eq('session_id', sessionId)
                   }

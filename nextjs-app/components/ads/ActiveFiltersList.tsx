@@ -188,7 +188,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
   if (activeBadges.length === 0) return null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-4)', marginBottom: 'var(--sp-6)', position: 'sticky', top: 'calc(var(--header-h) + var(--sp-4))', zIndex: 10, background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(8px)', padding: '8px 0', borderBottom: '1px solid var(--clr-border-light)' }}>
+    <div className="ads-filtros-ativos" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-4)', marginBottom: 'var(--sp-6)', zIndex: 10, background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(8px)', padding: '8px 0', borderBottom: '1px solid var(--clr-border-light)' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)', alignItems: 'center' }}>
         <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--clr-text-muted)', fontWeight: 600 }}>{T.activeFilters}</span>
         {activeBadges.map(b => (

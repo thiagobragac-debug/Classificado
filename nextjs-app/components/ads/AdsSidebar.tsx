@@ -95,8 +95,8 @@ export default function AdsSidebar() {
 
   // Mobile FAB state
   const [mobileOpen, setMobileOpen] = useState(false);
-  // No celular o botão flutuante cobria preço e data dos cartões: some ao rolar para
-  // baixo e volta ao rolar para cima ou no topo.
+  // No celular o botão gruda sob o cabeçalho: some ao rolar para baixo (sobra tela
+  // para os cartões) e volta ao rolar para cima ou no topo.
   const [escondido, setEscondido] = useState(false);
   useEffect(() => {
     let anterior = window.scrollY;
@@ -406,7 +406,7 @@ export default function AdsSidebar() {
         {filterContent}
       </div>
 
-      {/* Mobile FAB (Floating Action Button) */}
+      {/* Botão que abre os filtros no celular */}
       <button
         ref={abrirRef}
         className={`ads-sidebar-fab${escondido ? ' ads-sidebar-fab--escondido' : ''}`}

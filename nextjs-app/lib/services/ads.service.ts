@@ -2,7 +2,7 @@ import { consultaAmpla, consultaDeBusca } from '@/lib/busca-texto'
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase-server';
 import { logError } from '@/lib/monitoring';
-import { RADIUS_CLOSE_KM, RADIUS_WIDE_KM, type GeoFallbackLevel } from '@/lib/geo-cascade';
+import { MINIMO_PERTO, RADIUS_CLOSE_KM, RADIUS_WIDE_KM, type GeoFallbackLevel } from '@/lib/geo-cascade';
 
 const PAGE_SIZE = 24;
 
@@ -276,10 +276,8 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
 // país→tudo, em ordem, parando no primeiro nível que encontrar pelo menos 1
 // anúncio, e informa em `geoFallback` se (e o quanto) a busca precisou
 // ampliar, pra a página mostrar um aviso em vez de silenciosamente trocar
-// os resultados. Trata localização manual e auto-detectada da mesma forma —
-// mesmo critério já usado pelo botão "Remover filtro de X" existente em
-// AdsBrowser.tsx (getNarrowestFilterRemoval), que também não distingue as
-// duas origens.
+// os resultados. Local ESCOLHIDO pela pessoa só amplia quando está vazio; local
+// detectado sozinho amplia também quando há poucos anúncios (MINIMO_PERTO).
 export async function getAdsListagemComFallbackGeografico(params: AdsSearchParams, geoContext: any) {
   const cidade = params.cidade || geoContext.cidade;
   const estado = params.estado || geoContext.estado;
@@ -293,6 +291,11 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
   const lat = params.lat ?? geoContext.lat ?? undefined;
   const lng = params.lng ?? geoContext.lng ?? undefined;
   const temCoordenadas = typeof lat === 'number' && typeof lng === 'number';
+
+  // Escolher país/estado/cidade nos filtros limpa lat/lng, e escolher km grava `raio`:
+  // com coordenadas e sem `raio`, ou sem local nenhum na URL, ninguém escolheu.
+  const detectadoSozinho = !params.raio && (temCoordenadas || !(params.cidade || params.estado || params.pais));
+  const minimo = detectadoSozinho ? MINIMO_PERTO : 1;
 
   type Tentativa = { nivel: GeoFallbackLevel; rotulo: string | null; pais?: string; estado?: string; cidade?: string; raioKm?: number };
 
@@ -350,23 +353,29 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
   // ida ao banco (~130 ms, outro continente) por degrau da escada.
   const primeiro = await consultarNivel(tentativas[0]);
   const respostas: PromiseSettledResult<Awaited<ReturnType<typeof consultarNivel>>>[] = [{ status: 'fulfilled', value: primeiro }];
-  if (!(primeiro && primeiro.total > 0) && tentativas.length > 1) {
+  if (!(primeiro && primeiro.total >= minimo) && tentativas.length > 1) {
     // allSettled: a falha de um nível só importa se a escada chegar até ele.
     respostas.push(...await Promise.allSettled(tentativas.slice(1).map(consultarNivel)));
   }
   for (const [i, resposta] of respostas.entries()) {
-    if (resposta.status === 'rejected') throw resposta.reason;
+    if (resposta.status === 'rejected') {
+      if (resultado && resultado.total > 0) break; // já há o que mostrar
+      throw resposta.reason;
+    }
     const tentativa = tentativas[i];
     const res = resposta.value;
     if (!res) continue;
-    resultado = res;
-    nivelEncontrado = tentativa.nivel;
-    rotuloEncontrado = tentativa.rotulo;
-    if (res.total > 0 || tentativa.nivel === 'all') break;
+    // Ampliar sem ganhar nada só trocaria o que é perto pelo que é longe.
+    if (!resultado || res.total > resultado.total) {
+      resultado = res;
+      nivelEncontrado = tentativa.nivel;
+      rotuloEncontrado = tentativa.rotulo;
+    }
+    if (resultado.total >= minimo) break;
   }
 
   const geoFallback = (nivelOriginal !== 'all' && nivelEncontrado !== nivelOriginal && resultado && resultado.total > 0 && rotuloOriginal)
-    ? { level: nivelEncontrado, fromLabel: rotuloOriginal, toLabel: rotuloEncontrado }
+    ? { level: nivelEncontrado, fromLabel: rotuloOriginal, toLabel: rotuloEncontrado, ...(primeiro?.total ? { poucos: primeiro.total } : {}) }
     : null;
 
   // Nada com todas as palavras, em lugar nenhum: mostra parecidos, e a tela avisa.

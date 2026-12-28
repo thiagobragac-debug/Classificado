@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase-server'
 import { sessaoComDuasEtapas } from '@/lib/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
@@ -98,6 +99,10 @@ export async function POST(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
+
+  // As páginas públicas ficam até 1 h em cache: sem isto, os anúncios e o perfil
+  // continuariam no ar (ou fora dele, ao desbloquear) até o prazo vencer.
+  revalidatePath('/(public)', 'layout')
 
   // Ban nativo do GoTrue, espelhando a flag. É o que realmente corta o acesso:
   // o refresh token passa a ser rejeitado na hora e o login volta a falhar.
