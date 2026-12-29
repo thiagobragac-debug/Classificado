@@ -20,6 +20,8 @@ export interface AuctionEvent {
   cover?: string
   status?: string
   description?: string
+  organizer?: string | null
+  organizerSite?: string | null
 }
 
 interface EventCardProps {

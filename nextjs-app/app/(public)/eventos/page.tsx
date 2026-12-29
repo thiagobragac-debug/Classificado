@@ -5,6 +5,7 @@ import { createAnonClient } from '@/lib/supabase-server'
 import { t as _t } from '@/lib/constants'
 import { compararAgenda, periodoIso, eventoEncerrado } from '@/lib/leiloes/event-date'
 import { escapeJsonLd } from '@/lib/seguranca/json-ld'
+import { organizadorJsonLd } from '@/lib/leiloes/organizador-json-ld'
 import EventCard, { AuctionEvent } from './EventCard'
 import EventSearch from './EventSearch'
 import Link from 'next/link'
@@ -120,11 +121,11 @@ export default async function EventosPage({
     // de um leilão continuava sempre em português na listagem mesmo com
     // ES selecionado.
     let qAuctions = sb.from('auction_events')
-      .select('id, slug, title, title_es, date, cover, status')
+      .select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact')
       .neq('status', 'draft')
       .limit(50)
 
-    const eventosFields = 'id, slug, title, title_es, date, image, location_str, location_str_es'
+    const eventosFields = 'id, slug, title, title_es, date, image, location_str, location_str_es, organizer, organizer_es, link'
 
     if (searchQuery) {
       qAuctions = qAuctions.ilike('title', `%${searchQuery}%`)
@@ -134,7 +135,7 @@ export default async function EventosPage({
     // paralelas de `eventos` logo abaixo (não dá pra ramificar qAuctions
     // com um .or(), então é uma query independente, mesclada por id).
     const qAuctionsPorTituloEs = searchQuery
-      ? sb.from('auction_events').select('id, slug, title, title_es, date, cover, status').neq('status', 'draft').ilike('title_es', `%${searchQuery}%`).limit(50)
+      ? sb.from('auction_events').select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact').neq('status', 'draft').ilike('title_es', `%${searchQuery}%`).limit(50)
       : null
 
     // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
@@ -221,7 +222,9 @@ export default async function EventosPage({
       date: a.date,
       cover: a.cover,
       status: a.status,
-      location: undefined
+      location: undefined,
+      organizer: a.organizer,
+      organizerSite: a.organizer_contact
     }));
 
     const normalizedEventos = (resEventos.data || []).map(e => ({
@@ -231,7 +234,9 @@ export default async function EventosPage({
       title: lang === 'es' && e.title_es ? e.title_es : e.title,
       date: e.date,
       cover: e.image,
-      location: lang === 'es' && e.location_str_es ? e.location_str_es : e.location_str
+      location: lang === 'es' && e.location_str_es ? e.location_str_es : e.location_str,
+      organizer: lang === 'es' && e.organizer_es ? e.organizer_es : e.organizer,
+      organizerSite: e.link
     }));
 
     events = [...normalizedAuctions, ...normalizedEventos];
@@ -312,7 +317,9 @@ export default async function EventosPage({
             ? ev.cover
             : `${STORAGE_BASE}${ev.cover}`
           : `${SITE_URL}/assets/hero_farm.webp`,
-        organizer: ORGANIZER,
+        // Leilão sem leiloeira informada fica sem organizador: o Tauze Class
+        // divulga, não organiza (mesma regra de /leiloes).
+        organizer: organizadorJsonLd(ev.organizer, ev.organizerSite) ?? (ev.kind === 'evento' ? ORGANIZER : undefined),
       };
     }),
   };

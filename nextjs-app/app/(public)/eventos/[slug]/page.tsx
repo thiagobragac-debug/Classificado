@@ -12,6 +12,7 @@ import { imageUrl } from '@/lib/anuncios/storage'
 import { t as _t } from '@/lib/constants'
 import { eventoEncerrado, periodoIso } from '@/lib/leiloes/event-date'
 import { escapeJsonLd } from '@/lib/seguranca/json-ld'
+import { organizadorJsonLd } from '@/lib/leiloes/organizador-json-ld'
 import { getLocale } from '@/lib/idioma/locale-server'
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale'
 
@@ -345,9 +346,8 @@ export default async function EventDetailPage({
             ? event.cover
             : `${STORAGE_BASE}${event.cover}`
           : FALLBACK_IMG_ABSOLUTE,
-        organizer: event.organizer
-          ? { '@type': 'Organization', name: event.organizer }
-          : { '@type': 'Organization', name: 'Tauze Class', url: SITE_URL },
+        organizer: organizadorJsonLd(event.organizer, event.link)
+          ?? { '@type': 'Organization', name: 'Tauze Class', url: SITE_URL },
       },
       breadcrumbJsonLd,
     ],

@@ -15,6 +15,7 @@ import { WhatsAppLeiloeira } from '@/components/auctions/WhatsAppLeiloeira';
 import { imageUrl, STORAGE_BASE } from '@/lib/anuncios/storage';
 import { idsDoYoutube, playerDoYoutube } from '@/lib/leiloes/youtube';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
+import { organizadorJsonLd } from '@/lib/leiloes/organizador-json-ld';
 import { getLocale } from '@/lib/idioma/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
@@ -321,7 +322,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
         : `${STORAGE_BASE}${auction.cover}`
       : `${SITE_URL}/assets/hero_farm.webp`,
     // Só o organizador informado: o Tauze Class divulga, não organiza.
-    ...(auction.organizer ? { organizer: { '@type': 'Organization', name: auction.organizer } } : {}),
+    organizer: organizadorJsonLd(auction.organizer, auction.organizer_contact),
   };
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
   // 2026-09-26): única página de detalhe do site sem BreadcrumbList
