@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 const m = vi.hoisted(() => ({ signup: vi.fn(), rpcAdmin: vi.fn() }));
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('@/components/TurnstileWidget', () => ({ verificacaoPendente: () => null, TurnstileWidget: () => null }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/anuncio/touro-nelore' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/anuncio/touro-nelore', useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/script', () => ({ default: ({ src, id }: { src?: string; id?: string }) => <i data-testid="script" data-src={src ?? id} /> }));
 vi.mock('@/lib/supabase', () => ({
   signupWithEmail: m.signup,
@@ -70,11 +70,11 @@ describe('aceite dos Termos no cadastro', () => {
     expect(m.signup).not.toHaveBeenCalled();
   });
   it('marcando a caixa, cria', async () => {
-    m.signup.mockResolvedValue({ user: null });
+    m.signup.mockResolvedValue(undefined);
     const c = preencher();
     fireEvent.click(c.querySelector('#reg-terms')!);
     fireEvent.submit(c.querySelector('form')!);
-    await waitFor(() => expect(m.signup).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(m.signup).toHaveBeenCalledTimes(1), { timeout: 4000 });
   });
 });
 

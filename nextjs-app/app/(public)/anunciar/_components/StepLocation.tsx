@@ -155,8 +155,10 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
       }
       if (city) setValue('cidade', city, { shouldValidate: true })
       if (typeof lat === 'number' && typeof lng === 'number' && !Number.isNaN(lat) && !Number.isNaN(lng)) {
-        setValue('lat', lat, { shouldValidate: false })
-        setValue('lng', lng, { shouldValidate: false })
+        // Localização aproximada (cerca de 11 km): o anúncio é público e o ponto
+        // exato podia ser a casa da pessoa. O banco arredonda de novo.
+        setValue('lat', Math.round(lat * 10) / 10, { shouldValidate: false })
+        setValue('lng', Math.round(lng * 10) / 10, { shouldValidate: false })
       }
     }
 
@@ -179,7 +181,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(async pos => {
         try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`)
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude.toFixed(2)}&lon=${pos.coords.longitude.toFixed(2)}`)
           const data = await res.json()
           setLocationData(data.address.country, data.address.state, data.address.city || data.address.town || data.address.village, pos.coords.latitude, pos.coords.longitude)
         } catch (e) {

@@ -8,7 +8,7 @@ import { loginWithEmail, loginWithGoogleIdToken, loginWithGoogle } from '@/lib/s
 import { signInWithGooglePrompt, GoogleSignInCancelled, GoogleIdentityUnavailable } from '@/lib/seguranca/google-identity'
 import { resendVerificationEmail } from '@/lib/supabase-panel'
 import { useLang } from '@/lib/idioma/lang-context'
-import { getSafeRedirect } from '@/lib/seguranca/safe-redirect'
+import { destinoDepoisDoLogin, getSafeRedirect } from '@/lib/seguranca/safe-redirect'
 import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
 import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react'
 
@@ -91,8 +91,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
     setLoading(true)
     try {
       await loginWithEmail(data.email, data.password, captchaToken)
-      const redirect = searchParams.get('next') || searchParams.get('redirect') || searchParams.get('redirectTo')
-      const safeRedirect = getSafeRedirect(redirect)
+      const safeRedirect = getSafeRedirect(destinoDepoisDoLogin(searchParams) ?? null)
 
       // Hard redirect para garantir o envio correto dos cookies para o servidor
       window.location.href = safeRedirect
@@ -130,7 +129,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
     const falta = verificacaoPendente(captchaToken, lang)
     if (falta) return onSetAlert(falta, 'error')
     try {
-      await resendVerificationEmail(naoConfirmado, captchaToken)
+      await resendVerificationEmail(naoConfirmado, captchaToken, lang, destinoDepoisDoLogin(searchParams))
       onSetAlert(tr.resent, 'success')
       setNaoConfirmado('')
     } catch (err: any) {

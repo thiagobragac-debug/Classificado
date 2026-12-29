@@ -11,8 +11,9 @@ vi.mock('@/lib/supabase-panel', () => ({ resendVerificationEmail: vi.fn() }))
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }))
 
 import { ProfileTab } from './(public)/painel/_components/ProfileTab'
+import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 
-const abrir = (perfil = {}) => render(<ProfileTab user={{ id: 'u1', email: 'a@b.c', email_confirmed_at: 'x', profile: { name: 'Maria Teste', country: 'BR', ...perfil } }} />)
+const abrir = (perfil = {}) => render(<ConfirmProvider><ProfileTab user={{ id: 'u1', email: 'a@b.c', email_confirmed_at: 'x', profile: { name: 'Maria Teste', country: 'BR', ...perfil } }} /></ConfirmProvider>)
 const salvar = () => fireEvent.click(screen.getByRole('button', { name: 'Salvar Perfil' }))
 const doc = () => screen.getByLabelText('CPF / CNPJ')
 
@@ -41,6 +42,28 @@ describe('CPF/CNPJ no perfil', () => {
     }
     abrir({ country: 'AR' })
     fireEvent.change(doc(), { target: { value: '20-1234' } })
+    salvar()
+    await waitFor(() => expect(updateProfile).toHaveBeenCalled())
+  })
+})
+
+describe('selo de verificado e troca de nome', () => {
+  beforeEach(() => updateProfile.mockClear())
+  afterEach(cleanup)
+  const nome = () => document.querySelector<HTMLInputElement>('[name="name"]')!
+
+  it('avisa que o selo sai, e cancelar não salva', async () => {
+    abrir({ kyc_status: 'approved' })
+    fireEvent.change(nome(), { target: { value: 'Fazenda Famosa' } })
+    salvar()
+    await screen.findByRole('alertdialog')
+    fireEvent.click(screen.getByText('Cancelar'))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(updateProfile).not.toHaveBeenCalled()
+  })
+  it('não pergunta quando só mudam maiúsculas, acentos ou espaços', async () => {
+    abrir({ kyc_status: 'approved', name: 'José da Silva' })
+    fireEvent.change(nome(), { target: { value: 'JOSE  da Silva' } })
     salvar()
     await waitFor(() => expect(updateProfile).toHaveBeenCalled())
   })

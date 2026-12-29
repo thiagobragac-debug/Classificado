@@ -8,6 +8,7 @@ import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
 import { useLang } from '@/lib/idioma/lang-context'
 import { getSupabase } from '@/lib/supabase'
+import { destinoDepoisDoLogin, getSafeRedirect } from '@/lib/seguranca/safe-redirect'
 import { sessaoDoJwt } from '@/lib/seguranca/jwt-payload'
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 
@@ -21,12 +22,16 @@ const TRANSLATIONS = {
     recoverySessionBlocked: 'Este link é só para redefinir sua senha. Faça login normalmente para acessar sua conta.',
     inviteLinkFailed: 'Este convite já foi usado ou venceu. Digite abaixo o e-mail que recebeu o convite para criar sua senha.',
     recoveryLinkFailed: 'Este link já foi usado ou venceu. Digite seu e-mail abaixo para receber um novo.',
+    confirmLinkFailed: 'Este link de confirmação já foi usado ou venceu. Se você já confirmou, é só entrar. Se não, digite e-mail e senha abaixo: vai aparecer a opção de receber outro link.',
+    confirming: 'Confirmando seu e-mail...',
   },
   es: {
     accountBlocked: 'Tu cuenta fue suspendida temporalmente. Contacta al soporte para más información.',
     recoverySessionBlocked: 'Este enlace es solo para restablecer tu contraseña. Inicia sesión normalmente para acceder a tu cuenta.',
     inviteLinkFailed: 'Esta invitación ya fue usada o venció. Escribe abajo el correo que recibió la invitación para crear tu contraseña.',
     recoveryLinkFailed: 'Este enlace ya fue usado o venció. Escribe tu correo abajo para recibir uno nuevo.',
+    confirmLinkFailed: 'Este enlace de confirmación ya fue usado o venció. Si ya confirmaste, solo tienes que entrar. Si no, escribe tu correo y contraseña abajo: aparecerá la opción de recibir otro enlace.',
+    confirming: 'Confirmando tu correo...',
   },
 } as const
 
@@ -56,6 +61,21 @@ export function AuthContainer() {
 
     // Links de recuperação e de convite, montados em lib/emails/acesso-emails.ts.
     const modoDoLink = searchParams.get('mode')
+    if (modoDoLink === 'confirmar' && !linkConferido) {
+      linkConferido = true
+      const token_hash = new URLSearchParams(window.location.hash.slice(1)).get('token_hash')
+      const destino = getSafeRedirect(destinoDepoisDoLogin(searchParams) ?? null)
+      window.history.replaceState(null, '', window.location.pathname)
+      const confirmar = async () => {
+        setAlertInfo({ msg: tr.confirming, type: 'success' })
+        const { data, error } = token_hash
+          ? await getSupabase().auth.verifyOtp({ token_hash, type: 'email' })
+          : { data: { session: null }, error: null }
+        if (error || !data.session) return setAlertInfo({ msg: tr.confirmLinkFailed, type: 'error' })
+        window.location.href = destino
+      }
+      void confirmar()
+    }
     if ((modoDoLink === 'convite' || modoDoLink === 'reset') && !linkConferido) {
       linkConferido = true
       const ehConvite = modoDoLink === 'convite'

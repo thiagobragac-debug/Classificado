@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { updateProfile, getSupabase, safeFileExt } from '@/lib/supabase';
 import { resendVerificationEmail } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
+import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { documentoValido } from '@/lib/contas/documento';
 import { useLang } from '@/lib/idioma/lang-context';
 import styles from '../painel.module.css';
@@ -42,6 +43,8 @@ const TRANSLATIONS = {
     countries: { BR: '🇧🇷 Brasil', AR: '🇦🇷 Argentina', PY: '🇵🇾 Paraguai', UY: '🇺🇾 Uruguai', BO: '🇧🇴 Bolívia' },
     bio: 'Bio / Apresentação', bioPh: 'Conte sobre você ou sua propriedade…',
     saving: 'Salvando...', save: 'Salvar Perfil',
+    sealLossTitle: 'Trocar o nome e perder o selo?',
+    sealLossConfirm: 'O selo de verificado vale para o nome que conferimos. Se você trocar o nome, o selo sai do seu perfil e dos seus anúncios até enviar os documentos de novo. Trocar mesmo assim?',
     kycTitle: 'Verificação de identidade',
     kycDesc: 'Complete as verificações abaixo para ganhar o selo de verificado no seu perfil e nos seus anúncios.',
     email: 'E-mail', verified: 'Verificado', informed: 'Informado', pending: 'Pendente',
@@ -96,6 +99,8 @@ const TRANSLATIONS = {
     countries: { BR: '🇧🇷 Brasil', AR: '🇦🇷 Argentina', PY: '🇵🇾 Paraguay', UY: '🇺🇾 Uruguay', BO: '🇧🇴 Bolivia' },
     bio: 'Bio / Presentación', bioPh: 'Cuéntanos sobre ti o tu propiedad…',
     saving: 'Guardando...', save: 'Guardar Perfil',
+    sealLossTitle: '¿Cambiar el nombre y perder el sello?',
+    sealLossConfirm: 'El sello de verificado vale para el nombre que comprobamos. Si cambias el nombre, el sello sale de tu perfil y de tus anuncios hasta que envíes los documentos de nuevo. ¿Cambiar de todos modos?',
     kycTitle: 'Verificación de identidad',
     kycDesc: 'Completa las verificaciones a continuación para ganar el sello de verificado en tu perfil y en tus anuncios.',
     email: 'Correo Electrónico', verified: 'Verificado', informed: 'Informado', pending: 'Pendiente',
@@ -125,6 +130,9 @@ const TRANSLATIONS = {
     bidEmailHint: 'Como máximo un aviso por lote cada 30 minutos.',
   },
 };
+
+// Mesma comparação do banco: maiúsculas, acentos e espaços não contam.
+const nomeSimples = (n: string) => n.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 // Contas antigas guardam o nome do país; o campo usa a sigla. Sem converter, quem
 // tinha "Brasil" via a lista vazia e o CPF deixava de ser conferido.
@@ -182,7 +190,9 @@ export function ProfileTab({ user }: { user: any }) {
   };
   // Último documento gravado: o prop `user` não muda depois de salvar.
   const docGravado = useRef<string>(user.profile?.document_number || '');
-  const [kycStatus] = useState<string | undefined>(user.profile?.kyc_status);
+  const [kycStatus, setKycStatus] = useState<string | undefined>(user.profile?.kyc_status);
+  const { confirm } = useConfirm();
+  const nomeVerificado = useRef([user.profile?.name || '', user.profile?.display_name || '']);
   // Depois da aprovação o banco recusa troca de documento (guard_user_secrets_kyc_lock).
   const docTravado = kycStatus === 'approved';
 
@@ -357,6 +367,9 @@ export function ProfileTab({ user }: { user: any }) {
       setError('document_number', { message: t.docInvalid }, { shouldFocus: true });
       return;
     }
+    // O selo vale para o nome conferido; o banco o retira na troca (migration 20261229120000).
+    const perdeSelo = kycStatus === 'approved' && [data.name, data.display_name || ''].some((n, i) => nomeSimples(n) !== nomeSimples(nomeVerificado.current[i]));
+    if (perdeSelo && !(await confirm(t.sealLossConfirm, t.sealLossTitle))) return;
     setSaving(true);
     try {
       // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): salvava o
@@ -374,6 +387,7 @@ export function ProfileTab({ user }: { user: any }) {
       if (!docTravado && docNovo !== docAntes) payload.document_number = docNovo || null;
       await updateProfile(user.id, payload);
       if ('document_number' in payload) docGravado.current = docNovo;
+      if (perdeSelo) setKycStatus('none');
       showToast(t.saveSuccess, 'success');
     } catch (err: any) {
       if (err?.code === '23505') {

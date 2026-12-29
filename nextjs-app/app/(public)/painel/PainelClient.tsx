@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic';
 import useSWR, { mutate } from 'swr';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { logout, getMyBilling, getSupabase, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
-import { aplicarCadastroPendente } from '@/lib/contas/cadastro-pendente';
 import { useLang } from '@/lib/idioma/lang-context';
 import styles from './painel.module.css';
 
@@ -104,11 +103,6 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
       mostrarConteudo(hash)
     }
   }, [])
-
-  // Primeiro acesso depois de confirmar o e-mail: grava o que foi digitado no cadastro.
-  useEffect(() => {
-    aplicarCadastroPendente().then(gravou => { if (gravou) router.refresh() })
-  }, [router])
 
   // Troca de aba pedida de FORA deste componente — hoje só o Header, nos
   // links "Minhas Mensagens"/"Meus Anúncios"/"Assinatura e Faturas". Esses

@@ -11,7 +11,7 @@ const consulta: any = new Proxy({}, {
 });
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }));
 vi.mock('@/components/AuthProvider', () => ({ useAuth: () => ({ session: { access_token: 't', user: { email: 'a@b.c' } } }) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/components/TurnstileWidget', () => ({ verificacaoPendente: () => null, TurnstileWidget: () => null }));
 vi.mock('@mercadopago/sdk-react', () => ({ initMercadoPago: vi.fn(), CardPayment: () => null }));
 vi.mock('@/lib/supabase', () => ({
@@ -75,7 +75,7 @@ describe('/sucesso', () => {
 
 describe('cadastro', () => {
   const cadastrar = async () => {
-    m.signup.mockResolvedValue({ user: { id: 'u' }, session: {} });
+    m.signup.mockResolvedValue(undefined);
     const pronto = vi.fn();
     const { container } = render(<RegisterForm onSetAlert={() => {}} onSuccess={pronto} />);
     const v: Record<string, string> = { name: 'Jose Teste', display: 'Fazenda', doc: '52998224725', phone: '31999998888', cep: '30130-010', email: 'a@b.com', password: 'Senha123!', 'confirm-password': 'Senha123!' };
@@ -83,7 +83,7 @@ describe('cadastro', () => {
     fireEvent.click(container.querySelector('#reg-terms')!);
     fireEvent.submit(container.querySelector('form')!);
     await waitFor(() => expect(pronto).toHaveBeenCalled());
-    return m.perfil.mock.calls[0][1];
+    return m.signup.mock.calls[0][0].perfil;
   };
   it('preenche cidade e estado pelo CEP', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ localidade: 'Belo Horizonte', uf: 'MG', logradouro: '', bairro: 'Centro' }) })));

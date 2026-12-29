@@ -12,7 +12,7 @@ import { formatPrice, getCurrencySymbol } from '@/lib/currency';
 import { rotuloLote, stripLabelPrefix } from '@/lib/leiloes/rotulo-lote';
 import { idDoYoutube } from '@/lib/leiloes/youtube';
 import { FichaAnimal } from '@/components/animal/FichaAnimal';
-import { lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/leiloes/lance-minimo';
+import { lanceMaximo, lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/leiloes/lance-minimo';
 
 export interface LotData {
   id: string;
@@ -102,6 +102,7 @@ export const TEXTO_LANCE = {
     notLiveToast: 'Este leilão ainda não está ao vivo — lances abrem quando a transmissão iniciar.',
     loginRequired: 'Você precisa estar logado para dar lances.',
     minBidToast: (amount: string) => `O lance deve ser de pelo menos ${amount}.`,
+    maxBidToast: (amount: string) => `Valor muito alto. Agora o lance máximo é ${amount}. Confira se não digitou um zero a mais.`,
     emptyBid: 'Informe um valor de lance.',
     bidSuccess: (amount: string) => `Lance de ${amount} registrado com sucesso!`,
     bidGenericError: 'Erro ao registrar lance.',
@@ -144,6 +145,7 @@ export const TEXTO_LANCE = {
     notLiveToast: 'Este remate todavía no está en vivo — las pujas abren cuando comience la transmisión.',
     loginRequired: 'Necesitás iniciar sesión para pujar.',
     minBidToast: (amount: string) => `La puja debe ser de al menos ${amount}.`,
+    maxBidToast: (amount: string) => `Valor muy alto. Ahora la puja máxima es ${amount}. Fijate si no escribiste un cero de más.`,
     emptyBid: 'Ingresá un valor de puja.',
     bidSuccess: (amount: string) => `¡Puja de ${amount} registrada con éxito!`,
     bidGenericError: 'Error al registrar la puja.',
@@ -176,6 +178,8 @@ function translateBidError(msg: string, lang: string): string {
     const valor = formatPrice(Number(minimo[1]), 'BRL', lang as 'pt' | 'es');
     return lang === 'es' ? `La puja debe ser de al menos ${valor}.` : `O lance deve ser de pelo menos ${valor}.`;
   }
+  const maximo = msg.match(/^Lance deve ser de no máximo ([\d.]+)$/);
+  if (maximo) return TEXTO_LANCE[lang === 'es' ? 'es' : 'pt'].maxBidToast(formatPrice(Number(maximo[1]), 'BRL', lang as 'pt' | 'es'));
   if (lang !== 'es') return msg;
   if (KNOWN_BID_ERRORS_ES[msg]) return KNOWN_BID_ERRORS_ES[msg];
   return msg;
@@ -200,6 +204,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
   const currentBid = lot ? (lot.current_bid || lot.min_bid || 0) : 0;
   const minValidBid = lanceMinimo(lot?.current_bid, lot?.min_bid, step);
+  const maxValidBid = lanceMaximo(lot?.current_bid, lot?.min_bid, step);
 
   // Alguém deu um lance maior enquanto a confirmação estava aberta: o valor
   // escolhido seria recusado, então volta para a escolha e avisa.
@@ -291,8 +296,12 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
       showToast(T.minBidToast(BRL.format(minValidBid)), 'warning');
       return;
     }
+    if (amount > maxValidBid) {
+      showToast(T.maxBidToast(BRL.format(maxValidBid)), 'warning');
+      return;
+    }
     setPendingBid(amount);
-  }, [userId, minValidBid, isLive, aceitaLances, isCancelled, T, BRL]);
+  }, [userId, minValidBid, maxValidBid, isLive, aceitaLances, isCancelled, T, BRL]);
 
   // BUG CORRIGIDO (3ª varredura): não existia nenhum campo de valor manual —
   // só os 4 botões de lance rápido. Um lote com step alto relativo ao

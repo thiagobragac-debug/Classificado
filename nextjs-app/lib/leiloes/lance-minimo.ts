@@ -7,6 +7,11 @@ export function lanceMinimo(atual: number | null | undefined, inicial: number | 
   return Math.round(v * 100) / 100;
 }
 
+/** Teto do lance: 10x o maior valor do lote, para um zero a mais não travar a disputa. Mesma conta do banco (migration 20261229120000). */
+export function lanceMaximo(atual: number | null | undefined, inicial: number | null | undefined, incremento: number): number {
+  return Math.max(10 * Math.max(Number(atual) || 0, Number(inicial) || 0), 100 * (incremento || 0), 10_000, lanceMinimo(atual, inicial, incremento));
+}
+
 /** Quatro valores prontos, todos aceitos pelo servidor; o primeiro é o mínimo. */
 export function lancesRapidos(atual: number | null | undefined, inicial: number | null | undefined, incremento: number): number[] {
   const minimo = lanceMinimo(atual, inicial, incremento);

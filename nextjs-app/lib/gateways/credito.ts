@@ -29,6 +29,7 @@ export interface AssinaturaOrigem {
   paid_price?: number | string | null
   currency: string | null
   billing_cycle: string | null
+  created_at?: string | null
   gateway_subscription_id: string | null
   current_period_end: string | null
   credit_days?: number | null
@@ -64,7 +65,14 @@ export function emCredito(s: { current_period_end?: string | null; credit_until?
 function valorRestante(s: AssinaturaOrigem, agora: number): number {
   const dias = (new Date(s.current_period_end!).getTime() - agora) / DIA
   if (dias <= 0) return 0
-  if (emCredito(s)) return Number(s.credit_value || 0) * Math.min(1, dias / Math.max(1, Number(s.credit_days || 1)))
+  if (emCredito(s)) {
+    // Sobre o período REAL do crédito, não sobre `credit_days` (inteiro, arredondado
+    // para baixo): com ele, os dias que sobravam do arredondamento faziam o valor não
+    // cair, e trocar de plano todo dia dava plano pago sem fim (29/12/2026).
+    const real = s.created_at ? (new Date(s.credit_until!).getTime() - new Date(s.created_at).getTime()) / DIA : 0
+    const total = Math.max(1, Number(s.credit_days || 1), real)
+    return Number(s.credit_value || 0) * Math.min(1, dias / total)
+  }
   if (!s.gateway_subscription_id) return 0 // cupom de 100%: nada foi pago
   return (Number(s.paid_price ?? s.price ?? 0) * dias) / DIAS_DO_CICLO[ciclo(s.billing_cycle)]
 }
@@ -98,7 +106,7 @@ export function calcularCredito(s: AssinaturaOrigem, alvo: PlanoAlvo, agora = Da
 export async function buscarCredito(supabase: Supabase, userId: string, alvo: PlanoAlvo, assinaturaAtualId?: string | null): Promise<Credito | null> {
   let q = supabase
     .from('subscriptions')
-    .select('id, plan, price, paid_price, currency, billing_cycle, gateway_subscription_id, current_period_end, credit_days, credit_value, credit_until')
+    .select('id, plan, price, paid_price, currency, billing_cycle, gateway_subscription_id, current_period_end, created_at, credit_days, credit_value, credit_until')
     .eq('user_id', userId)
     .gt('current_period_end', new Date().toISOString())
   // Cancelada com cancel_at_period_end=false foi substituída ou estornada: não sobra nada nela.

@@ -77,14 +77,13 @@ export async function loginWithEmail(email: string, password: string, captchaTok
   return data;
 }
 
-export async function signupWithEmail(email: string, password: string, name: string, captchaToken?: string) {
-  // Só chega aqui com a caixa dos Termos marcada; a data fica como registro do aceite.
-  const { data, error } = await getSupabase().auth.signUp({
-    email, password,
-    options: { data: { name, terms_accepted_at: new Date().toISOString() }, ...(captchaToken ? { captchaToken } : {}) }
-  });
-  if (error) throw error;
-  return data;
+export interface NovaConta { email: string; password: string; name: string; perfil: Record<string, string>; captchaToken?: string; destino?: string; lang: string }
+
+/** Cria a conta pelo servidor. Ela só entra depois do link de confirmação enviado por e-mail. */
+export async function signupWithEmail(conta: NovaConta) {
+  // Só chega aqui com a caixa dos Termos marcada; o servidor registra a data do aceite.
+  const res = await fetch('/api/auth/cadastro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(conta) });
+  if (!res.ok) throw new Error(`cadastro recusado: ${res.status}`);
 }
 
 // BUG CORRIGIDO (achado ao vivo em produção, 2026-09-02): a gravação do
@@ -360,7 +359,11 @@ export async function createAd(payload: AdPayload) {
   return data;
 }
 
-export async function updateAd(id: string, payload: AdPayload) {
+/** O rascunho aberto na tela já foi enviado (por outra aba ou aparelho). */
+export class RascunhoJaEnviado extends Error {}
+
+/** `soRascunho`: grava apenas se o anúncio ainda for rascunho. */
+export async function updateAd(id: string, payload: AdPayload, soRascunho = false) {
   const session = await getSession();
   if (!session) throw new Error('Not authenticated');
 
@@ -371,13 +374,14 @@ export async function updateAd(id: string, payload: AdPayload) {
   }
 
   // .eq('user_id', session.user.id) garante que o usuário só edita seus próprios anúncios
-  const { data, error } = await getSupabase()
+  let gravacao = getSupabase()
     .from('ads')
     .update(payload)
     .eq('id', id)
-    .eq('user_id', session.user.id)
-    .select()
-    .single();
+    .eq('user_id', session.user.id);
+  if (soRascunho) gravacao = gravacao.eq('status', 'draft');
+  const { data, error } = await gravacao.select().single();
+  if (soRascunho && error?.code === 'PGRST116') throw new RascunhoJaEnviado();
   if (error) throw error;
   return data;
 }

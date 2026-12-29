@@ -9,6 +9,10 @@
 // CapacitorAuthBridge.tsx) — mesma sanitização precisa valer tanto pro
 // pós-login normal quanto pro retorno do OAuth do Google dentro do app
 // nativo, sem duplicar a lógica de segurança em dois lugares.
+export function destinoDepoisDoLogin(params: { get(nome: string): string | null }): string | undefined {
+  return params.get('next') || params.get('redirect') || params.get('redirectTo') || undefined;
+}
+
 export function getSafeRedirect(raw: string | null, fallback = '/painel'): string {
   if (!raw) return fallback;
   try {

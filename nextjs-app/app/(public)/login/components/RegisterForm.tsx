@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { signupWithEmail, updateProfile } from '@/lib/supabase'
+import { signupWithEmail } from '@/lib/supabase'
 import { documentoValido } from '@/lib/contas/documento'
-import { guardarCadastroPendente } from '@/lib/contas/cadastro-pendente'
+import { destinoDepoisDoLogin } from '@/lib/seguranca/safe-redirect'
 import { useLang } from '@/lib/idioma/lang-context'
 import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
 
@@ -45,19 +46,12 @@ interface RegisterFormProps {
 // dicionário global I18N via t(), isso aqui cobre só o que faltava).
 const TRANSLATIONS = {
   pt: {
-    successCreated: 'Conta criada com sucesso! Você já pode fazer login.',
-    confirmEmail: 'Conta criada! Enviamos um link para o seu e-mail: abra-o para confirmar e depois entre. Seu CPF/CNPJ será pedido depois, no perfil. Se não chegar em alguns minutos, olhe a caixa de spam.',
+    confirmEmail: 'Falta um passo: enviamos um link para o seu e-mail. Abra o e-mail neste aparelho e toque em "Confirmar e entrar". Se não chegar em alguns minutos, olhe a caixa de spam.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT ou CI)',
     docOtherPh: 'Número do documento',
     zipOther: 'Código postal (opcional)',
     createError: 'Não foi possível criar a conta. Verifique os dados e tente novamente.',
-    // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): auth.signUp
-    // já sucedeu antes deste erro (só o CPF/CNPJ falha, por índice único) —
-    // a conta existe de verdade, sem o documento salvo. Mensagem genérica
-    // escondia isso; usuário achava que nada tinha sido criado e tentava de
-    // novo, caindo no fluxo (agora silencioso) de "e-mail já existe".
-    docExists: 'Este CPF/CNPJ já está cadastrado em outra conta. Sua conta foi criada — já pode fazer login e completar o CPF/CNPJ depois, no seu perfil.',
     hidePassword: 'Ocultar senha',
     showPassword: 'Mostrar senha',
     confirmPassword: 'Confirmar Senha',
@@ -69,14 +63,12 @@ const TRANSLATIONS = {
     termsError: 'Para criar a conta, é preciso aceitar os Termos e a Política de Privacidade.',
   },
   es: {
-    successCreated: '¡Cuenta creada con éxito! Ya puedes iniciar sesión.',
-    confirmEmail: '¡Cuenta creada! Enviamos un enlace a tu correo: ábrelo para confirmar y luego ingresa. Tu documento se pedirá después, en el perfil. Si no llega en unos minutos, revisa el correo no deseado.',
+    confirmEmail: 'Falta un paso: enviamos un enlace a tu correo. Abre el correo en este dispositivo y toca "Confirmar y entrar". Si no llega en unos minutos, revisa el correo no deseado.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT o CI)',
     docOtherPh: 'Número de documento',
     zipOther: 'Código postal (opcional)',
     createError: 'No fue posible crear la cuenta. Verifica los datos e intenta de nuevo.',
-    docExists: 'Este documento ya está registrado en otra cuenta. Tu cuenta fue creada — ya puedes iniciar sesión y completar el documento después, en tu perfil.',
     hidePassword: 'Ocultar contraseña',
     showPassword: 'Mostrar contraseña',
     confirmPassword: 'Confirmar Contraseña',
@@ -91,6 +83,7 @@ const TRANSLATIONS = {
 
 export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
   const { t, lang } = useLang()
+  const searchParams = useSearchParams()
   const tr = TRANSLATIONS[lang]
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -143,39 +136,20 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
     onSetAlert('', 'success')
     setLoading(true)
     try {
-      const authData = await signupWithEmail(data.email, data.password, data.name, captchaToken)
-
       const perfil: Record<string, string> = {
         display_name: data.displayName,
         phone_whatsapp: data.phone,
         country: data.country,
         ...(data.cep.trim() ? { zip_code: data.cep.trim() } : {}),
         ...(data.country === 'BR' ? await enderecoDoCep(data.cep) : {}),
+        document_number: data.country === 'BR' ? data.doc.replace(/\D/g, '') : data.doc.trim(),
       }
 
-      // Com confirmação de e-mail ligada não há sessão ainda (e, para e-mail já
-      // cadastrado, a resposta é a mesma, de propósito).
-      if (!authData?.session) {
-        guardarCadastroPendente(data.email, perfil)
-        onSuccess(data.email)
-        onSetAlert(tr.confirmEmail, 'success')
-        return
-      }
-
-      if (authData.user) {
-        // BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): este
-        // update ia direto pra 'profiles' com o campo 'zip_code' — coluna que
-        // nunca existiu ali (CEP é dado sensível, roteado para user_secrets).
-        // O UPDATE inteiro falhava (PGRST204), e como o erro não era checado,
-        // display_name/phone_whatsapp eram perdidos JUNTO com o CEP, e a
-        // tela ainda mostrava "Conta criada com sucesso!". updateProfile()
-        // já sabe rotear cada campo para a tabela certa (SECRET_KEYS) e agora
-        // lança se qualquer uma das duas gravações falhar.
-        await updateProfile(authData.user.id, { ...perfil, document_number: data.doc.replace(/\D/g, '') })
-      }
-
-      onSetAlert(tr.successCreated, 'success')
+      // A resposta é a mesma quando o e-mail já tem conta, de propósito: a pessoa
+      // fica sabendo pelo próprio e-mail.
+      await signupWithEmail({ email: data.email, password: data.password, name: data.name, perfil, captchaToken, lang, destino: destinoDepoisDoLogin(searchParams) })
       onSuccess(data.email)
+      onSetAlert(tr.confirmEmail, 'success')
     } catch (err: any) {
       // BUG CORRIGIDO (i18n): qualquer erro do Supabase vazava cru em inglês
       // na UI — corrigido usando sempre a tradução local.
@@ -187,15 +161,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
       // direcionado). Login e reset de senha já usam mensagem genérica;
       // cadastro agora segue o mesmo padrão.
       console.error('[Register] Erro ao criar conta:', err.message)
-      // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): 23505 aqui
-      // só pode vir do índice único de document_number (auth.signUp já teria
-      // retornado um erro diferente, tratado acima) — mesmo código que
-      // ProfileTab.tsx já trata para o mesmo updateProfile().
-      if (err?.code === '23505') {
-        onSetAlert(tr.docExists, 'error')
-      } else {
-        onSetAlert(tr.createError, 'error')
-      }
+      onSetAlert(tr.createError, 'error')
     } finally {
       setLoading(false)
       // Token do Turnstile é single-use — remonta o widget pra gerar um novo

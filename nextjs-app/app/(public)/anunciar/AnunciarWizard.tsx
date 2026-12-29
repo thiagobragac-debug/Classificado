@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 import dynamic from 'next/dynamic'
 
-import { createAd, updateAd, deleteAdImages, deleteAdVideo } from '@/lib/supabase'
+import { createAd, updateAd, RascunhoJaEnviado, deleteAdImages, deleteAdVideo } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useLang } from '@/lib/idioma/lang-context'
@@ -67,6 +67,7 @@ const TRANSLATIONS = {
     draftPermError: 'Erro de permissão no rascunho. Reiniciando novo.',
     almostThere: 'Quase lá! Faça login ou cadastre-se para publicar seu anúncio.',
     submitSuccess: 'Anúncio enviado com sucesso!',
+    alreadySent: 'Este anúncio já foi enviado em outra aba ou aparelho, e as mudanças feitas aqui não foram salvas. Para alterar, abra Meus Anúncios e toque em Editar.',
     submitError: 'Erro ao publicar o anúncio. Tente novamente.',
     photoLimitError: (n: string) => `Seu plano permite até ${n} fotos por anúncio. Remova algumas fotos e envie de novo.`,
     videoPlanError: 'Seu plano não inclui vídeo. Remova o vídeo e envie de novo.',
@@ -94,6 +95,7 @@ const TRANSLATIONS = {
     draftPermError: 'Error de permiso en el borrador. Reiniciando uno nuevo.',
     almostThere: '¡Ya casi! Inicia sesión o regístrate para publicar tu anuncio.',
     submitSuccess: '¡Anuncio enviado con éxito!',
+    alreadySent: 'Este anuncio ya se envió en otra pestaña o dispositivo, y los cambios hechos aquí no se guardaron. Para modificarlo, abre Mis Anuncios y toca Editar.',
     submitError: 'Error al publicar el anuncio. Inténtalo de nuevo.',
     photoLimitError: (n: string) => `Tu plan permite hasta ${n} fotos por anuncio. Quita algunas fotos y envíalo de nuevo.`,
     videoPlanError: 'Tu plan no incluye video. Quita el video y envíalo de nuevo.',
@@ -133,6 +135,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   // Liga no início do envio final: o salvamento automático de rascunho não
   // pode mais rodar (ver onSubmit).
   const submittingRef = useRef(false)
+  // Esta tela mostra um rascunho que já foi enviado por outra aba: parar de salvar.
+  const jaEnviadoRef = useRef(false)
 
   // BUG CORRIGIDO (achado em auditoria de imagens): guarda o que está DE FATO
   // persistido no banco agora — atualizado depois de cada save bem-sucedido
@@ -322,6 +326,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     if (draftTimer.current) clearTimeout(draftTimer.current)
     await filaRef.current
     esquecerDoAparelho()
+    jaEnviadoRef.current = false
     draftIdRef.current = null
     persistedImagesRef.current = []
     persistedVideoRef.current = null
@@ -343,6 +348,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
     const subscription = watch((value, { name, type }) => {
       if (draftTimer.current) clearTimeout(draftTimer.current)
+      if (jaEnviadoRef.current) return
       
       setSaveStatus('saving')
       
@@ -373,7 +379,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
               // O envio final pode ter começado enquanto esta esperava a vez.
               if (submittingRef.current) return
               if (draftIdRef.current) {
-                await updateAd(draftIdRef.current, payload)
+                await updateAd(draftIdRef.current, payload, true)
               } else {
                 draftIdRef.current = (await createAd(payload)).id
               }
@@ -402,6 +408,12 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             setSaveStatus('idle')
           }
         } catch (e: any) {
+          if (e instanceof RascunhoJaEnviado) {
+            jaEnviadoRef.current = true
+            setSaveStatus('idle')
+            showToast(tr.alreadySent, 'error')
+            return
+          }
           // GAP CORRIGIDO (achado de usabilidade #3): a mensagem crua do
           // Supabase/Postgrest (às vezes em inglês, sem nenhuma ação
           // sugerida) era guardada em `saveStatus` e renderizada direto pro
@@ -498,7 +510,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
       await filaRef.current
       if (draftIdRef.current || isEditMode) {
-        await updateAd(draftIdRef.current || (initialData?.id), payload)
+        // Fora da edição de um anúncio já enviado, só o rascunho pode ser gravado.
+        await updateAd(draftIdRef.current || (initialData?.id), payload, !isEditMode || initialData?.status === 'draft')
       } else {
         await createAd(payload)
       }
@@ -528,7 +541,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       // Limites do plano (gatilho enforce_ad_media_plan_limits): dizer o que fazer.
       const limiteFotos = /permite ate (\d+) fotos/.exec(err?.message || '')
       showToast(
-        limiteFotos ? tr.photoLimitError(limiteFotos[1])
+        err instanceof RascunhoJaEnviado ? tr.alreadySent
+          : limiteFotos ? tr.photoLimitError(limiteFotos[1])
           : /video no anuncio nao esta incluido/.test(err?.message || '') ? tr.videoPlanError
           : tr.submitError,
         'error')

@@ -44,7 +44,8 @@ export default function AdminAuctionLots() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
   const [uploading, setUploading] = useState(false)
-  const [historico, setHistorico] = useState<{ lote: string; lances: LanceDoLote[] | null } | null>(null)
+  const [historico, setHistorico] = useState<{ lote: string; lot: any; lances: LanceDoLote[] | null } | null>(null)
+  const [anulando, setAnulando] = useState(false)
 
   // Contato de quem deu o maior lance: só depois de encerrado, para repassar à leiloeira.
   const [contatos, setContatos] = useState<Record<string, Contato>>({})
@@ -62,10 +63,26 @@ export default function AdminAuctionLots() {
   ))
 
   const verLances = async (lot: any) => {
-    setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lances: null })
+    setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lot, lances: null })
     const lances = await carregarLances(getSupabase(), lot.id)
     if (!lances) { setHistorico(null); return showToast('Não foi possível carregar os lances.', 'error') }
-    setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lances })
+    setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lot, lances })
+  }
+
+  // Lance dado por engano ou má-fé: sai da disputa e o lote volta ao maior que sobrou.
+  const anularLance = async (l: LanceDoLote) => {
+    if (!historico || anulando) return
+    const lot = historico.lot
+    const valor = `R$ ${l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+    if (!(await confirm(
+      `O lance de ${valor} de ${l.nome} sai da disputa e o lote volta ao maior lance que sobrar. Não dá para desfazer. O site não avisa a pessoa: fale com ela, se for o caso.${contatos[lot.id]?.avisadoEm ? ' ATENÇÃO: quem deu o maior lance deste lote já foi avisado por e-mail.' : ''}`,
+      'Anular este lance?'))) return
+    setAnulando(true)
+    const { data, error } = await getSupabase().rpc('anular_lance', { p_bid_id: l.id })
+    setAnulando(false)
+    if (error || !data?.success) return showToast(data?.error || 'Não foi possível anular o lance.', 'error')
+    showToast('Lance anulado.', 'success')
+    await Promise.all([verLances(lot), loadData()])
   }
 
   useEffect(() => {
@@ -388,13 +405,14 @@ export default function AdminAuctionLots() {
             <div style={{ maxHeight: '60vh', overflowY: 'auto', margin: '16px 0' }}>
               {!historico.lances ? <p>Carregando...</p> : historico.lances.length === 0 ? <p>Nenhum lance registrado.</p> : (
                 <table className="adm-table" style={{ minWidth: 0 }}>
-                  <thead><tr><th>Valor</th><th>Quem deu</th><th>Quando</th></tr></thead>
+                  <thead><tr><th>Valor</th><th>Quem deu</th><th>Quando</th><th>Ação</th></tr></thead>
                   <tbody>
                     {historico.lances.map(l => (
                       <tr key={l.id}>
                         <td>R$ {l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                         <td>{l.nome}</td>
                         <td>{new Date(l.quando).toLocaleString('pt-BR')}</td>
+                        <td><button className="adm-btn adm-btn--sm adm-btn--outline" disabled={anulando} aria-label={`Anular o lance de R$ ${l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`} onClick={() => anularLance(l)}>Anular</button></td>
                       </tr>
                     ))}
                   </tbody>

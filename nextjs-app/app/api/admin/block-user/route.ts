@@ -5,6 +5,7 @@ import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
+import { pararCobranca } from '@/lib/contas/parar-cobranca'
 
 // Bloqueia/desbloqueia usuários.
 //
@@ -119,12 +120,24 @@ export async function POST(request: Request) {
     })
   )
 
+  // Bloqueado não consegue entrar para cancelar: sem isto o cartão seguia sendo
+  // cobrado. Falha aqui não desfaz o bloqueio; o admin é avisado na tela.
+  let cobranca: { canceladas: number; falhas: string[] | null } = { canceladas: 0, falhas: [] }
+  if (blocked) {
+    cobranca = await pararCobranca(admin, userIds).catch(err => {
+      console.error('[block-user]', err?.message || err)
+      return { canceladas: 0, falhas: null }
+    })
+  }
+  const cobrancaFalhou = cobranca.falhas === null || cobranca.falhas.length > 0
+
   if (banFailures.length > 0) {
     console.error('[block-user] flag gravada mas ban não aplicado para:', banFailures.join(', '))
     return NextResponse.json(
       {
         error: 'Flag atualizada, mas o ban de autenticação falhou para alguns usuários. Eles seguem com sessão ativa.',
         failed: banFailures,
+        cobrancaFalhou,
       },
       { status: 502 }
     )
@@ -132,7 +145,7 @@ export async function POST(request: Request) {
 
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
   // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
-  await logAdminAction(supabase, blocked ? 'block_user' : 'unblock_user', 'user', userIds.join(','), { userIds })
+  await logAdminAction(supabase, blocked ? 'block_user' : 'unblock_user', 'user', userIds.join(','), { userIds, ...(blocked ? { cobranca } : {}) })
 
-  return NextResponse.json({ success: true, updated: userIds.length })
+  return NextResponse.json({ success: true, updated: userIds.length, assinaturasCanceladas: cobranca.canceladas, cobrancaFalhou })
 }

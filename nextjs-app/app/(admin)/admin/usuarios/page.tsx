@@ -128,6 +128,11 @@ export default function AdminUsuarios() {
       body: JSON.stringify({ userIds, blocked }),
     })
     const payload = await res.json().catch(() => ({}))
+    if (payload.cobrancaFalhou) {
+      showToast('Conta bloqueada, mas a cobrança da assinatura não pôde ser cancelada. Abra Assinaturas e cancele por lá.', 'error')
+    } else if (payload.assinaturasCanceladas > 0) {
+      showToast('A cobrança da assinatura também foi cancelada.', 'success')
+    }
     if (!res.ok) throw new Error(payload.error || 'Falha ao alterar status')
     return payload
   }
@@ -140,7 +145,7 @@ export default function AdminUsuarios() {
     // o login já falha imediatamente após a chamada. Não tinha nenhuma
     // confirmação, diferente de ações equivalentes em outras telas
     // (cancelar assinatura, excluir categoria/cupom/chave).
-    if (newStatus && !(await confirm('Bloquear este usuário? O acesso dele é cortado imediatamente.'))) return
+    if (newStatus && !(await confirm('Bloquear este usuário? O acesso dele é cortado imediatamente e, se houver assinatura, a cobrança é cancelada.'))) return
     setProcessingId(userId)
     try {
       await setBlocked([userId], newStatus)

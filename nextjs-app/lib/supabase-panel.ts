@@ -22,7 +22,9 @@ export async function deleteAd(adId: string) {
   if (error) throw error;
 }
 
-export async function resendVerificationEmail(email: string, captchaToken?: string) {
-  const { error } = await getSupabase().auth.resend({ type: 'signup', email, ...(captchaToken ? { options: { captchaToken } } : {}) });
-  if (error) throw error;
+export async function resendVerificationEmail(email: string, captchaToken?: string, lang?: string, destino?: string) {
+  const res = await fetch('/api/auth/cadastro', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reenviar: true, email, captchaToken, lang, destino }),
+  });
+  if (!res.ok) throw new Error(`reenvio recusado: ${res.status}`);
 }
