@@ -11,6 +11,7 @@
 .fatos dt { font-size: 0.875rem; color: #dce4ee; }
 .fatos dd { margin: 2px 0 0; font-size: 1rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .fatos dd span { display: block; font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; color: #dce4ee; }
+.fatos dd a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 /* Ao vivo: quadro vermelho no lugar do "Quando". O ponto branco pulsa. */
 .fatosAoVivo { align-items: center; }
 .fatos > .quadroAoVivo { position: relative; flex: 0 0 auto; padding: 12px 18px 12px 44px; border-radius: 12px; background: #b91c1c; }

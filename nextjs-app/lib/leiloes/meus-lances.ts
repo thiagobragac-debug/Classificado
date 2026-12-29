@@ -21,7 +21,7 @@ export interface LinhaLance {
   created_at: string
   auction_lots: {
     lot_number: string; title: string; title_es: string | null; image: string | null; current_bid: number | string | null
-    auction_events: { slug: string; title: string; title_es: string | null; status: string; organizer: string | null; organizer_contact: string | null } | null
+    auction_events: { slug: string; title: string; title_es: string | null; status: string; organizer: string | null; organizer_contact: string | null; organizer_site?: string | null } | null
   } | null
 }
 
@@ -44,7 +44,7 @@ export function agruparLances(linhas: LinhaLance[]): MeuLance[] {
     porLote.set(l.lot_id, {
       loteId: l.lot_id, numero: lote.lot_number, titulo: lote.title, tituloEs: lote.title_es, imagem: lote.image,
       meuMaior: valor, atual, quando: l.created_at, situacao,
-      leilao: { slug: ev.slug, titulo: ev.title, tituloEs: ev.title_es, organizador: ev.organizer, contato: ev.organizer_contact },
+      leilao: { slug: ev.slug, titulo: ev.title, tituloEs: ev.title_es, organizador: ev.organizer, contato: ev.organizer_contact || ev.organizer_site || null },
     })
   }
   const aberto = (m: MeuLance) => (m.situacao === 'superado' ? 0 : m.situacao === 'vencendo' ? 1 : 2)
@@ -56,7 +56,7 @@ export async function getMeusLances(): Promise<MeuLance[]> {
   if (!session) return []
   const { data, error } = await getSupabase()
     .from('auction_lot_bids')
-    .select('lot_id, amount, created_at, auction_lots(lot_number, title, title_es, image, current_bid, auction_events(slug, title, title_es, status, organizer, organizer_contact))')
+    .select('lot_id, amount, created_at, auction_lots(lot_number, title, title_es, image, current_bid, auction_events(slug, title, title_es, status, organizer, organizer_contact, organizer_site))')
     .eq('user_id', session.user.id)
     .order('created_at', { ascending: false })
     .limit(500)

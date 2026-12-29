@@ -126,7 +126,7 @@ async function fetchAuctions(searchParams: any) {
   // 60 s: com a 1 h padrão, um leilão que já começou seguia como "Agendado".
   const sb = createAnonClient(60);
   // (title_es: auditoria de i18n — coluna nova, com fallback pra title)
-  const fields = 'id, slug, title, title_es, date, cover, status, youtube, catalog, accepts_bids, organizer, organizer_contact';
+  const fields = 'id, slug, title, title_es, date, cover, status, youtube, catalog, accepts_bids, organizer, organizer_contact, organizer_site';
 
   // BUG CORRIGIDO (varredura cruzada de cenários): a busca só comparava
   // contra `title`, nunca `title_es` — um usuário em espanhol buscando por
@@ -220,7 +220,7 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
             : `${STORAGE_BASE}${ev.cover}`
           : `${SITE_URL}/assets/hero_farm.webp`,
         // Só o organizador informado: o Tauze Class divulga, não organiza.
-        organizer: organizadorJsonLd(ev.organizer, ev.organizer_contact),
+        organizer: organizadorJsonLd(ev.organizer, ev.organizer_site || ev.organizer_contact),
       };
     }),
   };

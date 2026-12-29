@@ -16,6 +16,7 @@ import { imageUrl, STORAGE_BASE } from '@/lib/anuncios/storage';
 import { idsDoYoutube, playerDoYoutube } from '@/lib/leiloes/youtube';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
 import { organizadorJsonLd } from '@/lib/leiloes/organizador-json-ld';
+import { nomeDoSite } from '@/lib/leiloes/site-leiloeira';
 import { getLocale } from '@/lib/idioma/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
@@ -75,6 +76,7 @@ const TRANSLATIONS = {
     liveOgPrefix: (title: string) => `AO VIVO: ${title}`,
     organizedBy: 'Quem organiza',
     contact: 'Contato:',
+    site: 'Site:',
     responsibility: (org: string) => `O Tauze Class divulga este leilão e não é a leiloeira. As regras do leilão, os lotes, o pagamento e a entrega são de responsabilidade ${org ? `de ${org}` : 'da leiloeira e dos vendedores'}. Confira os documentos antes de pagar.`,
     breadcrumbHome: 'Início',
     breadcrumbAuctions: 'Leilões',
@@ -100,6 +102,7 @@ const TRANSLATIONS = {
     liveOgPrefix: (title: string) => `EN VIVO: ${title}`,
     organizedBy: 'Quién organiza',
     contact: 'Contacto:',
+    site: 'Sitio web:',
     responsibility: (org: string) => `Tauze Class publica este remate y no es la casa de remates. Las reglas del remate, los lotes, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y de los vendedores'}. Revisá los documentos antes de pagar.`,
     breadcrumbHome: 'Inicio',
     breadcrumbAuctions: 'Remates',
@@ -226,7 +229,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // (place_lot_bid_atomic: lance >= currentBid + step) nunca chegava à
     // UI, que calculava os "lances rápidos" só a partir do current_bid.
     // title_es: coluna nova (auditoria de i18n, 2026-08-26/27), fallback pra title.
-    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp')
+    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp, organizer_site')
     .eq('slug', slugParam)
     .maybeSingle();
 
@@ -322,7 +325,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
         : `${STORAGE_BASE}${auction.cover}`
       : `${SITE_URL}/assets/hero_farm.webp`,
     // Só o organizador informado: o Tauze Class divulga, não organiza.
-    organizer: organizadorJsonLd(auction.organizer, auction.organizer_contact),
+    organizer: organizadorJsonLd(auction.organizer, auction.organizer_site || auction.organizer_contact),
   };
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
   // 2026-09-26): única página de detalhe do site sem BreadcrumbList
@@ -382,6 +385,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
                   <dd>
                     {auction.organizer}
                     {auction.organizer_contact && <span>{T.contact} {auction.organizer_contact}</span>}
+                    {isSafeExternalUrl(auction.organizer_site) && <span>{T.site} <a href={auction.organizer_site} target="_blank" rel="noopener noreferrer">{nomeDoSite(auction.organizer_site)}</a></span>}
                   </dd>
                 </div>
               )}

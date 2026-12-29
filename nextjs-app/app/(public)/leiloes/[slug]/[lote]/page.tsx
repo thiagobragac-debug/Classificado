@@ -17,6 +17,8 @@ import { escapeJsonLd } from '@/lib/seguranca/json-ld';
 import { compararLotes } from '@/lib/leiloes/lance-minimo';
 import { buildHreflangAlternates, localizedPath, SITE_URL } from '@/lib/idioma/locale';
 import { getLocale } from '@/lib/idioma/locale-server';
+import { nomeDoSite } from '@/lib/leiloes/site-leiloeira';
+import { isSafeExternalUrl } from '@/lib/seguranca/safe-url';
 import { rotuloLote, stripLabelPrefix } from '@/lib/leiloes/rotulo-lote';
 import { imageUrl } from '@/lib/anuncios/storage';
 import { createClient } from '@/lib/supabase-server';
@@ -30,6 +32,7 @@ const TEXTO = {
     quando: (data: string, h: string, min: string) => `${data}, às ${Number(h)}h${min === '00' ? '' : min}`,
     contato: (org: string, contato: string) => `Contato ${org ? `de ${org}` : 'da leiloeira'}: ${contato}`,
     responsabilidade: (org: string) => `O Tauze Class divulga este leilão e não é a leiloeira. O lote, o pagamento e a entrega são de responsabilidade ${org ? `de ${org}` : 'da leiloeira e do vendedor'}.`,
+    site: 'Site da leiloeira:',
     sobre: 'Sobre o lote', outros: 'Outros lotes deste leilão', todos: 'Ver todos os lotes',
     descricao: (leilao: string, valor: string) => `${valor}. ${leilao}, no Tauze Class.`,
     atual: 'Lance atual', inicial: 'Lance inicial',
@@ -40,6 +43,7 @@ const TEXTO = {
     quando: (data: string, h: string, min: string) => `${data}, a las ${h}:${min} h`,
     contato: (org: string, contato: string) => `Contacto ${org ? `de ${org}` : 'de la casa de remates'}: ${contato}`,
     responsabilidade: (org: string) => `Tauze Class publica este remate y no es la casa de remates. El lote, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y del vendedor'}.`,
+    site: 'Sitio web de la casa de remates:',
     sobre: 'Sobre el lote', outros: 'Otros lotes de este remate', todos: 'Ver todos los lotes',
     descricao: (leilao: string, valor: string) => `${valor}. ${leilao}, en Tauze Class.`,
     atual: 'Puja actual', inicial: 'Puja inicial',
@@ -52,7 +56,7 @@ type Lote = LotData & { images: string[] };
 const carregar = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data: leilao, error } = await supabase.from('auction_events')
-    .select('id, slug, title, title_es, date, status, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp')
+    .select('id, slug, title, title_es, date, status, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp, organizer_site')
     .eq('slug', slug).maybeSingle();
   if (error) throw new Error(`[leiloes/lote] ${error.message}`);
   if (!leilao) return null;
@@ -150,6 +154,7 @@ export default async function PaginaDoLote({ params }: Props) {
               <ShareButton title={titulo} text={`${rotulo}, ${tituloLeilao}`} url={url} lang={lang} className={styles.botao}
                 style={{ justifyContent: 'center', gap: '0.5rem', padding: undefined, border: '1px solid #cbd5e1', color: '#0f172a', background: '#fff', fontSize: '0.95rem', fontWeight: 700 }} />
               {!leilao.organizer_whatsapp && leilao.organizer_contact && <p className={styles.nota}>{T.contato(org, leilao.organizer_contact)}</p>}
+              {isSafeExternalUrl(leilao.organizer_site) && <p className={styles.nota}>{T.site} <a href={leilao.organizer_site} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>{nomeDoSite(leilao.organizer_site)}</a></p>}
               <p className={styles.nota}>{T.responsabilidade(org)}</p>
             </QuadroDoLote>
           </aside>

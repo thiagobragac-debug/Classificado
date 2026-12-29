@@ -1,4 +1,4 @@
--- Estrutura do banco do Tauze Class, extraída em 2026-12-28 por scripts/exportar-estrutura-banco.mjs.
+-- Estrutura do banco do Tauze Class, extraída em 2026-12-29 por scripts/exportar-estrutura-banco.mjs.
 -- NÃO aplicar em banco existente. Para um projeto Supabase novo e vazio:
 --   1. rode este arquivo; 2. rode só as migrations que ainda não estavam aplicadas na data acima.
 -- Fora daqui: usuários, anúncios, platform_settings (chaves), cidades, arquivos do Storage e
@@ -197,7 +197,8 @@ create table public.auction_events (
   slug text not null,
   organizer text,
   organizer_contact text,
-  organizer_whatsapp text
+  organizer_whatsapp text,
+  organizer_site text
 );
 alter table public.auction_events enable row level security;
 create table public.auction_lot_bids (
@@ -4122,6 +4123,7 @@ alter table public.ads add constraint ads_ficha_animal_valida CHECK (((ficha_ani
 alter table public.ads add constraint ads_price_valido CHECK (((price IS NULL) OR ((price >= (0)::numeric) AND (price < ('1000000000000'::bigint)::numeric))));
 alter table public.ads add constraint ads_rejection_reason_tamanho CHECK (((rejection_reason IS NULL) OR (char_length(rejection_reason) <= 500)));
 alter table public.api_keys add constraint api_keys_environment_check CHECK ((environment = ANY (ARRAY['sandbox'::text, 'production'::text])));
+alter table public.auction_events add constraint auction_events_organizer_site_valido CHECK (((organizer_site IS NULL) OR ((organizer_site ~* '^https?://[^[:space:]]+$'::text) AND (char_length(organizer_site) <= 200))));
 alter table public.auction_events add constraint auction_events_organizer_whatsapp_valido CHECK (((organizer_whatsapp IS NULL) OR (organizer_whatsapp ~ '^[0-9]{10,15}$'::text)));
 alter table public.auction_lots add constraint auction_lots_ficha_animal_valida CHECK (((ficha_animal IS NULL) OR ((jsonb_typeof(ficha_animal) = 'object'::text) AND (octet_length((ficha_animal)::text) <= 6000))));
 alter table public.auction_lots add constraint auction_lots_images_limite CHECK ((cardinality(images) <= 9));

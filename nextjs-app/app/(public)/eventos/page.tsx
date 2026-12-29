@@ -121,7 +121,7 @@ export default async function EventosPage({
     // de um leilão continuava sempre em português na listagem mesmo com
     // ES selecionado.
     let qAuctions = sb.from('auction_events')
-      .select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact')
+      .select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact, organizer_site')
       .neq('status', 'draft')
       .limit(50)
 
@@ -135,7 +135,7 @@ export default async function EventosPage({
     // paralelas de `eventos` logo abaixo (não dá pra ramificar qAuctions
     // com um .or(), então é uma query independente, mesclada por id).
     const qAuctionsPorTituloEs = searchQuery
-      ? sb.from('auction_events').select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact').neq('status', 'draft').ilike('title_es', `%${searchQuery}%`).limit(50)
+      ? sb.from('auction_events').select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact, organizer_site').neq('status', 'draft').ilike('title_es', `%${searchQuery}%`).limit(50)
       : null
 
     // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
@@ -224,7 +224,7 @@ export default async function EventosPage({
       status: a.status,
       location: undefined,
       organizer: a.organizer,
-      organizerSite: a.organizer_contact
+      organizerSite: a.organizer_site || a.organizer_contact
     }));
 
     const normalizedEventos = (resEventos.data || []).map(e => ({

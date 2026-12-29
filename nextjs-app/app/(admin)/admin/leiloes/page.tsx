@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { idsDoYoutube } from '@/lib/leiloes/youtube'
 import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
+import { siteDigitado } from '@/lib/leiloes/site-leiloeira'
 import { intervaloPagina } from '../_lib/listagem'
 
 const STATUS_LABEL: Record<string, string> = {
@@ -58,6 +59,7 @@ export default function AdminLeiloes() {
     organizer: '',
     organizer_contact: '',
     organizer_whatsapp: '',
+    organizer_site: '',
     accepts_bids: true
   })
   const [uploading, setUploading] = useState(false)
@@ -158,7 +160,7 @@ export default function AdminLeiloes() {
     }
   }
 
-  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, organizer: '', organizer_contact: '', organizer_whatsapp: '', accepts_bids: true }
+  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, organizer: '', organizer_contact: '', organizer_whatsapp: '', organizer_site: '', accepts_bids: true }
 
   const openNew = () => {
     setEditingId(null)
@@ -193,6 +195,7 @@ export default function AdminLeiloes() {
       organizer_contact: auc.organizer_contact || '',
       // Com o +, o número já completo não ganha o 55 de novo ao salvar.
       organizer_whatsapp: auc.organizer_whatsapp ? `+${auc.organizer_whatsapp}` : '',
+      organizer_site: auc.organizer_site || '',
       accepts_bids: auc.accepts_bids ?? true
     })
     setIsModalOpen(true)
@@ -215,6 +218,10 @@ export default function AdminLeiloes() {
     if (form.organizer_whatsapp.trim() && !whatsapp) {
       return showToast('WhatsApp da leiloeira inválido: informe o DDD e o número.', 'error')
     }
+    const site = siteDigitado(form.organizer_site)
+    if (form.organizer_site.trim() && !site) {
+      return showToast('Site da leiloeira inválido: use um endereço como www.leiloeira.com.br.', 'error')
+    }
     const supabase = getSupabase()
     const payload = {
       title: form.title,
@@ -229,6 +236,7 @@ export default function AdminLeiloes() {
       organizer: form.organizer.trim() || null,
       organizer_contact: form.organizer_contact.trim() || null,
       organizer_whatsapp: whatsapp,
+      organizer_site: site,
       accepts_bids: form.accepts_bids
     }
 
@@ -597,13 +605,19 @@ export default function AdminLeiloes() {
 
               <div className="adm-field">
                 <label htmlFor="organizer_contact">Contato da leiloeira (Opcional)</label>
-                <input id="organizer_contact" type="text" className="adm-input" maxLength={160} placeholder="Telefone, e-mail ou site" value={form.organizer_contact} onChange={e => setForm({ ...form, organizer_contact: e.target.value })} />
+                <input id="organizer_contact" type="text" className="adm-input" maxLength={160} placeholder="Telefone ou e-mail" value={form.organizer_contact} onChange={e => setForm({ ...form, organizer_contact: e.target.value })} />
               </div>
 
               <div className="adm-field">
                 <label htmlFor="organizer_whatsapp">WhatsApp da leiloeira (Opcional)</label>
                 <input id="organizer_whatsapp" type="tel" className="adm-input" maxLength={40} placeholder="(34) 99999-0000" value={form.organizer_whatsapp} onChange={e => setForm({ ...form, organizer_whatsapp: e.target.value })} />
                 <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Cria o botão "Falar com a leiloeira" no leilão e em cada lote. Número de outro país: comece com +.</div>
+              </div>
+
+              <div className="adm-field">
+                <label htmlFor="organizer_site">Site da leiloeira (Opcional)</label>
+                <input id="organizer_site" type="text" inputMode="url" className="adm-input" maxLength={200} placeholder="www.leiloeira.com.br" value={form.organizer_site} onChange={e => setForm({ ...form, organizer_site: e.target.value })} />
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Aparece no leilão e em cada lote, e também é informado ao Google.</div>
               </div>
               
               <div className="adm-field" style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '12px' }}>

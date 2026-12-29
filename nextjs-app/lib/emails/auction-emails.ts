@@ -129,7 +129,7 @@ export async function avisarLanceSuperado(bidId: string, autorId: string): Promi
 /** O lance vencedor de cada lote dos leilões ENCERRADOS pedidos (o de valor igual a current_bid). */
 export async function lancesVencedores(admin: SupabaseClient, auctionIds: string[]) {
   const { data: leiloes, error } = await admin.from('auction_events')
-    .select('id, slug, title, title_es, organizer, organizer_contact').in('id', auctionIds).eq('status', 'closed')
+    .select('id, slug, title, title_es, organizer, organizer_contact, organizer_site').in('id', auctionIds).eq('status', 'closed')
   if (error) throw new Error(error.message)
   if (!leiloes?.length) return []
   const { data: lotes, error: e2 } = await admin.from('auction_lots')
@@ -179,7 +179,7 @@ export async function avisarVencedores(auctionIds: string[]): Promise<{ enviados
         if (!meus.length) continue
         const es = idioma === 'es', { leilao } = grupo[0]
         await sendEmail({ to: email, ...montarEmailMaiorLance({
-          idioma, leilao: (es && leilao.title_es) || leilao.title, organizador: leilao.organizer, contato: leilao.organizer_contact,
+          idioma, leilao: (es && leilao.title_es) || leilao.title, organizador: leilao.organizer, contato: leilao.organizer_contact || leilao.organizer_site,
           lotes: meus.map(b => ({ numero: b.lote.lot_number, titulo: (es && b.lote.title_es) || b.lote.title, valor: Number(b.amount) })),
         }) })
         enviados++
