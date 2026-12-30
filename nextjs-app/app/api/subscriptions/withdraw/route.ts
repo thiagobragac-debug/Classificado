@@ -4,7 +4,7 @@ import type { GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
-import { podeDesistir } from '@/lib/contas/desistencia'
+import { assinaturaADevolver, fimDoPrazoDeDesistencia } from '@/lib/contas/desistencia'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 
@@ -41,13 +41,14 @@ export async function POST(req: Request) {
 
     const { data: subs, error } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, created_at, current_period_end, cancel_at_period_end, credit_until')
+      .select('id, status, gateway, gateway_subscription_id, created_at, current_period_end, cancel_at_period_end, credit_until, credit_from')
       .eq('user_id', user.id)
       .in('status', ['active', 'cancelled'])
       .order('created_at', { ascending: false })
-      .limit(20)
+      .limit(50)
     if (error) throw new Error(`falha ao ler as assinaturas: ${error.message}`)
-    const sub = (subs || []).find(s => podeDesistir(s))
+    const todas = subs || []
+    const sub = todas.map(s => assinaturaADevolver(s, todas)).find(s => !!s)
     if (!sub) return NextResponse.json({ error: tx.foraDoPrazo }, { status: 409 })
 
     const gateway = sub.gateway as GatewayName
@@ -74,6 +75,10 @@ export async function POST(req: Request) {
       console.error(`[Desistência] sub ${sub.id} devolvida, mas o encerramento falhou (HTTP ${r.status}).`)
       await logWebhookFailure(supabase, gateway, 'payment.refunded', 'withdraw_close_failed', { subscriptionId: sub.id })
     }
+    // Nada é negado a quem repete: fica o registro no monitoramento, para o admin decidir.
+    const anteriores = todas.filter(s => s.id !== sub.id && s.status === 'cancelled' && s.cancel_at_period_end === false && s.gateway_subscription_id && s.current_period_end
+      && new Date(s.current_period_end) <= fimDoPrazoDeDesistencia(s.created_at)).length
+    if (anteriores > 0) await logWebhookFailure(supabase, gateway, 'payment.refunded', 'withdraw_repeated', { userId: user.id, anteriores })
     return NextResponse.json({ success: true, message: tx.ok })
   } catch (err) {
     console.error('[Desistência] Erro:', (err as Error | undefined)?.message || err)

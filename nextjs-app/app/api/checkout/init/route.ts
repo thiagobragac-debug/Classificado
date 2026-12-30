@@ -7,6 +7,7 @@ import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import { buscarCredito, emCredito } from '@/lib/gateways/credito'
+import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { documentoValido } from '@/lib/contas/documento'
 
@@ -18,6 +19,7 @@ import { documentoValido } from '@/lib/contas/documento'
 const ERRORS = {
   pt: {
     missingAuth: 'Cabeçalho de autorização ausente.',
+    semPrecoNaMoeda: 'Sua assinatura atual foi paga em dólar e este plano não tem preço em dólar. Para não perder o tempo já pago, troque quando ela terminar ou escreva para contato@tauzeclass.com.br.',
     unauthorized: 'Não autorizado.',
     tooManyAttempts: 'Muitas tentativas. Aguarde um momento.',
     stripeNotConfigured: 'Stripe não configurado.',
@@ -29,6 +31,7 @@ const ERRORS = {
   },
   es: {
     missingAuth: 'Falta el encabezado de autorización.',
+    semPrecoNaMoeda: 'Tu suscripción actual se pagó en dólares y este plan no tiene precio en dólares. Para no perder el tiempo ya pagado, cambia cuando termine o escribe a contato@tauzeclass.com.br.',
     unauthorized: 'No autorizado.',
     tooManyAttempts: 'Demasiados intentos. Espera un momento.',
     stripeNotConfigured: 'Stripe no está configurado.',
@@ -103,14 +106,14 @@ export async function POST(req: Request) {
     const nationalDefault = settings['gateway_nacional_padrao'] || 'mercadopago'
     const internationalDefault = settings['gateway_internacional_padrao'] || 'stripe'
 
-    const gatewayName = selectGateway(userCountry, nationalDefault, internationalDefault)
+    let gatewayName = selectGateway(userCountry, nationalDefault, internationalDefault)
 
     // --- Preço/moeda de exibição — precisa ser EXATAMENTE o que
     // /api/checkout vai cobrar de verdade, senão o modal mostra um valor e
     // cobra outro. Mesma regra de app/api/checkout/route.ts: Stripe +
     // usuário internacional + price_usd cadastrado (admin → Planos) usa
     // USD; qualquer outro caso usa BRL (comportamento anterior).
-    const isNational = !userCountry || userCountry.toUpperCase() === 'BR' || userCountry.toUpperCase() === 'BRASIL'
+    let isNational = !userCountry || userCountry.toUpperCase() === 'BR' || userCountry.toUpperCase() === 'BRASIL'
     let displayCurrency = 'BRL'
     let unitPrice: number | null = null
     // BUG CRÍTICO CORRIGIDO (revisão adversarial, 27/set/2026): CheckoutModal.
@@ -143,7 +146,12 @@ export async function POST(req: Request) {
       const { data: plan } = await supabase.from('plans').select('id, name, price, promotional_price, price_usd, promotional_price_usd').eq('id', planId).eq('is_active', true).single()
 
       if (plan) {
-        const useUsd = gatewayName === 'stripe' && !isNational && plan.price_usd !== null && plan.price_usd !== undefined
+        // Mesma regra de /api/checkout: quem tem tempo pago fica na moeda em que pagou.
+        const moeda = await moedaDaCompra(supabase, user.id, { gatewayName, isNational, plan })
+        if (moeda.semPrecoNaMoeda) return NextResponse.json({ error: tx.semPrecoNaMoeda }, { status: 409 })
+        const useUsd = moeda.useUsd
+        gatewayName = moeda.gatewayName
+        isNational = moeda.isNational
         displayCurrency = useUsd ? 'USD' : 'BRL'
         unitPrice = useUsd
           ? (plan.promotional_price_usd !== null && plan.promotional_price_usd !== undefined ? Number(plan.promotional_price_usd) : Number(plan.price_usd))

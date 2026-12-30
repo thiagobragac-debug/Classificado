@@ -220,6 +220,14 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       .replace('{data}', new Date(credito.primeiraCobranca).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }))
     : ''
 
+  // Sem promoção nem dias trazidos: diz antes de pagar que renova, por quanto e quando.
+  const renovaNota = finalPrice > 0 && !promoVenceu && !credito && !isNativePlanSwitch
+    ? t.renovaNota
+      .replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
+      .replace('{data}', somarCiclo(new Date(), billingCycle).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }))
+      .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)
+    : ''
+
   // --- Idempotency nonce ---
   // BUG CORRIGIDO (validação do zero, 3ª rodada): antes era gerado dentro
   // do efeito que reage a `gatewayConfig`, que muda de referência sempre
@@ -783,6 +791,10 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
             </div>
           )}
 
+          {!initializing && renovaNota && (
+            <p style={{ margin: '0 0 1.5rem', color: '#475569', fontSize: '0.88rem', lineHeight: 1.45 }}>{renovaNota}</p>
+          )}
+
           {!initializing && gatewayConfig?.promoUsadaNoDocumento && (
             <div role="status" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
               {t.promoUsadaNoDocumento}
@@ -800,6 +812,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           {!initializing && gatewayConfig?.planoMenor && (
             <div role="note" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
               {t.planoMenor}
+              {isNativePlanSwitch && <> {t.planoMenorDias}</>}
             </div>
           )}
 

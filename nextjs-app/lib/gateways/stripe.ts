@@ -4,7 +4,7 @@ import { assinaturaConfere, timestampRecente } from './signature'
 
 /** Campos da fatura usados aqui. */
 interface FaturaStripe {
-  lines?: { data?: { period?: { end?: number } }[] }
+  lines?: { data?: { amount?: number; proration?: boolean; period?: { end?: number }; parent?: { subscription_item_details?: { proration?: boolean }; invoice_item_details?: { proration?: boolean } } }[] }
   parent?: { subscription_details?: { subscription?: string; metadata?: { subscription_id?: string } } }
   subscription?: string
   billing_reason?: string
@@ -17,6 +17,11 @@ function fimDoPeriodoDaFatura(fatura: FaturaStripe | null | undefined): string |
   const fins = (fatura?.lines?.data || []).map((l: { period?: { end?: number } }) => Number(l?.period?.end)).filter((n: number) => n > 0)
   return fins.length ? new Date(Math.max(...fins) * 1000).toISOString() : undefined
 }
+
+// Mudar de mensal para anual abre um ciclo novo e o cobra inteiro na fatura da troca; subir de
+// plano no mesmo ciclo só cobra a diferença (toda linha é proração).
+const cobraCicloNovo = (f: FaturaStripe) => (f.lines?.data || []).some(l => Number(l.amount) > 0
+  && (l.proration ?? l.parent?.subscription_item_details?.proration ?? l.parent?.invoice_item_details?.proration) === false)
 
 export function stripeAdapter(secretKey: string): GatewayAdapter {
   // Desde a API 'basil' a cobrança não aponta mais para a fatura: o caminho é
@@ -342,7 +347,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         const subId = fatura?.parent?.subscription_details?.subscription || fatura?.subscription
         // Sem fatura de assinatura, ou só a diferença de uma troca de plano: não é
         // o pagamento do ciclo.
-        const doCiclo = !!subId && fatura!.billing_reason !== 'subscription_update'
+        const doCiclo = !!subId && (fatura!.billing_reason !== 'subscription_update' || cobraCicloNovo(fatura!))
         const pagoEm = fatura?.status_transitions?.paid_at || fatura?.created
         return {
           type: doCiclo ? 'payment.refunded' : 'unknown',

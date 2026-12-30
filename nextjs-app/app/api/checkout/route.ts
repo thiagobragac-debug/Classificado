@@ -16,6 +16,7 @@ import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { somarCiclo } from '@/lib/datas/somar-meses'
 import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
+import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
 
 // Tolerância de centavo entre o valor que o cliente exibiu e o que o servidor
@@ -149,7 +150,13 @@ export async function POST(req: Request) {
     // --- Select gateway based on country rule ---
     // Brasil → qualquer gateway configurado
     // Internacional → apenas Stripe ou Mercado Pago
-    const gatewayName = selectGateway(userCountry, nationalDefault, internationalDefault)
+    // Quem tem tempo pago fica na moeda em que pagou, onde quer que esteja (ver moeda-da-assinatura.ts).
+    const { gatewayName, isNational, useUsd, semPrecoNaMoeda } = await moedaDaCompra(supabase, user.id, {
+      gatewayName: selectGateway(userCountry, nationalDefault, internationalDefault),
+      isNational: !userCountry || ['BR', 'BRASIL'].includes(userCountry.toUpperCase()),
+      plan,
+    })
+    if (semPrecoNaMoeda) return NextResponse.json({ error: tx.semPrecoNaMoeda }, { status: 409 })
 
     // O aviso de uma compra paga pode ter se perdido: sem conferir no gateway, o
     // cliente que tenta de novo paga duas vezes.
@@ -266,8 +273,6 @@ export async function POST(req: Request) {
     // tabela" em USD em vez de BRL — nunca conversão pela cotação do dia
     // (ruim pra assinatura recorrente, o valor mudaria a cada renovação).
     // price_usd nulo preserva o comportamento antigo (cobra em BRL).
-    const isNational = !userCountry || userCountry.toUpperCase() === 'BR' || userCountry.toUpperCase() === 'BRASIL'
-    const useUsd = gatewayName === 'stripe' && !isNational && plan.price_usd !== null && plan.price_usd !== undefined
     const currency = useUsd ? 'USD' : 'BRL'
 
     let basePrice = useUsd

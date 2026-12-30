@@ -11,7 +11,7 @@ import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } fro
 import { formatPrice } from '@/lib/currency';
 import { somarCiclo } from '@/lib/datas/somar-meses';
 import styles from '../painel.module.css';
-import { fimDoPrazoDeDesistencia, podeDesistir } from '@/lib/contas/desistencia';
+import { assinaturaADevolver, fimDoPrazoDeDesistencia } from '@/lib/contas/desistencia';
 import { TRANSLATIONS } from './assinatura-textos'
 
 
@@ -318,10 +318,10 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
                           .replace('{data}', new Date(sub.credit_until).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR'))}
                       </div>
                     )}
-                    {podeDesistir(sub) && (
+                    {assinaturaADevolver(sub, billing) && (
                       <div style={{ marginTop: '.5rem' }}>
                         <div style={{ fontSize: '.8rem', color: 'var(--clr-text-muted)' }}>
-                          {t.withdrawNote.replace('{data}', fimDoPrazoDeDesistencia(sub.created_at).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' }))}
+                          {t.withdrawNote.replace('{data}', fimDoPrazoDeDesistencia(assinaturaADevolver(sub, billing)!.created_at).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' }))}
                         </div>
                         <button type="button" onClick={desistir} disabled={isCancelling} className={styles.secondaryButton} style={{ marginTop: '.4rem', padding: '.4rem .8rem', fontSize: '.82rem' }}>
                           {isCancelling ? t.withdrawing : t.withdrawBtn}
