@@ -149,6 +149,7 @@ function usePlanMediaLimits(lang: Lang) {
     }
     load()
     return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [])
 
   return limits

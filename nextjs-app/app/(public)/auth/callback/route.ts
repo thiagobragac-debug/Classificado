@@ -1,3 +1,5 @@
+import { ipParaRateLimit, resolverIpConfiavel } from '@/lib/seguranca/ip-utils'
+import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { NextResponse } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { cookies } from 'next/headers'
@@ -36,13 +38,22 @@ function getSafeNext(raw: string | null): string {
   return raw
 }
 
+// A troca do código divide com a renovação de sessão a cota do servidor no Supabase, que
+// conta também códigos inventados. O teto geral deixa a maior parte para quem já entrou.
+async function podeTrocar(request: Request): Promise<boolean> {
+  const ip = resolverIpConfiavel(request.headers)
+  const cota = { windowSeconds: 300, logPrefix: 'auth-callback' }
+  if (ip && !(await dentroDoLimiteFallback({ bucket: `google_ip_${ipParaRateLimit(ip)}`, limit: 10, ...cota }))) return false
+  return dentroDoLimiteFallback({ bucket: 'google_todos', limit: 60, ...cota })
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const code = searchParams.get('code')
   const next = getSafeNext(searchParams.get('next'))
   const origin = resolveTrustedOrigin(request)
 
-  if (code) {
+  if (code && await podeTrocar(request)) {
     const cookieStore = await cookies()
     const supabase = createServerClient(
       SUPABASE_URL,

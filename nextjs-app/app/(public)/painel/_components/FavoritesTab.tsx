@@ -59,7 +59,7 @@ interface Favorito {
   currency: string;
 }
 
-export function FavoritesTab({ userId }: { userId: string }) {
+export function FavoritesTab() {
   const { lang } = useLang();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [search, setSearch] = useState('');

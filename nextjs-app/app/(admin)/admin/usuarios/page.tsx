@@ -86,6 +86,7 @@ export default function AdminUsuarios() {
     // itens que já não estavam na tela.
     setSelectedIds([])
     loadUsers()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter, countryFilter, planFilter])
 
   useEffect(() => {

@@ -43,7 +43,7 @@ export async function getAds({
     const { data, error } = await rpcQ.limit(limit);
     if (error) throw error;
     
-    const rows = ((data as any[]) || []).slice(0, limit);
+    const rows = (data || []).slice(0, limit);
     const hasMore = rows.length === limit;
     const nextCursor = hasMore ? currentPage + 1 : null;
     return { ads: rows, total: null, nextCursor, hasMore };

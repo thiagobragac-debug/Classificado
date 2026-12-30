@@ -12,7 +12,7 @@ await db.exec(`create table public.subscriptions (id uuid primary key default ge
 const sql = fs.readFileSync(path.join(aqui, '../../supabase/migrations/20261226170000_dias_extras_no_plano_novo.sql'), 'utf8');
 await db.exec(sql); await db.exec(sql); // precisa poder ser reaplicada
 let ok = 0, ruim = 0;
-const reg = (n, c, e = '') => { c ? ok++ : ruim++; console.log(c ? 'ok    ' : 'FALHOU', n, c ? '' : JSON.stringify(e)); };
+const reg = (n, c, e = '') => { if (c) ok++; else ruim++; console.log(c ? 'ok    ' : 'FALHOU', n, c ? '' : JSON.stringify(e)); };
 const antigas = (await db.query('select * from public.subscriptions')).rows;
 reg('linhas antigas ficam, com as colunas vazias', antigas.length === 2 && antigas.every(r => r.credit_from === null && r.paid_price === null), antigas);
 const A = '11111111-1111-1111-1111-111111111111';

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { documentoValido } from '@/lib/contas/documento'
 import { useAuth } from '@/components/AuthProvider'
 import { useLang } from '@/lib/idioma/lang-context'
+import { localizedPath } from '@/lib/idioma/locale'
 import type { Lang } from '@/lib/constants'
 import { getCurrencySymbol as sharedGetCurrencySymbol, formatCurrencyAmount } from '@/lib/currency'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
@@ -545,7 +546,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
         if (data.checkoutUrl) {
           window.location.href = data.checkoutUrl
         } else {
-          window.location.href = '/painel?subscribed=1'
+          window.location.assign(localizedPath('/painel?subscribed=1', lang as 'pt' | 'es'))
         }
       } else {
         throw new Error(t.errSubscriptionFail)
@@ -675,7 +676,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   // Brick usa uma ref pra sempre chamar a versão mais recente sem forçar
   // o Brick a remontar.
   const handleServerCheckoutRef = useRef(handleServerCheckout)
-  handleServerCheckoutRef.current = handleServerCheckout
+  useEffect(() => { handleServerCheckoutRef.current = handleServerCheckout })
 
   const mpInitialization = useMemo(
     () => ({ amount: finalPrice, payer: { email: session?.user?.email } }),

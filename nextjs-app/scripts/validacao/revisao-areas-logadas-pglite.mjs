@@ -30,7 +30,7 @@ const sql = fs.readFileSync(path.join(aqui, '../../supabase/migrations/202612261
 await db.exec(sql); await db.exec(sql); // precisa poder ser reaplicada
 
 let ok = 0, ruim = 0;
-const reg = (n, c, e = '') => { c ? ok++ : ruim++; console.log(c ? 'ok    ' : 'FALHOU', n, c ? '' : JSON.stringify(e)); };
+const reg = (n, c, e = '') => { if (c) ok++; else ruim++; console.log(c ? 'ok    ' : 'FALHOU', n, c ? '' : JSON.stringify(e)); };
 const um = async (q) => (await db.query(q)).rows[0];
 const como = async (id, q) => {
   await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${id}',false), set_config('request.jwt.claim.role','authenticated',false)`);

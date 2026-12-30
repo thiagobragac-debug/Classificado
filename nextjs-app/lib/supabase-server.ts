@@ -6,6 +6,9 @@ import { unstable_cache } from 'next/cache';
 import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
 import { compararAgenda, eventoEncerrado } from './leiloes/event-date';
 import { createAdminClient } from './supabase-admin';
+import type { Ad } from '@/components/ads/AdCard';
+import type { VendedorDestaque } from '@/components/home/TopSellersSection';
+import { vigiarRenovacao } from './seguranca/renovacao-de-sessao';
 
 // Tempo de cache curto pra dado que o dono/admin muda e precisa aparecer
 // logo: o próprio anúncio e o perfil do vendedor (ver ANUNCIO_REVALIDATE_S).
@@ -44,11 +47,13 @@ export function createClientForToken(token: string) {
 
 export async function createClient() {
   const cookieStore = await cookies();
+  const renovacao = vigiarRenovacao(() => cookieStore.getAll());
 
   return createServerClient(
     SUPABASE_URL,
     SUPABASE_ANON,
     {
+      global: { fetch: renovacao.fetch },
       // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): sem cookieOptions,
       // o cookie de sessão usa o DEFAULT_COOKIE_OPTIONS da própria lib
       // (@supabase/ssr/dist/main/utils/constants.js), que não seta `secure`.
@@ -63,6 +68,7 @@ export async function createClient() {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
+          if (renovacao.adiada()) return;
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options)
@@ -213,8 +219,8 @@ export const getServerFeaturedAds = cachedPublic(async (city?: string, state?: s
     console.error("Error fetching localized featured ads", error);
     throw error;
   }
-  return (data as any[]) || [];
-}, 'home-featured-ads', [] as any[]);
+  return (data || []) as unknown as Ad[];
+}, 'home-featured-ads', [] as Ad[]);
 
 export const getServerRecentAds = cachedPublic(async (city?: string, state?: string, country?: string, limit: number = 10) => {
   const supabase = createAnonClient();
@@ -234,10 +240,10 @@ export const getServerRecentAds = cachedPublic(async (city?: string, state?: str
     throw error;
   }
 
-  const rows = ((data as any[]) || []).slice(0, limit);
+  const rows = ((data || []) as unknown as Ad[]).slice(0, limit);
   const hasMore = rows.length === limit;
   return { ads: rows, hasMore };
-}, 'home-recent-ads', { ads: [] as any[], hasMore: false });
+}, 'home-recent-ads', { ads: [] as Ad[], hasMore: false });
 
 export const getServerTopSellers = cachedPublic(async (city?: string, state?: string, country?: string, limit: number = 4) => {
   const supabase = createAnonClient();
@@ -253,17 +259,17 @@ export const getServerTopSellers = cachedPublic(async (city?: string, state?: st
     console.error("Error fetching localized top sellers", error);
     throw error;
   }
-  return (data as any[]) || [];
-}, 'home-top-sellers', [] as any[]);
+  return (data || []) as VendedorDestaque[];
+}, 'home-top-sellers', [] as VendedorDestaque[]);
 
 export const getServerTestimonials = cachedPublic(async () => {
   const supabase = createAnonClient();
   const { data, error } = await supabase.from('testimonials').select('*').order('created_at', { ascending: false });
   if (error) throw error;
-  return (data as any[]) || [];
-}, 'home-testimonials', [] as any[]);
+  return data || [];
+}, 'home-testimonials', []);
 
-export const getServerUpcomingEvents = cachedPublic(getUpcomingEventsUncached, 'home-upcoming-events', [] as any[]);
+export const getServerUpcomingEvents = cachedPublic(getUpcomingEventsUncached, 'home-upcoming-events', []);
 
 async function getUpcomingEventsUncached(city?: string, state?: string, country?: string, limit: number = 4, lang: 'pt' | 'es' = 'pt') {
   const supabase = createAnonClient();

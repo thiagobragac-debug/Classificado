@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { after, NextRequest, NextResponse } from 'next/server'
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { desafioValido } from '@/lib/seguranca/desafio'
+import { conferirDesafio } from '@/lib/seguranca/desafio'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { ipParaRateLimit, resolverIpConfiavel } from '@/lib/seguranca/ip-utils'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
@@ -30,7 +30,11 @@ export async function POST(request: NextRequest) {
   if (ip && !(await dentroDoLimiteFallback({ bucket: `recuperar_ip_${ipParaRateLimit(ip)}`, limit: 5, windowSeconds: 600, logPrefix: 'recuperar-senha' }))) {
     return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 })
   }
-  if (!(await desafioValido(typeof body.captchaToken === 'string' ? body.captchaToken : undefined, 'recuperar-senha'))) {
+  const desafio = await conferirDesafio(typeof body.captchaToken === 'string' ? body.captchaToken : undefined, 'recuperar-senha', ip)
+  if (desafio === 'ocupado') {
+    return NextResponse.json({ error: 'Busy' }, { status: 503, headers: { 'Retry-After': '60' } })
+  }
+  if (desafio !== 'ok') {
     return NextResponse.json({ error: 'Captcha' }, { status: 400 })
   }
 

@@ -77,7 +77,6 @@ async function buy(user, planName, { cycle = 'monthly', coupon = null, cvv = '12
   return { res, row, checkoutId };
 }
 const subRow = async id => (await sb(`subscriptions?id=eq.${id}&select=*`)).json?.[0] || null;
-const secrets = async uid => (await sb(`user_secrets?id=eq.${uid}&select=plan,plan_id`)).json?.[0] || null;
 async function pgItemPrice(gwId) { const r = await pg('/subscriptions/' + gwId); return { status: r.status, price: r.json?.items?.[0]?.pricing_scheme?.price, interval: r.json?.interval, subStatus: r.json?.status }; }
 async function pgFirstInvoiceAmount(gwId) { const r = await pg('/invoices?subscription_id=' + gwId); const d = r.json?.data || []; return { n: d.length, amount: d[0]?.amount, status: d[0]?.status, invoice: d[0] }; }
 async function webhookPaid(row, { eventSuffix = 'a' } = {}) {
@@ -89,13 +88,6 @@ async function webhookPaid(row, { eventSuffix = 'a' } = {}) {
 }
 const cron = async (path, auth = `Bearer ${CRON}`, qs = '') => app(path + qs, { headers: auth === null ? {} : { authorization: auth } });
 async function setFlag(v) { await sb('platform_settings?key=eq.promo_primeiro_ciclo_ativo', { method: 'PATCH', body: { value: v } }); }
-async function mkCoupon(tag, type, value, extra = {}) {
-  const code = `SUITE_${RUN.toUpperCase()}_${tag}`.slice(0, 40);
-  const r = await sb('coupons', { method: 'POST', prefer: 'return=representation', body: { code, discount_type: type, discount_value: value, is_active: true, usage_count: 0, max_uses: 50, ...extra } });
-  if (!r.json?.[0]?.id) throw new Error('falha criando cupom: ' + JSON.stringify(r.json).slice(0, 200));
-  T.coupons.push(r.json[0].id); return { code, id: r.json[0].id };
-}
-const couponUses = async id => (await sb(`coupons?id=eq.${id}&select=usage_count`)).json?.[0]?.usage_count;
 
 // ============================================================== EXECUÇÃO (aviso antes da 1ª cobrança cheia)
 try {

@@ -8,7 +8,7 @@ const TRANSLATIONS = {
   es: { activeAds: 'anuncios activos' },
 } as const;
 
-interface VendedorDestaque {
+export interface VendedorDestaque {
   id: string;
   slug: string;
   name: string;

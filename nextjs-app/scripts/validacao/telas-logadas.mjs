@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import { chromium } from '@playwright/test';
-import sharp from 'sharp';
 
 const APP = process.env.APP_URL || 'http://localhost:3022';
 const SECO = process.env.SECO === '1';
@@ -125,7 +124,7 @@ async function rodar() {
     const p = await abrir(); vigiar(p, 'adm'); await login(p, adm, '/admin'); await p.getByRole('button', { name: 'Configurar autenticador' }).click();
     const seg = (await p.getByTestId('mfa-segredo').textContent()).trim(); await p.locator('#mfa-codigo').fill(totp(seg)); await p.getByRole('button', { name: 'Confirmar' }).click(); await p.waitForURL(/\/admin$/);
     for (const t of ['', '/anuncios', '/usuarios', '/denuncias', '/verificacoes', '/leiloes', '/eventos', '/assinaturas', '/planos', '/cupons', '/categorias', '/subcategorias', '/banners', '/depoimentos', '/paginas', '/configuracoes', '/api-keys', '/mensagens-contato', '/monitoramento']) await passo(`admin${t || '/'} abre`, async () => { await p.goto(`${APP}/admin${t}`, { waitUntil: 'load' }); await espera(1300); const x = await p.locator('main').first().innerText(); const larg = await p.evaluate(() => document.documentElement.scrollWidth); if (larg > 1281) return [false, `rolagem lateral: ${larg}px`]; const erro = x.match(/Erro ao[^\n]*|undefined|NaN|Something went wrong/); if (FOTOS) await p.screenshot({ path: `${FOTOS}/adm${t.replace('/', '_') || '_'}.png` }); return [x.length > 40 && !erro, erro?.[0] ?? (await p.title())]; });
-    const conf = (n) => p.locator('[role=alertdialog] button').last().click();
+    const conf = () => p.locator('[role=alertdialog] button').last().click();
     await passo('admin vê o detalhe antes de aprovar', async () => { await p.goto(`${APP}/admin/anuncios`, { waitUntil: 'load' }); await p.locator('tr', { hasText: `${RUN} Pendente` }).getByRole('button', { name: 'Ver', exact: true }).click(); await p.locator('[role=dialog]').getByText('Curitiba').first().waitFor(); await p.keyboard.press('Escape'); await p.locator('[role=dialog]').waitFor({ state: 'hidden' }); });
     await passo('recusar exige motivo e grava', async () => { await p.locator('tr', { hasText: `${RUN} Pendente` }).getByTitle(/ecusar|ejeitar/).click(); const m = p.locator('[role=dialog]'), b = m.getByRole('button', { name: 'Recusar', exact: true }); const travado = await b.isDisabled(); await p.locator('#recusa-motivo').fill('Motivo de teste XPTO'); await b.click(); const a = await ate(async () => { const x = (await svc(`ads?id=eq.${pend.id}&select=status,rejection_reason`)).json[0]; return x.status === 'rejected' && x; }); return [travado && a?.rejection_reason === 'Motivo de teste XPTO', JSON.stringify(a)]; });
     await passo('dispensar denúncia mantém o anúncio no ar', async () => { await p.goto(`${APP}/admin/denuncias`, { waitUntil: 'load' }); await p.locator('tr', { hasText: `${RUN} Dispensar` }).getByRole('button', { name: 'Dispensar' }).click(); const s = await ate(async () => { if (await p.locator('[role=alertdialog]').isVisible()) await conf(); const x = (await svc(`reports?id=eq.${d1.id}&select=status`)).json[0].status; return x !== 'pending' && x; }); const a = (await svc(`ads?id=eq.${at1.id}&select=status`)).json[0].status; return [s === 'dismissed' && a === 'active', `${s}/${a}`]; });

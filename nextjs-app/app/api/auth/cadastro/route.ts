@@ -4,7 +4,7 @@ import { criarConta, filtrarPerfil } from '@/lib/contas/criar-conta'
 import { enviarConfirmacao } from '@/lib/emails/acesso-emails'
 import { logError } from '@/lib/monitoring'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
-import { desafioValido } from '@/lib/seguranca/desafio'
+import { conferirDesafio } from '@/lib/seguranca/desafio'
 import { ipParaRateLimit, resolverIpConfiavel } from '@/lib/seguranca/ip-utils'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
@@ -37,7 +37,11 @@ export async function POST(request: NextRequest) {
   if (ip && !(await dentroDoLimiteFallback({ bucket: `cadastro_ip_${ipParaRateLimit(ip)}`, limit: 10, windowSeconds: 600, logPrefix: 'cadastro' }))) {
     return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 })
   }
-  if (!(await desafioValido(texto(body.captchaToken) || undefined, 'cadastro'))) {
+  const desafio = await conferirDesafio(texto(body.captchaToken) || undefined, 'cadastro', ip)
+  if (desafio === 'ocupado') {
+    return NextResponse.json({ error: 'Busy' }, { status: 503, headers: { 'Retry-After': '60' } })
+  }
+  if (desafio !== 'ok') {
     return NextResponse.json({ error: 'Captcha' }, { status: 400 })
   }
 

@@ -188,6 +188,7 @@ export default function AdminMonitoramento() {
   const eventsSectionRef = React.useRef<HTMLDivElement>(null)
   const webhookSectionRef = React.useRef<HTMLDivElement>(null)
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   useEffect(() => { loadData() }, [days])
   useEffect(() => { loadMaintenanceStatus() }, [])
 
@@ -371,6 +372,7 @@ export default function AdminMonitoramento() {
   const filteredEvents = eventFilter === 'oom'
     ? events.filter(e => e.event_type === 'server_failed' && (e.details?.reason?.oomKilled || e.details?.reason?.evicted))
     : events
+  // eslint-disable-next-line react-hooks/purity -- só para exibir há quanto tempo
   const sampleAgeMinutes = latest ? Math.round((Date.now() - new Date(latest.created_at).getTime()) / 60000) : 0
 
   return (

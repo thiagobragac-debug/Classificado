@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cache, Suspense } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
@@ -169,7 +170,7 @@ export default async function VendedorPage(props: Props) {
             <div>
               {/* BUG CORRIGIDO (i18n): aria-label estava fixo em inglês */}
               <nav aria-label={lang === 'es' ? 'Navegación' : 'Navegação'} className="breadcrumb">
-                <a href="/">{t('nav_home')}</a>
+                <Link href={localizedPath('/', lang)}>{t('nav_home')}</Link>
                 <span aria-hidden="true">›</span>
                 {/* "Vendedores" é a mesma palavra em PT e ES (cognato) —
                     confirmado de propósito, não esquecido: sem branch de

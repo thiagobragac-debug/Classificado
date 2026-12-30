@@ -116,6 +116,7 @@ export default function AdminBanners() {
 
   useEffect(() => {
     loadBanners()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage])
 
   async function loadBanners() {

@@ -105,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timer);
       events.forEach(e => window.removeEventListener(e, resetTimer));
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [user?.id]);
 
   return (

@@ -117,7 +117,7 @@ function materialize(objNode, sourceFile) {
     vm.createContext(sandbox);
     vm.runInContext(transpiled, sandbox, { timeout: 2000 });
     return sandbox.__extracted;
-  } catch (e) {
+  } catch {
     // Fallback: se incluir as outras consts quebrar por algum motivo
     // (ex.: uma delas referenciando um import de verdade), tenta do jeito
     // antigo — isolado — antes de desistir. Preserva o comportamento

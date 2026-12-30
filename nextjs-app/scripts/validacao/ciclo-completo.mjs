@@ -2,7 +2,7 @@
 // compra, renovação, falha, troca de plano e de ciclo, cancelamento, expiração, estorno e pagamento sem aviso.
 // Uso: ENV_FILE=.env.staging.local APP_URL=http://localhost:3022 node scripts/validacao/ciclo-completo.mjs
 // Dados 100% descartáveis, limpeza garantida em finally. Nenhuma chamada a produção.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 
 const ENV_FILE = process.env.ENV_FILE;
@@ -105,13 +105,6 @@ async function webhookPaid(row, { eventSuffix = 'a', novaFatura = false } = {}) 
 }
 const cron = async (path, auth = `Bearer ${CRON}`, qs = '') => app(path + qs, { headers: auth === null ? {} : { authorization: auth } });
 async function setFlag(v) { await sb('platform_settings?key=eq.promo_primeiro_ciclo_ativo', { method: 'PATCH', body: { value: v } }); }
-async function mkCoupon(tag, type, value, extra = {}) {
-  const code = `SUITE_${RUN.toUpperCase()}_${tag}`.slice(0, 40);
-  const r = await sb('coupons', { method: 'POST', prefer: 'return=representation', body: { code, discount_type: type, discount_value: value, is_active: true, usage_count: 0, max_uses: 50, ...extra } });
-  if (!r.json?.[0]?.id) throw new Error('falha criando cupom: ' + JSON.stringify(r.json).slice(0, 200));
-  T.coupons.push(r.json[0].id); return { code, id: r.json[0].id };
-}
-const couponUses = async id => (await sb(`coupons?id=eq.${id}&select=usage_count`)).json?.[0]?.usage_count;
 
 // ============================================================== STRIPE
 const stCusts = new Set(), stSubs = new Set(), INI = Math.floor(Date.now() / 1000) - 5;

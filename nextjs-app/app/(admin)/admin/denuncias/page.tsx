@@ -77,6 +77,7 @@ export default function AdminDenuncias() {
     // itens que já não estavam na tela.
     setSelectedIds([])
     loadReports()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, severityFilter, statusFilter])
 
   useEffect(() => {

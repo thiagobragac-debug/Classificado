@@ -41,6 +41,7 @@ export const MAX_CORPO_JSON = 64 * 1024;
  * derrubariam o servidor. Lança SyntaxError quando o corpo é grande demais ou
  * não é JSON: o mesmo caminho de erro que req.json() já tinha.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- igual ao Request.json(): cada rota valida o que recebeu
 export async function lerJsonLimitado(req: Request, maxBytes = MAX_CORPO_JSON): Promise<any> {
   const texto = await lerCorpoLimitado(req, maxBytes);
   if (texto === null) throw new SyntaxError('corpo grande demais');

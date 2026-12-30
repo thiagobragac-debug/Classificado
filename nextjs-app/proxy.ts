@@ -4,6 +4,7 @@ import { createClient as createSupabaseAnonClient } from '@supabase/supabase-js'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
 import { resolverIpConfiavel, ipParaRateLimit } from '@/lib/seguranca/ip-utils'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
+import { vigiarRenovacao } from '@/lib/seguranca/renovacao-de-sessao'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { buildCsp, applySecurityHeaders } from '@/lib/seguranca/csp'
@@ -388,7 +389,8 @@ export async function proxy(request: NextRequest) {
   // Prefetch em segundo plano (Sec-Fetch-Mode: cors) não conta: cada página
   // aberta disparava de 2 a 5 carregamentos de /login sozinha, e quem só
   // navegava pelo site era bloqueado ao tentar entrar.
-  if (ip && (isRealNavigation || request.method !== 'GET') && (pathname.startsWith('/login') || pathname.startsWith('/auth'))) {
+  // Em /auth (a troca do código do Google) conta tudo: ninguém pré-carrega essa rota.
+  if (ip && (isRealNavigation || request.method !== 'GET' || pathname.startsWith('/auth')) && (pathname.startsWith('/login') || pathname.startsWith('/auth'))) {
     // BUG CORRIGIDO (validação adversarial final): ipParaRateLimit trunca
     // IPv6 no prefixo /64 — um endereço IPv6 completo rotaciona fácil
     // demais (privacy extensions do próprio navegador, ou de propósito por
@@ -438,10 +440,12 @@ export async function proxy(request: NextRequest) {
   let response = nextForRoute();
 
   // ─── Supabase SSR Client ──────────────────────────────────────
+  const renovacao = vigiarRenovacao(() => request.cookies.getAll());
   const supabase = createServerClient(
     SUPABASE_URL,
     SUPABASE_ANON,
     {
+      global: { fetch: renovacao.fetch },
       // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): ver o mesmo
       // comentário em lib/supabase-server.ts — sem cookieOptions, o cookie de
       // sessão sai sem a flag `secure`.
@@ -451,6 +455,7 @@ export async function proxy(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
+          if (renovacao.adiada()) return;
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           // Recriar response preservando headers de segurança, nonce e o
           // rewrite de locale (se houver) — mesmo helper usado na primeira

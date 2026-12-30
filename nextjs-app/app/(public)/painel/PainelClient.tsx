@@ -55,6 +55,8 @@ const TRANSLATIONS = {
 // da vista: o toque (ou o link do e-mail) parecia não fazer nada. Leva a tela
 // até o conteúdo quando ele não está visível (no computador fica ao lado e
 // nada se move).
+const ABAS: Tab[] = ['ads', 'messages', 'favorites', 'bids', 'profile', 'billing']
+
 function mostrarConteudo(tab: Tab) {
   requestAnimationFrame(() => {
     const painel = document.getElementById('panel-' + tab);
@@ -82,7 +84,6 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   const searchParams = useSearchParams()
   const { lang } = useLang()
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt
-  const validTabs: Tab[] = ['ads', 'messages', 'favorites', 'bids', 'profile', 'billing']
   const [subscriptionSuccess, setSubscriptionSuccess] = useState<false | 'confirming' | 'active'>(false)
   const [checkoutCancelled, setCheckoutCancelled] = useState(false)
   const [trocandoCartao, setTrocandoCartao] = useState(false)
@@ -108,7 +109,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   // hidratação, por isso é useEffect e não o useState acima.
   useEffect(() => {
     const hash = window.location.hash.replace('#', '') as Tab
-    if (validTabs.includes(hash)) {
+    if (ABAS.includes(hash)) {
       setActiveTab(hash)
       mostrarConteudo(hash)
     }
@@ -126,7 +127,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   useEffect(() => {
     const onSwitchTab = (e: Event) => {
       const tab = (e as CustomEvent<Tab>).detail
-      if (validTabs.includes(tab)) {
+      if (ABAS.includes(tab)) {
         setActiveTab(tab)
         mostrarConteudo(tab)
       }
@@ -413,7 +414,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
           >
             {btn.id === 'ads'       && <MyAdsTab userId={user?.id} adStats={adStats} planMeta={planMeta} />}
             {btn.id === 'messages'  && <MessagesTab userId={user?.id} visivel={activeTab === 'messages'} />}
-            {btn.id === 'favorites' && <FavoritesTab userId={user?.id} />}
+            {btn.id === 'favorites' && <FavoritesTab />}
             {btn.id === 'bids'      && <BidsTab userId={user?.id} visivel={activeTab === 'bids'} />}
             {btn.id === 'profile'   && <ProfileTab user={user} />}
             {btn.id === 'billing'   && <BillingTab user={user} planMeta={planMeta} onTrocarCartao={() => setTrocandoCartao(true)} onPlanoEncerrado={() => router.refresh()} />}

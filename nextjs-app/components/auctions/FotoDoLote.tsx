@@ -12,9 +12,9 @@ export function FotoDoLote({ src, alt }: { src: string; alt: string }) {
   const caixa = { position: 'absolute', inset: 0, width: '100%', height: '100%' } as const;
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      { }
       {inteira && <img src={src} alt="" aria-hidden="true" style={{ ...caixa, objectFit: 'cover', filter: 'blur(24px) brightness(.6)', transform: 'scale(1.15)' }} />}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      { }
       <img
         src={src}
         alt={alt}

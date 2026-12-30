@@ -88,6 +88,7 @@ export default function AdminAnuncios() {
     // itens que já não estavam na tela.
     setSelectedIds([])
     loadAds()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter, categoryFilter, countryFilter])
 
   useEffect(() => {

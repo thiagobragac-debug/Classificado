@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { AppImage as Image } from '@/components/AppImage';
 import useSWR, { mutate as mutateGlobal } from 'swr';
 import { alterarDestaque, contarDestaques, getMyAds, renovarAnuncio, toggleAdStatus } from '@/lib/supabase';
+import type { MeuAnuncio } from '@/lib/dados/painel';
 import { deleteAd } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
 import { AdQuotaGraceBanner } from './AdQuotaGraceBanner';
@@ -103,21 +104,6 @@ function fDate(iso: string, lang = 'pt') {
   return d.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: 'short' });
 }
 
-interface MeuAnuncio {
-  id: string;
-  status: string;
-  title_pt: string;
-  title_es?: string | null;
-  images?: string[] | null;
-  featured?: boolean;
-  rejection_reason?: string | null;
-  price: number;
-  currency: string;
-  city?: string | null;
-  state?: string | null;
-  views_count?: number | null;
-  created_at: string;
-}
 
 export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStats?: { active: number }, planMeta?: { ads: number, unlimited: boolean, featured?: number } }) {
   const { confirm } = useConfirm();

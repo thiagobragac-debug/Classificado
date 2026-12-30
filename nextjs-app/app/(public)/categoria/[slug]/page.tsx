@@ -5,7 +5,6 @@ import { Suspense } from 'react';
 import AdsBrowser from '@/components/ads/AdsBrowser';
 import { getGeoParams, getAllCategories } from '@/lib/anuncios/listagem-utils';
 import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema, type AdsSearchParams } from '@/lib/services/ads.service';
-import { logError } from '@/lib/monitoring';
 import { t as _t, type Lang } from '@/lib/constants';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
 import { imageUrl } from '@/lib/anuncios/storage';
@@ -394,14 +393,9 @@ export default async function CategoriaPage({ params, searchParams }: Props) {
     busca: parsedParams.busca,
   });
 
-  try {
-    return (
-      <Suspense fallback={<CategoriaSkeleton lang={lang} />}>
-        <CategoriaContent parsedParams={parsedParams} geoContext={geoContext} lang={lang} categoryName={categoryName} slug={slug} />
-      </Suspense>
-    );
-  } catch (error) {
-    logError(error, { route: 'CategoriaPage', params: parsedParams });
-    throw new Error('Não foi possível carregar os anúncios neste momento. Tente novamente mais tarde.');
-  }
+  return (
+    <Suspense fallback={<CategoriaSkeleton lang={lang} />}>
+      <CategoriaContent parsedParams={parsedParams} geoContext={geoContext} lang={lang} categoryName={categoryName} slug={slug} />
+    </Suspense>
+  );
 }

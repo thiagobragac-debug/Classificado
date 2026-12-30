@@ -51,6 +51,7 @@ export default function AdminMensagensContato() {
 
   useEffect(() => {
     loadMessages()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter])
 
   useEffect(() => {

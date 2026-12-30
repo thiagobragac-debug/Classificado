@@ -35,7 +35,6 @@ serve(async (req) => {
     
     // Mock de tradução:
     const mockTranslatedTitle = ad.title_pt ? `${ad.title_pt} (Traduzido ao Espanhol)` : null;
-    const mockTranslatedDesc = ad.description ? `(ES) ${ad.description}` : null;
 
     // Conectar de volta ao Supabase para atualizar o registro
     const supabaseClient = createClient(

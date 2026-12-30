@@ -2,7 +2,6 @@ import { Metadata } from 'next';
 import AdsBrowser from '@/components/ads/AdsBrowser';
 import { getGeoParams, getAllCategories } from '@/lib/anuncios/listagem-utils';
 import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema, type AdsSearchParams } from '@/lib/services/ads.service';
-import { logError } from '@/lib/monitoring';
 import { t as _t } from '@/lib/constants';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
 import { imageUrl } from '@/lib/anuncios/storage';
@@ -277,14 +276,9 @@ export default async function ListagemPage({
     busca: parsedParams.busca,
   });
 
-  try {
-    return (
-      <Suspense fallback={<ListagemSkeleton lang={lang} />}>
-        <AdsBrowserWrapper parsedParams={parsedParams} geoContext={geoContext} lang={lang} />
-      </Suspense>
-    );
-  } catch (error) {
-    logError(error, { route: 'ListagemPage', params: parsedParams });
-    throw new Error('Não foi possível carregar os anúncios neste momento. Tente novamente mais tarde.');
-  }
+  return (
+    <Suspense fallback={<ListagemSkeleton lang={lang} />}>
+      <AdsBrowserWrapper parsedParams={parsedParams} geoContext={geoContext} lang={lang} />
+    </Suspense>
+  );
 }

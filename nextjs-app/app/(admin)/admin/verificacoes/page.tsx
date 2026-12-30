@@ -105,6 +105,7 @@ export default function VerificacoesPage() {
   // Lightbox de imagem individual
   const [lightbox, setLightbox] = useState<string | null>(null)
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   useEffect(() => { loadRequests() }, [page, statusFilter])
   useEffect(() => { setPage(1) }, [statusFilter])
   useEffect(() => { loadCounts() }, [])

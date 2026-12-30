@@ -20,7 +20,7 @@ await db.exec(`
     (4, '["Selo de qualidade da fazenda"]', null);
 `);
 let ok = 0, ruim = 0;
-const reg = (n, c, e = '') => { c ? ok++ : ruim++; console.log(c ? 'ok    ' : 'FALHOU', n, c ? '' : JSON.stringify(e)); };
+const reg = (n, c, e = '') => { if (c) ok++; else ruim++; console.log(c ? 'ok    ' : 'FALHOU', n, c ? '' : JSON.stringify(e)); };
 const excluir = () => db.exec(`delete from auth.users where id='${ADM}'`).then(() => true, () => false);
 reg('antes: excluir admin que ja agiu falha', !(await excluir()));
 const sql = fs.readFileSync(path.join(aqui, '../../supabase/migrations/20261226160000_selo_so_por_identidade.sql'), 'utf8');

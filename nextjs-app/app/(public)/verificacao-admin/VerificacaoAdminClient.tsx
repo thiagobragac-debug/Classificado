@@ -89,7 +89,7 @@ export default function VerificacaoAdminClient({ destino }: { destino: string })
       {etapa.tipo === 'cadastro' && (
         <>
           <p>Leia o QR code com o aplicativo. Para ter uma reserva, leia também em um segundo celular antes de continuar.</p>
-          {/* eslint-disable-next-line @next/next/no-img-element -- data URI gerada pelo Supabase, nada a otimizar */}
+          { }
           <img src={etapa.qr} alt="QR code para o aplicativo autenticador" width={200} height={200} style={{ display: 'block', margin: '1rem auto', background: '#fff' }} />
           <p style={{ fontSize: '0.9rem', marginBottom: '1.25rem' }}>
             Sem câmera? Digite esta chave no aplicativo: <code data-testid="mfa-segredo" style={{ wordBreak: 'break-all' }}>{etapa.segredo}</code>

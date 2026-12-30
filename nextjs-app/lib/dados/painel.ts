@@ -1,5 +1,33 @@
 import { getSupabase } from '@/lib/dados/cliente'
 import { getSession } from '@/lib/dados/conta'
+import type { AssinaturaDesistencia } from '@/lib/contas/desistencia';
+
+export interface MeuAnuncio {
+  id: string;
+  status: string;
+  title_pt: string;
+  title_es?: string | null;
+  images?: string[] | null;
+  featured?: boolean;
+  rejection_reason?: string | null;
+  price: number;
+  currency: string;
+  city?: string | null;
+  state?: string | null;
+  views_count?: number | null;
+  created_at: string;
+}
+
+export interface LinhaAssinatura extends AssinaturaDesistencia {
+  id: string;
+  gateway: string;
+  plan: string;
+  billing_cycle: string;
+  price?: string | null;
+  currency?: string | null;
+  promo_full_price?: string | null;
+  credit_days?: number | null;
+}
 
 // ─── FAVORITOS ─────────────────────────────────────────────────
 
@@ -98,7 +126,7 @@ export async function updateProfile(userId: string, updates: Record<string, unkn
   }
 }
 
-export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): Promise<{ data: any[], total: number }> {
+export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): Promise<{ data: MeuAnuncio[], total: number }> {
   const session = await getSession();
   if (!session) return { data: [], total: 0 };
   const from = (page - 1) * limit;
@@ -225,7 +253,7 @@ export async function toggleAdStatus(adId: string, currentStatus: string) {
 // isso BillingTab.tsx passou a chamar isso de "Histórico de Assinaturas",
 // não "Histórico de Faturas" — mostrar como se fosse uma fatura por mês
 // seria inventar dados que o schema não tem.
-export async function getMyBilling(): Promise<any[]> {
+export async function getMyBilling(): Promise<LinhaAssinatura[]> {
   const session = await getSession();
   if (!session) return [];
   const { data, error } = await getSupabase()

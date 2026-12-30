@@ -406,7 +406,7 @@ export default function Header({
                           // anterior no avatar e herdava os favoritos locais.
                           ['tc_favorites', 'tc_user_initials', 'tc_user_id'].forEach(k => localStorage.removeItem(k));
                           await getSupabase().auth.signOut();
-                          window.location.href = '/login';
+                          window.location.assign(L('/login'));
                         }}
                           style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', color: '#DC2626', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '0.92rem', borderRadius: 10, fontWeight: 600 }}>
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.8 }}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>

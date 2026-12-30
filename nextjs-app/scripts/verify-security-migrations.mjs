@@ -133,7 +133,7 @@ async function main() {
   });
 
   console.log('\n-- Migração de slug (UUID→slug) --');
-  for (const [table, hasStatus] of [['ads', false], ['profiles', false], ['auction_events', false], ['eventos', false]]) {
+  for (const table of ['ads', 'profiles', 'auction_events', 'eventos']) {
     await check(`${table}.slug existe, NOT NULL, com índice único`, async () => {
       const cols = await sql(`
         select is_nullable from information_schema.columns

@@ -70,6 +70,7 @@ export function CapacitorAuthBridge() {
         if (ativo) window.location.href = next;
       } catch (err) {
         console.error('[CapacitorAuthBridge] Falha ao trocar code por sessão:', err);
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarrega a página para trocar a sessão
         if (ativo) window.location.href = '/login';
       }
     };

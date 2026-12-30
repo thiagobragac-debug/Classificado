@@ -4,26 +4,17 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { getMyBilling, getSupabase } from '@/lib/supabase';
+import type { LinhaAssinatura } from '@/lib/dados/painel';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useLang } from '@/lib/idioma/lang-context';
 import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } from '@/lib/contas/assinatura-vencida';
 import { formatPrice } from '@/lib/currency';
 import { somarCiclo } from '@/lib/datas/somar-meses';
 import styles from '../painel.module.css';
-import { fimDoPrazoDeDesistencia, podeDesistir, type AssinaturaDesistencia } from '@/lib/contas/desistencia';
+import { fimDoPrazoDeDesistencia, podeDesistir } from '@/lib/contas/desistencia';
 import { TRANSLATIONS } from './assinatura-textos'
 
 
-interface LinhaAssinatura extends AssinaturaDesistencia {
-  id: string;
-  gateway: string;
-  plan: string;
-  billing_cycle: string;
-  price?: string | null;
-  currency?: string | null;
-  promo_full_price?: string | null;
-  credit_days?: number | null;
-}
 
 export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }: { user: { id?: string; profile?: { plan?: string } | null }, planMeta: { label: string; desc: string }, onTrocarCartao?: () => void, onPlanoEncerrado?: () => void }) {
   const { lang } = useLang();

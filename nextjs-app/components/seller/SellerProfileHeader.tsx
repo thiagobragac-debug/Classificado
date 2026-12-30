@@ -87,6 +87,7 @@ export default function SellerProfileHeader({
   }, []);
 
   const yearsActive = sellerCreatedAt
+    // eslint-disable-next-line react-hooks/purity -- só para exibir há quanto tempo
     ? Math.max(0, Math.floor((Date.now() - new Date(sellerCreatedAt).getTime()) / (1000 * 60 * 60 * 24 * 365)))
     : null;
 

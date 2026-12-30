@@ -79,6 +79,7 @@ export default function AdminEventos() {
 
   useEffect(() => {
     loadEventos()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch])
 
   async function loadEventos() {

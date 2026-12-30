@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Ad, Category } from '@/components/ads/AdCard';
 import AdsSidebar from '@/components/ads/AdsSidebar';
@@ -10,6 +11,7 @@ import { useGeoCascading } from '@/lib/hooks/useGeoCascading';
 import { clearGeoCache } from '@/lib/hooks/useGeoLocation';
 import { buildGeoFallbackMessage, type GeoFallbackInfo } from '@/lib/local/geo-cascade';
 import { useLang } from '@/lib/idioma/lang-context';
+import { localizedPath } from '@/lib/idioma/locale';
 import { getSupabase } from '@/lib/supabase';
 import { getPurposeOptions } from '@/lib/anuncios/purposeOptions';
 import ActiveFiltersList from './ActiveFiltersList';
@@ -312,7 +314,7 @@ export default function AdsBrowser({
                 <div>
                   {!hideHeroBreadcrumb && (
                     <nav aria-label={lang === 'es' ? 'Navegación' : 'Navegação'} className="breadcrumb">
-                      <a href="/">{t('nav_home')}</a>
+                      <Link href={localizedPath('/', lang as 'pt' | 'es')}>{t('nav_home')}</Link>
                       <span aria-hidden="true">›</span>
                       <span>{currentCatName || T.allAds}</span>
                     </nav>

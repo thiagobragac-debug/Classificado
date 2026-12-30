@@ -217,6 +217,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
         carregarCheckout().then(() => setSelectedPlan(planToResume), () => showToast(TRANSLATIONS[lang].semInternet, 'error'))
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [session, searchParams, initialPlans])
 
   const [downgrading, setDowngrading] = useState(false)

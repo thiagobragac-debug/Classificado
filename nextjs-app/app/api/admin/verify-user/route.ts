@@ -43,7 +43,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'JSON inválido' }, { status: 400 })
   }
 
-  let { userId, verified, requestId, reason } = body
+  const { userId, verified, reason } = body
+  let { requestId } = body
 
   if (typeof userId !== 'string' || !userId) {
     return NextResponse.json({ error: '`userId` é obrigatório' }, { status: 400 })

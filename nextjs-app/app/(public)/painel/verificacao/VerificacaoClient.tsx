@@ -104,6 +104,7 @@ export default function VerificacaoClient() {
 
   useEffect(() => {
     checkUser()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [])
 
   // BUG CORRIGIDO (achado de teste E2E ao vivo, 2026-09-01): nenhuma chamada

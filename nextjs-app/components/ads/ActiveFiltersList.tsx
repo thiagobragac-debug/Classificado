@@ -86,6 +86,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
         setSubcategoriaNames(names);
       });
     return () => { isActive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [subcategoria, lang]);
 
   // BUG CORRIGIDO (usuário reportou ao vivo, print da listagem): quando a

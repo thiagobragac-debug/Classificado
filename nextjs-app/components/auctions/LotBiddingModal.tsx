@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { FotoDoLote } from './FotoDoLote'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -70,7 +70,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
   // locale es-AR não tem símbolo de BRL no CLDR — mostrava "BRL 160,00" em
   // vez de "R$ 160,00" em espanhol (ver lib/currency.ts). BRL.format(x)
   // continua funcionando igual nos usos abaixo, só a implementação mudou.
-  const BRL = { format: (amount: number) => formatPrice(amount, 'BRL', lang as 'pt' | 'es') };
+  const BRL = useMemo(() => ({ format: (amount: number) => formatPrice(amount, 'BRL', lang as 'pt' | 'es') }), [lang]);
   const [bidding, setBidding] = useState(false);
   const [pendingBid, setPendingBid] = useState<number | null>(null);
   const [manualBid, setManualBid] = useState<number | undefined>(undefined);
@@ -86,7 +86,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
   // escolhido seria recusado, então volta para a escolha e avisa.
   useEffect(() => {
     if (pendingBid !== null && !bidding && pendingBid < minValidBid) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reage a lance que chega de fora
+       
       setPendingBid(null);
       showToast(T.raised(BRL.format(minValidBid)), 'warning');
     }
@@ -220,7 +220,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
     } finally {
       setBidding(false);
     }
-  }, [pendingBid, userId, lot, onClose, onBidPlaced, T, BRL, lang]);
+  }, [pendingBid, userId, lot, onClose, onBidPlaced, T, BRL, lang, router]);
 
   const cancelBid = useCallback(() => setPendingBid(null), []);
 

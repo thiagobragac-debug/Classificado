@@ -57,7 +57,7 @@ const sql = fs.readFileSync(path.join(aqui, '../../supabase/migrations/202612261
 await db.exec(sql); await db.exec(sql); // duas vezes: precisa poder ser reaplicada
 
 let ok = 0, ruim = 0;
-const reg = (n, c, e = '') => { c ? ok++ : ruim++; console.log(c ? 'ok  ' : 'FALHOU', n, c ? '' : e); };
+const reg = (n, c, e = '') => { if (c) ok++; else ruim++; console.log(c ? 'ok  ' : 'FALHOU', n, c ? '' : e); };
 const como = async (uid, q, role = uid ? 'authenticated' : 'anon') => {
   await db.exec(`select set_config('request.jwt.claim.sub','${uid ?? ''}',false), set_config('request.jwt.claim.role','${role}',false); set role ${role};`);
   try { return { rows: (await db.query(q)).rows }; } catch (e) { return { erro: e.message }; } finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claim.role','',false);`); }

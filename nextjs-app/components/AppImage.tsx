@@ -73,13 +73,13 @@ export function AppImage({ miniatura, onError, ...props }: ImageProps & { miniat
   const [semMiniatura, setSemMiniatura] = useState<string | null>(null);
   const thumb = miniatura && semMiniatura !== src ? adThumbUrl(src) : null;
   if (thumb) {
-    return <Image {...props} src={thumb} unoptimized onError={() => setSemMiniatura(src)} />;
+    return <Image {...props} alt={props.alt} src={thumb} unoptimized onError={() => setSemMiniatura(src)} />;
   }
   if (SUPABASE_TRANSFORM_ENABLED && isSupabaseStorageUrl(src)) {
-    return <Image {...props} onError={onError} loader={supabaseTransformLoader} />;
+    return <Image {...props} alt={props.alt} onError={onError} loader={supabaseTransformLoader} />;
   }
   if (src.startsWith('https://images.unsplash.com/')) {
-    return <Image {...props} onError={onError} loader={unsplashLoader} />;
+    return <Image {...props} alt={props.alt} onError={onError} loader={unsplashLoader} />;
   }
-  return <Image {...props} onError={onError} unoptimized={props.unoptimized || src.includes('/storage/v1/object/public/ad-images/')} />;
+  return <Image {...props} alt={props.alt} onError={onError} unoptimized={props.unoptimized || src.includes('/storage/v1/object/public/ad-images/')} />;
 }

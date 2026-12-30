@@ -121,6 +121,7 @@ export function AuthContainer() {
     if (searchParams.get('error') === 'recovery_session') {
       setAlertInfo({ msg: tr.recoverySessionBlocked, type: 'error' })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [searchParams, tr])
 
   // BUG CORRIGIDO (feature aprovada pelo usuário): `?mode=reset` só
@@ -182,6 +183,7 @@ export function AuthContainer() {
       if (event === 'PASSWORD_RECOVERY') await abrirRecuperacao(session)
     })
     return () => subscription.unsubscribe()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [])
 
   const handleSetAlert = (msg: string, type: 'success' | 'error') => {

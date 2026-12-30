@@ -206,7 +206,7 @@ try {
     check('D3.5', 'init para quem já consumiu: promoAtiva=false', false, ini.json?.promoAtiva);
     const r2 = await buy(u, 'Produtor PRO'); check('D3.6', 'F01 CORRIGIDO: reassinar após cancelar cobra o preço CHEIO (79) e sem promo', [79, false], [Number(r2.row?.price), r2.row?.promo_first_cycle_pending]); }
   { // checkout abandonado (pending nunca ativado) NÃO consome a promo
-    const u = await newUser('D3c'); const cp = await mkCoupon('D3C', 'percentage', 70);
+    const u = await newUser('D3c'); await mkCoupon('D3C', 'percentage', 70);
     const bad = await buy(u, 'Produtor PRO', { cvv: '600' }); check('D3.7', 'cartão recusado (402)', 402, bad.res.status);
     const ok = await buy(u, 'Produtor PRO'); check('D3.8', 'recusa anterior não consome a promo: próxima compra paga 39.50', 39.5, Number(ok.row?.price)); }
 
@@ -218,7 +218,7 @@ try {
     const w3 = await webhookPaid(r.row, { eventSuffix: 'e3' }); await sleep(600);
     const fim3 = (await subRow(r.checkoutId))?.current_period_end;
     check('D4.1', 'F02 CORRIGIDO: eventos 2 e 3 da MESMA fatura aceitos (200) mas sem estender o período', [200, 200, fim1], [w2.status, w3.status, fim3]);
-    const novo = await webhookPaid(r.row, { eventSuffix: 'e4', novaFatura: true }); await sleep(600);
+    await webhookPaid(r.row, { eventSuffix: 'e4', novaFatura: true }); await sleep(600);
     const fim4 = (await subRow(r.checkoutId))?.current_period_end;
     check('D4.2', 'fatura NOVA (renovação real) estende o período normalmente (+1 mês)', true, new Date(fim4) > new Date(fim1)); }
 
@@ -243,7 +243,6 @@ try {
   const noAuth = await cron('/api/internal/reconcile-promo-pricing', null); check('G.1', 'cron sem Authorization => 401', 401, noAuth.status);
   const badAuth = await cron('/api/internal/reconcile-promo-pricing', 'Bearer errado'); check('G.2', 'cron com segredo errado => 401', 401, badAuth.status);
   const qsAuth = await cron('/api/internal/reconcile-promo-pricing', null, '?secret=' + encodeURIComponent(CRON)); check('G.3', 'segredo correto na query string NÃO autentica => 401', 401, qsAuth.status);
-  const beforeA = await subRow(A.checkoutId), beforeB = await subRow(B.checkoutId);
   const run1 = await cron('/api/internal/reconcile-promo-pricing'); check('G.4', 'cron com segredo correto => 200', 200, run1.status);
   const resById = Object.fromEntries((run1.json?.results || []).map(x => [x.id, x]));
   check('G.5', 'cron reajustou A (PRO mensal)', 'reajustado', resById[A.checkoutId]?.reason);

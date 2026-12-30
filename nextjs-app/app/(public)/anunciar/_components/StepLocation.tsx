@@ -94,6 +94,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
       limparCoordenadas()
     }
     prevPaisRef.current = pais
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [pais, setValue])
 
   const fetchLocation = async () => {

@@ -89,13 +89,6 @@ async function webhookPaid(row, { eventSuffix = 'a' } = {}) {
 }
 const cron = async (path, auth = `Bearer ${CRON}`, qs = '') => app(path + qs, { headers: auth === null ? {} : { authorization: auth } });
 async function setFlag(v) { await sb('platform_settings?key=eq.promo_primeiro_ciclo_ativo', { method: 'PATCH', body: { value: v } }); }
-async function mkCoupon(tag, type, value, extra = {}) {
-  const code = `SUITE_${RUN.toUpperCase()}_${tag}`.slice(0, 40);
-  const r = await sb('coupons', { method: 'POST', prefer: 'return=representation', body: { code, discount_type: type, discount_value: value, is_active: true, usage_count: 0, max_uses: 50, ...extra } });
-  if (!r.json?.[0]?.id) throw new Error('falha criando cupom: ' + JSON.stringify(r.json).slice(0, 200));
-  T.coupons.push(r.json[0].id); return { code, id: r.json[0].id };
-}
-const couponUses = async id => (await sb(`coupons?id=eq.${id}&select=usage_count`)).json?.[0]?.usage_count;
 
 // ============================================================== EXECUÇÃO (cenário M corrigido + extras)
 try {
@@ -109,7 +102,7 @@ try {
   note('M.0','estado após ativação (profiles)',p0);
   check('M.1','pré: plano pro e promo pendente',['pro',true],[(await secrets(u.id))?.plan,(await subRow(r.checkoutId))?.promo_first_cycle_pending]);
   // 1) sem vencer: o cron não pode mexer
-  const ex0 = await cron('/api/internal/enforce-plan-expiration'); check('M.2','plano em dia: cron não rebaixa ninguém deste teste','pro',(await secrets(u.id))?.plan);
+  await cron('/api/internal/enforce-plan-expiration'); check('M.2','plano em dia: cron não rebaixa ninguém deste teste','pro',(await secrets(u.id))?.plan);
   // 2) vencido há 12h (dentro da margem de 24h): NÃO rebaixa
   await sb('profiles?id=eq.'+u.id,{method:'PATCH',body:{plan_expires_at:new Date(Date.now()-12*3600e3).toISOString()}});
   await cron('/api/internal/enforce-plan-expiration'); check('M.3','vencido há 12h (margem 24h): ainda pro','pro',(await secrets(u.id))?.plan);

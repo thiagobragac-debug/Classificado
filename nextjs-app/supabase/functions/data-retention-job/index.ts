@@ -48,7 +48,7 @@ serve(async (req) => {
     const { data, error } = await supabaseClient.rpc('arquivar_anuncios_antigos', { p_limite: 50 })
     if (error) throw error
 
-    const fotos: string[] = (data ?? []).flatMap((l: any) => l.fotos_sem_uso ?? [])
+    const fotos: string[] = (data ?? []).flatMap((l: { fotos_sem_uso?: string[] }) => l.fotos_sem_uso ?? [])
     const paths = [...new Set(fotos)].map((url) => url.split('/ad-images/')[1]).filter(Boolean)
       // Cada foto tem uma miniatura ao lado: ".v2.thumb.webp" nas novas,
       // "<arquivo>.thumb.webp" nas antigas (lib/anuncios/ad-image-variants.ts).
@@ -58,12 +58,12 @@ serve(async (req) => {
       if (removeError) console.error('Falha ao limpar fotos no Storage:', removeError.message)
     }
 
-    return new Response(JSON.stringify({ processedIds: (data ?? []).map((l: any) => l.anuncio_id) }), {
+    return new Response(JSON.stringify({ processedIds: (data ?? []).map((l: { anuncio_id: string }) => l.anuncio_id) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
 
-  } catch (error: any) {
-    return new Response(JSON.stringify({ error: error.message }), {
+  } catch (error) {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'erro' }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     })

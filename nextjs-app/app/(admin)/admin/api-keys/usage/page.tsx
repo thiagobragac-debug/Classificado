@@ -24,6 +24,42 @@ interface HourStats {
 
 type LogDeChave = { api_key_id: string; created_at: string; api_keys: { partner_name: string } | null }
 
+// ── Mini bar chart (pure SVG — zero deps) ────────────────────────────────────
+function BarChart({ data, color = '#16a34a' }: { data: { label: string; value: number }[]; color?: string }) {
+  const max = Math.max(...data.map(d => d.value), 1)
+  const W = 700, H = 160, barW = Math.floor((W - 40) / (data.length || 1)) - 3
+  // BUG CORRIGIDO (achado de usabilidade): rótulo do eixo X só aparecia
+  // com <=14 barras — no período de 30 dias, TODOS os rótulos somiam,
+  // deixando o gráfico ilegível (nenhuma referência de qual dia é qual
+  // barra). Agora mostra 1 rótulo a cada N barras (N calculado pra caber
+  // no máximo ~10 rótulos), em vez de esconder todos.
+  const labelStep = Math.max(1, Math.ceil(data.length / 10))
+  return (
+    <svg viewBox={`0 0 ${W} ${H + 30}`} style={{ width: '100%', display: 'block' }}>
+      {data.map((d, i) => {
+        const bh = Math.max(2, Math.round((d.value / max) * H))
+        const x  = 20 + i * (barW + 3)
+        const y  = H - bh
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width={barW} height={bh} rx={3} fill={color} opacity={0.85} />
+            {i % labelStep === 0 && (
+              <text x={x + barW / 2} y={H + 18} textAnchor="middle" fontSize={10} fill="var(--adm-text-muted)" style={{ fontFamily: 'Inter,sans-serif' }}>
+                {d.label.length >= 10 ? d.label.slice(5) : d.label}
+              </text>
+            )}
+            {d.value > 0 && (
+              <text x={x + barW / 2} y={y - 4} textAnchor="middle" fontSize={9} fill={color} fontWeight="600">
+                {d.value}
+              </text>
+            )}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
 export default function AdminApiUsage() {
   const [dailyStats, setDailyStats]   = useState<DayStats[]>([])
   const [keyStats, setKeyStats]       = useState<KeyStats[]>([])
@@ -32,6 +68,7 @@ export default function AdminApiUsage() {
   const [loading, setLoading]         = useState(true)
   const [period, setPeriod]           = useState(14)
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   useEffect(() => { loadStats() }, [period])
 
   async function loadStats() {
@@ -138,41 +175,6 @@ export default function AdminApiUsage() {
     }
   }
 
-  // ── Mini bar chart (pure SVG — zero deps) ────────────────────────────────────
-  function BarChart({ data, color = '#16a34a', label = 'total' }: { data: { label: string; value: number }[]; color?: string; label?: string }) {
-    const max = Math.max(...data.map(d => d.value), 1)
-    const W = 700, H = 160, barW = Math.floor((W - 40) / (data.length || 1)) - 3
-    // BUG CORRIGIDO (achado de usabilidade): rótulo do eixo X só aparecia
-    // com <=14 barras — no período de 30 dias, TODOS os rótulos somiam,
-    // deixando o gráfico ilegível (nenhuma referência de qual dia é qual
-    // barra). Agora mostra 1 rótulo a cada N barras (N calculado pra caber
-    // no máximo ~10 rótulos), em vez de esconder todos.
-    const labelStep = Math.max(1, Math.ceil(data.length / 10))
-    return (
-      <svg viewBox={`0 0 ${W} ${H + 30}`} style={{ width: '100%', display: 'block' }}>
-        {data.map((d, i) => {
-          const bh = Math.max(2, Math.round((d.value / max) * H))
-          const x  = 20 + i * (barW + 3)
-          const y  = H - bh
-          return (
-            <g key={i}>
-              <rect x={x} y={y} width={barW} height={bh} rx={3} fill={color} opacity={0.85} />
-              {i % labelStep === 0 && (
-                <text x={x + barW / 2} y={H + 18} textAnchor="middle" fontSize={10} fill="var(--adm-text-muted)" style={{ fontFamily: 'Inter,sans-serif' }}>
-                  {d.label.length >= 10 ? d.label.slice(5) : d.label}
-                </text>
-              )}
-              {d.value > 0 && (
-                <text x={x + barW / 2} y={y - 4} textAnchor="middle" fontSize={9} fill={color} fontWeight="600">
-                  {d.value}
-                </text>
-              )}
-            </g>
-          )
-        })}
-      </svg>
-    )
-  }
 
   return (
     <>

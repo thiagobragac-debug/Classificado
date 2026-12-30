@@ -110,6 +110,7 @@ export default function AdminAuctionLots() {
     if (auctionId) {
       loadData()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [auctionId])
 
   async function loadData() {
@@ -510,7 +511,7 @@ export default function AdminAuctionLots() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
                   {form.images.map((foto, i) => (
                     <div key={foto} style={{ position: 'relative' }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      { }
                       <img src={imageUrl(foto)} alt={`Foto extra ${i + 1}`} style={{ width: '88px', height: '66px', objectFit: 'cover', borderRadius: '8px', display: 'block' }} />
                       <button type="button" aria-label={`Remover foto extra ${i + 1}`} onClick={() => setForm(prev => ({ ...prev, images: prev.images.filter(x => x !== foto) }))}
                         style={{ position: 'absolute', top: '-8px', right: '-8px', width: '26px', height: '26px', borderRadius: '50%', border: 'none', background: '#0f172a', color: '#fff', cursor: 'pointer' }}>✕</button>

@@ -7,7 +7,7 @@ const h = vi.hoisted(()=>({ db:{} as any, erroSelect:'' as string, settings:{} a
 function banco(){ return {
  auth:{ getUser:async()=>({data:{user:{id:'u1',email:'a@b.c'}},error:null}), admin:{getUserById:async()=>({data:{user:{email:'a@b.c'}}})} },
  rpc: async(n:string)=>({data:n==='coupon_used_by_user'?false:true,error:null}),
- from(t:string){ h.db[t] ||= []; let op='select',d:any,f:any[]=[],ord:any,lim=1e9,erro=false
+ from(t:string){ h.db[t] ||= []; const f:any[]=[]; let op='select',d:any,ord:any,lim=1e9
   const run=()=>{ 
    if(op==='insert'){ if(h.db[t].some((r:any)=>r.id===d.id)) return {data:null,error:{code:'23505',message:'dup'}}; h.db[t].push({created_at:new Date().toISOString(),current_period_end:null,cancel_at_period_end:false,gateway_subscription_id:null,...d}); return {data:[d],error:null} }
    if(op==='select' && h.erroSelect && t==='subscriptions'){ h.erroSelect=''; return {data:null,error:{message:'timeout'}} }

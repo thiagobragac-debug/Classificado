@@ -187,6 +187,7 @@ export function StepData({ onNext }: StepDataProps) {
     // As opções de finalidade mudam com a categoria: ressincroniza o <select>.
     setValue('finalidade', getValues('finalidade'), { shouldDirty: false, shouldTouch: false })
     loadSubcategories(categoria)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [categoria])
 
   // Finalidade é um conjunto fixo por categoria (sem fetch — ver
