@@ -109,3 +109,16 @@ it.each([
   const s = crypto.createHmac('sha256', 'w').update(t + '.' + b).digest('hex')
   expect((await stripeAdapter('k').validateWebhook(b, { 'stripe-signature': `t=${t},v1=${s}` }, 'w')).type).toBe(esperado)
 })
+
+it('promoção: duas compras ao mesmo tempo com o mesmo CPF não passam juntas', async () => {
+  pagarme({ status: 'expired', current_period_end: null, user_id: 'u2' })
+  Object.assign(h.settings, { promo_primeiro_ciclo_ativo: '1', promo_documento_secret: 'seg' })
+  const { impressaoDoDocumento } = await import('@/lib/pricing/promo-elegibilidade')
+  h.db.subscriptions.push({ id: 'outra', user_id: 'u2', status: 'pending', plan: 'Premium', price: 39.5, promo_first_cycle_pending: true, payer_doc_hash: impressaoDoDocumento('52998224725', h.settings), created_at: new Date().toISOString(), current_period_end: null })
+  const antes = ch.length
+  expect((await comprar({ planId: 'm' })).status).toBe(429)
+  expect(ch.length).toBe(antes)
+  expect(h.db.subscriptions.filter((s: any) => s.user_id === 'u1')).toHaveLength(0)
+  h.db.subscriptions.pop()
+  expect((await comprar({ planId: 'm' })).status).toBe(200)
+})

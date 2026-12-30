@@ -1,16 +1,6 @@
 import type { NextConfig } from 'next';
 import { SECURITY_HEADERS } from './lib/seguranca/security-headers';
 
-function supabaseHostDoAmbiente() {
-  try {
-    const hostname = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').hostname;
-    if (!hostname || hostname === 'rfzuzuobwuanmbrcthqe.supabase.co') return [];
-    return [{ protocol: 'https' as const, hostname, pathname: '/storage/v1/object/public/**' }];
-  } catch {
-    return [];
-  }
-}
-
 const nextConfig: NextConfig = {
   // Não anuncia a tecnologia do servidor (cabeçalho x-powered-by).
   poweredByHeader: false,
@@ -62,25 +52,10 @@ const nextConfig: NextConfig = {
     // Cache das imagens já convertidas por 1 dia (o padrão segue o da
     // origem, que pode ser curto): reconversão é o que estoura a memória.
     minimumCacheTTL: 86400,
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'rfzuzuobwuanmbrcthqe.supabase.co',
-        pathname: '/storage/v1/object/public/**',
-      },
-      // O curinga '*.supabase.co' saiu: deixava qualquer pessoa apontar o
-      // otimizador (/_next/image, sem rate limit) para imagens enormes de um
-      // projeto Supabase próprio e derrubar o processo por memória. Além da
-      // produção (acima), só o projeto configurado no ambiente (staging).
-      ...supabaseHostDoAmbiente(),
-      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
-      { protocol: 'https', hostname: 'images.unsplash.com' },
-      // BUG CORRIGIDO: via.placeholder.com nunca foi usado em lugar nenhum do
-      // código — o placeholder real (fallback de imagem em telas de admin,
-      // ver lib/anuncios/storage.ts) é placehold.co, já liberado na CSP (proxy.ts
-      // img-src) mas ausente aqui. As duas listas precisam concordar.
-      { protocol: 'https', hostname: 'placehold.co' },
-    ],
+    // Só arquivos do próprio site passam pelo otimizador: ele converte dentro do processo de
+    // 512 MB e não tem limite de pedidos. O resto vai direto da origem (ver AppImage).
+    localPatterns: [{ pathname: '/assets/**', search: '' }],
+    remotePatterns: [],
   },
   async headers() {
     return [

@@ -4,6 +4,7 @@ import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
+import { avisarResultadoVerificacao } from '@/lib/emails/verificacao-email'
 
 // Concede ou remove o selo de verificação de um usuário.
 //
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
   }
 
-  let body: { userId?: unknown; verified?: unknown; requestId?: unknown; reason?: unknown }
+  let body: { userId?: unknown; verified?: unknown; requestId?: unknown; reason?: unknown; usarDocumentoDoPedido?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -87,7 +88,16 @@ export async function POST(request: Request) {
       admin.from('verification_requests').select('cpf_cnpj').eq('id', requestId).eq('user_id', userId).maybeSingle(),
       admin.from('user_secrets').select('document_number').eq('id', userId).maybeSingle(),
     ])
-    if (pedido?.cpf_cnpj && segredos && !segredos.document_number) {
+    const limpo = (d: string | null | undefined) => (d || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+    const divergente = !!pedido?.cpf_cnpj && !!segredos?.document_number && limpo(pedido.cpf_cnpj) !== limpo(segredos.document_number)
+    // O selo reserva o documento do PERFIL: aprovar sem ver a diferença reservaria o de outra pessoa.
+    if (divergente && body.usarDocumentoDoPedido !== true) {
+      return NextResponse.json({
+        error: 'O documento enviado não é o mesmo que está no perfil desta conta.',
+        code: 'documento_divergente', documentoPedido: pedido!.cpf_cnpj, documentoPerfil: segredos!.document_number,
+      }, { status: 409 })
+    }
+    if (pedido?.cpf_cnpj && segredos && (divergente || !segredos.document_number)) {
       const { error: docError } = await admin.from('user_secrets').update({ document_number: pedido.cpf_cnpj }).eq('id', userId)
       if (docError) {
         return NextResponse.json(
@@ -145,6 +155,11 @@ export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
   // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
   await logAdminAction(supabase, verified ? 'kyc_approve' : 'kyc_reject', 'user', userId, { requestId: requestId ?? null, reason: typeof reason === 'string' ? reason : null })
+
+  // Só quem enviou documentos espera uma resposta; o selo mexido à mão não gera e-mail.
+  if (typeof requestId === 'string' && requestId) {
+    await avisarResultadoVerificacao(admin, userId, verified, typeof reason === 'string' ? reason : null)
+  }
 
   return NextResponse.json({ success: true })
 }

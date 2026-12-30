@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { createClient } from '@/lib/supabase-server';
+import { createAdminClient } from '@/lib/supabase-admin';
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
 import { lerBytesLimitados } from '@/lib/seguranca/read-limited-body';
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin';
@@ -52,6 +53,12 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
   }
+
+  // A gravação é feita pelo servidor (ver abaixo), então a regra do banco que barra a conta
+  // bloqueada não se aplica: confere aqui.
+  const { data: bloqueado, error: bloqueioErr } = await supabase.rpc('usuario_bloqueado');
+  if (bloqueioErr) return NextResponse.json({ error: 'Upload failed' }, { status: 503 });
+  if (bloqueado) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
   // única rota de mutação autenticada do app sem NENHUM rate limit, mesmo
@@ -120,6 +127,9 @@ export async function POST(request: NextRequest) {
   // texto UTF-8. Blob é enviado como arquivo, sem conversão.
   const comoArquivo = (b: Buffer) => new Blob([new Uint8Array(b)], { type: 'image/webp' });
 
+  // Só o servidor grava em ad-images: se o vendedor pudesse enviar direto, trocaria a foto depois
+  // de aprovada ou mandaria uma miniatura (a que aparece nos cards) diferente da foto conferida.
+  const fotos = createAdminClient().storage.from('ad-images');
   const base = `${user.id}/${folder}/${Date.now()}_${Math.random().toString(36).substring(2)}`;
   const opcoes = { cacheControl: '31536000', upsert: false, contentType: 'image/webp' };
 
@@ -133,7 +143,7 @@ export async function POST(request: NextRequest) {
   try {
     if (!miniatura) throw new Error('conversão falhou');
     const candidato = `${base}${AD_IMAGE_THUMB_SUFFIX}`;
-    const { error: thumbErr } = await supabase.storage.from('ad-images').upload(candidato, comoArquivo(miniatura), opcoes);
+    const { error: thumbErr } = await fotos.upload(candidato, comoArquivo(miniatura), opcoes);
     if (thumbErr) {
       console.error('[upload-ad-image] miniatura não gravada, seguindo sem ela:', thumbErr.message);
     } else {
@@ -144,15 +154,15 @@ export async function POST(request: NextRequest) {
     console.error('[upload-ad-image] miniatura não gerada, seguindo sem ela:', e instanceof Error ? e.message : e);
   }
 
-  const { error } = await supabase.storage.from('ad-images').upload(fileName, comoArquivo(compressed), opcoes);
+  const { error } = await fotos.upload(fileName, comoArquivo(compressed), opcoes);
   if (error) {
     // Não deixa a miniatura órfã se a principal não entrou.
-    if (thumbName) await supabase.storage.from('ad-images').remove([thumbName]).catch(() => {});
+    if (thumbName) await fotos.remove([thumbName]).catch(() => {});
     // A mensagem do Storage (nome de bucket, caminho, policy) fica só no log.
     console.error('[upload-ad-image] falha ao gravar no Storage:', error.message);
     return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 
-  const { data: { publicUrl } } = supabase.storage.from('ad-images').getPublicUrl(fileName);
+  const { data: { publicUrl } } = fotos.getPublicUrl(fileName);
   return NextResponse.json({ url: publicUrl });
 }

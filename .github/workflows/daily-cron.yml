@@ -88,6 +88,8 @@ jobs:
           chamar "Arquivar anúncios antigos" /api/internal/archive-old-ads
           # Avisa quem deu o maior lance em leilões que o banco encerrou sozinho.
           chamar "Avisar maiores lances de leilões encerrados" /api/internal/notify-auction-winners
+          # Documento e selfie saem 180 dias depois da decisão.
+          chamar "Apagar documentos de verificação vencidos" /api/internal/purge-kyc-docs
 
           if [ "$FALHOU" != "0" ]; then
             echo "::error::Um ou mais jobs internos falharam -- ver os grupos acima."

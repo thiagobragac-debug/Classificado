@@ -70,5 +70,111 @@ $$;
 revoke all on function public.meu_kyc_status() from public, anon;
 grant execute on function public.meu_kyc_status() to authenticated;
 
+-- ─── 5. Exclusão de conta: confere tudo antes de cancelar a cobrança ───
+create or replace function public.impedimento_exclusao(p_user_id uuid)
+returns text language sql stable security definer set search_path to '' as $$
+  select case
+    when exists (select 1 from public.subscriptions where user_id = p_user_id and status = 'pending'
+                  and gateway_subscription_id is null and created_at > now() - interval '15 minutes') then 'compra_em_andamento'
+    when exists (select 1 from public.auction_lot_bids b
+                   join public.auction_lots l on l.id = b.lot_id and l.current_bid = b.amount
+                   join public.auction_events e on e.id = l.auction_id
+                  where b.user_id = p_user_id and e.status = 'live') then 'maior_lance_em_leilao_ao_vivo'
+    -- A leiloeira recebe o contato do vencedor: 7 dias depois do aviso, ou 30 do fim se não houve aviso.
+    when exists (select 1 from public.auction_lot_bids b
+                   join public.auction_lots l on l.id = b.lot_id and l.current_bid = b.amount
+                   join public.auction_events e on e.id = l.auction_id
+                  where b.user_id = p_user_id and e.status = 'closed'
+                    and case when b.winner_notified_at is null then coalesce(e.ends_at, e.date + interval '48 hours') > now() - interval '30 days'
+                             else b.winner_notified_at > now() - interval '7 days' end) then 'venceu_leilao_recente'
+  end;
+$$;
+revoke all on function public.impedimento_exclusao(uuid) from public, anon, authenticated;
+grant execute on function public.impedimento_exclusao(uuid) to service_role;
+
+create or replace function public.anonimizar_conta(p_user_id uuid)
+returns void language plpgsql security definer set search_path to '' as $$
+declare
+  v_email text;
+  v_motivo text;
+begin
+  if exists (select 1 from public.user_secrets where id = p_user_id and is_admin) then
+    raise exception 'conta_de_administrador' using errcode = 'P0001';
+  end if;
+  perform 1 from public.profiles where id = p_user_id for update;
+  if not found then raise exception 'conta_nao_encontrada' using errcode = 'P0001'; end if;
+  v_motivo := public.impedimento_exclusao(p_user_id);
+  if v_motivo is null and exists (select 1 from public.subscriptions where user_id = p_user_id
+       and (status in ('active', 'past_due') or (status = 'pending' and gateway_subscription_id is not null))) then
+    v_motivo := 'assinatura_em_curso';
+  end if;
+  if v_motivo is not null then raise exception '%', v_motivo using errcode = 'P0001'; end if;
+  -- Compra abandonada antes de chegar ao meio de pagamento.
+  update public.subscriptions set status = 'expired' where user_id = p_user_id and status = 'pending' and gateway_subscription_id is null;
+
+  select email into v_email from auth.users where id = p_user_id;
+
+  update public.transactions set ad_id = null where ad_id in (select id from public.ads where user_id = p_user_id);
+  delete from public.ads where user_id = p_user_id;
+  delete from public.ads_archive where user_id = p_user_id;
+  delete from public.favorites where user_id = p_user_id;
+  delete from public.seller_reviews where reviewer_id = p_user_id or seller_id = p_user_id;
+  delete from public.contatos_vendedor where user_id = p_user_id or seller_id = p_user_id;
+  delete from public.verification_requests where user_id = p_user_id;
+  delete from public.user_verifications where user_id = p_user_id;
+  delete from public.profile_secrets where id = p_user_id;
+  update public.messages set content = '[mensagem removida: conta excluída]' where sender_id = p_user_id;
+  if coalesce(v_email, '') <> '' then
+    update public.contact_messages set name = 'Conta excluída', email = 'removido', phone = null, message = '[removida]', admin_reply = null
+     where lower(email) = lower(v_email);
+  end if;
+
+  update public.user_secrets set
+    email = null, document_number = null, document_type = null, zip_code = null, street = null, number = null,
+    complement = null, neighborhood = null, kyc_doc_url = null, kyc_selfie_url = null, account_type = null,
+    phone_whatsapp = null, plan = 'free', plan_id = null, is_blocked = true
+   where id = p_user_id;
+  update public.profiles set
+    name = 'Conta excluída', display_name = null, avatar_url = null, banner_url = null, bio = null, state = null,
+    city = null, verified = false, email_verified = false, phone_verified = false, whatsapp_verified = false,
+    kyc_status = 'none', subscription_status = 'cancelled', plan_expires_at = null, is_blocked = true,
+    slug = 'conta-excluida-' || p_user_id::text
+   where id = p_user_id;
+
+  delete from auth.sessions where user_id = p_user_id;
+  delete from auth.mfa_factors where user_id = p_user_id;
+  delete from auth.identities where user_id = p_user_id;
+  update auth.users set
+    email = 'excluida-' || p_user_id::text || '@conta.invalid', phone = null, encrypted_password = '',
+    raw_user_meta_data = '{}'::jsonb, banned_until = now() + interval '100 years'
+   where id = p_user_id;
+end $$;
+
+-- ─── 6. O perfil não revela se um CPF tem conta verificada ───
+-- Gravar o CPF de outra pessoa no perfil dava erro só quando ele já era verificado. A recusa
+-- continua onde importa: na hora de aprovar a identidade (gatilho em profiles).
+drop trigger if exists recusar_documento_verificado on public.user_secrets;
+
+-- ─── 7. Fotos e vídeos de anúncio não mudam depois de aprovados ───
+-- As fotos passam a ser gravadas pelo servidor, sem dono: a pessoa continua vendo e apagando as suas.
+drop policy if exists "Usuario le as proprias fotos de anuncio" on storage.objects;
+create policy "Usuario le as proprias fotos de anuncio" on storage.objects for select to authenticated
+  using (bucket_id = 'ad-images' and (select auth.uid())::text = (storage.foldername(name))[1]);
+
+-- Apagar o vídeo aprovado e enviar outro com o mesmo nome trocava o que está no ar.
+create or replace function public.video_em_uso(p_nome text)
+returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.ads where video_url is not null and right(video_url, length(p_nome) + 11) = '/ad-videos/' || p_nome);
+$$;
+revoke all on function public.video_em_uso(text) from public, anon;
+grant execute on function public.video_em_uso(text) to authenticated, service_role;
+drop policy if exists "Video em uso nao e reenviado" on storage.objects;
+create policy "Video em uso nao e reenviado" on storage.objects as restrictive for insert to authenticated
+  with check (bucket_id <> 'ad-videos' or not public.video_em_uso(name));
+-- O endereço tem de ser o do arquivo, sem parâmetros nem letras codificadas, para a regra valer.
+alter table public.ads drop constraint if exists ads_video_endereco;
+alter table public.ads add constraint ads_video_endereco
+  check (coalesce(video_url, '') = '' or video_url ~ '/ad-videos/[A-Za-z0-9_-]+/[0-9a-f-]{36}/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$');
+
 commit;
 notify pgrst, 'reload schema';

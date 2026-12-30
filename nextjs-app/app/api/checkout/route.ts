@@ -11,7 +11,7 @@ import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pric
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
 import { devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
-import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
+import { documentoJaConsumiuPromo, promoEmCursoComDocumento, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { somarCiclo } from '@/lib/datas/somar-meses'
@@ -605,6 +605,13 @@ export async function POST(req: Request) {
       }
       console.error('[Checkout] Falha INESPERADA ao criar o lock da assinatura (não é duplicidade):', insertError.code, insertError.message)
       return NextResponse.json({ error: tx.internal }, { status: 500 })
+    }
+
+    // Duas compras ao mesmo tempo com o mesmo CPF: nenhuma via a outra na conferência acima.
+    // Agora que esta já está gravada, pelo menos uma das duas enxerga a outra e recua.
+    if (promoVenceu && docHash && await promoEmCursoComDocumento(supabase, docHash, checkoutId)) {
+      await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
+      return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
     }
 
     // --- Troca de plano com assinatura já existente ---

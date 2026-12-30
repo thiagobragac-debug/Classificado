@@ -82,3 +82,18 @@ export async function documentoJaConsumiuPromo(supabase: SupabaseClient, impress
   }
   return (data?.length ?? 0) > 0
 }
+
+/** Outra compra com a promoção e o mesmo documento, feita há minutos e ainda sem desfecho. Na dúvida, sim. */
+export async function promoEmCursoComDocumento(supabase: SupabaseClient, impressao: string, minhaSubscriptionId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('subscriptions')
+    .select('id')
+    .eq('payer_doc_hash', impressao)
+    .eq('promo_first_cycle_pending', true)
+    .in('status', ['pending', 'active'])
+    .gt('created_at', new Date(Date.now() - 15 * 60_000).toISOString())
+    .neq('id', minhaSubscriptionId)
+    .limit(1)
+  if (error) console.error('[promo-elegibilidade] falha ao procurar compra em curso:', error.message)
+  return !!error || (data?.length ?? 0) > 0
+}

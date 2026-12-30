@@ -7,10 +7,17 @@ let enviados: Envio[] = [];
 let removidos: string[] = [];
 let falharEm: (nome: string) => boolean = () => false;
 let usuario: { id: string } | null = { id: 'uid-1' };
+let bloqueado = false;
 
 vi.mock('@/lib/supabase-server', () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: usuario } }) },
+    rpc: async () => ({ data: bloqueado, error: null }),
+  }),
+}));
+// Quem grava é o servidor: o cliente da sessão, acima, nem tem storage.
+vi.mock('@/lib/supabase-admin', () => ({
+  createAdminClient: () => ({
     storage: { from: () => ({
       upload: async (nome: string, arquivo: Blob) => {
         // Buffer cru chegava ilegível ao Storage no servidor compilado: exige Blob.
@@ -41,7 +48,7 @@ async function enviar(bytes: Buffer, origem = 'https://www.tauzeclass.com.br') {
 
 describe('upload de foto de anúncio', () => {
   beforeEach(() => {
-    enviados = []; removidos = []; falharEm = () => false; usuario = { id: 'uid-1' };
+    enviados = []; removidos = []; falharEm = () => false; usuario = { id: 'uid-1' }; bloqueado = false;
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -54,6 +61,12 @@ describe('upload de foto de anúncio', () => {
     const [thumb, principal] = await Promise.all(enviados.map((e) => sharp(e.bytes).metadata()));
     expect([thumb.width, thumb.height]).toEqual([640, 480]);
     expect([principal.width, principal.height]).toEqual([1600, 1200]);
+  });
+
+  it('conta bloqueada não envia foto', async () => {
+    bloqueado = true;
+    expect((await enviar(await foto(10, 10))).status).toBe(403);
+    expect(enviados).toEqual([]);
   });
 
   it('miniatura falhou: a foto sobe com o nome antigo (o card usa a foto principal)', async () => {

@@ -68,6 +68,7 @@ function unsplashLoader({ src, width, quality }: ImageLoaderProps): string {
 // - `miniatura` (cards e fotos pequenas): arquivo pronto de até 640 px;
 //   se faltar, usa a foto principal.
 // - sem `miniatura`: foto principal, já comprimida no envio.
+// O mesmo vale para qualquer imagem de fora: só /assets é convertido aqui.
 export function AppImage({ miniatura, onError, ...props }: ImageProps & { miniatura?: boolean }) {
   const src = typeof props.src === 'string' ? props.src : '';
   const [semMiniatura, setSemMiniatura] = useState<string | null>(null);
@@ -81,5 +82,5 @@ export function AppImage({ miniatura, onError, ...props }: ImageProps & { miniat
   if (src.startsWith('https://images.unsplash.com/')) {
     return <Image {...props} alt={props.alt} onError={onError} loader={unsplashLoader} />;
   }
-  return <Image {...props} alt={props.alt} onError={onError} unoptimized={props.unoptimized || src.includes('/storage/v1/object/public/ad-images/')} />;
+  return <Image {...props} alt={props.alt} onError={onError} unoptimized={props.unoptimized || /^https?:/.test(src)} />;
 }

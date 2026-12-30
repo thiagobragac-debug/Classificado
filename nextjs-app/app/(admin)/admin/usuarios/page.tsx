@@ -291,7 +291,7 @@ export default function AdminUsuarios() {
 
   const handleBulkBlock = async (shouldBlock: boolean) => {
     if (selectedIds.length === 0) return
-    if (shouldBlock && !(await confirm(`Bloquear ${selectedIds.length} usuário${selectedIds.length > 1 ? 's' : ''}? O acesso deles é cortado imediatamente.`))) return
+    if (shouldBlock && !(await confirm(`Bloquear ${selectedIds.length} usuário${selectedIds.length > 1 ? 's' : ''}? O acesso deles é cortado imediatamente e, se houver assinatura, a cobrança é cancelada.`))) return
     // Escrevia em profiles.is_blocked — coluna removida pela migration
     // 20260723072100_split_user_secrets.sql, ou seja, não bloqueava ninguém.
     try {

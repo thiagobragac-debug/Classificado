@@ -57,6 +57,7 @@ type Pedido = {
   user_id: string
   type: string
   cpf_cnpj: string
+  document_front: string | null
   status: string
   reason: string | null
   created_at: string
@@ -150,20 +151,25 @@ export default function VerificacoesPage() {
   // profiles.verified e kyc_status viraram colunas privilegiadas (migration
   // 20260822120400) — só o service_role escreve nelas, pelo mesmo motivo que
   // impedia o usuário de se autoverificar. A rota confere is_admin no servidor.
-  const aplicarVerificacao = async (userId: string, verified: boolean, requestId?: string, reason?: string) => {
+  const aplicarVerificacao = async (userId: string, verified: boolean, requestId?: string, reason?: string, usarDocumentoDoPedido = false): Promise<boolean> => {
     const res = await fetch('/api/admin/verify-user', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, verified, requestId, reason }),
+      body: JSON.stringify({ userId, verified, requestId, reason, usarDocumentoDoPedido }),
     })
     const payload = await res.json().catch(() => ({}))
+    if (payload.code === 'documento_divergente') {
+      const usar = await confirm(`O documento enviado (${formatCpfCnpj(payload.documentoPedido)}) não é o que está no perfil (${formatCpfCnpj(payload.documentoPerfil)}). Confira nas fotos de quem é o documento. Aprovar e gravar o documento enviado no perfil?`)
+      return usar ? aplicarVerificacao(userId, verified, requestId, reason, true) : false
+    }
     if (!res.ok) throw new Error(payload.error || 'Falha ao atualizar verificação')
+    return true
   }
 
   const handleApprove = async (reqId: string, userId: string, name: string) => {
     if (!(await confirm(`Aprovar e conceder selo verde para "${name}"?`))) return
     try {
-      await aplicarVerificacao(userId, true, reqId)
+      if (!(await aplicarVerificacao(userId, true, reqId))) return
       showToast('Selo concedido com sucesso!', 'success')
     } catch (err) {
       showToast('Erro ao conceder selo: ' + (err as Error).message, 'error')
@@ -425,6 +431,9 @@ export default function VerificacoesPage() {
                 <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '8px', padding: '10px 14px', marginBottom: '16px', fontSize: '0.85rem' }}>
                   ⚠️ {docUrlsError}
                 </div>
+              )}
+              {docModal.status !== 'pending' && !docModal.document_front && (
+                <p style={{ color: 'var(--adm-text-muted)', fontSize: '0.85rem' }}>Os documentos foram apagados pelo prazo de guarda. A decisão continua registrada.</p>
               )}
               {!docUrls && !docUrlsError && (
                 <div style={{ color: 'var(--adm-text-muted)', fontSize: '0.85rem', marginBottom: '16px' }}>

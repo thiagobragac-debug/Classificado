@@ -29,6 +29,9 @@ describe('AppImage com miniatura', () => {
     expect(h).toContain('w=640');
     expect(h).not.toContain('_next/image');
   });
+  it('imagem de outro lugar do Storage não passa pelo otimizador', () => {
+    expect(html(BASE.replace('ad-images', 'avatars') + '.webp')).not.toContain('_next/image');
+  });
   it('imagem do próprio site segue pelo otimizador', () => {
     expect(html('/assets/x.webp')).toContain('_next/image');
   });

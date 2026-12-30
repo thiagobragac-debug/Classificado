@@ -41,9 +41,12 @@ function getSafeNext(raw: string | null): string {
 // A troca do código divide com a renovação de sessão a cota do servidor no Supabase, que
 // conta também códigos inventados. O teto geral deixa a maior parte para quem já entrou.
 async function podeTrocar(request: Request): Promise<boolean> {
+  // Sem o cookie que este navegador recebeu ao começar o login, a troca falharia de todo jeito:
+  // não gasta a cota de quem está entrando de verdade.
+  if (!/(?:^|; )sb-[^=;]+-code-verifier[^=;]*=[^;]{40,}/.test(request.headers.get('cookie') || '')) return false
   const ip = resolverIpConfiavel(request.headers)
   const cota = { windowSeconds: 300, logPrefix: 'auth-callback' }
-  if (ip && !(await dentroDoLimiteFallback({ bucket: `google_ip_${ipParaRateLimit(ip)}`, limit: 10, ...cota }))) return false
+  if (ip && !(await dentroDoLimiteFallback({ bucket: `google_ip_${ipParaRateLimit(ip)}`, limit: 5, ...cota }))) return false
   return dentroDoLimiteFallback({ bucket: 'google_todos', limit: 60, ...cota })
 }
 

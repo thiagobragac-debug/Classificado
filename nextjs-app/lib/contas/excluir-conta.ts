@@ -9,6 +9,8 @@ export const MOTIVOS: Record<string, string> = {
   conta_de_administrador: 'Conta de administrador não pode ser excluída por aqui.',
   conta_nao_encontrada: 'Conta não encontrada.',
   assinatura_em_curso: 'A conta ainda tem assinatura em curso. Cancele em Assinaturas e tente de novo.',
+  compra_em_andamento: 'Há uma compra sendo processada nesta conta. Aguarde 15 minutos e tente de novo.',
+  venceu_leilao_recente: 'A pessoa deu o maior lance em um leilão encerrado há pouco, e a leiloeira ainda pode precisar do contato. Tente de novo 7 dias depois do aviso ao vencedor.',
   maior_lance_em_leilao_ao_vivo: 'A pessoa tem o maior lance em um leilão ao vivo. Aguarde o encerramento.',
 }
 
@@ -55,6 +57,14 @@ export async function excluirConta(admin: Admin, userId: string): Promise<{ ok: 
       if (video?.includes(`/${userId}/`)) arquivos['ad-videos'].add(video)
     }
   }
+
+  // Antes de mexer na cobrança: um impedimento descoberto depois deixava a pessoa sem plano e com a conta.
+  const { data: impedimento, error: impErr } = await admin.rpc('impedimento_exclusao', { p_user_id: userId })
+  if (impErr) {
+    console.error('[excluir-conta] impedimento_exclusao:', impErr.message)
+    return { ok: false, status: 500, erro: 'Não foi possível conferir a conta. Nada foi alterado; tente de novo.' }
+  }
+  if (impedimento) return { ok: false, status: 409, erro: MOTIVOS[impedimento as string] ?? 'A conta não pode ser excluída agora.' }
 
   const cobranca = await pararCobranca(admin, [userId])
   if (cobranca.falhas.length) return { ok: false, status: 502, erro: 'Não foi possível cancelar a cobrança no gateway. Nada foi apagado; tente de novo.' }

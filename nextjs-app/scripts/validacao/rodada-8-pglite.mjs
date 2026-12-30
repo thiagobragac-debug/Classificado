@@ -87,6 +87,63 @@ for (const c of ['phone_whatsapp', 'street', 'complement', 'neighborhood', 'numb
 reg('dados normais entram', await como(ANA, `update user_secrets set phone_whatsapp = '(31) 99999-0000', street = 'Rua A' where id = '${ANA}' returning street`) === 'Rua A');
 
 // 4. Situação da verificação
+// 5. Fotos e vídeos (antes da segunda migration o site antigo ainda envia com a sessão)
+const envia = (quem, balde, nome) => como(quem, `insert into storage.objects (bucket_id, name, owner) values ('${balde}', '${nome}', '${quem}') returning name`);
+await db.exec(`insert into storage.objects (bucket_id, name) values ('ad-images', '${BIA}/draft/servidor.webp')`);
+reg('site antigo ainda envia foto entre as duas', await envia(BIA, 'ad-images', `${BIA}/draft/a.webp`) === `${BIA}/draft/a.webp`);
+reg('vendedor vê e apaga a foto gravada pelo servidor', await como(BIA, `delete from storage.objects where name = '${BIA}/draft/servidor.webp' returning name`) === `${BIA}/draft/servidor.webp`);
+reg('ninguém vê a foto do outro pela listagem', await como(CAIO, `select count(*) from storage.objects where bucket_id = 'ad-images'`) === 0);
+await db.exec(`update user_secrets set plan_id = (select id::text from plans where has_video limit 1) where id = '${BIA}'`);
+const temVideo = await um(`select plan_id is not null from user_secrets where id = '${BIA}'`);
+if (!temVideo) { await db.exec(`update plans set has_video = true`); await db.exec(`update user_secrets set plan_id = (select id::text from plans limit 1) where id = '${BIA}'`); }
+const VID = `draft/${BIA}/1_a.mp4`, URLV = 'https://teste.supabase.co/storage/v1/object/public/ad-videos/';
+const planoVideo = await um(`select exists(select 1 from user_secrets u join plans p on p.id::text = u.plan_id and p.has_video where u.id = '${BIA}')`);
+if (planoVideo) {
+  reg('envia vídeo novo', await envia(BIA, 'ad-videos', VID) === VID);
+  await db.query(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`);
+  await db.query('update ads set video_url = $1 where id = $2', [URLV + VID, AD]);
+  await db.query(`select set_config('request.jwt.claims', '', false)`);
+  await db.exec(`delete from storage.objects where bucket_id = 'ad-videos'`);
+  reg('não reenvia por cima do vídeo em uso', falhou(await envia(BIA, 'ad-videos', VID), '42501'));
+  reg('outro nome segue livre', await envia(BIA, 'ad-videos', `draft/${BIA}/2_b.mp4`) !== undefined);
+} else reg('plano com vídeo disponível para o teste', false);
+for (const v of ['1_a.mp4?x=1', '1%5Fa.mp4', './1_a.mp4', '1_a.mp4#t'])
+  reg(`endereço de vídeo disfarçado recusado: ${v}`, falhou(await como(null, `update ads set video_url = '${URLV}draft/${BIA}/${v}' where id = '${AD}' returning id`, 'service_role'), '23514'));
+
+// 6. CPF: o perfil não revela, a aprovação recusa
+await db.query(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`);
+await db.exec(`update user_secrets set document_number = '52998224725' where id = '${ANA}'`);
+await db.exec(`update profiles set kyc_status = 'approved', verified = true where id = '${ANA}'`);
+await db.query(`select set_config('request.jwt.claims', '', false)`);
+reg('gravar CPF já verificado não dá erro que revele', await como(BIA, `update user_secrets set document_number = '529.982.247-25' where id = '${BIA}' returning 1`) === 1);
+reg('aprovar o segundo com o mesmo CPF é recusado', falhou(await como(null, `update profiles set kyc_status = 'approved' where id = '${BIA}' returning id`, 'service_role'), '23505'));
+
+// 7. Exclusão de conta
+const imp = u => um('select impedimento_exclusao($1)', [u]);
+const LEI = await um(`insert into auction_events (title, slug, date, ends_at, status) values ('L', 'l', now() - interval '2 days', now() - interval '1 hour', 'live') returning id`);
+const LOTE = await um(`insert into auction_lots (auction_id, lot_number, title, current_bid) values ($1, '1', 'Lote', 100) returning id`, [LEI]);
+const LANCE = await um('insert into auction_lot_bids (lot_id, user_id, amount) values ($1, $2, 100) returning id', [LOTE, CAIO]);
+await db.query('update auction_lots set current_bid = 100 where id = $1', [LOTE]);
+reg('maior lance ao vivo impede', await imp(CAIO) === 'maior_lance_em_leilao_ao_vivo');
+await db.query(`update auction_events set status = 'closed' where id = $1`, [LEI]);
+reg('venceu e ainda não foi avisado impede', await imp(CAIO) === 'venceu_leilao_recente');
+await db.query('update auction_lot_bids set winner_notified_at = now() where id = $1', [LANCE]);
+reg('avisado hoje ainda impede', await imp(CAIO) === 'venceu_leilao_recente');
+reg('e a exclusão no banco também recusa', String(await como(null, `select anonimizar_conta('${CAIO}')`, 'service_role')).includes('venceu_leilao_recente'));
+await db.query(`update auction_lot_bids set winner_notified_at = now() - interval '8 days' where id = $1`, [LANCE]);
+reg('uma semana depois do aviso libera', await imp(CAIO) === null);
+const comprar = q => db.query(`insert into subscriptions (user_id, plan, status, price, created_at) values ($1, 'PRO', 'pending', 1, now() - ${q}::interval)`, [CAIO]);
+await comprar(`'1 minute'`); reg('compra em andamento impede', await imp(CAIO) === 'compra_em_andamento');
+await db.exec(`update subscriptions set created_at = now() - interval '1 hour'`); reg('compra abandonada não prende', await imp(CAIO) === null);
+const exc = await como(null, `select anonimizar_conta('${CAIO}')`, 'service_role');
+reg('conta excluída', !/^[0-9A-Z]{5}:/.test(String(exc)) && await um(`select name from profiles where id = '${CAIO}'`) === 'Conta excluída', exc);
+await db.exec(`update profiles set name = 'caio', kyc_status = 'rejected' where id = '${CAIO}'`).catch(() => {});
+await db.query(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`);
+await db.exec(`update profiles set name = 'caio', kyc_status = 'rejected' where id = '${CAIO}'`);
+await db.exec(`update profiles set is_blocked = false where id = '${CAIO}'; update user_secrets set is_blocked = false where id = '${CAIO}'`);
+await db.exec(`update user_secrets set document_number = null where id = '${ANA}'; update profiles set kyc_status = 'none' where id = '${ANA}'`);
+await db.query(`select set_config('request.jwt.claims', '', false)`);
+
 const k = migration('20261231120000_kyc_status_privado.sql');
 await db.exec(k); await db.exec(k);
 for (const [quem, papel] of [[null, 'anon'], [ANA, 'authenticated']]) {
@@ -98,4 +155,8 @@ reg('cada um lê a própria situação', await como(CAIO, 'select meu_kyc_status
 reg('visitante não chama a função', falhou(await como(null, 'select meu_kyc_status()', 'anon'), '42501'));
 reg('dono ainda salva o perfil', await como(CAIO, `update profiles set bio = 'oi' where id = '${CAIO}' returning bio`) === 'oi');
 reg('servidor lê tudo', await como(null, `select kyc_status from profiles where id = '${CAIO}'`, 'service_role') === 'rejected');
+reg('vendedor não envia mais foto direto', falhou(await envia(BIA, 'ad-images', `${BIA}/draft/c.webp`), '42501'));
+reg('nem miniatura', falhou(await envia(BIA, 'ad-images', `${BIA}/draft/a.v2.thumb.webp`), '42501'));
+reg('admin segue enviando banner', await envia(ADM, 'ad-images', `${ADM}/banners/x.webp`) !== undefined && !falhou(await envia(ADM, 'ad-images', `${ADM}/banners/y.webp`), '42501'));
+reg('rotina de documentos cadastrada uma vez', await um(`select count(*) from rotinas_diarias where rota = 'purge-kyc-docs'`) === 1);
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo'); process.exit(falhas ? 1 : 0);
