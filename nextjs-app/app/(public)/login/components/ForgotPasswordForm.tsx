@@ -4,7 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { resetPassword } from '@/lib/supabase'
 import { useLang } from '@/lib/idioma/lang-context'
-import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
+import { TurnstileWidget } from '@/components/TurnstileWidget'
+import { reenviarFormulario, useVerificacao } from '@/components/useVerificacao'
 
 interface ForgotPasswordFormProps {
   onSetAlert: (msg: string, type: 'success' | 'error') => void
@@ -30,10 +31,7 @@ export function ForgotPasswordForm({ onSetAlert, onBack, initialEmail = '' }: Fo
   const { t, lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const [loading, setLoading] = useState(false)
-  // captchaToken é single-use — captchaKey força o TurnstileWidget a
-  // remontar (novo desafio) depois de cada tentativa de submit.
-  const [captchaToken, setCaptchaToken] = useState<string | undefined>()
-  const [captchaKey, setCaptchaKey] = useState(0)
+  const verificacao = useVerificacao(lang, onSetAlert)
 
   const forgotSchema = useMemo(() => z.object({
     email: z.string().email(t('err_email'))
@@ -46,22 +44,20 @@ export function ForgotPasswordForm({ onSetAlert, onBack, initialEmail = '' }: Fo
     defaultValues: { email: initialEmail }
   })
 
-  const onSubmit = async (data: ForgotData) => {
-    const falta = verificacaoPendente(captchaToken, lang)
-    if (falta) return onSetAlert(falta, 'error')
+  const onSubmit = async (data: ForgotData, e?: React.BaseSyntheticEvent) => {
+    const form = e?.target as HTMLFormElement | undefined
+    if (!verificacao.pronta(() => reenviarFormulario(form))) return
     onSetAlert('', 'success')
     setLoading(true)
     try {
-      await resetPassword(data.email, captchaToken, lang)
+      await resetPassword(data.email, verificacao.token(), lang)
       onSetAlert(tr.successSent, 'success')
     } catch (err) {
       console.error('[ForgotPassword] Erro ao redefinir senha:', (err as Error).message)
       onSetAlert(tr.sendError, 'error')
     } finally {
       setLoading(false)
-      // Token do Turnstile é single-use — remonta o widget pra gerar um novo
-      setCaptchaToken(undefined)
-      setCaptchaKey(k => k + 1)
+      verificacao.renovar()
     }
   }
 
@@ -91,10 +87,10 @@ export function ForgotPasswordForm({ onSetAlert, onBack, initialEmail = '' }: Fo
         {errors.email && <span id="forgot-email-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.email.message}</span>}
       </div>
 
-      <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />
+      <TurnstileWidget key={verificacao.chave} {...verificacao.widget} />
 
-      <button type="submit" className="btn btn--accent btn--lg" style={{ width: '100%', justifyContent: 'center', marginBottom: '1rem' }} disabled={loading}>
-        {loading ? t('auth_forgot_ing') : t('auth_forgot_btn')}
+      <button type="submit" className="btn btn--accent btn--lg" style={{ width: '100%', justifyContent: 'center', marginBottom: '1rem' }} disabled={loading || verificacao.verificando}>
+        {loading ? t('auth_forgot_ing') : verificacao.verificando ? t('auth_verificando') : t('auth_forgot_btn')}
       </button>
 
       <div style={{ textAlign: 'center' }}>

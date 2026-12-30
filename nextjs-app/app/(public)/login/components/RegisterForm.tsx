@@ -7,7 +7,8 @@ import { signupWithEmail } from '@/lib/supabase'
 import { documentoValido } from '@/lib/contas/documento'
 import { destinoDepoisDoLogin } from '@/lib/seguranca/safe-redirect'
 import { useLang } from '@/lib/idioma/lang-context'
-import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
+import { TurnstileWidget } from '@/components/TurnstileWidget'
+import { reenviarFormulario, useVerificacao } from '@/components/useVerificacao'
 
 // Cidade/UF a partir do CEP, para o perfil não nascer sem localização. Qualquer
 // falha devolve vazio: o cadastro nunca depende do ViaCEP.
@@ -78,10 +79,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
   const searchParams = useSearchParams()
   const tr = TRANSLATIONS[lang]
   const [loading, setLoading] = useState(false)
-  // captchaToken é single-use — captchaKey força o TurnstileWidget a
-  // remontar (novo desafio) depois de cada tentativa de submit.
-  const [captchaToken, setCaptchaToken] = useState<string | undefined>()
-  const [captchaKey, setCaptchaKey] = useState(0)
+  const verificacao = useVerificacao(lang, onSetAlert)
 
   const registerSchema = useMemo(() => z.object({
     name: z.string().min(3, t('err_name')),
@@ -111,9 +109,9 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
   })
   const noBrasil = watch('country') === 'BR'
 
-  const onSubmit = async (data: RegisterData) => {
-    const falta = verificacaoPendente(captchaToken, lang)
-    if (falta) return onSetAlert(falta, 'error')
+  const onSubmit = async (data: RegisterData, e?: React.BaseSyntheticEvent) => {
+    const form = e?.target as HTMLFormElement | undefined
+    if (!verificacao.pronta(() => reenviarFormulario(form))) return
     onSetAlert('', 'success')
     setLoading(true)
     try {
@@ -128,7 +126,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
 
       // A resposta é a mesma quando o e-mail já tem conta, de propósito: a pessoa
       // fica sabendo pelo próprio e-mail.
-      await signupWithEmail({ email: data.email, name: data.name, perfil, captchaToken, lang, destino: destinoDepoisDoLogin(searchParams) })
+      await signupWithEmail({ email: data.email, name: data.name, perfil, captchaToken: verificacao.token(), lang, destino: destinoDepoisDoLogin(searchParams) })
       onSuccess(data.email)
       onSetAlert(tr.confirmEmail, 'success')
     } catch (err) {
@@ -145,9 +143,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
       onSetAlert(tr.createError, 'error')
     } finally {
       setLoading(false)
-      // Token do Turnstile é single-use — remonta o widget pra gerar um novo
-      setCaptchaToken(undefined)
-      setCaptchaKey(k => k + 1)
+      verificacao.renovar()
     }
   }
 
@@ -294,11 +290,11 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
         {errors.terms && <span id="reg-terms-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.terms.message}</span>}
       </div>
 
-      <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />
+      <TurnstileWidget key={verificacao.chave} {...verificacao.widget} />
 
 
-      <button type="submit" className="btn btn--primary btn--lg" style={{ width: '100%', justifyContent: 'center', marginTop: '1.5rem' }} disabled={loading}>
-        {loading ? t('auth_register_ing') : t('auth_register_btn')}
+      <button type="submit" className="btn btn--primary btn--lg" style={{ width: '100%', justifyContent: 'center', marginTop: '1.5rem' }} disabled={loading || verificacao.verificando}>
+        {loading ? t('auth_register_ing') : verificacao.verificando ? t('auth_verificando') : t('auth_register_btn')}
       </button>
     </form>
   )

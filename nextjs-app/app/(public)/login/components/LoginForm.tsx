@@ -9,7 +9,8 @@ import { signInWithGooglePrompt, GoogleSignInCancelled, GoogleIdentityUnavailabl
 import { resendVerificationEmail } from '@/lib/supabase-panel'
 import { useLang } from '@/lib/idioma/lang-context'
 import { destinoDepoisDoLogin, getSafeRedirect } from '@/lib/seguranca/safe-redirect'
-import { TurnstileWidget, verificacaoPendente } from '@/components/TurnstileWidget'
+import { TurnstileWidget } from '@/components/TurnstileWidget'
+import { reenviarFormulario, useVerificacao } from '@/components/useVerificacao'
 import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react'
 
 interface LoginFormProps {
@@ -64,10 +65,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
   const [googleLoading, setGoogleLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [naoConfirmado, setNaoConfirmado] = useState('')
-  // captchaToken é single-use — captchaKey força o TurnstileWidget a
-  // remontar (novo desafio) depois de cada tentativa de submit.
-  const [captchaToken, setCaptchaToken] = useState<string | undefined>()
-  const [captchaKey, setCaptchaKey] = useState(0)
+  const verificacao = useVerificacao(lang, onSetAlert)
 
   const loginSchema = useMemo(() => z.object({
     email: z.string().email(t('err_email')),
@@ -83,13 +81,13 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
 
   const emailValue = watch('email')
 
-  const onSubmit = async (data: LoginData) => {
-    const falta = verificacaoPendente(captchaToken, lang)
-    if (falta) return onSetAlert(falta, 'error')
+  const onSubmit = async (data: LoginData, e?: React.BaseSyntheticEvent) => {
+    const form = e?.target as HTMLFormElement | undefined
+    if (!verificacao.pronta(() => reenviarFormulario(form))) return
     onSetAlert('', 'success')
     setLoading(true)
     try {
-      await loginWithEmail(data.email, data.password, captchaToken)
+      await loginWithEmail(data.email, data.password, verificacao.token())
       const safeRedirect = getSafeRedirect(destinoDepoisDoLogin(searchParams) ?? null)
 
       // Hard redirect para garantir o envio correto dos cookies para o servidor
@@ -117,26 +115,22 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
             : tr.loginError
       onSetAlert(msg, 'error')
       setLoading(false)
-      // Token do Turnstile é single-use — remonta o widget pra gerar um novo
-      setCaptchaToken(undefined)
-      setCaptchaKey(k => k + 1)
+      verificacao.renovar()
     }
   }
 
   // O captcha também vale para o reenvio; o token é de uso único.
   const reenviarConfirmacao = async () => {
-    const falta = verificacaoPendente(captchaToken, lang)
-    if (falta) return onSetAlert(falta, 'error')
+    if (!verificacao.pronta(reenviarConfirmacao)) return
     try {
-      await resendVerificationEmail(naoConfirmado, captchaToken, lang, destinoDepoisDoLogin(searchParams))
+      await resendVerificationEmail(naoConfirmado, verificacao.token(), lang, destinoDepoisDoLogin(searchParams))
       onSetAlert(tr.resent, 'success')
       setNaoConfirmado('')
     } catch (err) {
       console.error('[Login] Erro ao reenviar confirmação:', (err as Error).message)
       onSetAlert(tr.resendError, 'error')
     } finally {
-      setCaptchaToken(undefined)
-      setCaptchaKey(k => k + 1)
+      verificacao.renovar()
     }
   }
 
@@ -161,6 +155,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
   // jeito".
   const handleGoogle = async () => {
     setGoogleLoading(true)
+    verificacao.cancelar()
     onSetAlert('', 'success')
     const redirect = searchParams.get('next') || searchParams.get('redirect') || searchParams.get('redirectTo')
     const safeRedirect = getSafeRedirect(redirect)
@@ -270,16 +265,16 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
           </button>
         </div>
 
-        <TurnstileWidget key={captchaKey} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken(undefined)} />
+        <TurnstileWidget key={verificacao.chave} {...verificacao.widget} />
 
         {naoConfirmado && (
-          <button type="button" className="btn btn--outline" onClick={reenviarConfirmacao} style={{ width: '100%', justifyContent: 'center', marginBottom: '0.75rem' }}>
+          <button type="button" className="btn btn--outline" onClick={reenviarConfirmacao} disabled={verificacao.verificando} style={{ width: '100%', justifyContent: 'center', marginBottom: '0.75rem' }}>
             {tr.resend}
           </button>
         )}
 
-        <button type="submit" className="btn btn--accent btn--lg" style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '0.5rem' }} disabled={loading} aria-disabled={loading}>
-          {loading ? <><Loader2 size={20} className="animate-spin" /> {t('auth_login_ing')}</> : t('auth_login_btn')}
+        <button type="submit" className="btn btn--accent btn--lg" style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '0.5rem' }} disabled={loading || verificacao.verificando} aria-disabled={loading || verificacao.verificando}>
+          {loading || verificacao.verificando ? <><Loader2 size={20} className="animate-spin" /> {loading ? t('auth_login_ing') : t('auth_verificando')}</> : t('auth_login_btn')}
         </button>
       </form>
     </>

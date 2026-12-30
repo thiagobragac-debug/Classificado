@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react'
 import { createClient } from '@supabase/supabase-js'
+import { preload } from 'react-dom'
 import { unstable_cache } from 'next/cache'
 import type { Metadata } from 'next'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
@@ -61,7 +62,12 @@ const getCachedPlatformLogo = unstable_cache(
   { revalidate: 86400 } // 24 hours
 )
 
+// Mesmo endereço que a biblioteca @marsidev/react-turnstile monta; se mudar lá, o navegador só baixa de novo.
+const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onloadTurnstileCallback&render=explicit'
+
 export default async function LoginPage() {
+  // Adianta a verificação de segurança: sem isto ela só começa a baixar depois da página pronta.
+  if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) preload(TURNSTILE_SCRIPT, { as: 'script' })
   const logoUrl = await getCachedPlatformLogo()
 
   return (

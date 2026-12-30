@@ -9,6 +9,8 @@ const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 interface TurnstileWidgetProps {
   onVerify: (token: string) => void
   onExpire?: () => void
+  /** A verificação não vai terminar sozinha; a ajuda já está na tela. */
+  onFalha?: () => void
 }
 
 // Mensagem de ajuda quando o widget falha — achado ao vivo (2026-09-25): um
@@ -52,6 +54,9 @@ const TRANSLATIONS = {
   },
 } as const
 
+// Ocupa a largura toda, como os campos do formulário. Fora do componente: objeto novo remonta a caixinha.
+const OPCOES = { size: 'flexible' } as const
+
 // Tempo sem resposta até oferecer ajuda: a verificação às vezes fica girando sem acusar erro.
 const ESPERA_MS = 15_000
 
@@ -80,7 +85,7 @@ export function verificacaoPendente(token: string | undefined, lang: 'pt' | 'es'
 // configurada), o componente não renderiza nada — os formulários chamam
 // login/cadastro/reset sem captchaToken, e o Supabase só rejeita se a
 // proteção estiver habilitada no projeto (hoje só produção tem a chave).
-export function TurnstileWidget({ onVerify, onExpire }: TurnstileWidgetProps) {
+export function TurnstileWidget({ onVerify, onExpire, onFalha }: TurnstileWidgetProps) {
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const [showHelp, setShowHelp] = useState(false)
@@ -95,23 +100,26 @@ export function TurnstileWidget({ onVerify, onExpire }: TurnstileWidgetProps) {
 
   if (!TURNSTILE_SITE_KEY) return null
 
+  const falhou = () => { setShowHelp(true); onFalha?.() }
+
   const handleError = () => {
     setFase('aguarde')
     errorCountRef.current += 1
-    if (errorCountRef.current >= 2) setShowHelp(true)
     onExpire?.()
+    if (errorCountRef.current >= 2) falhou()
   }
 
   return (
     <div style={{ margin: '0.5rem 0' }}>
       <Turnstile
         siteKey={TURNSTILE_SITE_KEY}
+        options={OPCOES}
         onSuccess={(token) => { errorCountRef.current = 0; setShowHelp(false); setFase('pronto'); onVerify(token) }}
         onExpire={() => { setFase('aguarde'); onExpire?.() }}
-        onBeforeInteractive={() => setFase('marque')}
+        onBeforeInteractive={() => { setShowHelp(false); setFase('marque') }}
         onAfterInteractive={() => setFase((f) => (f === 'pronto' ? f : 'aguarde'))}
-        onTimeout={() => setShowHelp(true)}
-        onUnsupported={() => setShowHelp(true)}
+        onTimeout={falhou}
+        onUnsupported={falhou}
         onError={handleError}
       />
       {fase !== 'pronto' && (

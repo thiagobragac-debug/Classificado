@@ -41,3 +41,12 @@ it('só deixa enviar com a verificação concluída', () => {
   expect(verificacaoPendente(undefined, 'pt')).toContain('Falta concluir')
   expect(verificacaoPendente('tok', 'pt')).toBeNull()
 })
+
+it('quando pede para marcar a caixa, não diz ao mesmo tempo que falhou', () => {
+  render(<TurnstileWidget onVerify={vi.fn()} />)
+  act(() => { vi.advanceTimersByTime(15_000) })
+  expect(screen.getByRole('alert')).toBeTruthy()
+  act(() => m.props.onBeforeInteractive())
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('status').textContent).toContain('Marque a caixa')
+})
