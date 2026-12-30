@@ -48,16 +48,16 @@ export async function GET(req: Request) {
   const results: Array<{ id: string; ok: boolean; reason: string }> = []
   for (const sub of pendentes || []) {
     try {
-      const r = await tentarReajustarPrimeiroCiclo(supabase, sub as any)
+      const r = await tentarReajustarPrimeiroCiclo(supabase, sub as Parameters<typeof tentarReajustarPrimeiroCiclo>[1])
       results.push({ id: sub.id, ...r })
-    } catch (err: any) {
+    } catch (err) {
       // BUG ALTO CORRIGIDO (revisão adversarial, 27/set/2026): tentarReajustar
       // PrimeiroCiclo promete nunca lançar, mas essa promessa não é garantia
       // de código -- sem este try/catch por item, uma falha inesperada numa
       // única assinatura (ex.: erro de rede não tratado num adapter) abortava
       // o `for` inteiro, deixando TODAS as assinaturas pendentes restantes
       // sem sequer tentar reajuste naquele dia.
-      console.error(`[ReconcilePromoPricing] Falha inesperada ao reajustar assinatura ${sub.id}:`, err?.message || err)
+      console.error(`[ReconcilePromoPricing] Falha inesperada ao reajustar assinatura ${sub.id}:`, (err as Error | undefined)?.message || err)
       results.push({ id: sub.id, ok: false, reason: 'unexpected_error' })
     }
   }

@@ -182,13 +182,13 @@ export async function enviarSemBloquear(to: string, mensagem: { subject: string;
       new Promise((_, rej) => setTimeout(() => rej(new Error('timeout de 8s no envio do e-mail')), 8000)),
     ])
     return true
-  } catch (err: any) {
-    console.warn(`[subscription-emails] ${contexto}: e-mail NÃO enviado (${err?.message || err}) -- o fluxo de pagamento continua normalmente.`)
+  } catch (err) {
+    console.warn(`[subscription-emails] ${contexto}: e-mail NÃO enviado (${(err as Error | undefined)?.message || err}) -- o fluxo de pagamento continua normalmente.`)
     return false
   }
 }
 
-export type AvisoAssinatura = 'falha' | 'cancelada' | 'estorno'
+export type AvisoAssinatura = 'falha' | 'cancelada' | 'estorno' | 'desistencia'
 
 /** Cobrança recusada, assinatura cancelada ou valor devolvido. */
 export function montarEmailAviso(tipo: AvisoAssinatura, d: { plano: string; validoAte?: Date | null; idioma: Idioma }): { subject: string; text: string } {
@@ -209,6 +209,14 @@ export function montarEmailAviso(tipo: AvisoAssinatura, d: { plano: string; vali
       linhas: [
         `La suscripción al plan ${d.plano} fue cancelada y no habrá nuevos cobros.`,
         ate ? `El plan sigue activo hasta el ${ate}. Después, tu cuenta pasa al plan Gratis.` : 'Tu cuenta pasa al plan Gratis.',
+        `Los detalles están en: ${painel}`,
+      ],
+    },
+    desistencia: {
+      subject: `Desistimiento confirmado: plan ${d.plano}`,
+      linhas: [
+        `Recibimos tu desistimiento del plan ${d.plano}, dentro del plazo de 7 días. Todo lo que pagaste se devolverá a la misma tarjeta, sin multa.`,
+        'El plan finalizó y no habrá nuevos cobros. El plazo para que el valor aparezca en la factura depende del emisor de la tarjeta.',
         `Los detalles están en: ${painel}`,
       ],
     },
@@ -234,6 +242,14 @@ export function montarEmailAviso(tipo: AvisoAssinatura, d: { plano: string; vali
       linhas: [
         `A assinatura do plano ${d.plano} foi cancelada e não haverá novas cobranças.`,
         ate ? `O plano continua ativo até ${ate}. Depois disso, sua conta passa para o plano Grátis.` : 'Sua conta passa para o plano Grátis.',
+        `Os detalhes estão em: ${painel}`,
+      ],
+    },
+    desistencia: {
+      subject: `Desistência confirmada: plano ${d.plano}`,
+      linhas: [
+        `Recebemos sua desistência do plano ${d.plano}, dentro do prazo de 7 dias. Tudo o que você pagou será devolvido no mesmo cartão, sem multa.`,
+        'O plano foi encerrado e não haverá novas cobranças. O prazo para o valor aparecer na fatura depende da operadora do cartão.',
         `Os detalhes estão em: ${painel}`,
       ],
     },
@@ -266,7 +282,7 @@ export async function avisarCliente(
       validoAte: sub.current_period_end ? new Date(sub.current_period_end) : null,
       idioma: idiomaPorPais(perfil?.country),
     }), `aviso '${tipo}' da assinatura ${sub.id}`)
-  } catch (err: any) {
-    console.warn(`[subscription-emails] aviso '${tipo}' da assinatura ${sub.id} não enviado: ${err?.message || err}`)
+  } catch (err) {
+    console.warn(`[subscription-emails] aviso '${tipo}' da assinatura ${sub.id} não enviado: ${(err as Error | undefined)?.message || err}`)
   }
 }

@@ -15,8 +15,27 @@ function revalidatePlanosPublico() {
   fetch('/api/admin/revalidate-planos', { method: 'POST' }).catch(() => {})
 }
 
+type Plano = {
+  id: string
+  name: string
+  icon: string | null
+  description: string | null
+  price: number
+  promotional_price: number | null
+  price_usd: number | null
+  promotional_price_usd: number | null
+  is_active: boolean
+  max_ads: number
+  max_photos: number
+  highlight_count: number
+  has_video: boolean | null
+  has_banner: boolean | null
+  features: string[] | string | null
+  features_es: string[] | string | null
+}
+
 export default function AdminPlanos() {
-  const [plans, setPlans] = useState<any[]>([])
+  const [plans, setPlans] = useState<Plano[]>([])
   const [loading, setLoading] = useState(true)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -100,9 +119,9 @@ export default function AdminPlanos() {
     const { data, error } = await supabase.from('plans').select('is_active, price').limit(5000)
     if (error) return showToast('Erro ao carregar contadores: ' + error.message, 'error')
     const rows: { is_active: boolean; price: number | string | null }[] = data || []
-    const ativos = rows.filter((p: any) => p.is_active).length
+    const ativos = rows.filter((p: { is_active: boolean }) => p.is_active).length
     const mediaPreco = rows.length > 0
-      ? (rows.reduce((acc: number, p: any) => acc + Number(p.price || 0), 0) / rows.length).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+      ? (rows.reduce((acc: number, p: { price: number | string | null }) => acc + Number(p.price || 0), 0) / rows.length).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
       : 'R$ 0,00'
     setCounts({ ativos, inativos: rows.length - ativos, mediaPreco })
   }
@@ -129,7 +148,7 @@ export default function AdminPlanos() {
     setIsModalOpen(true)
   }
 
-  const openEdit = (p: any) => {
+  const openEdit = (p: Plano) => {
     setEditingId(p.id)
     setForm({
       name: p.name || '',
@@ -302,7 +321,7 @@ export default function AdminPlanos() {
                     <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>{p.description}</div>
                   </td>
                   <td style={{ fontWeight: 600 }}>
-                    {p.promotional_price > 0 ? (
+                    {(p.promotional_price as number) > 0 ? (
                       <div>
                         <span style={{ textDecoration: 'line-through', color: 'var(--adm-text-muted)', fontSize: '0.8rem', marginRight: '6px' }}>R$ {Number(p.price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                         <span style={{ color: 'var(--adm-green)' }}>R$ {Number(p.promotional_price).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span><span style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--adm-text-muted)' }}>/mês</span>

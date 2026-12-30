@@ -105,7 +105,7 @@ export default async function PainelPage() {
   }
 
   // Buscar perfil e secrets em paralelo com colunas específicas
-  const [{ data: profileData, error: profileError }, { data: secretsData }] = await Promise.all([
+  const [{ data: profileData }, { data: secretsData }] = await Promise.all([
     supabase
       .from('profiles')
       // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltava kyc_status,

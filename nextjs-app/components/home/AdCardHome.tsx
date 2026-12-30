@@ -28,6 +28,21 @@ function formatRelativeTime(dateStr: string, lang: string): string {
   return `${d}d`;
 }
 
+export interface AnuncioCard {
+  id: string;
+  slug: string;
+  category_id?: string;
+  images?: string[] | null;
+  title_pt?: string | null;
+  title_es?: string | null;
+  featured?: boolean;
+  price: number | null;
+  currency?: string;
+  city?: string | null;
+  state?: string | null;
+  created_at: string;
+}
+
 const NO_PRICE_LABEL: Record<string, string> = { pt: 'Consultar', es: 'A tratar' };
 
 // BUG CORRIGIDO (validação do zero, rodada 6): símbolo de moeda via
@@ -49,7 +64,7 @@ function formatPrice(price: number | null, currency = 'BRL', lang: string): stri
 // individual não mudou). Agora recebe só o booleano já resolvido pelo
 // chamador (mesmo padrão já usado em AdsGrid.tsx/AdCard.tsx) — memo
 // consegue de fato bloquear os cards não afetados.
-function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: any; lang: string; isFav: boolean; toggleFav: (id: string) => void; priority?: boolean }) {
+function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: AnuncioCard; lang: string; isFav: boolean; toggleFav: (id: string) => void; priority?: boolean }) {
   const categories = useCategories();
   const cat = ad.category_id?.replace('cat-', '') || '';
   const colors = CAT_COLORS[cat] || { bg: '#F8FAFC', clr: '#475569' };
@@ -87,7 +102,7 @@ function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: 
             style={{ background: colors.bg, color: colors.clr }}
           >
             {/* c.id tem o prefixo 'cat-': comparar sem ele mostrava "MAQUINAS", sem acento */}
-            {categories.find((c: any) => c.id === ad.category_id)?.[lang === 'es' ? 'name_es' : 'name_pt'] || categories.find((c: any) => c.id === ad.category_id)?.name_pt || cat}
+            {categories.find((c: { id: string }) => c.id === ad.category_id)?.[lang === 'es' ? 'name_es' : 'name_pt'] || categories.find((c: { id: string }) => c.id === ad.category_id)?.name_pt || cat}
           </div>
         )}
       </div>

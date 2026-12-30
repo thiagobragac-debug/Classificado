@@ -8,13 +8,24 @@ const PWA_TEXT = {
   es: { title: 'Instala la App', bodyPrefix: 'Agrega', bodySuffix: 'a tu pantalla de inicio para un acceso rápido!', install: 'Instalar App', dismiss: 'Ahora no' },
 } as const;
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+declare global {
+  interface WindowEventMap {
+    beforeinstallprompt: BeforeInstallPromptEvent;
+  }
+}
+
 export function PwaPrompt() {
   const { lang } = useLang();
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const handleBeforeInstall = (e: any) => {
+    const handleBeforeInstall = (e: BeforeInstallPromptEvent) => {
       e.preventDefault();
 
       const lastDismissed = localStorage.getItem('tc_pwa_dismissed');

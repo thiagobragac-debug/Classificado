@@ -19,9 +19,20 @@ const PERMISSIONS = [
   { value: 'full_access', label: 'Acesso Total (Admin)' },
 ]
 
+type ChaveDeApi = {
+  id: string
+  partner_name: string
+  email: string
+  environment: string
+  permissions: string[] | string
+  is_active: boolean
+  created_at: string
+  expires_at: string | null
+}
+
 export default function AdminApiKeys() {
   const { confirm } = useConfirm()
-  const [keys, setKeys] = useState<any[]>([])
+  const [keys, setKeys] = useState<ChaveDeApi[]>([])
   const [newToken, setNewToken] = useState<string | null>(null) // Token shown once after creation
   const [loading, setLoading] = useState(true)
 

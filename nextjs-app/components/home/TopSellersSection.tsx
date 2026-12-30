@@ -8,7 +8,16 @@ const TRANSLATIONS = {
   es: { activeAds: 'anuncios activos' },
 } as const;
 
-export function TopSellersSection({ topSellers }: { topSellers: any[] }) {
+interface VendedorDestaque {
+  id: string;
+  slug: string;
+  name: string;
+  avatar_url?: string | null;
+  verified?: boolean | null;
+  active_ads?: number | null;
+}
+
+export function TopSellersSection({ topSellers }: { topSellers: VendedorDestaque[] }) {
   const { lang, t } = useLang();
   const tt = TRANSLATIONS[lang as 'pt' | 'es'];
 
@@ -29,7 +38,7 @@ export function TopSellersSection({ topSellers }: { topSellers: any[] }) {
           </Link>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem' }}>
-          {topSellers.map((seller: any, index: number) => (
+          {topSellers.map((seller: VendedorDestaque, index: number) => (
             <Link key={seller.id} href={`/vendedor/${seller.slug}`} className="top-seller-card glass-card">
               <div className="seller-rank">#{index + 1}</div>
               {seller.avatar_url ? (

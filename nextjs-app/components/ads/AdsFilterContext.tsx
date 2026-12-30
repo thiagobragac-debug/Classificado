@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 import { Category } from './AdCard';
 import type { GeoFallbackInfo } from '@/lib/local/geo-cascade';
+import type { AdsFilters } from '@/lib/hooks/useAdsFilters';
 
 export interface AdsFilterContextType {
   lang: string;
@@ -15,7 +16,7 @@ export interface AdsFilterContextType {
   
   hasFilters: boolean;
   clearFilters: () => void;
-  applyFilters: (overrides?: any) => void;
+  applyFilters: (overrides?: Partial<AdsFilters>) => void;
   handleSearch: (v: string) => void;
   
   busca: string;

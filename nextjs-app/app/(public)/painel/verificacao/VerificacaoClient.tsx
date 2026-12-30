@@ -80,7 +80,7 @@ export default function VerificacaoClient() {
   const { lang } = useLang()
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt
   const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<{ verified?: boolean | null; country?: string | null } | null>(null)
   const [loadError, setLoadError] = useState(false)
 
   // States para o fluxo manual
@@ -249,7 +249,7 @@ export default function VerificacaoClient() {
       showToast(t.sendSuccess, 'success')
       setRequestStatus('pending')
       setShowManual(false)
-    } catch (err: any) {
+    } catch (err) {
       console.error('Erro ao enviar documentos de verificação:', err)
       if (enviados.length > 0) {
         try { await getSupabase().storage.from('kyc-docs').remove(enviados) } catch { /* melhor esforço */ }

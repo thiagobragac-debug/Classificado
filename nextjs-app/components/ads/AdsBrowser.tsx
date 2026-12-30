@@ -128,7 +128,7 @@ export default function AdsBrowser({
     cidade, setCidade,
     lat, lng, raio, setRaio,
     precoMin, setPrecoMin, precoMax, setPrecoMax, setPrice,
-    ordem, setOrdem,
+    ordem,
     destaque, setDestaque,
     negociavel, setNegociavel,
     page, setPage,
@@ -167,7 +167,7 @@ export default function AdsBrowser({
       .eq('category_id', displayCategoria)
       .eq('active', true)
       .order('sort_order', { ascending: true })
-      .then(({ data }: { data: any[] | null }) => {
+      .then(({ data }: { data: { id: string; name_pt: string; name_es?: string | null }[] | null }) => {
         if (isActive && data) setSubcategories(data);
       });
     // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,

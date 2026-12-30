@@ -157,7 +157,32 @@ const profileSchema = z.object({
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
-export function ProfileTab({ user }: { user: any }) {
+export interface UsuarioPainel {
+  id: string;
+  email?: string;
+  email_confirmed_at?: string;
+  profile?: {
+    name?: string | null;
+    display_name?: string | null;
+    plan?: string;
+    phone_whatsapp?: string;
+    document_number?: string;
+    zip_code?: string;
+    street?: string;
+    number?: string;
+    complement?: string;
+    neighborhood?: string;
+    city?: string | null;
+    state?: string | null;
+    country?: string | null;
+    bio?: string | null;
+    kyc_status?: string;
+    banner_url?: string | null;
+    avatar_url?: string | null;
+  } | null;
+}
+
+export function ProfileTab({ user }: { user: UsuarioPainel }) {
   const { lang } = useLang();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [saving, setSaving] = useState(false);
@@ -262,8 +287,8 @@ export function ProfileTab({ user }: { user: any }) {
           sb.storage.from('avatars').remove([previousPath]).catch(() => {});
         }
       }
-    } catch (err: any) {
-      console.error('[ProfileTab] Falha ao enviar avatar:', err.message);
+    } catch (err) {
+      console.error('[ProfileTab] Falha ao enviar avatar:', (err as Error).message);
       showToast(t.avatarError, 'error');
     } finally {
       setUploadingAvatar(false);
@@ -304,11 +329,11 @@ export function ProfileTab({ user }: { user: any }) {
           sb.storage.from('profile-banners').remove([previousPath]).catch(() => {});
         }
       }
-    } catch (err: any) {
+    } catch (err) {
       // BUG CORRIGIDO (validação adversarial final): err.message cru do
       // Storage (RLS, sessão expirada, rede) era concatenado direto no
       // toast localizado — vazava texto técnico em inglês pro usuário.
-      console.error('[ProfileTab] Falha ao enviar banner:', err.message);
+      console.error('[ProfileTab] Falha ao enviar banner:', (err as Error).message);
       showToast(t.bannerError, 'error');
     } finally {
       setUploadingBanner(false);
@@ -379,7 +404,7 @@ export function ProfileTab({ user }: { user: any }) {
       // fossem documentos diferentes. Normaliza pra só dígitos, mesmo
       // padrão já usado em VerificacaoClient.tsx e no checkout.
       const { document_number: _digitado, ...resto } = data;
-      const payload: Record<string, any> = { ...resto };
+      const payload: typeof resto & { document_number?: string | null } = { ...resto };
       // Só envia o documento quando ele mudou: mandar '' para quem tem o campo
       // vazio conta como troca, e o banco recusava o perfil inteiro.
       const docNovo = data.country === 'BR' ? doc : (data.document_number || '').trim();
@@ -389,8 +414,8 @@ export function ProfileTab({ user }: { user: any }) {
       if ('document_number' in payload) docGravado.current = docNovo;
       if (perdeSelo) setKycStatus('none');
       showToast(t.saveSuccess, 'success');
-    } catch (err: any) {
-      if (err?.code === '23505') {
+    } catch (err) {
+      if ((err as { code?: string })?.code === '23505') {
         showToast(t.docExists, 'error');
       } else {
         showToast(t.saveError, 'error');

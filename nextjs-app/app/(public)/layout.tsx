@@ -168,12 +168,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     getServerAdsenseClientId(),
   ]);
 
-  const claims = claimsResult.data?.claims as Record<string, any> | undefined;
+  const claims = claimsResult.data?.claims as { sub?: string; email?: unknown; user_metadata?: { name?: string; display_name?: string } } | undefined;
   const isLogged = !!claims?.sub;
 
   let userInitials = '';
   if (claims) {
-    const meta = (claims.user_metadata as Record<string, any> | undefined) || {};
+    const meta = (claims.user_metadata as { name?: string; display_name?: string } | undefined) || {};
     const email = typeof claims.email === 'string' ? claims.email : undefined;
     const name = meta.name || meta.display_name || email?.split('@')[0] || 'U';
     userInitials = String(name).split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();

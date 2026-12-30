@@ -103,7 +103,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       dryRun: true,
       candidatos: vencidos?.length ?? 0,
-      ids: (vencidos || []).map((p: any) => p.id),
+      ids: (vencidos || []).map((p: { id: string }) => p.id),
       truncado: (vencidos?.length ?? 0) === LOTE_MAX,
     })
   }

@@ -11,6 +11,9 @@ import {
 } from '@/lib/seguranca/api-auth'
 import { flattenOne } from '@/lib/supabase'
 
+type Segredos = { phone_whatsapp?: string | null; is_blocked: boolean | null }
+type PerfilComSegredos = { user_secrets: Segredos | Segredos[] | null }
+
 // ─── OPTIONS (CORS preflight) ─────────────────────────────────────────────────
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders() })
@@ -102,7 +105,7 @@ export async function GET(
   }
 
   const rawProfile = Array.isArray(rawData.profiles) ? rawData.profiles[0] : rawData.profiles
-  if (flattenOne((rawProfile as any)?.user_secrets)?.is_blocked) {
+  if (flattenOne((rawProfile as PerfilComSegredos | undefined)?.user_secrets)?.is_blocked) {
     logRequest({ apiKey, request, statusCode: 404, durationMs })
     return apiError('Ad not found or not active', 404)
   }
@@ -110,7 +113,7 @@ export async function GET(
     ...rawData,
     profiles: rawProfile && isFullAccess ? {
       ...rawProfile,
-      phone_whatsapp: flattenOne((rawProfile as any).user_secrets)?.phone_whatsapp,
+      phone_whatsapp: flattenOne((rawProfile as PerfilComSegredos).user_secrets)?.phone_whatsapp,
       user_secrets: undefined,
     } : (rawProfile ? { ...rawProfile, user_secrets: undefined } : rawProfile),
   }

@@ -143,7 +143,7 @@ async function detectGps(lang: string = 'pt'): Promise<GeoLoc | null> {
 
     if (!coords) return null;
 
-    const geo: any = await withTimeout(
+    const geo: { address?: { city?: string; town?: string; village?: string; state?: string; country?: string } } | null = await withTimeout(
       fetch(`https://nominatim.openstreetmap.org/reverse?lat=${coords.lat}&lon=${coords.lon}&format=json&accept-language=${lang}`)
         .then(r => r.ok ? r.json() : null),
       5000

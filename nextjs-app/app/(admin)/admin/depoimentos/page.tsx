@@ -6,9 +6,18 @@ import { useUmaVez } from '@/lib/hooks/useUmaVez'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 
+type Depoimento = {
+  id: number
+  text: string
+  text_es: string | null
+  author: string
+  loc: string | null
+  rating: number | null
+}
+
 export default function AdminDepoimentos() {
   const { confirm } = useConfirm()
-  const [testimonials, setTestimonials] = useState<any[]>([])
+  const [testimonials, setTestimonials] = useState<Depoimento[]>([])
   const [loading, setLoading] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
@@ -55,7 +64,7 @@ export default function AdminDepoimentos() {
     setLoading(false)
   }
 
-  const handleOpenModal = (testi?: any) => {
+  const handleOpenModal = (testi?: Depoimento) => {
     if (testi) {
       setEditingId(testi.id)
       setText(testi.text)

@@ -1,6 +1,9 @@
-import { BillingAddress, CreditCardData, GatewayAdapter, GatewayUser, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway } from './types'
+import { GatewayAdapter, GatewayUser, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway } from './types'
 import { assinaturaConfere } from './signature'
 import { dataBrasilISO } from './data-brasil'
+
+/** Campos lidos ao conferir um pagamento ou uma assinatura na API. */
+type ConsultaAsaas = { status?: string; deleted?: boolean }
 
 export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'production'): GatewayAdapter {
   // BUG CORRIGIDO: a doc atual de autenticação da Asaas lista
@@ -368,17 +371,17 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       // NENHUMA mitigação, passaria batido em silêncio total.
       const confirmarSemBloquear = async (
         url: string,
-        corrobora: (dados: any) => boolean,
+        corrobora: (dados: ConsultaAsaas) => boolean,
         tentativas = 3,
         atrasoMs = 1200
-      ): Promise<{ corroborado: boolean; dados: any }> => {
-        let ultimoDados: any = null
+      ): Promise<{ corroborado: boolean; dados: ConsultaAsaas | null }> => {
+        let ultimoDados: ConsultaAsaas | null = null
         for (let i = 0; i < tentativas; i++) {
           if (i > 0) await new Promise(resolve => setTimeout(resolve, atrasoMs))
           const res = await fetch(url, { headers })
           if (res.ok) {
             ultimoDados = await res.json()
-            if (corrobora(ultimoDados)) return { corroborado: true, dados: ultimoDados }
+            if (corrobora(ultimoDados!)) return { corroborado: true, dados: ultimoDados }
           }
         }
         return { corroborado: false, dados: ultimoDados }
@@ -435,7 +438,7 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       }
       const s = await ler(`subscriptions/${gatewaySubscriptionId}`)
       if (!s || s.deleted === true || s.status !== 'ACTIVE') return { situacao: 'nao_pago' }
-      const pagamentos: any[] = (await ler(`payments?subscription=${gatewaySubscriptionId}&limit=100`))?.data || []
+      const pagamentos: { id: string | number; subscription?: string; status: string; confirmedDate?: string; paymentDate?: string }[] = (await ler(`payments?subscription=${gatewaySubscriptionId}&limit=100`))?.data || []
       const pagas = pagamentos.filter(p => p.subscription === gatewaySubscriptionId && ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].includes(p.status))
       if (pagas.length) {
         const comData = pagas.filter(p => p.confirmedDate || p.paymentDate).map(p => ({ id: String(p.id), em: String(p.confirmedDate || p.paymentDate) }))

@@ -93,8 +93,8 @@ export async function tentarReajustarPrimeiroCiclo(
   let settings: Record<string, string>
   try {
     settings = await getSettings(supabase)
-  } catch (err: any) {
-    const msg = err?.message || String(err)
+  } catch (err) {
+    const msg = (err as Error | undefined)?.message || String(err)
     await supabase.from('subscriptions').update({ promo_reajuste_last_error: 'settings_fetch_failed' }).eq('id', sub.id)
     await logWebhookFailure(supabase, sub.gateway, 'promo_reajuste', 'promo_reajuste_failed', { subscriptionId: sub.id, message: msg })
     return { ok: false, reason: 'settings_fetch_failed' }
@@ -131,8 +131,8 @@ export async function tentarReajustarPrimeiroCiclo(
       /* prorate */ false, // nunca cobra nem credita nada agora -- só muda o valor da PRÓXIMA fatura
       `promo-reajuste:${sub.id}`
     )
-  } catch (err: any) {
-    const msg = err?.message || String(err)
+  } catch (err) {
+    const msg = (err as Error | undefined)?.message || String(err)
     await supabase.from('subscriptions').update({ promo_reajuste_last_error: 'gateway_call_failed' }).eq('id', sub.id)
     await logWebhookFailure(supabase, sub.gateway, 'promo_reajuste', 'promo_reajuste_failed', { subscriptionId: sub.id, message: msg })
     return { ok: false, reason: 'gateway_call_failed' }
@@ -153,8 +153,8 @@ export async function tentarReajustarPrimeiroCiclo(
         await logWebhookFailure(supabase, sub.gateway, 'promo_reajuste', 'promo_reajuste_failed', { subscriptionId: sub.id, message: msg })
         return { ok: false, reason: 'gateway_value_mismatch' }
       }
-    } catch (err: any) {
-      console.warn(`[promo-reajuste] Não foi possível conferir o valor no gateway para ${sub.id}: ${err?.message || err} -- seguindo com a confirmação.`)
+    } catch (err) {
+      console.warn(`[promo-reajuste] Não foi possível conferir o valor no gateway para ${sub.id}: ${(err as Error | undefined)?.message || err} -- seguindo com a confirmação.`)
     }
   }
 

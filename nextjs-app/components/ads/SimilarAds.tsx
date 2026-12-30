@@ -1,4 +1,5 @@
 import { SimilarAdsCarousel } from './SimilarAdsCarousel';
+import type { AnuncioSimilar } from './SimilarAdsCarousel';
 import { createAnonClient } from '@/lib/supabase-server';
 
 // Cliente anônimo COM cache de resposta (5 min). Antes era um createClient
@@ -19,10 +20,10 @@ export async function SimilarAds({ currentAdId, categoryId, city, state }: Simil
   if (!categoryId) return null;
 
   const MAX_ADS = 10;
-  const similarAds: any[] = [];
+  const similarAds: AnuncioSimilar[] = [];
   const seenIds = new Set<string>([currentAdId]);
 
-  const addAds = (ads: any[] | null) => {
+  const addAds = (ads: AnuncioSimilar[] | null) => {
     if (!ads) return false;
     for (const ad of ads) {
       if (!seenIds.has(ad.id)) {
@@ -82,8 +83,8 @@ export async function SimilarAds({ currentAdId, categoryId, city, state }: Simil
       
       addAds(dataFallback);
     }
-  } catch (error: any) {
-    if (error.message !== 'FULL') {
+  } catch (error) {
+    if ((error as Error).message !== 'FULL') {
       console.error('Error fetching similar ads:', error);
     }
   }

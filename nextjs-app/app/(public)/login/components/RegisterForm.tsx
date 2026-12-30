@@ -131,7 +131,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
       await signupWithEmail({ email: data.email, name: data.name, perfil, captchaToken, lang, destino: destinoDepoisDoLogin(searchParams) })
       onSuccess(data.email)
       onSetAlert(tr.confirmEmail, 'success')
-    } catch (err: any) {
+    } catch (err) {
       // BUG CORRIGIDO (i18n): qualquer erro do Supabase vazava cru em inglês
       // na UI — corrigido usando sempre a tradução local.
       //
@@ -141,7 +141,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
       // descobrir quais já têm conta na plataforma (útil para phishing
       // direcionado). Login e reset de senha já usam mensagem genérica;
       // cadastro agora segue o mesmo padrão.
-      console.error('[Register] Erro ao criar conta:', err.message)
+      console.error('[Register] Erro ao criar conta:', (err as Error).message)
       onSetAlert(tr.createError, 'error')
     } finally {
       setLoading(false)

@@ -40,9 +40,32 @@ const StepPhotos = dynamic(() => import('./_components/StepPhotos').then(m => m.
   )
 })
 
+interface RascunhoAnuncio {
+  id: string;
+  status: string;
+  title_pt?: string;
+  category_id?: string;
+  subcategory_id?: string | null;
+  purpose?: string | null;
+  description?: string;
+  currency?: string;
+  price?: number | null;
+  negotiable?: boolean;
+  price_unit_pt?: string | null;
+  condition?: string | null;
+  country?: string;
+  state?: string | null;
+  city?: string;
+  lat?: number | null;
+  lng?: number | null;
+  images?: string[];
+  video_url?: string | null;
+  ficha_animal?: unknown;
+}
+
 interface AnunciarWizardProps {
-  initialData: any | null; // Ad data if editing or existing draft
-  userProfile: any | null; // User profile for default location
+  initialData: RascunhoAnuncio | null; // Ad data if editing or existing draft
+  userProfile: { country?: string | null; state?: string | null; city?: string | null } | null; // User profile for default location
   isEditMode: boolean;
 }
 
@@ -348,7 +371,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   useEffect(() => {
     if (isEditMode && initialData?.status !== 'draft') return; // Don't auto-save active ads as draft
 
-    const subscription = watch((value, { name, type }) => {
+    const subscription = watch(() => {
       if (draftTimer.current) clearTimeout(draftTimer.current)
       if (jaEnviadoRef.current) return
       
@@ -409,7 +432,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             esquecerDoAparelho()
             setSaveStatus('idle')
           }
-        } catch (e: any) {
+        } catch (e) {
           if (e instanceof RascunhoJaEnviado) {
             jaEnviadoRef.current = true
             setSaveStatus('idle')
@@ -426,7 +449,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           setSaveStatus('error')
 
           // Prevenção contra spoofing/falha RLS: se não tem permissão para alterar este draft, limpa o ID
-          if (e.code === '403' || e.message?.includes('RLS') || e.code === '42501') {
+          if ((e as { code?: string }).code === '403' || (e as Error).message?.includes('RLS') || (e as { code?: string }).code === '42501') {
             draftIdRef.current = null
             showToast(tr.draftPermError, 'error')
           }
@@ -446,7 +469,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
     let parsedPrice = null;
     if (data.preco) {
-      let clean = String(data.preco).replace(/[^\d.,]/g, '').replace(',', '.');
+      const clean = String(data.preco).replace(/[^\d.,]/g, '').replace(',', '.');
       const num = parseFloat(clean);
       if (!isNaN(num)) parsedPrice = num;
     }
@@ -513,7 +536,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       await filaRef.current
       if (draftIdRef.current || isEditMode) {
         // Fora da edição de um anúncio já enviado, só o rascunho pode ser gravado.
-        await updateAd(draftIdRef.current || (initialData?.id), payload, !isEditMode || initialData?.status === 'draft')
+        await updateAd(draftIdRef.current || ((initialData?.id) as string), payload, !isEditMode || initialData?.status === 'draft')
       } else {
         await createAd(payload)
       }
@@ -531,7 +554,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       enviadoRef.current = true
       showToast(tr.submitSuccess, 'success')
       router.push('/painel?success=1')
-    } catch (err: any) {
+    } catch (err) {
       // BUG CORRIGIDO (teste de estresse final, 2026-09-02): err.message cru
       // (pode ser um erro do Postgrest/Supabase, ex. violação de RLS ou de
       // constraint) ia direto pra tela — mesma classe de vazamento já
@@ -539,14 +562,14 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       // app/api/checkout/route.ts), nunca replicada aqui no submit final do
       // wizard. Loga o detalhe só no console; mostra sempre a mensagem
       // genérica traduzida pro usuário.
-      console.error('[AnunciarWizard] Erro ao publicar anúncio:', err.message)
+      console.error('[AnunciarWizard] Erro ao publicar anúncio:', (err as Error).message)
       // Limites do plano (gatilho enforce_ad_media_plan_limits): dizer o que fazer.
-      const limiteFotos = /permite ate (\d+) fotos/.exec(err?.message || '')
+      const limiteFotos = /permite ate (\d+) fotos/.exec((err as Error)?.message || '')
       showToast(
         err instanceof RascunhoJaEnviado ? tr.alreadySent
-          : /anuncios em analise atingido/.test(err?.message || '') ? tr.pendingLimitError
+          : /anuncios em analise atingido/.test((err as Error)?.message || '') ? tr.pendingLimitError
           : limiteFotos ? tr.photoLimitError(limiteFotos[1])
-          : /video no anuncio nao esta incluido/.test(err?.message || '') ? tr.videoPlanError
+          : /video no anuncio nao esta incluido/.test((err as Error)?.message || '') ? tr.videoPlanError
           : tr.submitError,
         'error')
       submittingRef.current = false

@@ -49,6 +49,16 @@ function fMoney(price: number | null | undefined, currency = 'BRL', lang: 'pt' |
   return formatPrice(price, currency, lang);
 }
 
+interface Favorito {
+  id: string;
+  slug: string;
+  title_pt?: string | null;
+  title_es?: string | null;
+  images?: string[] | null;
+  price: number;
+  currency: string;
+}
+
 export function FavoritesTab({ userId }: { userId: string }) {
   const { lang } = useLang();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
@@ -77,7 +87,7 @@ export function FavoritesTab({ userId }: { userId: string }) {
     const previousFavs = favs;
     try {
       // Optimistic update
-      mutate(favs.filter((a: any) => a.id !== adId), false);
+      mutate(favs.filter((a: Favorito) => a.id !== adId), false);
       // A função do banco alterna: se outro aparelho já tinha removido, ela
       // marcou de novo, e é preciso desfazer.
       if (await rpcToggleFav(adId)) await rpcToggleFav(adId);
@@ -105,8 +115,8 @@ export function FavoritesTab({ userId }: { userId: string }) {
   // BUG CORRIGIDO (auditoria i18n, 2026-08-27): mesmo bug de ordem PT/ES
   // dos itens de MyAdsTab/MessagesTab — checa lang primeiro, com fallback
   // pra title_pt (mesmo padrão de AdCard.tsx).
-  const adTitle = (ad: any) => (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt) || '';
-  const filtered = favs.filter((ad: any) => !search || adTitle(ad).toLowerCase().includes(search.toLowerCase()));
+  const adTitle = (ad: Favorito) => (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt) || '';
+  const filtered = favs.filter((ad: Favorito) => !search || adTitle(ad).toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className={styles.fadeIn}>
@@ -160,7 +170,7 @@ export function FavoritesTab({ userId }: { userId: string }) {
         )
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '1rem' }}>
-          {filtered.filter(Boolean).map((ad: any) => {
+          {filtered.filter(Boolean).map((ad: Favorito) => {
             const img = ad.images?.[0];
             return (
               <div key={ad.id} className={styles.card} style={{ overflow: 'hidden' }}>

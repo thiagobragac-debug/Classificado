@@ -2,6 +2,9 @@ import { GatewayAdapter, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway
 import { assinaturaConfere } from './signature'
 import { diaDoMesBrasil } from './data-brasil'
 
+type CobrancaPagarme = { id?: string; status?: string; paid_at?: string; canceled_amount?: number }
+type FaturaPagarme = { id: string; status?: string; subscription?: { id?: string }; subscription_id?: string; charge?: CobrancaPagarme }
+
 export function pagarmeAdapter(apiKey: string): GatewayAdapter {
   const basicAuth = `Basic ${Buffer.from(apiKey + ':').toString('base64')}`
   
@@ -206,8 +209,8 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
           if (!cancel.ok && cancel.status !== 404 && cancel.status !== 412) {
             console.error(`[Pagar.me] Falha ao cancelar a assinatura 'failed' ${data.id} (HTTP ${cancel.status}) -- revisão manual necessária`)
           }
-        } catch (err: any) {
-          console.error(`[Pagar.me] Erro ao cancelar a assinatura 'failed' ${data.id} -- revisão manual necessária:`, err?.message)
+        } catch (err) {
+          console.error(`[Pagar.me] Erro ao cancelar a assinatura 'failed' ${data.id} -- revisão manual necessária:`, (err as Error | undefined)?.message)
         }
         throw new GatewayDeclinedError('Pagar.me: primeira cobrança da assinatura recusada (status=failed)')
       }
@@ -415,17 +418,45 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       const s = await ler(`subscriptions/${gatewaySubscriptionId}`)
       if (!s || s.status === 'canceled') return { situacao: 'nao_pago' }
       if (s.status === 'future') return { situacao: 'agendada' }
-      const faturas: any[] = (await ler(`invoices?subscription_id=${gatewaySubscriptionId}&size=30`))?.data || []
+      const faturas: FaturaPagarme[] = (await ler(`invoices?subscription_id=${gatewaySubscriptionId}&size=30`))?.data || []
       // Confere o dono de cada fatura: se o filtro fosse ignorado, a fatura paga de
       // OUTRO cliente (a conta é compartilhada com o ERP) ativaria este plano.
       const minhas = faturas.filter(f => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId)
       const paga = minhas.find(f => f.status === 'paid')
       if (paga) {
-        const pagamentos = minhas.filter(f => f.status === 'paid' && f.charge?.paid_at).map(f => ({ id: String(f.id), em: String(f.charge.paid_at) }))
+        const pagamentos = minhas.filter(f => f.status === 'paid' && f.charge?.paid_at).map(f => ({ id: String(f.id), em: String(f.charge!.paid_at) }))
         return { situacao: 'pago', paymentId: String(paga.id), ...(pagamentos.length ? { pagamentos } : {}) }
       }
       if (minhas.length === 0) return { situacao: 'desconhecido', motivo: 'nenhuma fatura desta assinatura na resposta' }
       return { situacao: 'nao_pago' }
+    },
+
+    async devolverPagamento(gatewaySubscriptionId) {
+      const chamar = (caminho: string, init?: RequestInit) =>
+        fetch(`https://api.pagar.me/core/v5/${caminho}`, { ...init, headers: { 'Authorization': basicAuth, 'Content-Type': 'application/json' } })
+      const r = await chamar(`invoices?subscription_id=${gatewaySubscriptionId}&size=30`)
+      if (!r.ok) throw new Error(`Pagar.me: falha ao ler as faturas (HTTP ${r.status})`)
+      const lista = (await r.json())?.data
+      if (!Array.isArray(lista)) throw new Error('Pagar.me: lista de faturas sem dados')
+      // Confere o dono de cada fatura: a conta é compartilhada com o ERP e devolver a
+      // de outro cliente seria irreversível.
+      const minhas = lista.filter((f: FaturaPagarme) => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId && f.charge?.id)
+      const devolvida = (c: CobrancaPagarme | null | undefined) => c?.status === 'canceled' && Number(c.canceled_amount || 0) > 0
+      let algum = false
+      for (const { charge } of minhas) {
+        if (devolvida(charge)) { algum = true; continue }
+        if (charge!.status !== 'paid') continue
+        const d = await chamar(`charges/${charge!.id}`, { method: 'DELETE' })
+        let c = d.ok ? await d.json().catch(() => null) : null
+        // Pedido repetido ou resposta perdida: quem diz se devolveu é a própria cobrança.
+        if (!devolvida(c)) {
+          const l = await chamar(`charges/${charge!.id}`)
+          c = l.ok ? await l.json() : null
+        }
+        if (!devolvida(c)) throw new Error(`Pagar.me: devolução da cobrança ${charge!.id} não confirmada (HTTP ${d.status}, situação '${c?.status}')`)
+        algum = true
+      }
+      return algum ? 'devolvido' : 'nada_pago'
     },
 
     async cancelSubscription(gatewaySubscriptionId) {

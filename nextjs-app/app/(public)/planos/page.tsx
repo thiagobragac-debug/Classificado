@@ -5,7 +5,6 @@ import PricingClientUI, { Plan } from './PricingClientUI'
 import { getLocale } from '@/lib/idioma/locale-server'
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale'
 
-type Lang = 'pt' | 'es'
 
 // BUG CORRIGIDO (auditoria completa de i18n, 2026-08-26/27): metadata era um
 // objeto estático sempre em português — visitantes com tc_lang=es viam
@@ -51,6 +50,12 @@ const LOADING_I18N = {
 // indexada como entidade própria, e um link de plano compartilhado mostrava
 // o card errado. Mesmo padrão de canonical + openGraph real (com URL
 // própria por idioma via /es) já usado em institucional/page.tsx.
+type PlanoBruto = Omit<Plan, 'featuresList' | 'featuresListEs' | 'tier'> & {
+  features?: string | string[] | null;
+  features_es?: string | string[] | null;
+  tier?: string | null;
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale()
   const m = METADATA_I18N[lang]
@@ -154,11 +159,11 @@ export default async function PlanosPage() {
       const rawPlans = await res.json()
 
       // Parse JSON features exactly once on the server
-      plans = rawPlans.map((p: any) => {
+      plans = rawPlans.map((p: PlanoBruto) => {
         let featuresList: string[] = []
         try {
           featuresList = typeof p.features === 'string' ? JSON.parse(p.features) : (p.features || [])
-        } catch(e) {
+        } catch {
           featuresList = []
         }
 
@@ -169,12 +174,12 @@ export default async function PlanosPage() {
         let featuresListEs: string[] = []
         try {
           featuresListEs = typeof p.features_es === 'string' ? JSON.parse(p.features_es) : (p.features_es || [])
-        } catch(e) {
+        } catch {
           featuresListEs = []
         }
 
         // Try to infer tier if not set in DB
-        let tier = p.tier || (p.sort_order === 1 ? 'free' : p.sort_order === 2 ? 'pro' : p.sort_order === 3 ? 'premium' : '')
+        const tier = p.tier || (p.sort_order === 1 ? 'free' : p.sort_order === 2 ? 'pro' : p.sort_order === 3 ? 'premium' : '')
 
         return {
           ...p,

@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import AuctionsBrowser from '@/components/auctions/AuctionsBrowser';
+import type { AuctionEvent } from '@/components/auctions/AuctionsBrowser';
 import { AdBanner } from '@/components/AdBanner';
 import { createAnonClient } from '@/lib/supabase-server';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
@@ -77,7 +78,21 @@ export const revalidate = 60; // ISR 1 minuto
 // compartilhados (status/mês/ordenação) pra poderem ser reaplicados em
 // queries independentes — necessário pra buscar por title E title_es sem
 // duplicar a lógica de status/mês em cada uma.
-function applySharedFilters(query: any, status: string, month: string | undefined) {
+type TabelaLeiloes = ReturnType<ReturnType<typeof createAnonClient>['from']>;
+type SelecaoLeiloes = (tabela: TabelaLeiloes) => ReturnType<typeof tabela.select<'*'>>;
+type ConsultaLeiloes = ReturnType<SelecaoLeiloes>;
+
+interface LinhaLeilao extends AuctionEvent {
+  ends_at?: string | null;
+  organizer?: string | null;
+  organizer_site?: string | null;
+  organizer_contact?: string | null;
+  // Não vêm no select; o JSON-LD os consulta mesmo assim.
+  location?: string;
+  description?: string;
+}
+
+function applySharedFilters(query: ConsultaLeiloes, status: string, month: string | undefined) {
   // BUG CORRIGIDO (achado desde a 1ª rodada do teste completo, 2026-08-24,
   // só agora corrigido): o valor real de status para leilão encerrado é
   // 'closed' (confirmado contra admin/leiloes/page.tsx e o resto do
@@ -117,7 +132,7 @@ function applySharedFilters(query: any, status: string, month: string | undefine
   return query.order('date', { ascending: true }).limit(100);
 }
 
-async function fetchAuctions(searchParams: any) {
+async function fetchAuctions(searchParams: Promise<Record<string, string | string[] | undefined>>) {
   const params = await searchParams;
   // Sanitizar e limitar parâmetros de entrada
   const status = typeof params?.status === 'string' ? params.status.slice(0, 20) : 'active';
@@ -135,8 +150,8 @@ async function fetchAuctions(searchParams: any) {
   // "Leilão") nunca encontrava o leilão, mesmo o card exibindo esse texto
   // na tela. Mesmo padrão já corrigido em eventos/page.tsx: duas queries
   // separadas (title e title_es), mescladas e deduplicadas por id.
-  let data: any[] | null = null;
-  let error: any = null;
+  let data: LinhaLeilao[] | null = null;
+  let error: { message: string } | null = null;
 
   if (q && q.length <= 100) {
     const sanitized = q.replace(/[%_\\]/g, '\\$&');
@@ -173,13 +188,13 @@ async function fetchAuctions(searchParams: any) {
   return { auctions, loadError: false };
 }
 
-export default async function LeiloesPage({ searchParams }: { searchParams: Promise<any> }) {
+export default async function LeiloesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { auctions: events, loadError } = await fetchAuctions(searchParams);
   const lang = await getLocale();
 
   const jsonLdArray = {
     '@context': 'https://schema.org',
-    '@graph': events.map((ev: any) => {
+    '@graph': events.map((ev: LinhaLeilao) => {
       const startDate = ev.date;
       const endDate = fimDoLeilao(ev).toISOString();
       const isOnline = !ev.location || ev.location.toLowerCase().includes('online');

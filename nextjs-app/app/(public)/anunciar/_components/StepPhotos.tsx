@@ -271,7 +271,7 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
                setValue('fotos', [...prev, url], { shouldValidate: true })
             }
           }
-        } catch (err: any) {
+        } catch (err) {
           // BUG CORRIGIDO (validação adversarial final): a sessão só era
           // checada UMA VEZ antes do loop — se expirasse no meio de um lote
           // grande, uploadAdImage() lança "Not authenticated" (cru, em
@@ -280,20 +280,20 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
           // os arquivos restantes só geraria a mesma falha em sequência);
           // qualquer outro erro usa mensagem genérica traduzida, sem vazar
           // o texto técnico.
-          if (err?.message === 'Not authenticated') {
+          if ((err as Error)?.message === 'Not authenticated') {
             showToast(tr.loginRequiredForMedia, 'error')
             setUploadingCount(0)
             break
           }
-          if (err?.message === 'PHOTO_TOO_LARGE') {
+          if ((err as Error)?.message === 'PHOTO_TOO_LARGE') {
             showToast(tr.photoSizeError(file.name), 'error')
             continue
           }
-          if (err?.message === 'PHOTO_UNREADABLE') {
+          if ((err as Error)?.message === 'PHOTO_UNREADABLE') {
             showToast(tr.photoUnreadable(file.name), 'error')
             continue
           }
-          console.error('[StepPhotos] Falha ao enviar imagem:', err.message)
+          console.error('[StepPhotos] Falha ao enviar imagem:', (err as Error).message)
           showToast(tr.photoUploadError(file.name), 'error')
         } finally {
           setUploadingCount(prev => Math.max(0, prev - 1))
@@ -322,11 +322,11 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
     try {
       const url = await uploadAdVideo(file, 'draft')
       if (url) setValue('video', url, { shouldValidate: true })
-    } catch (err: any) {
-      if (err?.message === 'Not authenticated') {
+    } catch (err) {
+      if ((err as Error)?.message === 'Not authenticated') {
         showToast(tr.loginRequiredForMedia, 'error')
       } else {
-        console.error('[StepPhotos] Falha ao enviar vídeo:', err.message)
+        console.error('[StepPhotos] Falha ao enviar vídeo:', (err as Error).message)
         showToast(tr.videoUploadError, 'error')
       }
     } finally {

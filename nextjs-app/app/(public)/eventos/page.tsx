@@ -84,6 +84,33 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+interface LinhaLeilao {
+  id: string
+  slug: string
+  title: string
+  title_es?: string | null
+  date: string
+  cover?: string
+  status?: string
+  organizer?: string | null
+  organizer_site?: string | null
+  organizer_contact?: string | null
+}
+
+interface LinhaEvento {
+  id: string
+  slug: string
+  title: string
+  title_es?: string | null
+  date: string
+  image?: string
+  location_str?: string
+  location_str_es?: string | null
+  organizer?: string | null
+  organizer_es?: string | null
+  link?: string | null
+}
+
 export default async function EventosPage({
   searchParams,
 }: {
@@ -190,7 +217,7 @@ export default async function EventosPage({
     if (resEventosPorLocalEs.error) throw resEventosPorLocalEs.error
 
     const auctionsVistos = new Set<string>()
-    const auctionsMesclados: any[] = []
+    const auctionsMesclados: LinhaLeilao[] = []
     for (const a of [...(resAuctions.data || []), ...(resAuctionsPorTituloEs.data || [])]) {
       if (!auctionsVistos.has(a.id)) {
         auctionsVistos.add(a.id)
@@ -200,7 +227,7 @@ export default async function EventosPage({
     const resAuctionsMerged = { data: auctionsMesclados }
 
     const eventosVistos = new Set<string>()
-    const eventosMesclados: any[] = []
+    const eventosMesclados: LinhaEvento[] = []
     for (const e of [
       ...(resEventosPorTitulo.data || []),
       ...(resEventosPorTituloEs.data || []),

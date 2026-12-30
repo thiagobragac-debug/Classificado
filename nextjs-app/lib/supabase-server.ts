@@ -78,11 +78,17 @@ export async function createClient() {
   );
 }
 
+interface FiltrosServerAds {
+  category?: string; country?: string; state?: string; city?: string; search?: string
+  preco_min?: number; preco_max?: number; featured?: boolean
+  page?: number; cursor?: number; limit?: number; status?: string; user_id?: string
+}
+
 // Server version of getAds — usa createAnonClient para dados públicos (cache eficiente)
 export async function getServerAds({
   category, country, state, city, search, preco_min, preco_max,
   featured, page, cursor, limit = 20, status = 'active', user_id
-}: any = {}) {
+}: FiltrosServerAds = {}) {
   const supabase = createAnonClient();
   const currentPage = cursor ? cursor : (page ? page : 1);
   const from = (currentPage - 1) * limit;

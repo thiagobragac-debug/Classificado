@@ -50,7 +50,7 @@ export function useRecentViews() {
     } catch { /* ignore */ }
   }, []);
 
-  const recordView = useCallback((ad: any) => {
+  const recordView = useCallback((ad: Partial<RecentAd> & { id: string }) => {
     try {
       let stored: RecentAd[] = [];
       const raw = localStorage.getItem(RECENT_KEY);
@@ -59,7 +59,7 @@ export function useRecentViews() {
       // Filter out if already exists
       stored = stored.filter(a => a.id !== ad.id);
       
-      const newAd: RecentAd = {
+      const newAd = {
         id: ad.id,
         slug: ad.slug,
         title_pt: ad.title_pt,
@@ -75,7 +75,7 @@ export function useRecentViews() {
         city: ad.city,
         created_at: ad.created_at,
         featured: ad.featured || false
-      };
+      } as RecentAd;
 
       stored.unshift(newAd);
       if (stored.length > MAX_RECENT) {

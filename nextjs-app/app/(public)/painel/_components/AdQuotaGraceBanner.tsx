@@ -95,8 +95,8 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
       await mutatePending();
       // As chaves reais levam filtro e página; compara só o nome.
       mutateGlobal(chave => Array.isArray(chave) && ['myAds', 'adStats', 'adQuotaActiveAds'].includes(String(chave[0])));
-    } catch (err: any) {
-      showToast(err?.message || t.error, 'error');
+    } catch (err) {
+      showToast((err as Error)?.message || t.error, 'error');
     } finally {
       setSaving(false);
     }
@@ -117,7 +117,7 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' }}>
-        {activeAds.map((ad: any) => (
+        {activeAds.map((ad: { id: string; title_pt: string; title_es?: string | null }) => (
           <label key={ad.id} style={{
             display: 'flex', alignItems: 'center', gap: '0.6rem',
             padding: '0.6rem 0.75rem', borderRadius: '0.6rem',

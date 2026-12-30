@@ -67,7 +67,17 @@ function mostrarConteudo(tab: Tab) {
   });
 }
 
-export default function PainelClient({ initialUser, initialStats, initialPlanMeta }: { initialUser: any, initialStats: any, initialPlanMeta: any }) {
+import type { UsuarioPainel } from './_components/ProfileTab'
+
+interface PlanMetaPainel {
+  label: string
+  desc: string
+  ads: number
+  featured?: number
+  unlimited: boolean
+}
+
+export default function PainelClient({ initialUser, initialStats, initialPlanMeta }: { initialUser: UsuarioPainel, initialStats: { total: number, active: number }, initialPlanMeta: PlanMetaPainel }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { lang } = useLang()
@@ -406,7 +416,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
             {btn.id === 'favorites' && <FavoritesTab userId={user?.id} />}
             {btn.id === 'bids'      && <BidsTab userId={user?.id} visivel={activeTab === 'bids'} />}
             {btn.id === 'profile'   && <ProfileTab user={user} />}
-            {btn.id === 'billing'   && <BillingTab user={user} planMeta={planMeta} onTrocarCartao={() => setTrocandoCartao(true)} />}
+            {btn.id === 'billing'   && <BillingTab user={user} planMeta={planMeta} onTrocarCartao={() => setTrocandoCartao(true)} onPlanoEncerrado={() => router.refresh()} />}
           </div>
         ))}
       </div>

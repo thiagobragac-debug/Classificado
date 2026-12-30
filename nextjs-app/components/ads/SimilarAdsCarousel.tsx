@@ -36,7 +36,22 @@ const TRANSLATIONS = {
   },
 };
 
-export function SimilarAdsCarousel({ ads }: { ads: any[] }) {
+export interface AnuncioSimilar {
+  id: string;
+  slug: string;
+  title_pt?: string | null;
+  title_es?: string | null;
+  price?: number | null;
+  currency: string;
+  price_unit_pt?: string | null;
+  price_unit_es?: string | null;
+  images?: string[] | null;
+  city?: string | null;
+  state?: string | null;
+  featured?: boolean;
+}
+
+export function SimilarAdsCarousel({ ads }: { ads: AnuncioSimilar[] }) {
   const carouselRef = useRef<HTMLDivElement>(null);
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;

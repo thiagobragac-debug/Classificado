@@ -7,9 +7,21 @@ import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { getCurrencySymbol } from '@/lib/currency'
 
+type Assinatura = {
+  id: string
+  plan: string
+  gateway: string | null
+  price: number | null
+  currency: string | null
+  billing_cycle: string
+  status: string
+  current_period_end: string | null
+  profiles: { name: string | null; email?: string | null } | null
+}
+
 export default function AdminAssinaturas() {
   const { confirm } = useConfirm()
-  const [subscriptions, setSubscriptions] = useState<any[]>([])
+  const [subscriptions, setSubscriptions] = useState<Assinatura[]>([])
   const [loading, setLoading] = useState(true)
   const [processingId, setProcessingId] = useState<string | null>(null)
 

@@ -51,7 +51,7 @@ export function CommandPalette({ defaultOpen = false }: { defaultOpen?: boolean 
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
-  const { lang, t } = useLang();
+  const { lang } = useLang();
   const tt = TRANSLATIONS[lang as 'pt' | 'es'] ?? TRANSLATIONS.pt;
   const categories = useCategories();
 
@@ -177,7 +177,7 @@ export function CommandPalette({ defaultOpen = false }: { defaultOpen?: boolean 
                 >
                   <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                   <div>
-                    <div style={{ fontWeight: 600 }}>{tt.searchFor} "{search}"</div>
+                    <div style={{ fontWeight: 600 }}>{tt.searchFor} &quot;{search}&quot;</div>
                     <div style={{ fontSize: '0.85rem', color: 'var(--clr-text-muted)' }}>{tt.viewAllResults}</div>
                   </div>
                 </div>

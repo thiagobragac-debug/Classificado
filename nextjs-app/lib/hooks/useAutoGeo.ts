@@ -20,12 +20,15 @@ function coordToParam(n: number | null | undefined): string {
   return typeof n === 'number' && Number.isFinite(n) ? String(n) : '';
 }
 
+type FiltrosGeo = { pais?: string; estado?: string; cidade?: string; lat?: string; lng?: string; raio?: string };
+type GeoInicial = { pais?: string | null; estado?: string | null; cidade?: string | null; lat?: number | null; lng?: number | null };
+
 export function useAutoGeo(
   pais: string, setPais: (v: string) => void,
   estado: string, setEstado: (v: string) => void,
   cidade: string, setCidade: (v: string) => void,
-  applyFilters: (overrides: any, opts?: { replace?: boolean }) => void,
-  initialGeo: any,
+  applyFilters: (overrides: FiltrosGeo, opts?: { replace?: boolean }) => void,
+  initialGeo: GeoInicial | null | undefined,
   searchParams: URLSearchParams,
   disabled?: boolean,
   lang?: string

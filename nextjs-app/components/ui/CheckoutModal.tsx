@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { documentoValido } from '@/lib/contas/documento'
-import { useRouter } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
 import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
@@ -10,11 +9,12 @@ import { getCurrencySymbol as sharedGetCurrencySymbol, formatCurrencyAmount } fr
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import { somarCiclo } from '@/lib/datas/somar-meses'
 
-import { loadStripe } from '@stripe/stripe-js'
+import { loadStripe, type Stripe } from '@stripe/stripe-js'
 import { Elements } from '@stripe/react-stripe-js'
 import { StripeCartaoForm } from './StripeCartaoForm'
 import TrocarCartaoModal from './TrocarCartaoModal'
 import { initMercadoPago, CardPayment } from '@mercadopago/sdk-react'
+import { TRANSLATIONS } from './checkout-textos'
 
 // BUG CORRIGIDO (validação de 2026-08-26): o tipo tinha 'pix'/'boleto',
 // e existia um METHOD_LABELS (⚡ PIX / 🧾 Boleto) nunca renderizado em
@@ -25,161 +25,23 @@ import { initMercadoPago, CardPayment } from '@mercadopago/sdk-react'
 // Pix/boleto em /planos.
 type PaymentMethod = 'card'
 
-// Strings deste modal não existem no dicionário global I18N (lib/constants.ts)
-// — seguem o mesmo padrão local já usado em components/ads/AdsSidebar.tsx em
-// vez de poluir o dicionário compartilhado.
-const TRANSLATIONS = {
-  pt: {
-    title: 'Pagamento Seguro',
-    close: 'Fechar',
-    planPrefix: 'Plano',
-    annualSuffix: '(Anual)',
-    perMonth: '/mês',
-    perYear: '/ano',
-    // F10 (auditoria 12/out/2026): última tela antes de pagar precisa dizer que o
-    // desconto é SÓ do 1º ciclo e quanto/quando será a cobrança seguinte (CDC arts.
-    // 6º III e 31; Decreto 7.962/13 art. 4º). Sem isto o '/mês' ao lado do valor
-    // promocional afirmava recorrência de R$74,50 e a renovação vinha +100%.
-    promoUsadaNoDocumento: 'Este CPF ou CNPJ já usou a promoção de 50%. O valor abaixo é o preço normal do plano.',
-    promoDisclosureMonthly: '🔥 50% OFF só no 1º mês. A partir de {data}, a cobrança passa a ser de {valor} /mês, automaticamente. Cancele quando quiser em Painel › Assinatura.',
-    promoDisclosureAnnual: '🔥 50% OFF só no 1º ano. A partir de {data}, a cobrança passa a ser de {valor} /ano, automaticamente. Cancele quando quiser em Painel › Assinatura.',
-    creditTitle: 'Nada será cobrado hoje',
-    creditNote: 'O que resta pago do plano {origem} vale {dias} no plano {plano}, que começa agora. A primeira cobrança, de {valor}, será em {data}. Cancele quando quiser em Painel › Assinatura.',
-    creditOneDay: '1 dia',
-    creditDays: '{n} dias',
-    creditCardHint: 'O cartão fica cadastrado para a primeira cobrança.',
-    creditConfirm: 'Confirmar plano →',
-    couponQuestion: 'Possui cupom de desconto?',
-    couponPlaceholder: 'Código do cupom',
-    couponApply: 'Aplicar',
-    couponApplying: '...',
-    couponAppliedPrefix: '✅ Cupom',
-    couponAppliedSuffix: 'aplicado!',
-    couponDiscount: 'Desconto de',
-    couponRemove: 'Remover',
-    couponInvalid: 'Cupom inválido ou inativo.',
-    couponError: 'Erro ao validar cupom.',
-    couponPending: 'Você digitou um cupom e não aplicou. Toque em "Aplicar" para ver o desconto, ou apague o código.',
-    couponRecurring: 'O desconto vale para este pagamento e para todas as renovações deste plano.',
-    couponNotApplicableCurrency: 'Este cupom não se aplica a cobranças em dólar — o preço final não terá desconto.',
-    billingIntro: 'Precisamos de alguns dados extras para emitir sua fatura.',
-    fullName: 'Nome Completo',
-    doc: 'CPF/CNPJ',
-    phone: 'Celular',
-    billingAddress: 'Endereço de Cobrança',
-    cep: 'CEP',
-    street: 'Rua',
-    number: 'Número',
-    neighborhood: 'Bairro',
-    city: 'Cidade',
-    state: 'Estado (ex.: MG)',
-    continueToPayment: 'Continuar para Pagamento',
-    initializing: 'Inicializando Seguro...',
-    cardOption: '💳 Cartão de Crédito',
-    cardUnavailableTitle: 'Cartão indisponível no momento',
-    cardUnavailableBody: 'O meio de pagamento configurado não aceita cartão por aqui. Fale com o suporte para concluir a assinatura.',
-    cardHolderName: 'Nome no Cartão',
-    cardNumber: 'Número do Cartão',
-    cardExpiry: 'Validade (MM/AA)',
-    cardCvv: 'CVV',
-    payWithCard: 'Pagar com Cartão →',
-    tokenizingCard: 'Processando cartão...',
-    errCardIncomplete: 'Preencha todos os dados do cartão.',
-    goToCheckout: 'Ir para o Checkout Seguro →',
-    processing: 'Processando...',
-    back: '← Voltar',
-    sslBadge: '🔒 Conexão segura',
-    pciBadge: '🛡️ Não guardamos seu cartão',
-    secureBadge: '✅ Compra Segura',
-    errRequired: 'Preencha todos os campos para continuar.',
-    errDocInvalid: 'CPF ou CNPJ inválido. Confira os números.',
-    errPhoneInvalid: 'Telefone inválido. Inclua o DDD (ex: 11999999999).',
-    errNotLoggedIn: 'Você precisa estar logado para assinar um plano.',
-    errCheckoutInit: 'Erro ao iniciar o checkout.',
-    errSubscriptionFail: 'Falha ao processar assinatura.',
-    errUnexpected: 'Erro inesperado. Tente novamente.',
-    errCardUnavailable: 'Pagamento por cartão indisponível para este gateway. Fale com o suporte.',
-    pagarmeCardError: 'Erro ao validar o cartão. Confira os dados e tente novamente.',
-    confirmSwitchTitle: 'Confirmar Troca de Plano',
-    confirmSwitchDesc: 'Sua forma de pagamento atual já está cadastrada — não é preciso informar cartão ou endereço de novo pra trocar de plano.',
-    confirmSwitchBtn: 'Confirmar Troca',
-    outroCartao: 'Usar outro cartão',
-    checkingSwitch: 'Verificando sua assinatura...',
-  },
-  es: {
-    title: 'Pago Seguro',
-    close: 'Cerrar',
-    planPrefix: 'Plan',
-    annualSuffix: '(Anual)',
-    perMonth: '/mes',
-    perYear: '/año',
-    promoUsadaNoDocumento: 'Este CPF o CNPJ ya usó la promoción del 50%. El valor de abajo es el precio normal del plan.',
-    promoDisclosureMonthly: '🔥 50% OFF solo el 1.er mes. A partir del {data}, el cobro pasa a ser de {valor} /mes, automáticamente. Cancela cuando quieras en Panel › Suscripción.',
-    promoDisclosureAnnual: '🔥 50% OFF solo el 1.er año. A partir del {data}, el cobro pasa a ser de {valor} /año, automáticamente. Cancela cuando quieras en Panel › Suscripción.',
-    creditTitle: 'Hoy no se cobrará nada',
-    creditNote: 'Lo que queda pagado del plan {origem} vale {dias} en el plan {plano}, que empieza ahora. El primer cobro, de {valor}, será el {data}. Cancela cuando quieras en Panel › Suscripción.',
-    creditOneDay: '1 día',
-    creditDays: '{n} días',
-    creditCardHint: 'La tarjeta queda registrada para el primer cobro.',
-    creditConfirm: 'Confirmar plan →',
-    couponQuestion: '¿Tienes un cupón de descuento?',
-    couponPlaceholder: 'Código del cupón',
-    couponApply: 'Aplicar',
-    couponApplying: '...',
-    couponAppliedPrefix: '✅ Cupón',
-    couponAppliedSuffix: 'aplicado!',
-    couponDiscount: 'Descuento de',
-    couponRemove: 'Quitar',
-    couponInvalid: 'Cupón inválido o inactivo.',
-    couponError: 'Error al validar el cupón.',
-    couponPending: 'Escribiste un cupón y no lo aplicaste. Toca "Aplicar" para ver el descuento, o borra el código.',
-    couponRecurring: 'El descuento vale para este pago y para todas las renovaciones de este plan.',
-    couponNotApplicableCurrency: 'Este cupón no se aplica a cobros en dólares — el precio final no tendrá descuento.',
-    billingIntro: 'Necesitamos algunos datos adicionales para emitir tu factura.',
-    fullName: 'Nombre Completo',
-    doc: 'CPF/CNPJ',
-    phone: 'Celular',
-    billingAddress: 'Dirección de Facturación',
-    cep: 'CEP',
-    street: 'Calle',
-    number: 'Número',
-    neighborhood: 'Barrio',
-    city: 'Ciudad',
-    state: 'Estado (ej.: MG)',
-    continueToPayment: 'Continuar al Pago',
-    initializing: 'Inicializando Seguro...',
-    cardOption: '💳 Tarjeta de Crédito',
-    cardUnavailableTitle: 'Tarjeta no disponible en este momento',
-    cardUnavailableBody: 'El medio de pago configurado no acepta tarjeta aquí. Habla con soporte para completar la suscripción.',
-    cardHolderName: 'Nombre en la Tarjeta',
-    cardNumber: 'Número de la Tarjeta',
-    cardExpiry: 'Validez (MM/AA)',
-    cardCvv: 'CVV',
-    payWithCard: 'Pagar con Tarjeta →',
-    tokenizingCard: 'Procesando tarjeta...',
-    errCardIncomplete: 'Completa todos los datos de la tarjeta.',
-    goToCheckout: 'Ir al Checkout Seguro →',
-    processing: 'Procesando...',
-    back: '← Volver',
-    sslBadge: '🔒 Conexión segura',
-    pciBadge: '🛡️ No guardamos tu tarjeta',
-    errRequired: 'Completa todos los campos para continuar.',
-    secureBadge: '✅ Compra Segura',
-    errDocInvalid: 'CPF o CNPJ inválido. Revisa los números.',
-    errPhoneInvalid: 'Teléfono inválido. Incluye el código de área (ej: 11999999999).',
-    errNotLoggedIn: 'Debes iniciar sesión para suscribirte a un plan.',
-    errCheckoutInit: 'Error al iniciar el checkout.',
-    errSubscriptionFail: 'Error al procesar la suscripción.',
-    errUnexpected: 'Error inesperado. Inténtalo de nuevo.',
-    errCardUnavailable: 'Pago con tarjeta no disponible para este gateway. Habla con soporte.',
-    pagarmeCardError: 'Error al validar la tarjeta. Revisa los datos e inténtalo de nuevo.',
-    confirmSwitchTitle: 'Confirmar Cambio de Plan',
-    confirmSwitchDesc: 'Tu forma de pago actual ya está registrada — no hace falta ingresar tarjeta ni dirección de nuevo para cambiar de plan.',
-    confirmSwitchBtn: 'Confirmar Cambio',
-    outroCartao: 'Usar otra tarjeta',
-    checkingSwitch: 'Verificando tu suscripción...',
-  },
-} as const
+interface PlanoCheckout {
+  id: string
+  name: string
+  name_pt?: string | null
+  name_es?: string | null
+  price: number | string
+  promotional_price?: number | string | null
+  currency?: string | null
+}
+
+interface CupomAplicado {
+  code: string
+  discount_type: 'percentage' | 'fixed'
+  discount_value: number
+  discount_value_usd?: number | null
+}
+
 
 // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): "R$" estava
 // hardcoded em 4 lugares deste modal, enquanto os cards de /planos (fora
@@ -219,17 +81,16 @@ const formatAmount = (amount: number, lang: Lang) => formatCurrencyAmount(amount
 const TOKENIZED_GATEWAYS = ['stripe', 'mercadopago']
 const CUSTOM_FORM_GATEWAYS = ['pagarme', 'asaas']
 
-export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose }: { plan: any, billingCycle?: 'monthly' | 'annual', onClose: () => void }) {
+export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose }: { plan: PlanoCheckout, billingCycle?: 'monthly' | 'annual', onClose: () => void }) {
   const { session } = useAuth()
-  const router = useRouter()
   const { lang } = useLang()
   const t = TRANSLATIONS[lang]
   const [step, setStep] = useState(1)
   const [paymentMethod] = useState<PaymentMethod>('card')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, promoUsadaNoDocumento?: boolean, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
-  const [stripePromise, setStripePromise] = useState<any>(null)
+  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, promoUsadaNoDocumento?: boolean, planoMenor?: boolean, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
+  const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null)
   // BUG CORRIGIDO (feature aprovada pelo usuário): trocar entre dois planos
   // PAGOS (ex. Pro→Premium) mandava o usuário preencher endereço/dados de
   // cobrança e às vezes até cartão de novo — dados que o caminho nativo de
@@ -272,7 +133,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
 
   // Coupons
   const [couponCode, setCouponCode] = useState('')
-  const [coupon, setCoupon] = useState<any>(null)
+  const [coupon, setCoupon] = useState<CupomAplicado | null>(null)
   const [couponError, setCouponError] = useState('')
   const [loadingCoupon, setLoadingCoupon] = useState(false)
 
@@ -600,7 +461,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   }
 
   // --- Step 2: Unified checkout API caller ---
-  const handleServerCheckout = async (paymentData: any) => {
+  const handleServerCheckout = async (paymentData: { gatewayToken?: string }) => {
     if (!session?.access_token) {
       setError(t.errNotLoggedIn)
       return
@@ -689,8 +550,8 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       } else {
         throw new Error(t.errSubscriptionFail)
       }
-    } catch (err: any) {
-      setError(err.message || t.errUnexpected)
+    } catch (err) {
+      setError((err as Error).message || t.errUnexpected)
     } finally {
       setLoading(false)
     }
@@ -745,8 +606,8 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
         throw new Error(data.error || t.errCheckoutInit)
       }
       await handleServerCheckout({ gatewayToken: data.token })
-    } catch (err: any) {
-      setError(err.message || t.errUnexpected)
+    } catch (err) {
+      setError((err as Error).message || t.errUnexpected)
     } finally {
       setTokenizing(false)
     }
@@ -794,8 +655,8 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
         throw new Error(t.pagarmeCardError)
       }
       await handleServerCheckout({ gatewayToken: tokData.id })
-    } catch (err: any) {
-      setError(err.message || t.errUnexpected)
+    } catch (err) {
+      setError((err as Error).message || t.errUnexpected)
     } finally {
       setTokenizing(false)
     }
@@ -821,7 +682,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     [finalPrice, session?.user?.email]
   )
 
-  const handleMpSubmit = useCallback(async (formData: any) => {
+  const handleMpSubmit = useCallback(async (formData: { token: string }) => {
     await handleServerCheckoutRef.current({ gatewayToken: formData.token })
   }, [])
 
@@ -932,6 +793,12 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               <strong style={{ display: 'block', marginBottom: '2px' }}>{t.creditTitle}</strong>
               {creditoTexto}
               {step === 2 && <> {t.creditCardHint}</>}
+            </div>
+          )}
+
+          {!initializing && gatewayConfig?.planoMenor && (
+            <div role="note" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
+              {t.planoMenor}
             </div>
           )}
 

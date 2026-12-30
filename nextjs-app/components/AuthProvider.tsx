@@ -1,13 +1,14 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState, useRef } from 'react'
+import React, { createContext, useContext, useEffect, useState } from 'react'
 import { getSupabase, logout } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useLang } from '@/lib/idioma/lang-context'
+import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js'
 
 type AuthContextType = {
-  session: any | null
-  user: any | null
+  session: Session | null
+  user: User | null
   loading: boolean
 }
 
@@ -24,8 +25,8 @@ const INACTIVITY_TOAST = {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { lang } = useLang()
-  const [session, setSession] = useState<any | null>(null)
-  const [user, setUser] = useState<any | null>(null)
+  const [session, setSession] = useState<Session | null>(null)
+  const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
 
   // BUG CORRIGIDO (varredura cruzada de cenários): logout() sempre redirecionava
@@ -48,7 +49,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const supabase = getSupabase()
 
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }: any) => {
+    supabase.auth.getSession().then(({ data: { session } }: { data: { session: Session | null } }) => {
       setSession(session)
       setUser(session?.user ?? null)
       setLoading(false)
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+    } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       setSession(session)
       setUser(session?.user ?? null)
       setLoading(false)

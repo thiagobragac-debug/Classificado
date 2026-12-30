@@ -126,7 +126,7 @@ export async function buscarCredito(supabase: Supabase, userId: string, alvo: Pl
     .in('credit_from', creditos.map(c => c.origem))
     .not('current_period_end', 'is', null)
   if (usosErr) throw new Error(`falha ao conferir dias já usados: ${usosErr.message}`)
-  const usados = new Set((usos || []).map((u: any) => u.credit_from))
+  const usados = new Set((usos || []).map((u: { credit_from: string | null }) => u.credit_from))
   return creditos.find(c => !usados.has(c.origem)) || null
 }
 
@@ -186,8 +186,8 @@ export async function ativarPorCredito(supabase: Supabase, subId: string): Promi
         moeda: sub.currency || 'BRL', dataCobranca: new Date(sub.credit_until), idioma: idiomaPorPais(perfil?.country),
       }, 'confirmacao'), `dias extras da assinatura ${subId}`)
     }
-  } catch (err: any) {
-    console.warn(`[Credito] E-mail não enviado para a sub ${subId}: ${err?.message || err}`)
+  } catch (err) {
+    console.warn(`[Credito] E-mail não enviado para a sub ${subId}: ${(err as Error | undefined)?.message || err}`)
   }
   return true
 }

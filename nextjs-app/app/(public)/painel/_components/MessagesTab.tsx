@@ -47,6 +47,30 @@ function fDate(iso: string, lang = 'pt') {
   return d.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: 'short' });
 }
 
+interface Mensagem {
+  id: string;
+  ad_id: string;
+  sender_id: string;
+  receiver_id: string;
+  content: string;
+  created_at: string;
+  read_at: string | null;
+  sender?: { name?: string | null } | null;
+  receiver?: { name?: string | null } | null;
+  ads?: { title_pt?: string | null; title_es?: string | null } | null;
+}
+
+interface Conversa {
+  key: string;
+  adId: string;
+  otherId: string;
+  otherName: string;
+  adTitle: string;
+  messages: Mensagem[];
+  naoLidas: number;
+  lastDate: string;
+}
+
 export function MessagesTab({ userId, visivel = true }: { userId: string; visivel?: boolean }) {
   const { lang } = useLang();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
@@ -116,8 +140,8 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
   }, [userId, mutate]);
 
   const conversations = useMemo(() => {
-    const convs: Record<string, any> = {};
-    messages.forEach((msg: any) => {
+    const convs: Record<string, Conversa> = {};
+    messages.forEach((msg: Mensagem) => {
       const otherId = msg.sender_id === userId ? msg.receiver_id : msg.sender_id;
       const key = `${msg.ad_id}__${otherId}`;
       const otherProfile = msg.sender_id === userId ? msg.receiver : msg.sender;
@@ -228,7 +252,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--clr-bg-alt)' }}>
             {botaoAntigas}
-            {[...activeConv.messages].reverse().map((m: any) => {
+            {[...activeConv.messages].reverse().map((m: Mensagem) => {
               const isMine = m.sender_id === userId;
               return (
                 <div key={m.id} style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start' }}>

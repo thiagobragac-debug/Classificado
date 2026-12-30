@@ -22,6 +22,8 @@ interface HourStats {
   total: number
 }
 
+type LogDeChave = { api_key_id: string; created_at: string; api_keys: { partner_name: string } | null }
+
 export default function AdminApiUsage() {
   const [dailyStats, setDailyStats]   = useState<DayStats[]>([])
   const [keyStats, setKeyStats]       = useState<KeyStats[]>([])
@@ -100,7 +102,7 @@ export default function AdminApiUsage() {
 
     if (keyLogs) {
       const byKey: Record<string, { name: string; count: number; last: string }> = {}
-      for (const log of keyLogs as any[]) {
+      for (const log of keyLogs as unknown as LogDeChave[]) {
         const id = log.api_key_id
         if (!id) continue
         if (!byKey[id]) byKey[id] = { name: log.api_keys?.partner_name || 'Desconhecido', count: 0, last: '' }

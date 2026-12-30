@@ -31,8 +31,8 @@ export function ShareButton({ title, text, url, className, style, lang = 'pt' }:
     if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
       try {
         await navigator.share(shareData);
-      } catch (err: any) {
-        if (err.name !== 'AbortError') {
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
           console.warn('Erro ao compartilhar', err);
           fallbackCopy(shareUrl);
         }

@@ -4,6 +4,13 @@ import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 
+type MetricasDoBanco = {
+  db_size_bytes: number
+  pg_connections_active: number
+  pg_connections_max: number
+  webhook_failures_24h: number
+}
+
 // Amostra a saúde do sistema SOB DEMANDA, sem esperar a próxima rodada
 // horária do monitor externo (scripts/monitor-render-supabase.mjs). Roda
 // dentro do próprio processo Next.js em produção -- não precisa da API do
@@ -42,11 +49,11 @@ export async function POST(request: Request) {
     heap_used_bytes: mem.heapUsed,
     heap_total_bytes: mem.heapTotal,
     uptime_seconds: Math.round(process.uptime()),
-    db_size_bytes: (metrics as any).db_size_bytes,
-    pg_connections_active: (metrics as any).pg_connections_active,
-    pg_connections_max: (metrics as any).pg_connections_max,
+    db_size_bytes: (metrics as MetricasDoBanco).db_size_bytes,
+    pg_connections_active: (metrics as MetricasDoBanco).pg_connections_active,
+    pg_connections_max: (metrics as MetricasDoBanco).pg_connections_max,
     upstash_configured: !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
-    webhook_failures_24h: (metrics as any).webhook_failures_24h,
+    webhook_failures_24h: (metrics as MetricasDoBanco).webhook_failures_24h,
     source: 'check-now-button',
   }
 

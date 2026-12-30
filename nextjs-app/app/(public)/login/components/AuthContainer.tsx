@@ -8,6 +8,7 @@ import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
 import { useLang } from '@/lib/idioma/lang-context'
 import { getSupabase } from '@/lib/supabase'
+import type { Session } from '@supabase/supabase-js'
 import { destinoDepoisDoLogin, getSafeRedirect } from '@/lib/seguranca/safe-redirect'
 import { sessaoDoJwt } from '@/lib/seguranca/jwt-payload'
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
@@ -131,7 +132,7 @@ export function AuthContainer() {
   // código de recuperação da URL por uma sessão temporária) é o sinal
   // confiável — a query string por si só não garante que o link era
   // válido/não expirou.
-  async function abrirRecuperacao(session: any) {
+  async function abrirRecuperacao(session: Session | null) {
     // BUG CORRIGIDO (validação adversarial final, achado crítico): o
     // Supabase não marca uma sessão de recuperação de forma distinguível
     // no JWT (testado ao vivo: amr vem como [{"method":"otp"}], igual
@@ -177,7 +178,7 @@ export function AuthContainer() {
   }
 
   useEffect(() => {
-    const { data: { subscription } } = getSupabase().auth.onAuthStateChange(async (event: string, session: any) => {
+    const { data: { subscription } } = getSupabase().auth.onAuthStateChange(async (event: string, session: Session | null) => {
       if (event === 'PASSWORD_RECOVERY') await abrirRecuperacao(session)
     })
     return () => subscription.unsubscribe()

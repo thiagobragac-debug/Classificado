@@ -137,6 +137,7 @@ export async function POST(req: Request) {
     // nova (mesma regra do servidor); troca de plano nunca ativa a promo.
     let promoAtiva = false
     let promoUsadaNoDocumento = false
+    let planoMenor = false
     let credito: { dias: number; planoOrigem: string; primeiraCobranca: string } | null = null
     if (planId) {
       const { data: plan } = await supabase.from('plans').select('id, name, price, promotional_price, price_usd, promotional_price_usd').eq('id', planId).eq('is_active', true).single()
@@ -172,6 +173,12 @@ export async function POST(req: Request) {
         // endereço para só então receber o erro. Mesma regra, agora antes do formulário.
         if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && billingCycle === 'monthly') {
           return NextResponse.json({ error: tx.annualToMonthlyBlocked }, { status: 409 })
+        }
+
+        // Pelo preço de tabela: o da assinatura pode estar com a promoção do 1º ciclo.
+        if (isPlanSwitch && existingActiveSub!.plan !== plan.name) {
+          const { data: atual } = await supabase.from('plans').select('price').eq('name', existingActiveSub!.plan).limit(1).maybeSingle()
+          planoMenor = !!atual && Number(plan.price) < Number(atual.price)
         }
 
         if (isPlanSwitch) {
@@ -296,8 +303,9 @@ export async function POST(req: Request) {
       promoAtiva,
       promoUsadaNoDocumento,
       credito,
+      planoMenor,
     })
-  } catch (err: any) {
+  } catch (err) {
     // BUG CORRIGIDO (validação do zero, rodada 6): err.message cru (pode
     // conter detalhe interno de gateway/banco) ia direto pro cliente aqui —
     // mesma classe de vazamento já corrigida no ponto específico da Stripe

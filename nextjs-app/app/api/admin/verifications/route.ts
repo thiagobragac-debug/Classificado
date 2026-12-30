@@ -6,6 +6,9 @@ import { flattenOne } from '@/lib/supabase'
 
 const PAGE_SIZE = 10
 
+type Segredos = { phone_whatsapp: string | null }
+type LinhaPedido = { profiles: { user_secrets: Segredos | Segredos[] | null } | null }
+
 // Lista solicitações de verificação (KYC) para o admin.
 //
 // BUG CORRIGIDO (fechamento pré-produção): a página fazia essa consulta
@@ -58,7 +61,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  const requests = (data || []).map((req: any) => ({
+  const requests = (data || []).map((req: LinhaPedido) => ({
     ...req,
     profiles: req.profiles ? {
       ...req.profiles,

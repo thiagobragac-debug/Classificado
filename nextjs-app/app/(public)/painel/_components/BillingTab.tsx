@@ -10,79 +10,22 @@ import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } fro
 import { formatPrice } from '@/lib/currency';
 import { somarCiclo } from '@/lib/datas/somar-meses';
 import styles from '../painel.module.css';
+import { fimDoPrazoDeDesistencia, podeDesistir, type AssinaturaDesistencia } from '@/lib/contas/desistencia';
+import { TRANSLATIONS } from './assinatura-textos'
 
-const TRANSLATIONS = {
-  pt: {
-    title: 'Assinatura e Faturas', subtitle: 'Gerencie seu plano e histórico financeiro.',
-    paymentPending: 'Seu pagamento está sendo processado. Você receberá uma confirmação por e-mail.',
-    plan: 'Plano', current: 'ATUAL',
-    cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Assinatura', changeCard: 'Trocar cartão',
-    upgrade: 'Fazer Upgrade',
-    confirmTitle: 'Confirmação',
-    // BUG CORRIGIDO (feature aprovada pelo usuário): renomeado de "Histórico
-    // de Faturas" — subscriptions não é um livro-razão de faturas (uma linha
-    // por cobrança/mês), é o estado da(s) assinatura(s) do usuário. Chamar
-    // de "fatura" seria inventar uma granularidade que o schema não tem.
-    invoiceHistory: 'Histórico de Assinaturas',
-    filterStatus: 'Filtrar por situação',
-    allInvoices: 'Todas', approved: 'Ativas', pending: 'Pendentes',
-    noInvoices: 'Nenhuma assinatura encontrada.',
-    subscription: 'Assinatura',
-    statusApproved: 'Ativa', statusPending: 'Pendente', statusFailed: 'Inativa',
-    statusPastDue: 'Pagamento atrasado', statusCancelled: 'Cancelada', statusCancelling: 'Cancela ao fim do período',
-    cycleMonthly: 'Mensal', cycleAnnual: 'Anual',
-    creditNote: 'Você está usando {dias} já pagos do plano anterior. Primeira cobrança, de {valor}, em {data}.',
-    creditOneDay: '1 dia', creditDays: '{n} dias',
-    nextBilling: 'Próxima cobrança', periodEnd: 'Válida até',
-    // F31 (auditoria 12/out/2026): o valor da linha muda de 39,50 para 79,00 no dia
-    // seguinte à compra (o reajuste do cron) sem nenhuma explicação.
-    promoNote: 'Promoção do 1º ciclo (50% OFF): neste primeiro ciclo você pagou {pago}. Próximas cobranças: {cheio} {por}.',
-    promoNotePending: 'Promoção do 1º ciclo (50% OFF): o primeiro ciclo custa {pago}. Próximas cobranças: {cheio} {por}.',
-    promoPerMonth: '/mês', promoPerYear: '/ano',
-    continueCheckout: 'Continuar pagamento',
-    confirmingPayment: 'Confirmando pagamento. Não pague de novo.',
-    prev: 'Anterior', next: 'Próxima',
-    confirmCancel: 'Tem certeza que deseja cancelar sua assinatura? Seu plano continuará ativo até o fim do período já pago.',
-    sessionExpired: 'Sessão expirada. Faça login novamente.',
-    cancelError: 'Erro ao cancelar assinatura',
-    cancelSuccess: 'Assinatura cancelada com sucesso.',
-    unexpectedError: 'Erro inesperado',
-    loadError: 'Não foi possível carregar suas assinaturas. Verifique a conexão e recarregue a página.',
-  },
-  es: {
-    title: 'Suscripción y Facturas', subtitle: 'Gestiona tu plan e historial financiero.',
-    paymentPending: 'Tu pago se está procesando. Recibirás una confirmación por correo electrónico.',
-    plan: 'Plan', current: 'ACTUAL',
-    cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Suscripción', changeCard: 'Cambiar tarjeta',
-    upgrade: 'Hacer Upgrade',
-    confirmTitle: 'Confirmación',
-    invoiceHistory: 'Historial de Suscripciones',
-    filterStatus: 'Filtrar por estado',
-    allInvoices: 'Todas', approved: 'Activas', pending: 'Pendientes',
-    noInvoices: 'Ninguna suscripción encontrada.',
-    subscription: 'Suscripción',
-    statusApproved: 'Activa', statusPending: 'Pendiente', statusFailed: 'Inactiva',
-    statusPastDue: 'Pago atrasado', statusCancelled: 'Cancelada', statusCancelling: 'Cancela al final del período',
-    cycleMonthly: 'Mensual', cycleAnnual: 'Anual',
-    creditNote: 'Estás usando {dias} ya pagados del plan anterior. Primer cobro, de {valor}, el {data}.',
-    creditOneDay: '1 día', creditDays: '{n} días',
-    nextBilling: 'Próximo cobro', periodEnd: 'Válida hasta',
-    promoNote: 'Promoción del 1.er ciclo (50% OFF): en este primer ciclo pagaste {pago}. Próximos cobros: {cheio} {por}.',
-    promoNotePending: 'Promoción del 1.er ciclo (50% OFF): el primer ciclo cuesta {pago}. Próximos cobros: {cheio} {por}.',
-    promoPerMonth: '/mes', promoPerYear: '/año',
-    continueCheckout: 'Continuar pago',
-    confirmingPayment: 'Confirmando el pago. No pagues de nuevo.',
-    prev: 'Anterior', next: 'Siguiente',
-    confirmCancel: '¿Estás seguro de que deseas cancelar tu suscripción? Tu plan seguirá activo hasta el final del período ya pagado.',
-    sessionExpired: 'Sesión expirada. Inicia sesión nuevamente.',
-    cancelError: 'Error al cancelar la suscripción',
-    cancelSuccess: 'Suscripción cancelada con éxito.',
-    unexpectedError: 'Error inesperado',
-    loadError: 'No fue posible cargar tus suscripciones. Verifica la conexión y recarga la página.',
-  },
-};
 
-export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, planMeta: any, onTrocarCartao?: () => void }) {
+interface LinhaAssinatura extends AssinaturaDesistencia {
+  id: string;
+  gateway: string;
+  plan: string;
+  billing_cycle: string;
+  price?: string | null;
+  currency?: string | null;
+  promo_full_price?: string | null;
+  credit_days?: number | null;
+}
+
+export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }: { user: { id?: string; profile?: { plan?: string } | null }, planMeta: { label: string; desc: string }, onTrocarCartao?: () => void, onPlanoEncerrado?: () => void }) {
   const { lang } = useLang();
   const { confirm } = useConfirm();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
@@ -173,7 +116,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
 
       setCancelMessage({ type: 'success', text: data.message || t.cancelSuccess });
       void recarregar();
-    } catch(err: any) {
+    } catch(err) {
       // BUG CORRIGIDO (validação adversarial final): todo `throw new
       // Error(...)` acima já usa texto traduzido (t.sessionExpired,
       // data.error vindo da API já localizada por getRequestLang(), ou
@@ -181,8 +124,28 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
       // CORS) faz o próprio fetch() lançar um TypeError nativo do
       // navegador ("Failed to fetch"), sempre em inglês, que caía direto
       // no mesmo err.message e vazava pro banner.
-      const msg = err instanceof TypeError ? t.unexpectedError : (err.message || t.unexpectedError);
+      const msg = err instanceof TypeError ? t.unexpectedError : ((err as Error).message || t.unexpectedError);
       setCancelMessage({ type: 'error', text: msg });
+    } finally {
+      setIsCancelling(false);
+    }
+  }
+
+  async function desistir() {
+    if (!(await confirm(t.withdrawConfirm, t.withdrawTitle))) return;
+    setIsCancelling(true);
+    setCancelMessage(null);
+    try {
+      const { data: { session } } = await getSupabase().auth.getSession();
+      if (!session?.access_token) throw new Error(t.sessionExpired);
+      const res = await fetch('/api/subscriptions/withdraw', { method: 'POST', headers: { 'Authorization': `Bearer ${session.access_token}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || t.withdrawError);
+      setCancelMessage({ type: 'success', text: data.message });
+      void recarregar();
+      onPlanoEncerrado?.();
+    } catch (err) {
+      setCancelMessage({ type: 'error', text: err instanceof Error && !(err instanceof TypeError) ? err.message : t.withdrawError });
     } finally {
       setIsCancelling(false);
     }
@@ -203,13 +166,13 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
     userId ? ['myBilling', userId] : null,
     () => getMyBilling(),
     // A confirmação chega por webhook: enquanto houver algo pendente, atualiza sozinho.
-    { refreshInterval: (dados?: any[]) => (dados?.some(s => s.status === 'pending') ? 10_000 : 0) }
+    { refreshInterval: (dados?: LinhaAssinatura[]) => (dados?.some(s => s.status === 'pending') ? 10_000 : 0) }
   );
 
   // Com o pagamento atrasado o plano volta ao gratuito, mas a assinatura segue
   // viva no gateway e pode cobrar: o botão de cancelar precisa continuar aqui.
   // Já agendada para cancelar, não há o que cancelar de novo.
-  const viva = billing.find((s: any) => ['active', 'past_due'].includes(s.status));
+  const viva = billing.find((s: LinhaAssinatura) => ['active', 'past_due'].includes(s.status));
   const podeCancelar = viva ? !viva.cancel_at_period_end : billing.some(vencidaAindaCobravel) || (plan !== 'free' && isLoading);
 
   // BUG CORRIGIDO (validação adversarial final): 'switch_applied' é o
@@ -220,7 +183,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
   // nesta aba. Mesmo filtro já usado em lib/supabase-panel.ts e
   // app/api/admin/subscriptions/route.ts.
   const approvedStatuses = ['active'];
-  const filtered = billing.filter((sub: any) => {
+  const filtered = billing.filter((sub: LinhaAssinatura) => {
     if (filter === 'approved') return approvedStatuses.includes(sub.status);
     if (filter === 'pending') return sub.status === 'pending';
     return true;
@@ -310,7 +273,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
           <div className={styles.emptyState}>{t.noInvoices}</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {paged.map((sub: any) => {
+            {paged.map((sub: LinhaAssinatura) => {
               const isApproved = approvedStatuses.includes(sub.status);
               const isPending = sub.status === 'pending';
               const isPastDue = sub.status === 'past_due';
@@ -362,6 +325,16 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
                           .replace('{dias}', sub.credit_days === 1 ? t.creditOneDay : t.creditDays.replace('{n}', String(sub.credit_days)))
                           .replace('{valor}', amount)
                           .replace('{data}', new Date(sub.credit_until).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR'))}
+                      </div>
+                    )}
+                    {podeDesistir(sub) && (
+                      <div style={{ marginTop: '.5rem' }}>
+                        <div style={{ fontSize: '.8rem', color: 'var(--clr-text-muted)' }}>
+                          {t.withdrawNote.replace('{data}', fimDoPrazoDeDesistencia(sub.created_at).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' }))}
+                        </div>
+                        <button type="button" onClick={desistir} disabled={isCancelling} className={styles.secondaryButton} style={{ marginTop: '.4rem', padding: '.4rem .8rem', fontSize: '.82rem' }}>
+                          {isCancelling ? t.withdrawing : t.withdrawBtn}
+                        </button>
                       </div>
                     )}
                     {sub.cancel_at_period_end && (

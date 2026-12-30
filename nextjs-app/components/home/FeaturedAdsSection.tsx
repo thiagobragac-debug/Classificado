@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useLang } from '@/lib/idioma/lang-context';
 import { useFavorites } from '@/lib/hooks/useFavorites';
 import { AdCardHome } from './AdCardHome';
+import type { AnuncioCard } from './AdCardHome';
 
 const TRANSLATIONS = {
   pt: {
@@ -18,7 +19,7 @@ const TRANSLATIONS = {
   },
 } as const;
 
-export function FeaturedAdsSection({ featuredAds }: { featuredAds: any[] }) {
+export function FeaturedAdsSection({ featuredAds }: { featuredAds: AnuncioCard[] }) {
   const { lang, t } = useLang();
   const { favs, toggleFav } = useFavorites();
   const tt = TRANSLATIONS[lang as 'pt' | 'es'];
@@ -47,7 +48,7 @@ export function FeaturedAdsSection({ featuredAds }: { featuredAds: any[] }) {
                 <Link href="/login?mode=register" className="btn btn--primary">{tt.emptyCta}</Link>
               </div>
             ) : (
-              featuredAds.slice(0, 4).map((ad: any, index: number) => (
+              featuredAds.slice(0, 4).map((ad: AnuncioCard, index: number) => (
                 <AdCardHome key={ad.id} ad={ad} lang={lang} isFav={!!favs[ad.id]} toggleFav={toggleFav} priority={index === 0} />
               ))
             )}

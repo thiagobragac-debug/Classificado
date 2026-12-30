@@ -103,6 +103,22 @@ function fDate(iso: string, lang = 'pt') {
   return d.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: 'short' });
 }
 
+interface MeuAnuncio {
+  id: string;
+  status: string;
+  title_pt: string;
+  title_es?: string | null;
+  images?: string[] | null;
+  featured?: boolean;
+  rejection_reason?: string | null;
+  price: number;
+  currency: string;
+  city?: string | null;
+  state?: string | null;
+  views_count?: number | null;
+  created_at: string;
+}
+
 export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStats?: { active: number }, planMeta?: { ads: number, unlimited: boolean, featured?: number } }) {
   const { confirm } = useConfirm();
   const { lang } = useLang();
@@ -202,15 +218,15 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       await toggleAdStatus(id, status);
       recarregar(statusFilter !== 'all');
       mutateGlobal(['adStats', userId]); // Mantém a cota da sidebar em sincronia (ver handleDelete)
-    } catch (err: any) {
+    } catch (err) {
       // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): o catch descartava
       // err.message e sempre mostrava um erro genérico — quando a reativação
       // esbarra na cota de anúncios do plano (trigger enforce_ad_quota,
       // P0001), esse é o ÚNICO caminho self-service que alcança esse erro, e
       // o usuário nunca via a mensagem real explicando o motivo.
       // BUG CORRIGIDO (achado i18n): erro cru do trigger Postgres (enforce_ad_quota) vinha sempre em PT
-      const isQuotaError = err?.message?.includes('Limite de') && err?.message?.includes('anuncios ativos');
-      showToast(isQuotaError ? t.quotaError : (err?.message || t.toggleError), 'error');
+      const isQuotaError = (err as Error)?.message?.includes('Limite de') && (err as Error)?.message?.includes('anuncios ativos');
+      showToast(isQuotaError ? t.quotaError : ((err as Error)?.message || t.toggleError), 'error');
     }
   };
 
@@ -288,7 +304,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
               <>⭐ {t.highlightNone} <Link href="/planos">{t.seePlans}</Link></>
             )}
           </p>
-          {ads.map((ad: any) => {
+          {ads.map((ad: MeuAnuncio) => {
             const img = ad.images?.[0] ? imageUrl(ad.images[0], '') : '';
             const status = STATUS_LABELS[ad.status] || STATUS_LABELS.pending;
             

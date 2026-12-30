@@ -119,8 +119,8 @@ export async function POST(request: Request) {
     if (supabase) await logAdminAction(supabase, 'subscription_reactivate', 'subscription', sub.id, { userId: sub.user_id })
 
     return NextResponse.json({ success: true })
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Admin Reactivate Subscription] Error:', err)
-    return NextResponse.json({ error: err.message || 'Erro ao reativar assinatura.' }, { status: 500 })
+    return NextResponse.json({ error: (err as Error).message || 'Erro ao reativar assinatura.' }, { status: 500 })
   }
 }

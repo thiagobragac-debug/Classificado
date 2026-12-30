@@ -1,3 +1,4 @@
+import { TraduzirAnuncio } from '@/components/ads/TraduzirAnuncio';
 import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache, Suspense } from 'react';
@@ -150,14 +151,58 @@ function stripHtmlForMeta(html: string, maxLen: number): string {
 //  - preço, descrição e fotos editados pelo vendedor não apareciam na página;
 //  - anúncio pausado, removido ou de vendedor bloqueado continuava no ar.
 // Com 60s o custo é no máximo uma consulta por anúncio por minuto.
+/** Colunas pedidas em resolveAdBySlug. */
+interface AnuncioDaPagina {
+  id: string;
+  slug: string;
+  title_pt: string;
+  title_es: string | null;
+  description: string | null;
+  description_es: string | null;
+  images: string[] | null;
+  video_url: string | null;
+  condition: string | null;
+  category_id: string;
+  price: number | null;
+  currency: string | null;
+  expires_at: string | null;
+  status: string;
+  price_unit_pt: string | null;
+  price_unit_es: string | null;
+  negotiable: boolean | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  tags_es: string[] | null;
+  tags_pt: string[] | null;
+  views_count: number | null;
+  created_at: string;
+  user_id: string;
+  featured: boolean | null;
+  ficha_animal: Parameters<typeof FichaAnimal>[0]['ficha'];
+  profiles: {
+    id: string;
+    slug: string;
+    name: string | null;
+    display_name: string | null;
+    avatar_url: string | null;
+    verified: boolean | null;
+    created_at: string;
+    email_verified: boolean | null;
+    phone_verified: boolean | null;
+    kyc_status: string | null;
+  };
+  categories: { name_pt: string; name_es: string; icon: string | null };
+}
+
 const resolveAdBySlug = cache(async (slugParam: string) => {
   const supabase = createAnonClient(ANUNCIO_REVALIDATE_S);
   const { data } = await supabase
     .from('ads')
-    .select('id, slug, title_pt, title_es, description, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified, kyc_status), categories!inner(name_pt, name_es, icon)')
+    .select('id, slug, title_pt, title_es, description, description_es, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified, kyc_status), categories!inner(name_pt, name_es, icon)')
     .eq('slug', slugParam)
     .maybeSingle();
-  return data as any;
+  return data as AnuncioDaPagina | null;
 });
 
 // Só o booleano "vendedor tem WhatsApp" sai daqui (o número nunca sai do
@@ -249,7 +294,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // categoria/[slug]/page.tsx pro mesmo sufixo.
   const title = truncate(fullTitle, 46);
   const imgUrl = ad.images?.[0] ? imageUrl(ad.images[0]) : FALLBACK_IMG_ABSOLUTE;
-  const plainDescription = stripHtmlForMeta(ad.description || '', 160);
+  const plainDescription = stripHtmlForMeta((lang === 'es' && ad.description_es) || ad.description || '', 160);
 
   // BUG CRÍTICO CORRIGIDO (migração de SEO): canonical/hreflang usavam
   // ?lang= como parâmetro — funcionava tecnicamente, mas dependia da MESMA
@@ -336,7 +381,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   // bastante pra não conflitar com as interfaces locais Ad/Profile de
   // AdSidebar.tsx). `as any` aqui é só apagamento de tipo — o formato real
   // em runtime (objeto único, não array) é o mesmo de sempre, inalterado.
-  const ad = adRow as any;
+  const ad = adRow as AnuncioDaPagina | null;
 
   // MIGRAÇÃO UUID→SLUG: mesmo fallback de generateMetadata — ver comentário
   // lá. Aqui não filtra por status (comportamento pré-existente preservado),
@@ -417,7 +462,8 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   // usuário no editor (RichTextEditor.tsx expõe os dois) sobrevivia à
   // gravação e desaparecia só nesta página pública. Usa a mesma função
   // (sanitizeHtml) da escrita — uma allowlist só, nunca mais diverge.
-  const safeDescription = sanitizeHtml(ad.description);
+  const adDescription = (lang === 'es' && ad.description_es) || ad.description || '';
+  const safeDescription = sanitizeHtml(adDescription);
 
   // BUG CORRIGIDO (auditoria de SEO): três problemas no Product/Offer:
   //  1. `ad.images?.map(...) || [FALLBACK_IMG]` — array VAZIO (`[]`) é
@@ -463,8 +509,8 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
         '@type': 'Product',
         name: adTitle,
         url: productUrl,
-        image: temFotos ? ad.images.map((img: string) => imageUrl(img)) : [FALLBACK_IMG_ABSOLUTE],
-        description: stripHtmlForMeta(ad.description || adTitle, 500),
+        image: temFotos ? ad.images!.map((img: string) => imageUrl(img)) : [FALLBACK_IMG_ABSOLUTE],
+        description: stripHtmlForMeta(adDescription || adTitle, 500),
         ...(ad.price ? {
           offers: {
             '@type': 'Offer',
@@ -531,7 +577,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
             <strong className="ad-breadcrumb-current">{tx.breadcrumbCurrent}</strong>
 
             <div className="ad-breadcrumb-actions">
-              <ShareButton title={adTitle} text={(ad.description || '').replace(/<[^>]*>/g, '').substring(0, 80)} lang={lang} />
+              <ShareButton title={adTitle} text={adDescription.replace(/<[^>]*>/g, '').substring(0, 80)} lang={lang} />
               <Link href="/listagem" className="ad-breadcrumb-back">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
                 {tx.backToResults}
@@ -565,7 +611,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
                 como título nível 1 quando é o visível (mobile), mas o HTML
                 bruto só tem um <h1> literal. */}
             <div className="ad-mobile-summary">
-              <div className="product-title" role="heading" aria-level={1} style={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.2 }}>
+              <div data-traduzir className="product-title" role="heading" aria-level={1} style={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.2 }}>
                 {adTitle}
               </div>
               <div className="product-price" style={{ marginTop: '0.5rem' }}>
@@ -603,8 +649,12 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
                 <h2 className="ad-details-title">{tx.sellerDescTitle}</h2>
                 <div
                   className="desc-text text-gray-500 leading-relaxed"
+                  data-traduzir
                   dangerouslySetInnerHTML={{ __html: safeDescription }}
                 />
+                {lang === 'es' && (ad.description_es
+                  ? <p style={{ marginTop: '.75rem', fontSize: '.8rem', color: 'var(--clr-text-muted)' }}>Traducción automática del portugués.</p>
+                  : ad.country === 'Brasil' && <TraduzirAnuncio urlEmPortugues={`${SITE_URL}/anuncio/${ad.slug}`} />)}
               </div>
             )}
 

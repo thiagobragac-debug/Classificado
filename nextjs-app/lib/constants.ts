@@ -88,7 +88,7 @@ export const I18N = {
     // ficava fixa em português mesmo com ES selecionado)
     events_title: 'Agenda de Eventos',
     events_subtitle: 'Descubra as maiores feiras, exposições e congressos do Agronegócio.',
-    events_highlights: 'Grandes Destaques Nacionais',
+    events_highlights: 'Próximos eventos',
     // GAP CORRIGIDO (achado de usabilidade): fallback do badge de data era a
     // string literal "TBD" (inglês) quando parseEventDate não conseguia
     // extrair dia/mês — único ponto não-PT/ES do produto. Ver EventCard.tsx.
@@ -214,7 +214,7 @@ export const I18N = {
     // Eventos
     events_title: 'Agenda de Eventos',
     events_subtitle: 'Descubre las mayores ferias, exposiciones y congresos del Agronegocio.',
-    events_highlights: 'Grandes Destacados Nacionales',
+    events_highlights: 'Próximos eventos',
     events_date_tbd: 'A definir', events_past: 'Ya realizados', events_ended: 'Finalizado',
     events_none_upcoming: 'No hay eventos futuros en la agenda por ahora.',
     events_badge_auction: 'Remate', events_badge_fair: 'Evento',

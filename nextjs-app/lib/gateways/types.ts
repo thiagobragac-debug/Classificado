@@ -68,7 +68,7 @@ export interface WebhookEvent {
   // Metadata carregado da assinatura no momento do evento (ex.: plan_id) —
   // 'subscription.plan_changed' usa isto pra saber pra qual plano aplicar
   // o entitlement, sem depender de casar por nome.
-  metadata?: Record<string, any>
+  metadata?: Record<string, string | undefined>
   // billing_reason da invoice (Stripe: subscription_create/subscription_cycle/
   // subscription_update/...) — usado por 'payment.failed' pra não tratar uma
   // fatura de proração recusada (troca de plano) como se fosse a assinatura
@@ -94,7 +94,9 @@ export interface WebhookEvent {
   // Só em 'payment.refunded': quando o pagamento devolvido foi feito (ISO). O
   // handler usa para não derrubar o plano por estorno de um ciclo ANTIGO.
   paidAt?: string
-  raw: any
+  // Estorno pedido pelo cliente dentro dos 7 dias: muda só o texto do e-mail.
+  desistencia?: boolean
+  raw: unknown
 }
 
 // Resposta de consultarPagamento. 'desconhecido' = não deu para afirmar (rede,
@@ -168,6 +170,10 @@ export interface GatewayAdapter {
   // ficou sem gateway_subscription_id). null = o gateway respondeu e ela não existe;
   // sem certeza, LANÇA. Só Stripe e Pagar.me (os gateways em uso) implementam.
   localizarAssinatura?(subscriptionId: string, criadaEm: string): Promise<string | null>
+  // Devolve tudo o que foi pago nesta assinatura (desistência em 7 dias). Repetir é
+  // seguro: o que já foi devolvido conta como devolvido. Sem certeza, LANÇA.
+  // Não cancela a assinatura. Só Stripe e Pagar.me implementam.
+  devolverPagamento?(gatewaySubscriptionId: string): Promise<'devolvido' | 'nada_pago'>
   // Troca de cartão sem cancelar a assinatura. Só Stripe e Pagar.me implementam.
   // 'encerrada' = o gateway já não tem a assinatura viva: o caminho é assinar de novo.
   consultarCobranca?(gatewaySubscriptionId: string): Promise<{ encerrada: boolean; atraso: CobrancaAtrasada | null }>

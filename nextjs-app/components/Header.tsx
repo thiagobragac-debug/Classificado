@@ -8,6 +8,7 @@ import { useLang } from '@/lib/idioma/lang-context';
 import { switchLocalePath, switchLocaleQuery, stripLocale, localizedPath } from '@/lib/idioma/locale';
 import { getSupabase, getSession, contarNaoLidas, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { SECRET_SETTING_KEYS } from '@/lib/seguranca/secret-settings';
+import type { Session } from '@supabase/supabase-js';
 
 // ─── Sanitiza URL do logo (mesmo critério do main.js original) ────────────────
 function sanitizeLogoUrl(url: string | null): string | null {
@@ -122,7 +123,7 @@ export default function Header({
   const [isLoggedIn, setIsLoggedIn]     = useState(initialIsLoggedIn);
   const [userInitials, setUserInitials] = useState(initialUserInitials);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [userSession, setUserSession]   = useState<any>(null);
+  const [userSession, setUserSession]   = useState<Session | null>(null);
   const userMenuRef                     = useRef<HTMLDivElement>(null);
   // Contador de mensagens não lidas. Consulta leve a cada minuto (pausa com a aba
   // oculta) em vez de uma conexão em tempo real por visitante logado.

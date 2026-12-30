@@ -6,9 +6,18 @@ import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
 
+type Categoria = {
+  id: string
+  name_pt: string
+  name_es: string | null
+  icon: string
+  color: string
+  active: boolean
+}
+
 export default function AdminCategorias() {
   const { confirm } = useConfirm()
-  const [categories, setCategories] = useState<any[]>([])
+  const [categories, setCategories] = useState<Categoria[]>([])
   const [adsCount, setAdsCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
@@ -163,7 +172,7 @@ export default function AdminCategorias() {
   // banco), então o Postgres já protege sozinho contra excluir uma
   // categoria com anúncios associados — só precisa tratar esse erro (código
   // 23503) com uma mensagem amigável em vez de deixar a exceção crua.
-  const handleDelete = async (c: any) => {
+  const handleDelete = async (c: Categoria) => {
     if (!(await confirm(`Deseja realmente excluir a categoria "${c.name_pt}"?`))) return
     const supabase = getSupabase()
     const { data, error } = await supabase.from('categories').delete().eq('id', c.id).select()
@@ -196,7 +205,7 @@ export default function AdminCategorias() {
     setIsModalOpen(true)
   }
 
-  const openEdit = (c: any) => {
+  const openEdit = (c: Categoria) => {
     setEditingId(c.id)
     setForm({ id: c.id, name_pt: c.name_pt, name_es: c.name_es || '', icon: c.icon, color: c.color || '#16A34A', active: c.active })
     setIsModalOpen(true)

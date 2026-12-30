@@ -225,8 +225,8 @@ export default function AdminMonitoramento() {
         .limit(30)
       if (fetchErr && !['42P01', '42703'].includes(fetchErr.code)) throw fetchErr
       setWebhookFailures((data || []) as WebhookFailure[])
-    } catch (err: any) {
-      showToast(`Falha ao carregar falhas de webhook: ${err.message}`, 'error')
+    } catch (err) {
+      showToast(`Falha ao carregar falhas de webhook: ${(err as Error).message}`, 'error')
     } finally {
       setLoadingWebhookFailures(false)
       scrollTo(webhookSectionRef)
@@ -255,8 +255,8 @@ export default function AdminMonitoramento() {
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
       showToast('Verificação concluída.', 'success')
       await loadData()
-    } catch (err: any) {
-      showToast(`Falha ao verificar agora: ${err.message}`, 'error')
+    } catch (err) {
+      showToast(`Falha ao verificar agora: ${(err as Error).message}`, 'error')
     } finally {
       setCheckingNow(false)
     }
@@ -283,8 +283,8 @@ export default function AdminMonitoramento() {
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
       setMaintenance(next)
       showToast(next ? 'Modo de manutenção ativado.' : 'Site de volta ao ar.', 'success')
-    } catch (err: any) {
-      showToast(`Falha ao mudar modo de manutenção: ${err.message}`, 'error')
+    } catch (err) {
+      showToast(`Falha ao mudar modo de manutenção: ${(err as Error).message}`, 'error')
     } finally {
       setMaintenanceLoading(false)
     }
@@ -303,8 +303,8 @@ export default function AdminMonitoramento() {
       const body = await res.json()
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
       showToast('Restart solicitado com sucesso. O serviço volta em instantes.', 'success')
-    } catch (err: any) {
-      showToast(`Falha ao reiniciar: ${err.message}`, 'error')
+    } catch (err) {
+      showToast(`Falha ao reiniciar: ${(err as Error).message}`, 'error')
     } finally {
       setRestarting(false)
     }
@@ -348,8 +348,8 @@ export default function AdminMonitoramento() {
 
       setSamples(sampleData || [])
       setEvents((eventData || []) as RenderEvent[])
-    } catch (err: any) {
-      setError(err.message || 'Erro desconhecido carregando dados de monitoramento.')
+    } catch (err) {
+      setError((err as Error).message || 'Erro desconhecido carregando dados de monitoramento.')
     } finally {
       setLoading(false)
     }

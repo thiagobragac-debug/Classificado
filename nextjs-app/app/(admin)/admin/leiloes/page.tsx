@@ -27,9 +27,29 @@ const EFEITO_STATUS: Record<string, string> = {
   cancelled: 'Os lances param na hora e o leilão aparece como Cancelado no site.',
 }
 
+type Leilao = {
+  id: string
+  title: string
+  title_es: string | null
+  date: string
+  ends_at: string | null
+  status: string
+  youtube: string | null
+  cover: string | null
+  catalog: string | null
+  min_bid: number | null
+  step: number | null
+  organizer: string | null
+  organizer_contact: string | null
+  organizer_whatsapp: string | null
+  organizer_site: string | null
+  accepts_bids: boolean | null
+  lotsCount: number
+}
+
 export default function AdminLeiloes() {
   const { confirm } = useConfirm()
-  const [auctions, setAuctions] = useState<any[]>([])
+  const [auctions, setAuctions] = useState<Leilao[]>([])
   const [loading, setLoading] = useState(true)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -100,13 +120,13 @@ export default function AdminLeiloes() {
     if (!auctionsError && auctionsData) {
       // Contagem de lotes só da página atual (não da base inteira) — com
       // paginação real não faz sentido mais buscar auction_lots por completo.
-      const auctionIds = auctionsData.map((a: any) => a.id)
+      const auctionIds = auctionsData.map((a: { id: string }) => a.id)
       const { data: lotsData } = auctionIds.length
         ? await supabase.from('auction_lots').select('auction_id').in('auction_id', auctionIds)
-        : { data: [] as any[] }
+        : { data: [] as { auction_id: string }[] }
 
-      const auctionsWithCounts = auctionsData.map((auc: any) => {
-        const count = lotsData?.filter((l: any) => l.auction_id === auc.id).length || 0;
+      const auctionsWithCounts = auctionsData.map((auc: Omit<Leilao, 'lotsCount'>) => {
+        const count = lotsData?.filter((l: { auction_id: string }) => l.auction_id === auc.id).length || 0;
         return { ...auc, lotsCount: count };
       })
 
@@ -174,7 +194,7 @@ export default function AdminLeiloes() {
   // direto no banco. Mesmo padrão de openEdit já usado em auction_lots
   // ([id]/page.tsx).
   const statusAoAbrir = useRef('')
-  const openEdit = (auc: any) => {
+  const openEdit = (auc: Leilao) => {
     setEditingId(auc.id)
     statusAoAbrir.current = auc.status
     // datetime-local espera "YYYY-MM-DDTHH:mm" no horário local; auc.date
@@ -301,8 +321,8 @@ export default function AdminLeiloes() {
         setForm(prev => ({ ...prev, cover: url }))
         showToast('Capa carregada com sucesso!', 'success')
       }
-    } catch (err: any) {
-      showToast('Erro ao fazer upload: ' + err.message, 'error')
+    } catch (err) {
+      showToast('Erro ao fazer upload: ' + (err as Error).message, 'error')
     } finally {
       loadAuctions()
       setUploading(false)
@@ -625,7 +645,7 @@ export default function AdminLeiloes() {
               <div className="adm-field">
                 <label htmlFor="organizer_whatsapp">WhatsApp da leiloeira (Opcional)</label>
                 <input id="organizer_whatsapp" type="tel" className="adm-input" maxLength={40} placeholder="(34) 99999-0000" value={form.organizer_whatsapp} onChange={e => setForm({ ...form, organizer_whatsapp: e.target.value })} />
-                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Cria o botão "Falar com a leiloeira" no leilão e em cada lote. Número de outro país: comece com +.</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--adm-text-muted)', marginTop: '6px' }}>Cria o botão &quot;Falar com a leiloeira&quot; no leilão e em cada lote. Número de outro país: comece com +.</div>
               </div>
 
               <div className="adm-field">

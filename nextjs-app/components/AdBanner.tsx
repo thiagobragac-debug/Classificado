@@ -74,10 +74,18 @@ function AdSenseUnit({ clientId, slotId, heightStyle }: { clientId: string; slot
   );
 }
 
+interface Banner {
+  image_url?: string | null;
+  link_url?: string | null;
+  name?: string | null;
+  image?: string | null;
+  link?: string | null;
+}
+
 export function AdBanner({ position }: { position: string }) {
   const { lang } = useLang();
   const { geo, loading: geoLoading } = useGeoLocation();
-  const [banner, setBanner] = useState<any>(null);
+  const [banner, setBanner] = useState<Banner | null>(null);
   const [loading, setLoading] = useState(true);
   const adsenseConfig = useAdsenseConfig(position);
 
@@ -122,7 +130,7 @@ export function AdBanner({ position }: { position: string }) {
   }
 
   // Se não houver banner ativo vindo do banco, usamos os fallbacks "Anuncie Aqui"
-  const activeBanner = banner || {
+  const activeBanner: Banner = banner || {
     image_url: isSidebar ? '/assets/banner_sidebar_1.webp' : '/assets/banner_sponsor_1.webp',
     link_url: '/planos', // BUG CORRIGIDO (varredura cruzada): '/contato' não existe (404 confirmado ao vivo)
     name: FALLBACK_NAME[lang]

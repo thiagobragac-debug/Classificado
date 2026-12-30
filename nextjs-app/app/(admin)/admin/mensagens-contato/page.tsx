@@ -7,8 +7,21 @@ import { showToast } from '@/lib/toast'
 import { contemParaOr } from '../_lib/listagem'
 import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
 
+type MensagemContato = {
+  id: string
+  name: string
+  email: string | null
+  phone: string | null
+  subject: string
+  message: string
+  status: string
+  created_at: string
+  admin_reply: string | null
+  replied_at: string
+}
+
 export default function AdminMensagensContato() {
-  const [messages, setMessages] = useState<any[]>([])
+  const [messages, setMessages] = useState<MensagemContato[]>([])
   const [loading, setLoading] = useState(true)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
@@ -84,7 +97,7 @@ export default function AdminMensagensContato() {
 
   const handleSetStatus = async (id: string, status: 'resolved' | 'pending') => {
     const supabase = getSupabase()
-    const updates: Record<string, any> = { status }
+    const updates: { status: string; resolved_at?: string | null } = { status }
     updates.resolved_at = status === 'resolved' ? new Date().toISOString() : null
 
     const { data, error } = await supabase.from('contact_messages').update(updates).eq('id', id).select()
@@ -132,7 +145,7 @@ export default function AdminMensagensContato() {
     <>
       <div className="adm-page-header">
         <h1 className="adm-page-title">Mensagens de Contato</h1>
-        <p className="adm-page-sub">Mensagens enviadas pelo formulário "Fale Conosco" e pedidos da página "Divulgue seu leilão".</p>
+        <p className="adm-page-sub">Mensagens enviadas pelo formulário &quot;Fale Conosco&quot; e pedidos da página &quot;Divulgue seu leilão&quot;.</p>
       </div>
 
       <div className="adm-stats-grid" style={{ marginBottom: '20px' }}>

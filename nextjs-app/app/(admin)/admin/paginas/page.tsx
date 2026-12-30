@@ -7,9 +7,23 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import RichTextEditor from '@/components/RichTextEditor'
 import { sanitizeInstitutionalHtml } from '@/lib/seguranca/sanitize'
 
+type Pagina = {
+  id: string
+  title: string | null
+  subtitle: string | null
+  group_name: string | null
+  icon_name: string | null
+  content: string | null
+  order_idx: number | null
+  title_es: string | null
+  subtitle_es: string | null
+  group_name_es: string | null
+  content_es: string | null
+}
+
 export default function AdminInstitutionalPages() {
   const { confirm } = useConfirm()
-  const [pages, setPages] = useState<any[]>([])
+  const [pages, setPages] = useState<Pagina[]>([])
   const [loading, setLoading] = useState(true)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -59,7 +73,7 @@ export default function AdminInstitutionalPages() {
     setLoading(false)
   }
 
-  const handleEdit = (page: any) => {
+  const handleEdit = (page: Pagina) => {
     setForm({
       id: page.id,
       title: page.title || '',

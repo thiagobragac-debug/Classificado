@@ -2,9 +2,19 @@ import crypto from 'crypto'
 import { GatewayAdapter, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway } from './types'
 import { assinaturaConfere, timestampRecente } from './signature'
 
+/** Campos da fatura usados aqui. */
+interface FaturaStripe {
+  lines?: { data?: { period?: { end?: number } }[] }
+  parent?: { subscription_details?: { subscription?: string; metadata?: { subscription_id?: string } } }
+  subscription?: string
+  billing_reason?: string
+  status_transitions?: { paid_at?: number }
+  created?: number
+}
+
 // Fatura de troca de plano: a linha do plano novo termina no fim do período novo.
-function fimDoPeriodoDaFatura(fatura: any): string | undefined {
-  const fins = (fatura?.lines?.data || []).map((l: any) => Number(l?.period?.end)).filter((n: number) => n > 0)
+function fimDoPeriodoDaFatura(fatura: FaturaStripe | null | undefined): string | undefined {
+  const fins = (fatura?.lines?.data || []).map((l: { period?: { end?: number } }) => Number(l?.period?.end)).filter((n: number) => n > 0)
   return fins.length ? new Date(Math.max(...fins) * 1000).toISOString() : undefined
 }
 
@@ -18,8 +28,8 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
     if (!r.ok) throw new Error(`Stripe: falha ao ler ${caminho.split('?')[0]} (HTTP ${r.status})`)
     return r.json()
   }
-  const faturaDoPagamento = async (paymentIntent: unknown): Promise<any> => {
-    const pi = typeof paymentIntent === 'string' ? paymentIntent : (paymentIntent as any)?.id
+  const faturaDoPagamento = async (paymentIntent: unknown): Promise<FaturaStripe | null> => {
+    const pi = typeof paymentIntent === 'string' ? paymentIntent : (paymentIntent as { id?: string } | null | undefined)?.id
     if (!pi) return null
     const q = new URLSearchParams({ 'payment[type]': 'payment_intent', 'payment[payment_intent]': pi, limit: '1' })
     const lista = await lerStripe(`invoice_payments?${q}`)
@@ -332,7 +342,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         const subId = fatura?.parent?.subscription_details?.subscription || fatura?.subscription
         // Sem fatura de assinatura, ou só a diferença de uma troca de plano: não é
         // o pagamento do ciclo.
-        const doCiclo = !!subId && fatura.billing_reason !== 'subscription_update'
+        const doCiclo = !!subId && fatura!.billing_reason !== 'subscription_update'
         const pagoEm = fatura?.status_transitions?.paid_at || fatura?.created
         return {
           type: doCiclo ? 'payment.refunded' : 'unknown',
@@ -515,6 +525,31 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         return { situacao: 'pago', paymentId: String(f.id), ...(em ? { pagamentos: [{ id: String(f.id), em: new Date(em * 1000).toISOString() }] } : {}) }
       }
       return { situacao: 'desconhecido', motivo: `assinatura ativa com fatura '${f?.status}'` }
+    },
+
+    async devolverPagamento(gatewaySubscriptionId) {
+      const faturas = await lerStripe(`invoices?${new URLSearchParams({ subscription: gatewaySubscriptionId, status: 'paid', limit: '20' })}`)
+      if (!Array.isArray(faturas?.data)) throw new Error('Stripe: lista de faturas sem dados')
+      let algum = false
+      for (const f of faturas.data.filter((x: { id: string; amount_paid?: number }) => Number(x.amount_paid) > 0)) {
+        const pagamentos = await lerStripe(`invoice_payments?${new URLSearchParams({ invoice: f.id, status: 'paid', limit: '20' })}`)
+        const pis = (pagamentos?.data || []).map((p: { payment?: { payment_intent?: string | { id?: string } } }) => p.payment?.payment_intent).map((p: string | { id?: string } | undefined) => (typeof p === 'string' ? p : p?.id)).filter(Boolean)
+        if (!pis.length) throw new Error(`Stripe: fatura ${f.id} paga, mas sem o pagamento para devolver`)
+        for (const pi of pis) {
+          const r = await fetch('https://api.stripe.com/v1/refunds', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': `desistencia_${pi}` },
+            body: new URLSearchParams({ payment_intent: pi, reason: 'requested_by_customer' }).toString(),
+          })
+          const c = await r.json().catch(() => null)
+          const jaDevolvido = c?.error?.code === 'charge_already_refunded'
+          if (!jaDevolvido && (!r.ok || !['succeeded', 'pending'].includes(c?.status))) {
+            throw new Error(`Stripe: devolução de ${pi} não confirmada (HTTP ${r.status}, ${c?.error?.code || c?.status})`)
+          }
+          algum = true
+        }
+      }
+      return algum ? 'devolvido' : 'nada_pago'
     },
 
     async cancelSubscription(gatewaySubscriptionId) {

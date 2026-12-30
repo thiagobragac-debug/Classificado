@@ -22,6 +22,13 @@ function planLabel(raw: string | null | undefined) {
   return 'Grátis'
 }
 
+type Segredos = { is_blocked: boolean | null; plan: string | null; email: string | null; phone_whatsapp: string | null }
+type LinhaPerfil = {
+  id: string
+  user_secrets: Segredos | Segredos[] | null
+  ads: { count: number } | { count: number }[] | null
+}
+
 export async function GET(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -86,17 +93,17 @@ export async function GET(request: Request) {
     })
     if (idsErr) throw new Error(idsErr.message)
     const linhas = (ids || []) as Array<{ id: string; total: number }>
-    if (linhas.length === 0) return { linhas: [] as any[], total: 0 }
+    if (linhas.length === 0) return { linhas: [] as LinhaPerfil[], total: 0 }
     const { data: perfis, error: perfisErr } = await admin
       .from('profiles')
       .select('*, user_secrets(is_blocked, plan, email, phone_whatsapp), ads(count)')
       .in('id', linhas.map(l => l.id))
     if (perfisErr) throw new Error(perfisErr.message)
-    const porId = new Map((perfis || []).map((p: any) => [p.id, p]))
-    return { linhas: linhas.map(l => porId.get(l.id)).filter(Boolean) as any[], total: Number(linhas[0].total) }
+    const porId = new Map((perfis || []).map((p: LinhaPerfil) => [p.id, p]))
+    return { linhas: linhas.map(l => porId.get(l.id)).filter(Boolean) as LinhaPerfil[], total: Number(linhas[0].total) }
   }
 
-  let data: any[] = []
+  let data: LinhaPerfil[] = []
   let count = 0
   try {
     if (isExport) {
@@ -112,11 +119,11 @@ export async function GET(request: Request) {
       data = lote.linhas
       count = lote.total
     }
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message }, { status: 500 })
   }
 
-  const users = data.map((u: any) => ({
+  const users = data.map((u: LinhaPerfil) => ({
     ...u,
     is_blocked: flattenOne(u.user_secrets)?.is_blocked,
     plan: planLabel(flattenOne(u.user_secrets)?.plan),

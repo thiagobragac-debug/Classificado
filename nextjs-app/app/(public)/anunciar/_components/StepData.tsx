@@ -18,6 +18,12 @@ interface StepDataProps {
 
 // Strings exclusivas deste passo do wizard — padrão local de TRANSLATIONS,
 // igual components/ads/AdsSidebar.tsx.
+interface OpcaoCategoria {
+  id: string;
+  name_pt: string;
+  name_es?: string | null;
+}
+
 const TRANSLATIONS = {
   pt: {
     header: 'Dados do Anúncio',
@@ -112,7 +118,7 @@ export function StepData({ onNext }: StepDataProps) {
   const descricao = watch('descricao') as string | undefined
   const tituloLen = titulo?.length || 0
   const descricaoLen = descricao?.length || 0
-  const [categories, setCategories] = useState<any[]>([])
+  const [categories, setCategories] = useState<OpcaoCategoria[]>([])
   // BUG CORRIGIDO (varredura cruzada de cenários): sem estado de erro, uma
   // falha real do fetch (rede, RLS) deixava `categories` vazio pra sempre,
   // sem nenhum feedback — o <select> (campo obrigatório) ficava travado em
@@ -147,7 +153,7 @@ export function StepData({ onNext }: StepDataProps) {
 
   // Subcategoria depende da categoria escolhida — mesmo padrão de
   // fetch+erro+retry usado acima para `categories`.
-  const [subcategories, setSubcategories] = useState<any[]>([])
+  const [subcategories, setSubcategories] = useState<OpcaoCategoria[]>([])
   const [subcategoriesError, setSubcategoriesError] = useState(false)
   // Só a resposta da última categoria escolhida vale: na internet lenta a
   // anterior pode chegar depois.

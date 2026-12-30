@@ -4,6 +4,9 @@ import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { flattenOne } from '@/lib/supabase'
 
+type LinhaMrr = { currency: string | null; billing_cycle: string | null; price: number | null }
+type LinhaAssinatura = { profiles: { user_secrets: { email: string | null } | { email: string | null }[] | null } | null }
+
 // Lista assinaturas para o admin (Gestão de Assinaturas).
 //
 // BUG CORRIGIDO (validação de 2026-08-26): a página fazia essa consulta
@@ -76,7 +79,7 @@ export async function GET(request: Request) {
     // ferramenta de billing (Stripe MRR, por ex.) normaliza receita anual
     // pra base mensal.
     const mrrByCurrency: Record<string, number> = {}
-    for (const r of (mrrRes.data || []) as any[]) {
+    for (const r of (mrrRes.data || []) as LinhaMrr[]) {
       const cur = r.currency || 'BRL'
       const monthlyEquivalent = r.billing_cycle === 'annual' ? (r.price || 0) / 12 : (r.price || 0)
       mrrByCurrency[cur] = (mrrByCurrency[cur] || 0) + monthlyEquivalent
@@ -106,8 +109,8 @@ export async function GET(request: Request) {
       admin.from('user_secrets').select('id').ilike('email', `%${search}%`).limit(5000),
     ])
     const ids = new Set<string>()
-    ;(nameMatches.data || []).forEach((r: any) => ids.add(r.id))
-    ;(emailMatches.data || []).forEach((r: any) => ids.add(r.id))
+    ;(nameMatches.data || []).forEach((r: { id: string }) => ids.add(r.id))
+    ;(emailMatches.data || []).forEach((r: { id: string }) => ids.add(r.id))
     matchIds = Array.from(ids)
     if (matchIds.length === 0) {
       return NextResponse.json({ subscriptions: [], total: 0 })
@@ -141,7 +144,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 
-  const subscriptions = (data || []).map((sub: any) => ({
+  const subscriptions = (data || []).map((sub: LinhaAssinatura) => ({
     ...sub,
     profiles: sub.profiles ? {
       ...sub.profiles,

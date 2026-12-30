@@ -31,9 +31,9 @@ export default function ResetPage() {
 
   useEffect(() => {
     // Clear caches
-    try { localStorage.removeItem('user_loc_v3'); } catch(_) {}
+    try { localStorage.removeItem('user_loc_v3'); } catch {}
     const statsKeys = ['tc_platform_stats_v4','tc_platform_stats_v3','tc_platform_stats_v2','tc_platform_stats'];
-    statsKeys.forEach(k => { try { sessionStorage.removeItem(k); } catch(_) {} });
+    statsKeys.forEach(k => { try { sessionStorage.removeItem(k); } catch {} });
     
     // Redirect after a short delay
     const timer = setTimeout(() => {

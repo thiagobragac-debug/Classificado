@@ -149,17 +149,17 @@ export async function POST(req: Request) {
     let gatewayToken: string
     try {
       gatewayToken = await adapter.tokenizeCard(gatewayUser, creditCard, billingAddress, doc, phone, ip)
-    } catch (tokenizeErr: any) {
+    } catch (tokenizeErr) {
       // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial):
       // erro cru do gateway (pode conter detalhe interno da Asaas) vazava
       // pro cliente via o catch externo — mesma classe já corrigida nas
       // outras 3 rotas de checkout, nunca replicada aqui.
-      console.error('[Tokenize Card] Gateway error:', tokenizeErr.message)
+      console.error('[Tokenize Card] Gateway error:', (tokenizeErr as Error).message)
       return NextResponse.json({ error: tx.tokenizeFailed }, { status: 502 })
     }
 
     return NextResponse.json({ token: gatewayToken })
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Tokenize Card] Error:', err)
     return NextResponse.json({ error: tx.internal }, { status: 500 })
   }

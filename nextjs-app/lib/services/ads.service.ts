@@ -1,4 +1,5 @@
 import { consultaAmpla, consultaDeBusca } from '@/lib/anuncios/busca-texto'
+import type { Ad } from '@/components/ads/AdCard';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase-server';
 import { logError } from '@/lib/monitoring';
@@ -125,7 +126,9 @@ export type AdValidated = z.infer<typeof adSchema>;
 // idsFilter é de uso INTERNO (busca por raio, ver
 // getAdsListagemComFallbackGeografico abaixo) — nunca vem direto de query
 // param do usuário, por isso não faz parte de AdsSearchParams/zod.
-export async function getAdsListagem(params: AdsSearchParams, geoContext: any, idsFilter?: string[], ampla = false): Promise<{ ads: any[]; total: number; nextCursor: string | undefined }> {
+type ContextoGeo = { pais?: string | null; estado?: string | null; cidade?: string | null; lat?: number | null; lng?: number | null };
+
+export async function getAdsListagem(params: AdsSearchParams, geoContext: ContextoGeo, idsFilter?: string[], ampla = false): Promise<{ ads: Ad[]; total: number; nextCursor: string | undefined }> {
   const sb = await createClient();
 
   let q = sb.from('ads')
@@ -265,7 +268,7 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
   }
 
   return {
-    ads: validatedAds as any[], // cast to compat with existing Ad interface
+    ads: validatedAds as Ad[], // cast to compat with existing Ad interface
     total: count || 0,
     nextCursor,
   };
@@ -281,10 +284,10 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
 // ampliar, pra a página mostrar um aviso em vez de silenciosamente trocar
 // os resultados. Local ESCOLHIDO pela pessoa só amplia quando está vazio; local
 // detectado sozinho amplia também quando há poucos anúncios (MINIMO_PERTO).
-export async function getAdsListagemComFallbackGeografico(params: AdsSearchParams, geoContext: any) {
-  const cidade = params.cidade || geoContext.cidade;
-  const estado = params.estado || geoContext.estado;
-  const pais = params.pais || geoContext.pais;
+export async function getAdsListagemComFallbackGeografico(params: AdsSearchParams, geoContext: ContextoGeo) {
+  const cidade: string | undefined = params.cidade || geoContext.cidade!;
+  const estado: string | undefined = params.estado || geoContext.estado!;
+  const pais: string | undefined = params.pais || geoContext.pais!;
   // BUG CORRIGIDO (plano cascata+raio): quando a localização do visitante
   // tem coordenadas (GPS ou IP-geo — ver lib/hooks/useGeoLocation.ts/geoip.ts),
   // raio em KM substitui o match exato de cidade como critério padrão de

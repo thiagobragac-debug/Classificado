@@ -39,15 +39,15 @@ export async function encerrarSubstituidas({ supabase, sub, tipo }: { supabase: 
           updated_at: new Date().toISOString(),
         }).eq('id', antiga.id).eq('status', antiga.status)
         if (e) throw e
-      } catch (err: any) {
+      } catch (err) {
         falhas++
-        console.error(`[Substituidas:${sub.gateway}] Assinatura ${antiga.id}, substituída por ${sub.id}, pode continuar cobrando:`, err?.message || err)
+        console.error(`[Substituidas:${sub.gateway}] Assinatura ${antiga.id}, substituída por ${sub.id}, pode continuar cobrando:`, (err as Error | undefined)?.message || err)
         await logWebhookFailure(supabase, sub.gateway, tipo, 'replaced_subscription_cancel_failed', { subscriptionId: antiga.id })
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     falhas++
-    console.error(`[Substituidas:${sub.gateway}] Falha ao procurar assinaturas substituídas por ${sub.id}:`, err?.message || err)
+    console.error(`[Substituidas:${sub.gateway}] Falha ao procurar assinaturas substituídas por ${sub.id}:`, (err as Error | undefined)?.message || err)
     await logWebhookFailure(supabase, sub.gateway, tipo, 'replaced_subscription_cancel_failed', { subscriptionId: sub.id })
   }
   return falhas

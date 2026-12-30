@@ -79,7 +79,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
       .from('subcategories')
       .select('id, name_pt, name_es')
       .in('id', selectedSubcategorias)
-      .then(({ data }: { data: any[] | null }) => {
+      .then(({ data }: { data: { id: string; name_pt: string; name_es?: string | null }[] | null }) => {
         if (!isActive || !data) return;
         const names: Record<string, string> = {};
         for (const row of data) names[row.id] = lang === 'es' && row.name_es ? row.name_es : row.name_pt;

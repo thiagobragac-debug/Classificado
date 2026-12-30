@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { getServerAds, getServerPlatformStats, getServerTopSellers, getServerTestimonials, getServerUpcomingEvents } from '@/lib/supabase-server';
+import { getServerPlatformStats, getServerTestimonials } from '@/lib/supabase-server';
 
 import { HeroSection } from '@/components/home/HeroSection';
 import { CategoriesSection } from '@/components/home/CategoriesSection';
@@ -87,13 +87,7 @@ async function RecentAdsWrapper({ city, state, country }: { city?: string; state
   const { getServerRecentAds } = await import('@/lib/supabase-server');
   const recentData = await getServerRecentAds(city, state, country, 10);
   return (
-    <RecentAdsSection 
-      initialRecent={recentData.ads} 
-      initialHasMore={recentData.hasMore} 
-      city={city} 
-      state={state} 
-      country={country} 
-    />
+    <RecentAdsSection initialRecent={recentData.ads} />
   );
 }
 

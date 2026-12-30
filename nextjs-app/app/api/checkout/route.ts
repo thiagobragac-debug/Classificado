@@ -5,17 +5,7 @@ import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { resolverIpConfiavel } from '@/lib/seguranca/ip-utils'
 import { resolveCountryCode } from '@/lib/local/geoip'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
-import {
-  selectGateway,
-  isNativePlanSwitchEligible,
-  stripeAdapter,
-  mercadoPagoAdapter,
-  pagarmeAdapter,
-  asaasAdapter,
-  GatewayAdapter,
-  GatewayPlan,
-  GatewayUser,
-} from '@/lib/gateways'
+import { selectGateway, isNativePlanSwitchEligible, stripeAdapter, mercadoPagoAdapter, pagarmeAdapter, asaasAdapter, GatewayAdapter, GatewayPlan, GatewayUser } from '@/lib/gateways'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
@@ -26,102 +16,22 @@ import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { somarCiclo } from '@/lib/datas/somar-meses'
 import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
+import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
 
 // Tolerância de centavo entre o valor que o cliente exibiu e o que o servidor
 // calcula (a conta do cliente usa float; a do servidor arredonda a centavos).
 const TOLERANCIA_PRECO = 0.011
 
-function formatarValor(valor: number, currency: string, lang: 'pt' | 'es'): string {
-  try {
-    return new Intl.NumberFormat(lang === 'es' ? 'es-AR' : 'pt-BR', { style: 'currency', currency }).format(valor)
-  } catch {
-    return `${currency} ${valor.toFixed(2)}`
-  }
+/** Campos da linha de `coupons` usados aqui. */
+interface CupomRow {
+  id: string
+  valid_until?: string | null
+  max_uses?: number | null
+  usage_count: number
+  discount_type: 'percentage' | 'fixed'
+  discount_value: number
+  discount_value_usd?: number | null
 }
-
-// BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem de erro desta
-// rota (cupom, "já tem este plano", gateway não configurado, falha de
-// pagamento, etc.) voltava em português regardless do idioma ativo — e
-// CheckoutModal.tsx sempre prefere data.error à sua própria tradução local,
-// então o usuário via erro em português no momento mais crítico do checkout.
-const ERRORS = {
-  pt: {
-    checkoutIdRequired: 'checkoutId é obrigatório',
-    cardDataNotAccepted: 'Dados de cartão não são aceitos neste endpoint. Use o formulário do gateway, que devolve um token.',
-    missingAuth: 'Cabeçalho de autorização ausente.',
-    unauthorized: 'Não autorizado.',
-    tooManyAttempts: 'Muitas tentativas. Aguarde um momento.',
-    planIdRequired: 'planId é obrigatório',
-    planNotFound: 'Plano não encontrado ou inativo',
-    docInvalid: 'CPF ou CNPJ inválido. Confira os números.',
-    freePlanNotPurchasable: 'O plano Grátis não é contratado pelo checkout.',
-    belowMinimumCharge: 'O valor final desta assinatura ficou abaixo do mínimo que o meio de pagamento aceita. Use um cupom de menor desconto ou contate o suporte.',
-    paymentDeclined: 'Pagamento recusado pelo emissor. Verifique os dados do cartão ou use outro cartão.',
-    annualToMonthlyBlocked: 'Para mudar de plano anual para mensal, cancele a assinatura atual e contrate novamente quando o período anual terminar. Assim você não perde o período já pago.',
-    alreadyHasPlan: 'Você já tem este plano ativo.',
-    previousPaid: (plano: string) => `Seu pagamento anterior foi confirmado e o plano ${plano} já está ativo. Nada foi cobrado agora. Abra o seu painel para conferir.`,
-    previousChecking: 'Ainda estamos confirmando o seu pagamento anterior. Para não cobrar duas vezes, aguarde alguns minutos e confira o seu painel antes de tentar de novo.',
-    stripeNotConfigured: 'Stripe não configurado. Contate o suporte.',
-    mpNotConfigured: 'Mercado Pago não configurado. Contate o suporte.',
-    pagarmeNotConfigured: 'Pagar.me não configurado. Contate o suporte.',
-    asaasNotConfigured: 'Asaas não configurado. Contate o suporte.',
-    invalidGateway: 'Gateway inválido.',
-    gatewayNotReady: 'Este método de pagamento está temporariamente indisponível para novas assinaturas. Tente novamente mais tarde ou contate o suporte.',
-    couponInvalid: 'Cupom inválido, expirado ou com limite de usos esgotado.',
-    couponAlreadyUsed: 'Você já usou este cupom. Cada cupom vale uma única vez por conta.',
-    couponFullAnnual: 'Cupom de 100% de desconto não vale para o plano anual. Escolha o plano mensal.',
-    couponPlanSwitch: 'Este cupom não pode ser usado nesta troca de plano. Remova o cupom para continuar.',
-    processingInProgress: 'Processamento em andamento. Aguarde alguns segundos.',
-    priceChanged: (valor: string) => `O valor da assinatura mudou e agora é ${valor}. Confira o novo valor na tela e confirme novamente — nenhuma cobrança foi feita.`,
-    promoUsedByDoc: (valor: string) => `Este CPF ou CNPJ já usou a promoção de 50%. O valor é ${valor}. Confira na tela e confirme novamente — nenhuma cobrança foi feita.`,
-    creditChanged: 'Os dias que restam do seu plano atual mudaram. Confira a nova data da primeira cobrança na tela e confirme novamente — nenhuma cobrança foi feita.',
-    couponLimitReachedRace: 'O limite de uso deste cupom acabou de ser atingido por outro usuário.',
-    planSwitchFailed: 'Não foi possível trocar de plano no momento. Tente novamente ou contate o suporte.',
-    planSwitchDeclined: 'A cobrança da diferença do upgrade foi recusada pelo emissor do cartão da assinatura. Seu plano atual continua ativo; verifique o cartão ou tente novamente mais tarde.',
-    cannotVerifyCurrentSub: 'Não foi possível verificar sua assinatura atual. Contate o suporte antes de trocar de plano.',
-    couponApplyError: 'Erro ao aplicar cupom (limite atingido ou falha interna).',
-    paymentProcessingFailed: 'Não foi possível processar o pagamento no momento. Verifique os dados do cartão ou tente novamente.',
-    internal: 'Erro interno. Tente novamente.',
-  },
-  es: {
-    checkoutIdRequired: 'checkoutId es obligatorio',
-    cardDataNotAccepted: 'No se aceptan datos de tarjeta en este endpoint. Usa el formulario del gateway, que devuelve un token.',
-    missingAuth: 'Falta el encabezado de autorización.',
-    unauthorized: 'No autorizado.',
-    tooManyAttempts: 'Demasiados intentos. Espera un momento.',
-    planIdRequired: 'planId es obligatorio',
-    planNotFound: 'Plan no encontrado o inactivo',
-    docInvalid: 'CPF o CNPJ inválido. Revisa los números.',
-    freePlanNotPurchasable: 'El plan Gratis no se contrata en el checkout.',
-    belowMinimumCharge: 'El valor final de esta suscripción quedó por debajo del mínimo que acepta el medio de pago. Usa un cupón con menor descuento o contacta al soporte.',
-    paymentDeclined: 'Pago rechazado por el emisor. Verifica los datos de la tarjeta o usa otra tarjeta.',
-    annualToMonthlyBlocked: 'Para cambiar de un plan anual a uno mensual, cancela la suscripción actual y contrata de nuevo cuando termine el período anual. Así no pierdes el período ya pagado.',
-    alreadyHasPlan: 'Ya tienes este plan activo.',
-    previousPaid: (plano: string) => `Tu pago anterior fue confirmado y el plan ${plano} ya está activo. No se cobró nada ahora. Abre tu panel para verificarlo.`,
-    previousChecking: 'Todavía estamos confirmando tu pago anterior. Para no cobrarte dos veces, espera unos minutos y revisa tu panel antes de intentarlo de nuevo.',
-    stripeNotConfigured: 'Stripe no está configurado. Contacta al soporte.',
-    mpNotConfigured: 'Mercado Pago no está configurado. Contacta al soporte.',
-    pagarmeNotConfigured: 'Pagar.me no está configurado. Contacta al soporte.',
-    asaasNotConfigured: 'Asaas no está configurado. Contacta al soporte.',
-    invalidGateway: 'Gateway inválido.',
-    gatewayNotReady: 'Este método de pago está temporalmente no disponible para nuevas suscripciones. Inténtalo de nuevo más tarde o contacta al soporte.',
-    couponInvalid: 'Cupón inválido, vencido o con límite de usos agotado.',
-    couponAlreadyUsed: 'Ya usaste este cupón. Cada cupón vale una sola vez por cuenta.',
-    couponFullAnnual: 'El cupón de 100% de descuento no vale para el plan anual. Elige el plan mensual.',
-    couponPlanSwitch: 'Este cupón no se puede usar en este cambio de plan. Quita el cupón para continuar.',
-    processingInProgress: 'Procesamiento en curso. Espera unos segundos.',
-    priceChanged: (valor: string) => `El valor de la suscripción cambió y ahora es ${valor}. Revisa el nuevo valor en pantalla y confirma de nuevo — no se realizó ningún cobro.`,
-    promoUsedByDoc: (valor: string) => `Este CPF o CNPJ ya usó la promoción del 50%. El valor es ${valor}. Revísalo en pantalla y confirma de nuevo — no se realizó ningún cobro.`,
-    creditChanged: 'Los días que quedan de tu plan actual cambiaron. Revisa la nueva fecha del primer cobro en pantalla y confirma de nuevo — no se realizó ningún cobro.',
-    couponLimitReachedRace: 'El límite de uso de este cupón acaba de ser alcanzado por otro usuario.',
-    planSwitchFailed: 'No se pudo cambiar de plan en este momento. Inténtalo de nuevo o contacta al soporte.',
-    planSwitchDeclined: 'El cobro de la diferencia del upgrade fue rechazado por el emisor de la tarjeta de la suscripción. Tu plan actual sigue activo; verifica la tarjeta o inténtalo de nuevo más tarde.',
-    cannotVerifyCurrentSub: 'No se pudo verificar tu suscripción actual. Contacta al soporte antes de cambiar de plan.',
-    couponApplyError: 'Error al aplicar el cupón (límite alcanzado o fallo interno).',
-    paymentProcessingFailed: 'No se pudo procesar el pago en este momento. Verifica los datos de la tarjeta o inténtalo de nuevo.',
-    internal: 'Error interno. Inténtalo de nuevo.',
-  },
-} as const
 
 export async function POST(req: Request) {
   const lang = await getRequestLang()
@@ -391,7 +301,7 @@ export async function POST(req: Request) {
 
     // Apply Coupon Logic (read-only lookup — o RPC que efetivamente
     // consome o uso do cupom só roda depois do lock de idempotência)
-    let couponData: any = null
+    let couponData: CupomRow | null = null
     if (couponCode) {
       await devolverCuponsSemPagamento(supabase, user.id)
       const { data } = await supabase
@@ -418,7 +328,7 @@ export async function POST(req: Request) {
 
       // Um uso por conta. A garantia contra duas tentativas simultâneas está
       // em try_apply_coupon; aqui é só para responder com a mensagem certa.
-      const { data: jaUsou, error: jaUsouErr } = await supabase.rpc('coupon_used_by_user', { p_coupon_id: couponData.id, p_user_id: user.id })
+      const { data: jaUsou, error: jaUsouErr } = await supabase.rpc('coupon_used_by_user', { p_coupon_id: couponData!.id, p_user_id: user.id })
       if (jaUsouErr) {
         console.error('[Checkout] Falha ao conferir uso do cupom:', jaUsouErr.message)
         return NextResponse.json({ error: tx.couponApplyError }, { status: 500 })
@@ -460,7 +370,7 @@ export async function POST(req: Request) {
         ? { discountType: couponData.discount_type, discountValue: couponData.discount_value, discountValueUsd: couponData.discount_value_usd }
         : null,
     })
-    let finalPrice = finalPriceCalculado
+    const finalPrice = finalPriceCalculado
 
     // F06 (auditoria 12/out/2026): o servidor sempre recalcula o preço e ignora
     // o que o usuário viu. Se algo mudou entre a tela e o clique em pagar (admin
@@ -485,7 +395,7 @@ export async function POST(req: Request) {
     // cliente gastaria um uso real do cupom sem nenhum benefício prático
     // (mesmo raciocínio do BUG CORRIGIDO de 2026-09-02 logo abaixo, agora
     // estendido a este novo caso).
-    let appliedCoupon: any = (couponData && cupomTemEfeito && !promoVenceu) ? couponData : null
+    const appliedCoupon: CupomRow | null = (couponData && cupomTemEfeito && !promoVenceu) ? couponData : null
 
     // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31, crítico): os
     // 4 adapters já falham-fechado corretamente quando o webhook secret está
@@ -926,7 +836,7 @@ export async function POST(req: Request) {
           planSwitch: true,
           prorated: prorate,
         })
-      } catch (switchErr: any) {
+      } catch (switchErr) {
         if (appliedCoupon) {
           await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
         }
@@ -936,11 +846,11 @@ export async function POST(req: Request) {
         // JSON devolvido ao cliente — incluía request_log_url (link do
         // dashboard interno da Stripe) e o account ID do merchant. Loga o
         // detalhe completo só no servidor; devolve mensagem genérica.
-        console.error('[Checkout] Failed to switch plan on existing subscription:', switchErr.message)
+        console.error('[Checkout] Failed to switch plan on existing subscription:', (switchErr as Error).message)
         // Recusa definitiva (ex.: fatura de proração recusada): 402, pro
         // modal rotacionar o checkoutId (a nonce de idempotência do update é
         // derivada dele). Falha ambígua (rede/5xx) continua 502.
-        if (switchErr?.declined === true) {
+        if ((switchErr as { declined?: boolean } | undefined)?.declined === true) {
           return NextResponse.json({ error: tx.planSwitchDeclined }, { status: 402 })
         }
         return NextResponse.json({ error: tx.planSwitchFailed }, { status: 502 })
@@ -1006,8 +916,8 @@ export async function POST(req: Request) {
             .update({ status: 'cancelled', cancel_at_period_end: false, updated_at: new Date().toISOString() })
             .eq('id', v.id).eq('status', 'expired')
         }
-      } catch (err: any) {
-        console.error('[Checkout] Falha ao encerrar no gateway uma assinatura vencida (a rotina diária tenta de novo):', err?.message || err)
+      } catch (err) {
+        console.error('[Checkout] Falha ao encerrar no gateway uma assinatura vencida (a rotina diária tenta de novo):', (err as Error | undefined)?.message || err)
         await logWebhookFailure(supabase, gatewayName, 'checkout', 'replaced_subscription_cancel_failed', { subscriptionId: phantomSub.id })
       }
     }
@@ -1040,8 +950,8 @@ export async function POST(req: Request) {
         if (!cancelOldResult || cancelOldResult.length === 0) {
           console.error(`[Checkout] Assinatura nova criada, mas a antiga ${existingActiveSub!.id} não estava mais 'active' na hora de cancelar — revisão manual necessária.`)
         }
-      } catch (cancelErr: any) {
-        console.error('[Checkout] Assinatura nova criada com sucesso, mas falha ao cancelar a antiga no gateway (a rotina diária tenta de novo):', cancelErr.message)
+      } catch (cancelErr) {
+        console.error('[Checkout] Assinatura nova criada com sucesso, mas falha ao cancelar a antiga no gateway (a rotina diária tenta de novo):', (cancelErr as Error).message)
         await logWebhookFailure(supabase, gatewayName, 'checkout', 'replaced_subscription_cancel_failed', { subscriptionId: existingActiveSub!.id })
       }
     }
@@ -1168,7 +1078,7 @@ export async function POST(req: Request) {
     let result
     try {
       result = await adapter.createSubscription({ ...gatewayPlan, ...(credito ? { primeiraCobranca: credito.ate.toISOString() } : {}) }, gatewayUser, paymentData, phantomSub.id)
-    } catch (gatewayError: any) {
+    } catch (gatewayError) {
       // F12 (auditoria 12/out/2026): só uma recusa DEFINITIVA (o gateway respondeu e
       // rejeitou) apaga a linha-âncora. Num erro AMBÍGUO (timeout/5xx/rede) o
       // gateway pode ter criado e COBRADO a assinatura mesmo sem resposta: apagar a
@@ -1176,7 +1086,7 @@ export async function POST(req: Request) {
       // todo mês sem plano e sem linha para o reaper cancelar. Mantém 'pending':
       // o webhook (externalReference = id desta linha) ativa se houve cobrança, e
       // o reaper expira/cancela se não houve. O cupom é devolvido como antes.
-      if (gatewayError?.declined === true) {
+      if ((gatewayError as { declined?: boolean } | undefined)?.declined === true) {
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
       } else {
         // Com dias já pagos nada é cobrado agora: devolve os dias para o cliente
@@ -1188,7 +1098,7 @@ export async function POST(req: Request) {
         // (coupon_used_by_user).
         console.error(`[Checkout] Erro AMBÍGUO no gateway -- mantendo a linha ${phantomSub.id} 'pending' para o webhook/reaper (pode ter havido cobrança).`)
       }
-      if (appliedCoupon && gatewayError?.declined === true) {
+      if (appliedCoupon && (gatewayError as { declined?: boolean } | undefined)?.declined === true) {
         await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
       }
       // BUG CORRIGIDO (validação do zero, 3ª rodada): antes este catch dava
@@ -1197,12 +1107,12 @@ export async function POST(req: Request) {
       // vazamento já corrigida no bloco de troca de plano, mas nunca
       // replicada aqui (o caminho de assinatura nova). Loga o detalhe
       // completo só no servidor; devolve mensagem genérica.
-      console.error('[Checkout] Gateway error creating subscription:', gatewayError.message)
+      console.error('[Checkout] Gateway error creating subscription:', (gatewayError as Error).message)
       // Recusa DEFINITIVA (o gateway respondeu e rejeitou): 402 -- o modal gera
       // um checkoutId novo, porque as chaves de idempotência são por checkoutId e
       // o mesmo id devolveria a recusa em cache. Falha ambígua (rede/5xx) segue 502
       // e MANTÉM o checkoutId, para a retentativa não cobrar duas vezes.
-      if (gatewayError?.declined === true) {
+      if ((gatewayError as { declined?: boolean } | undefined)?.declined === true) {
         return NextResponse.json({ error: tx.paymentDeclined }, { status: 402 })
       }
       return NextResponse.json({ error: tx.paymentProcessingFailed }, { status: 502 })
@@ -1223,8 +1133,8 @@ export async function POST(req: Request) {
     if (credito) {
       try {
         if (!(await ativarPorCredito(supabase, phantomSub.id))) throw new Error('linha não estava pendente')
-      } catch (err: any) {
-        console.error(`[Checkout] Assinatura ${phantomSub.id} criada com dias já pagos, mas o plano ainda não foi liberado:`, err?.message || err)
+      } catch (err) {
+        console.error(`[Checkout] Assinatura ${phantomSub.id} criada com dias já pagos, mas o plano ainda não foi liberado:`, (err as Error | undefined)?.message || err)
         await logWebhookFailure(supabase, gatewayName, undefined, 'credit_activation_failed', { subscriptionId: phantomSub.id })
       }
     }
@@ -1239,7 +1149,7 @@ export async function POST(req: Request) {
       sessionId: result.sessionId || null,
     })
 
-  } catch (err: any) {
+  } catch (err) {
     // BUG CORRIGIDO (validação do zero, 3ª rodada): mesmo vazamento do
     // achado acima, na rede de segurança final — não repassa err.message
     // (pode conter detalhe interno de gateway/banco) pro cliente.

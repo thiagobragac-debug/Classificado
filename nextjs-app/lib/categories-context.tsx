@@ -3,13 +3,24 @@
 import React, { createContext, useContext } from 'react';
 import { CATEGORIES as DEFAULT_CATEGORIES } from './constants';
 
-const CategoriesContext = createContext<any[]>(DEFAULT_CATEGORIES);
+export interface Categoria {
+  id: string;
+  name_pt: string;
+  name_es: string;
+  icon: string;
+  count?: number;
+  color?: string;
+  active?: boolean;
+  sort_order?: number;
+}
+
+const CategoriesContext = createContext<Categoria[]>(DEFAULT_CATEGORIES);
 
 export function CategoriesProvider({
   categories,
   children,
 }: {
-  categories: any[];
+  categories: Categoria[];
   children: React.ReactNode;
 }) {
   return (

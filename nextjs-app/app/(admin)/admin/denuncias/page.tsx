@@ -11,9 +11,20 @@ import { buscarTudo, emLotes, intervaloPagina } from '../_lib/listagem'
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
+type Denuncia = {
+  id: string
+  ad_id: string
+  status: string
+  severity: string
+  reason: string
+  created_at: string
+  ads: { title_pt: string | null; slug: string } | null
+  profiles: { name: string | null } | null
+}
+
 export default function AdminDenuncias() {
   const { confirm } = useConfirm()
-  const [reports, setReports] = useState<any[]>([])
+  const [reports, setReports] = useState<Denuncia[]>([])
   const [loading, setLoading] = useState(true)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -92,8 +103,8 @@ export default function AdminDenuncias() {
         supabase.from('ads').select('id').ilike('title_pt', term).limit(500),
         supabase.from('profiles').select('id').ilike('name', term).limit(500),
       ])
-      const adIds = (adsMatch.data || []).map((a: any) => a.id)
-      const reporterIds = (profilesMatch.data || []).map((p: any) => p.id)
+      const adIds = (adsMatch.data || []).map((a: { id: string }) => a.id)
+      const reporterIds = (profilesMatch.data || []).map((p: { id: string }) => p.id)
       if (adIds.length === 0 && reporterIds.length === 0) {
         setReports([])
         setTotalFiltered(0)
@@ -183,7 +194,7 @@ export default function AdminDenuncias() {
       if (!removidos || removidos.length === 0) {
         return showToast('Nenhum anúncio foi alterado: já excluído pelo dono ou sem permissão. Use "Encerrar sem remover".', 'error')
       }
-      const idsRemovidos = new Set(removidos.map((a: any) => a.id))
+      const idsRemovidos = new Set(removidos.map((a: { id: string }) => a.id))
       const reportIds = denuncias.filter(d => idsRemovidos.has(d.ad_id)).map(d => d.id)
       logAdminAction(supabase, 'ban_ad', 'ad', [...idsRemovidos].join(','), { reportIds })
 
@@ -255,8 +266,8 @@ export default function AdminDenuncias() {
         supabase.from('ads').select('id').ilike('title_pt', term).limit(500),
         supabase.from('profiles').select('id').ilike('name', term).limit(500),
       ])
-      const adIds = (adsMatch.data || []).map((a: any) => a.id)
-      const reporterIds = (profilesMatch.data || []).map((p: any) => p.id)
+      const adIds = (adsMatch.data || []).map((a: { id: string }) => a.id)
+      const reporterIds = (profilesMatch.data || []).map((p: { id: string }) => p.id)
       if (adIds.length === 0 && reporterIds.length === 0) return showToast('Nenhuma denúncia pendente nos filtros atuais.', 'success')
       const orParts: string[] = []
       if (adIds.length) orParts.push(`ad_id.in.(${adIds.join(',')})`)
@@ -301,7 +312,7 @@ export default function AdminDenuncias() {
     if (selectedIds.length === reports.length) {
       setSelectedIds([])
     } else {
-      setSelectedIds(reports.map((r: any) => r.id))
+      setSelectedIds(reports.map((r: Denuncia) => r.id))
     }
   }
 

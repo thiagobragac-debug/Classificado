@@ -6,9 +6,22 @@ import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
 
+type Cupom = {
+  id: string
+  code: string
+  discount_type: string
+  discount_value: number
+  discount_value_usd: number | null
+  valid_until: string | null
+  usage_count: number
+  max_uses: number | null
+  is_active: boolean
+}
+type UsoDoCupom = Pick<Cupom, 'is_active' | 'valid_until' | 'usage_count' | 'max_uses'>
+
 export default function AdminCupons() {
   const { confirm } = useConfirm()
-  const [coupons, setCoupons] = useState<any[]>([])
+  const [coupons, setCoupons] = useState<Cupom[]>([])
   const [loading, setLoading] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -66,12 +79,12 @@ export default function AdminCupons() {
     if (error) return showToast('Erro ao carregar contadores: ' + error.message, 'error')
     const rows = data || []
     const now = new Date()
-    const ativas = rows.filter((c: any) => {
+    const ativas = rows.filter((c: UsoDoCupom) => {
       const expired = c.valid_until && new Date(c.valid_until) < now
       const maxReached = c.max_uses && (c.usage_count || 0) >= c.max_uses
       return c.is_active && !expired && !maxReached
     }).length
-    const totalUsos = rows.reduce((acc: number, c: any) => acc + (c.usage_count || 0), 0)
+    const totalUsos = rows.reduce((acc: number, c: UsoDoCupom) => acc + (c.usage_count || 0), 0)
     setCounts({ total: rows.length, ativas, inativas: rows.length - ativas, totalUsos })
   }
 
@@ -126,7 +139,7 @@ export default function AdminCupons() {
   // erro de digitação no valor do desconto ou na data de validade só podia
   // ser corrigido excluindo o cupom e criando outro (quebrando o link que
   // já tivesse sido compartilhado com o código antigo).
-  const openEdit = (c: any) => {
+  const openEdit = (c: Cupom) => {
     setEditingId(c.id)
     setForm({
       code: c.code,

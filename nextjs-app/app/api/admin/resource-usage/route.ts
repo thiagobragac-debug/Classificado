@@ -21,6 +21,8 @@ async function exigirAdmin() {
   return { erro: null }
 }
 
+type UsoDoBanco = { total_bytes?: number; total_rows?: number; tables?: unknown[] }
+
 export async function GET() {
   const { erro } = await exigirAdmin()
   if (erro) return erro
@@ -38,9 +40,9 @@ export async function GET() {
   const storageTotalBytes = buckets.reduce((acc, b) => acc + Number(b.bytes || 0), 0)
 
   return NextResponse.json({
-    dbTotalBytes: Number((dbRes.data as any)?.total_bytes || 0),
-    dbTotalRows: Number((dbRes.data as any)?.total_rows || 0),
-    dbTables: (dbRes.data as any)?.tables || [],
+    dbTotalBytes: Number((dbRes.data as UsoDoBanco | null)?.total_bytes || 0),
+    dbTotalRows: Number((dbRes.data as UsoDoBanco | null)?.total_rows || 0),
+    dbTables: (dbRes.data as UsoDoBanco | null)?.tables || [],
     storageTotalBytes,
     storageBuckets: buckets,
   })

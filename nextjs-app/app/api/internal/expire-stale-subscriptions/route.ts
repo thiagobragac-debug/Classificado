@@ -154,9 +154,9 @@ export async function GET(req: Request) {
           gatewayCancelled = true
           await devolverCupomDaCompra(supabase, sub.id)
         }
-      } catch (err: any) {
-        errorMsg = err.message
-        console.error(`[ExpireStaleSubscriptions] Falha ao cancelar ${sub.id} no gateway ${gatewayName}:`, err.message)
+      } catch (err) {
+        errorMsg = (err as Error).message
+        console.error(`[ExpireStaleSubscriptions] Falha ao cancelar ${sub.id} no gateway ${gatewayName}:`, (err as Error).message)
       }
     } else {
       // Nunca chegou a existir de verdade no gateway (ex.: caiu antes da

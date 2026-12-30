@@ -115,9 +115,9 @@ export async function GET(req: Request) {
         // libera a chave para a próxima execução tentar de novo
         await supabase.from('webhook_events').delete().eq('id', chave)
       }
-    } catch (err: any) {
+    } catch (err) {
       falhas++
-      console.error(`[NotifyUpcomingRenewals] Erro inesperado na assinatura ${s.id}:`, err?.message || err)
+      console.error(`[NotifyUpcomingRenewals] Erro inesperado na assinatura ${s.id}:`, (err as Error | undefined)?.message || err)
     }
   }
 

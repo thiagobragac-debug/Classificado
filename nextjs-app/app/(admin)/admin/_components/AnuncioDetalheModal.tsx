@@ -20,8 +20,29 @@ function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode
   )
 }
 
+type AnuncioDetalhe = {
+  slug: string
+  title_pt: string
+  description: string
+  status: string
+  rejection_reason: string | null
+  images: string[] | null
+  video_url: string
+  price: number | null
+  currency: string | null
+  price_unit_pt: string | null
+  negotiable: boolean | null
+  subcategory_id: string | null
+  city: string | null
+  state: string | null
+  country: string | null
+  created_at: string
+  ficha_animal: unknown
+  profiles: { name: string | null } | null
+}
+
 export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusar, onFechar }: {
-  ad: any
+  ad: AnuncioDetalhe
   categoria: string
   onAprovar: () => void
   onRecusar: () => void

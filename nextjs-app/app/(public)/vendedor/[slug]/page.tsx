@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
 import AdsBrowser from '@/components/ads/AdsBrowser';
 import SellerProfileHeader from '@/components/seller/SellerProfileHeader';
-import { getAdsListagem, adsSearchParamsSchema } from '@/lib/services/ads.service';
+import { getAdsListagem, adsSearchParamsSchema, type AdsSearchParams } from '@/lib/services/ads.service';
 import { getAllCategories } from '@/lib/anuncios/listagem-utils';
 import { createAnonClient, ANUNCIO_REVALIDATE_S } from '@/lib/supabase-server';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
@@ -207,7 +207,7 @@ export default async function VendedorPage(props: Props) {
   );
 }
 
-async function SellerContent({ sellerId, sellerName, parsedParams, geoContext, profile, lang }: { sellerId: string, sellerName: string, parsedParams: any, geoContext: any, profile: { slug: string; created_at: string; verified: boolean | null; avatar_url: string | null; banner_url: string | null }, lang: Lang }) {
+async function SellerContent({ sellerId, sellerName, parsedParams, geoContext, profile, lang }: { sellerId: string, sellerName: string, parsedParams: AdsSearchParams, geoContext: { pais: string | null; estado: string | null; cidade: string | null; hasManualGeo: boolean; geoCookie: null }, profile: { slug: string; created_at: string; verified: boolean | null; avatar_url: string | null; banner_url: string | null }, lang: Lang }) {
   const sb = createAnonClient();
   const [
     { ads, total, nextCursor },

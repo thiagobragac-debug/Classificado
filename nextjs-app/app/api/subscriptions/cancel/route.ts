@@ -201,12 +201,12 @@ export async function POST(req: Request) {
 
       try {
         await adapter.cancelSubscription(sub.gateway_subscription_id)
-      } catch (gatewayErr: any) {
+      } catch (gatewayErr) {
         // BUG CORRIGIDO (validação do zero, 3ª rodada): o corpo cru do erro do
         // gateway (ex.: request_log_url e account id da Stripe) vazava pro
         // cliente via o catch externo — mesma classe já corrigida em
         // checkout/route.ts, replicada aqui.
-        console.error('[Cancel Subscription] Gateway error:', gatewayErr.message)
+        console.error('[Cancel Subscription] Gateway error:', (gatewayErr as Error).message)
         return NextResponse.json({ error: tx.cancelFailed }, { status: 502 })
       }
     }
@@ -271,7 +271,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, message: tx.cancelSuccess })
 
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Cancel Subscription] Error:', err)
     return NextResponse.json({ error: tx.internal }, { status: 500 })
   }

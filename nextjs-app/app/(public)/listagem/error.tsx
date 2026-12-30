@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useLang } from '@/lib/idioma/lang-context';
 
 // Dummy helper for error logging as a placeholder if it doesn't exist
-const logError = (error: any, context: any) => console.error('Logged Error:', error, context);
+const logError = (error: Error, context: { component: string }) => console.error('Logged Error:', error, context);
 
 export default function ListagemError({
   error,

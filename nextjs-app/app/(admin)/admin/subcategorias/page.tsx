@@ -6,10 +6,19 @@ import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
 
+type Subcategoria = {
+  id: string
+  category_id: string
+  name_pt: string
+  name_es: string | null
+  active: boolean
+  categories: { name_pt: string; name_es: string | null } | null
+}
+
 export default function AdminSubcategorias() {
   const { confirm } = useConfirm()
-  const [subcategories, setSubcategories] = useState<any[]>([])
-  const [allCategories, setAllCategories] = useState<any[]>([])
+  const [subcategories, setSubcategories] = useState<Subcategoria[]>([])
+  const [allCategories, setAllCategories] = useState<{ id: string; name_pt: string; name_es: string | null }[]>([])
   const [adsCount, setAdsCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
@@ -135,7 +144,7 @@ export default function AdminSubcategorias() {
     }
   }
 
-  const handleDelete = async (s: any) => {
+  const handleDelete = async (s: Subcategoria) => {
     if (!(await confirm(`Deseja realmente excluir a subcategoria "${s.name_pt}"?`))) return
     const supabase = getSupabase()
     const { data, error } = await supabase.from('subcategories').delete().eq('id', s.id).select()
@@ -165,7 +174,7 @@ export default function AdminSubcategorias() {
     setIsModalOpen(true)
   }
 
-  const openEdit = (s: any) => {
+  const openEdit = (s: Subcategoria) => {
     setEditingId(s.id)
     setForm({ id: s.id, category_id: s.category_id, name_pt: s.name_pt, name_es: s.name_es || '', active: s.active })
     setIsModalOpen(true)

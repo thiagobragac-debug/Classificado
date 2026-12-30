@@ -63,9 +63,20 @@ const MERCOSUL_STATES = Array.from(
   new Set([...BR_STATE_NAMES, ...AR_PROVINCES, ...UY_DEPARTMENTS, ...PY_DEPARTMENTS])
 ).sort((a, b) => a.localeCompare(b, 'pt'))
 
+type Banner = {
+  id: string
+  name: string
+  position: string
+  status: string
+  image_url: string | null
+  link_url: string | null
+  target_type: string
+  target_location: string | null
+}
+
 export default function AdminBanners() {
   const { confirm } = useConfirm()
-  const [banners, setBanners] = useState<any[]>([])
+  const [banners, setBanners] = useState<Banner[]>([])
   const [loading, setLoading] = useState(true)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -253,7 +264,7 @@ export default function AdminBanners() {
     setIsModalOpen(true)
   }
 
-  const openEdit = (b: any) => {
+  const openEdit = (b: Banner) => {
     setEditingId(b.id)
     setPendingDeleteImagePath(null)
     setForm({

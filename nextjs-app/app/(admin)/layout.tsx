@@ -38,7 +38,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // continuam na mesma ordem de antes: admin, bloqueio, recuperação de senha.
   const sessaoEmRecuperacao = async (): Promise<boolean> => {
     const { data: claimsData } = await supabase.auth.getClaims()
-    const sessionId = (claimsData?.claims as any)?.session_id
+    const sessionId = (claimsData?.claims as { session_id?: string } | undefined)?.session_id
     if (!sessionId) return false
     const { data } = await supabase
       .from('pending_password_recovery')

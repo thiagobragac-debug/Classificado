@@ -133,15 +133,15 @@ export function ResetPasswordForm({ origem, destino, onSetAlert, onSuccess, onBa
       await getSupabase().auth.signOut()
       onSetAlert(t('auth_reset_success'), 'success')
       onSuccess()
-    } catch (err: any) {
+    } catch (err) {
       // BUG CORRIGIDO (validação adversarial final): antes qualquer erro
       // (inclusive "nova senha igual à antiga", que não tem nada a ver com
       // link expirado) mostrava a mesma mensagem genérica de link expirado,
       // e não havia nenhum jeito de voltar pro login — só recarregando a
       // página manualmente, com a sessão de recuperação ainda válida e sem
       // uso nesse meio tempo.
-      console.error('[ResetPassword] Erro ao redefinir senha:', err.message)
-      const msg = err?.message?.toLowerCase?.().includes('different from the old password')
+      console.error('[ResetPassword] Erro ao redefinir senha:', (err as Error).message)
+      const msg = (err as Error)?.message?.toLowerCase?.().includes('different from the old password')
         ? t('auth_reset_error_same_password')
         : t('auth_reset_error')
       onSetAlert(msg, 'error')

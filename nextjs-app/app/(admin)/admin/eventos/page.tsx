@@ -43,9 +43,26 @@ function PreviaData({ texto }: { texto: string }) {
   )
 }
 
+type Evento = {
+  id: string
+  slug: string
+  title: string
+  title_es: string | null
+  date: string | null
+  location_str: string | null
+  location_str_es: string | null
+  lat: number | null
+  lng: number | null
+  organizer: string | null
+  organizer_es: string | null
+  image: string | null
+  link: string | null
+  featured: boolean | null
+}
+
 export default function AdminEventos() {
   const { confirm } = useConfirm()
-  const [eventos, setEventos] = useState<any[]>([])
+  const [eventos, setEventos] = useState<Evento[]>([])
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
   const [currentPage, setCurrentPage] = useState(1)
@@ -87,7 +104,7 @@ export default function AdminEventos() {
     setIsModalOpen(true)
   }
 
-  const openEdit = (ev: any) => {
+  const openEdit = (ev: Evento) => {
     setEditingId(ev.id)
     setForm({
       title: ev.title || '', title_es: ev.title_es || '',
@@ -167,7 +184,7 @@ export default function AdminEventos() {
     else loadEventos()
   }
 
-  const handleDelete = async (ev: any) => {
+  const handleDelete = async (ev: Evento) => {
     if (!(await confirm(`Excluir "${ev.title}"? O evento sai da agenda e a página dele deixa de existir. Não dá para desfazer.`, 'Excluir evento'))) return
     const { data, error } = await getSupabase().from('eventos').delete().eq('id', ev.id).select('id')
     if (error) return showToast('Erro ao excluir: ' + error.message, 'error')

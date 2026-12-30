@@ -54,8 +54,8 @@ export function ForgotPasswordForm({ onSetAlert, onBack, initialEmail = '' }: Fo
     try {
       await resetPassword(data.email, captchaToken, lang)
       onSetAlert(tr.successSent, 'success')
-    } catch (err: any) {
-      console.error('[ForgotPassword] Erro ao redefinir senha:', err.message)
+    } catch (err) {
+      console.error('[ForgotPassword] Erro ao redefinir senha:', (err as Error).message)
       onSetAlert(tr.sendError, 'error')
     } finally {
       setLoading(false)

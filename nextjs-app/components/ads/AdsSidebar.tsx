@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { CampoValor } from '@/components/CampoValor';
 import { useDebouncedCallback } from 'use-debounce';
 import { AdBanner } from '@/components/AdBanner';
-import { Category, COUNTRY_FLAGS } from './AdCard';
+import { COUNTRY_FLAGS } from './AdCard';
 import { useAdsFilter } from './AdsFilterContext';
 import { clearGeoCache } from '@/lib/hooks/useGeoLocation';
 import { getPurposeOptions, getSubcategoryLabels } from '@/lib/anuncios/purposeOptions';
@@ -56,11 +56,11 @@ export default function AdsSidebar() {
   const {
     lang, categories, subcategories, subcategoryCounts, countries, states, cities,
     hasFilters, clearFilters, applyFilters, handleSearch,
-    busca, categoria, setCategoria, subcategoria, setSubcategoria, toggleSubcategoria, finalidade, setFinalidade,
-    pais, setPais, estado, setEstado, cidade, setCidade,
+    busca, categoria, subcategoria, toggleSubcategoria, finalidade,
+    pais, estado, cidade,
     lat, lng, raio, setRaio,
-    precoMin, precoMax, setPrice,
-    destaque, setDestaque, negociavel, setNegociavel,
+    precoMin, precoMax,
+    destaque, negociavel,
     geoFallback,
   } = useAdsFilter();
 

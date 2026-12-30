@@ -1,15 +1,24 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { getLocale } from '@/lib/idioma/locale-server';
-import { CATEGORIES, POPULAR_TAGS, t as _t } from '@/lib/constants';
+import { t as _t } from '@/lib/constants';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { HeroSearchBar } from './HeroSearchBar';
-import { getServerCategories } from '@/lib/supabase-server';
 
-export async function HeroSection({ stats }: { stats: any }) {
+interface EstatisticasHome {
+  total_ads: number;
+  total_sellers: number;
+  total_bovinos: number;
+  total_machines: number;
+  total_auctions: number;
+  total_imoveis: number;
+  total_cities: number;
+  total_countries: number;
+}
+
+export async function HeroSection({ stats }: { stats: EstatisticasHome }) {
   const lang = await getLocale();
   const t = (key: string) => _t(key, lang);
-  const categories = await getServerCategories();
 
   return (
     <section className="hero" aria-labelledby="hero-heading">

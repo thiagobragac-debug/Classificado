@@ -100,12 +100,12 @@ export async function POST(request: Request) {
       }
       try {
         await adapter.cancelSubscription(sub.gateway_subscription_id)
-      } catch (gatewayErr: any) {
+      } catch (gatewayErr) {
         // BUG CORRIGIDO (validação do zero, rodada 6): mesma classe de bug já
         // corrigida em /api/subscriptions/cancel — o erro cru do gateway (ex.:
         // request_log_url e account id da Stripe) vazava pro admin via o
         // catch externo desta função, que devolve err.message direto.
-        console.error('[Admin Cancel Subscription] Gateway error:', gatewayErr.message)
+        console.error('[Admin Cancel Subscription] Gateway error:', (gatewayErr as Error).message)
         return NextResponse.json({ error: 'Não foi possível cancelar a assinatura no momento. Tente novamente ou contate o suporte.' }, { status: 502 })
       }
     }
@@ -176,8 +176,8 @@ export async function POST(request: Request) {
     if (supabase) await logAdminAction(supabase, 'subscription_cancel', 'subscription', sub.id, { userId: sub.user_id, gateway: sub.gateway })
 
     return NextResponse.json({ success: true })
-  } catch (err: any) {
+  } catch (err) {
     console.error('[Admin Cancel Subscription] Error:', err)
-    return NextResponse.json({ error: err.message || 'Erro ao cancelar assinatura.' }, { status: 500 })
+    return NextResponse.json({ error: (err as Error).message || 'Erro ao cancelar assinatura.' }, { status: 500 })
   }
 }

@@ -52,9 +52,20 @@ function getTipoLabel(type: string, cpfCnpj?: string) {
   )
 }
 
+type Pedido = {
+  id: string
+  user_id: string
+  type: string
+  cpf_cnpj: string
+  status: string
+  reason: string | null
+  created_at: string
+  profiles: { name: string | null; display_name: string | null; phone_whatsapp?: string | null } | null
+}
+
 export default function VerificacoesPage() {
   const { confirm } = useConfirm()
-  const [requests, setRequests] = useState<any[]>([])
+  const [requests, setRequests] = useState<Pedido[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -65,7 +76,7 @@ export default function VerificacoesPage() {
   const [statusFilter, setStatusFilter] = useState<'' | 'pending' | 'approved' | 'rejected'>('')
 
   // Modal de documentos
-  const [docModal, setDocModal] = useState<any | null>(null)
+  const [docModal, setDocModal] = useState<Pedido | null>(null)
   // O banco guarda o PATH do objeto no bucket privado kyc-docs, não uma URL.
   // Antes o modal usava o valor cru em <img src>, que vinha de getPublicUrl()
   // sobre bucket privado e sempre respondia 403 — nenhum documento aparecia.
@@ -74,7 +85,7 @@ export default function VerificacoesPage() {
 
   // Pede ao servidor URLs assinadas de vida curta (5 min). O admin é
   // autenticado lá, e os paths saem do próprio registro — não do cliente.
-  const abrirDocumentos = async (req: any) => {
+  const abrirDocumentos = async (req: Pedido) => {
     setDocModal(req)
     setDocUrls(null)
     setDocUrlsError('')
@@ -182,7 +193,7 @@ export default function VerificacoesPage() {
     loadCounts()
   }
 
-  const getUserName = (req: any) =>
+  const getUserName = (req: Pedido) =>
     req.profiles?.display_name || req.profiles?.name || 'Usuário Desconhecido'
 
   const statusBadge = (s: string) => {

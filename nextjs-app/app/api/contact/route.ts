@@ -20,6 +20,8 @@ function isNonEmptyString(v: unknown, maxLen: number): v is string {
   return typeof v === 'string' && v.trim().length > 0 && v.length <= maxLen;
 }
 
+type CorpoDoContato = { name?: unknown; email?: unknown; phone?: unknown; subject?: unknown; message?: unknown; lang?: unknown }
+
 export async function POST(request: NextRequest) {
   // BUG CORRIGIDO (achado ao vivo em produção, 2026-09-25): a allowlist
   // própria desta rota (agora removida) esquecia 'https://www.tauzeclass.com.br'
@@ -35,7 +37,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  let body: any;
+  let body: CorpoDoContato | null | undefined;
   try {
     body = await lerJsonLimitado(request);
   } catch {

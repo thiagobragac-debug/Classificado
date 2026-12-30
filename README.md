@@ -11,12 +11,11 @@ feita pelo site é a dos planos de anúncio.
 | Pasta | O que é | Situação |
 |---|---|---|
 | `nextjs-app/` | O site (Next.js + Supabase). É aqui que quase todo o trabalho acontece. | Em produção |
-| `mobile/` | Aplicativo Android/iOS em Capacitor (abre o site dentro do app). | Parado desde set/2026 |
-| `app-android/` | Aplicativo Android nativo em Kotlin. | Parado desde set/2026 |
 | `i18n-export/` | Saída da extração de textos para tradução (`nextjs-app/scripts/extract-i18n.mjs`). | Apoio |
 | `.github/workflows/` | Verificações automáticas a cada envio (tipos, testes, build, telas). | Ativo |
 
-Os dois aplicativos são caminhos paralelos para o mesmo produto; falta decidir qual segue.
+Os aplicativos `mobile/` (Capacitor) e `app-android/` (Kotlin) foram retirados em 30/12/2026 e serão retomados em
+outro momento. O código está no histórico: `git checkout b7a57ff -- mobile app-android` traz as pastas de volta.
 
 ## Como rodar o site na sua máquina
 

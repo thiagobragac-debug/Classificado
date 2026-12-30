@@ -12,6 +12,9 @@ import {
 } from '@/lib/seguranca/api-auth'
 import { flattenOne } from '@/lib/supabase'
 
+type Segredos = { plan: string | null; phone_whatsapp?: string | null }
+type LinhaUsuario = { user_secrets: Segredos | Segredos[] | null }
+
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders('GET, OPTIONS') })
 }
@@ -102,7 +105,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Achata user_secrets.plan pro formato plano que a API sempre devolveu
-  const flattened = (data || []).map((u: any) => ({
+  const flattened = ((data || []) as unknown as LinhaUsuario[]).map((u: LinhaUsuario) => ({
     ...u,
     plan: flattenOne(u.user_secrets)?.plan,
     phone_whatsapp: flattenOne(u.user_secrets)?.phone_whatsapp,

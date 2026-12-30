@@ -160,7 +160,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
     if (navigator.share) {
       try {
         await navigator.share({ title: adTitle, url });
-      } catch (err) { /* ignore cancel */ }
+      } catch { /* ignore cancel */ }
     } else {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -198,7 +198,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
               .sidebar-title-price-location (globals.css), pra nunca
               duplicar as duas ao mesmo tempo. */}
           <div className="sidebar-title-price-location">
-            <h1 className="product-title" style={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.2 }}>
+            <h1 data-traduzir className="product-title" style={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.2 }}>
               {adTitle}
             </h1>
 

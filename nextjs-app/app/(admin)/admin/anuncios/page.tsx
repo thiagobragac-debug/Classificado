@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { Plus, Search, Filter, MoreVertical, Edit2, Trash2, Eye, ExternalLink } from 'lucide-react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
 import { imageUrl } from '@/lib/anuncios/storage'
@@ -34,9 +33,18 @@ function AvisoPorEmail({ aviso, status }: { aviso?: Aviso; status: string }) {
   )
 }
 
+type Anuncio = React.ComponentProps<typeof AnuncioDetalheModal>['ad'] & {
+  id: string
+  category_id: string
+  updated_at: string
+  expires_at: string | null
+  featured: boolean | null
+}
+type AnuncioExportado = Pick<Anuncio, 'id' | 'title_pt' | 'category_id' | 'price' | 'country' | 'status' | 'created_at' | 'profiles'>
+
 export default function AdminAnuncios() {
   const { confirm } = useConfirm()
-  const [ads, setAds] = useState<any[]>([])
+  const [ads, setAds] = useState<Anuncio[]>([])
   // Último e-mail de aprovação/recusa de cada anúncio da página.
   const [avisos, setAvisos] = useState<Record<string, Aviso>>({})
   const [loading, setLoading] = useState(true)
@@ -57,9 +65,9 @@ export default function AdminAnuncios() {
   // paginação rodam de verdade no servidor via .range().
   const [totalFiltered, setTotalFiltered] = useState(0)
 
-  const [categories, setCategories] = useState<any[]>([])
+  const [categories, setCategories] = useState<{ id: string; name_pt: string }[]>([])
 
-  const [detalhe, setDetalhe] = useState<any>(null)
+  const [detalhe, setDetalhe] = useState<Anuncio | null>(null)
   const [recusaIds, setRecusaIds] = useState<string[] | null>(null)
   const [recusando, setRecusando] = useState(false)
   const [exportando, setExportando] = useState(false)
@@ -96,12 +104,12 @@ export default function AdminAnuncios() {
     let busca = ''
     if (debouncedSearch) {
       const { data: sellerMatch } = await supabase.from('profiles').select('id').ilike('name', `%${debouncedSearch}%`).limit(500)
-      const sellerIds = (sellerMatch || []).map((p: any) => p.id)
+      const sellerIds = (sellerMatch || []).map((p: { id: string }) => p.id)
       const orParts = [`title_pt.ilike.${contemParaOr(debouncedSearch)}`]
       if (sellerIds.length) orParts.push(`user_id.in.(${sellerIds.join(',')})`)
       busca = orParts.join(',')
     }
-    return (q: any) => {
+    return <Q extends { eq(coluna: string, valor: string): Q; ilike(coluna: string, padrao: string): Q; or(filtro: string): Q }>(q: Q) => {
       if (statusFilter) q = q.eq('status', statusFilter)
       if (categoryFilter) q = q.eq('category_id', categoryFilter)
       if (countryFilter) q = q.ilike('country', `%${countryFilter}%`)
@@ -122,7 +130,7 @@ export default function AdminAnuncios() {
 
     if (!error && data) {
       setAds(data)
-      void loadAvisos(data.map((a: any) => a.id))
+      void loadAvisos(data.map((a: { id: string }) => a.id))
       if (count !== null) setTotalFiltered(count)
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "0 anúncios" sem
@@ -228,7 +236,7 @@ export default function AdminAnuncios() {
       ? { status, expires_at: null } : { status }
 
   // Recebe o anúncio como está na tela, não só o id: a aprovação vale para o que foi lido.
-  const handleStatusUpdate = async (anuncio: any, newStatus: string) => {
+  const handleStatusUpdate = async (anuncio: Anuncio, newStatus: string) => {
     const supabase = getSupabase()
     const adId: string = anuncio.id
     if (newStatus === 'active') {
@@ -379,7 +387,7 @@ export default function AdminAnuncios() {
     try {
       const supabase = getSupabase()
       const aplicarFiltro = await montarFiltro()
-      const exportAds = await buscarTudo<any>((de, ate) =>
+      const exportAds = await buscarTudo<AnuncioExportado>((de, ate) =>
         aplicarFiltro(supabase.from('ads').select('id, title_pt, category_id, price, country, status, created_at, profiles(name)'))
           .order('created_at', { ascending: false }).order('id').range(de, ate))
 

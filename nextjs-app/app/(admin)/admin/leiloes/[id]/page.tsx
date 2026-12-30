@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
 import { imageUrl } from '@/lib/anuncios/storage'
-import { carregarLances, carregarVencedores, type LanceDoLote } from '@/lib/leiloes/vencedores-leilao'
+import { carregarLances, carregarVencedores, type LanceDoLote, type Vencedor } from '@/lib/leiloes/vencedores-leilao'
 import { compararLotes } from '@/lib/leiloes/lance-minimo'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
 import { showToast } from '@/lib/toast'
@@ -28,14 +28,35 @@ const FORM_VAZIO = {
   ficha: fichaParaFormulario(null, '') as FichaForm,
 }
 
+type Leilao = { title: string; date: string; min_bid: number | null; status: string }
+type Lote = {
+  id: string
+  lot_number: string
+  title: string
+  title_es: string | null
+  min_bid: number
+  current_bid: number
+  image: string | null
+  images: string[] | null
+  video: string | null
+  sire: string | null
+  sire_es: string | null
+  dam: string | null
+  dam_es: string | null
+  description: string | null
+  description_es: string | null
+  ficha_animal: (Record<string, unknown> & { especie?: Parameters<typeof fichaParaFormulario>[1] }) | null
+  winner?: Vencedor
+}
+
 export default function AdminAuctionLots() {
   const { confirm } = useConfirm()
   const params = useParams()
   const router = useRouter()
   const auctionId = params.id as string
 
-  const [auction, setAuction] = useState<any>(null)
-  const [lots, setLots] = useState<any[]>([])
+  const [auction, setAuction] = useState<Leilao | null>(null)
+  const [lots, setLots] = useState<Lote[]>([])
   const [loading, setLoading] = useState(true)
   const [erroLotes, setErroLotes] = useState(false)
 
@@ -44,7 +65,7 @@ export default function AdminAuctionLots() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
   const [uploading, setUploading] = useState(false)
-  const [historico, setHistorico] = useState<{ lote: string; lot: any; lances: LanceDoLote[] | null } | null>(null)
+  const [historico, setHistorico] = useState<{ lote: string; lot: Lote; lances: LanceDoLote[] | null } | null>(null)
   const [anulando, setAnulando] = useState(false)
 
   // Contato de quem deu o maior lance: só depois de encerrado, para repassar à leiloeira.
@@ -62,7 +83,7 @@ export default function AdminAuctionLots() {
     lots.filter(l => contatos[l.id]).map(l => { const c = contatos[l.id]; return [l.lot_number, l.title, c.valor.toFixed(2).replace('.', ','), c.nome, c.telefone, c.email] }),
   ))
 
-  const verLances = async (lot: any) => {
+  const verLances = async (lot: Lote) => {
     setHistorico({ lote: `${lot.lot_number} — ${lot.title}`, lot, lances: null })
     const lances = await carregarLances(getSupabase(), lot.id)
     if (!lances) { setHistorico(null); return showToast('Não foi possível carregar os lances.', 'error') }
@@ -123,9 +144,9 @@ export default function AdminAuctionLots() {
     setErroLotes(!!lotsError)
     if (lotsData) {
       const vencedores = await carregarVencedores(supabase, lotsData)
-      for (const lot of lotsData as any[]) lot.winner = vencedores[lot.id]
+      for (const lot of lotsData as Lote[]) lot.winner = vencedores[lot.id]
       setLots([...lotsData].sort(compararLotes))
-      if (aucData.status === 'closed' && lotsData.some((l: any) => l.current_bid > 0)) await carregarContatos()
+      if (aucData.status === 'closed' && lotsData.some((l: { current_bid: number }) => l.current_bid > 0)) await carregarContatos()
       else setContatos({})
     }
 
@@ -143,7 +164,7 @@ export default function AdminAuctionLots() {
   // mínimo só podia ser corrigido excluindo o lote e recriando, o que
   // também zerava qualquer lance real (current_bid/winner_id) já
   // registrado nele.
-  const openEdit = (lot: any) => {
+  const openEdit = (lot: Lote) => {
     setEditingId(lot.id)
     setForm({
       lot_number: lot.lot_number,
@@ -235,8 +256,8 @@ export default function AdminAuctionLots() {
         setForm(prev => ({ ...prev, image: url }))
         showToast('Imagem carregada com sucesso!', 'success')
       }
-    } catch (err: any) {
-      showToast('Erro ao fazer upload: ' + err.message, 'error')
+    } catch (err) {
+      showToast('Erro ao fazer upload: ' + (err as Error).message, 'error')
     } finally {
       setUploading(false)
     }
@@ -266,7 +287,7 @@ export default function AdminAuctionLots() {
     // GAP CORRIGIDO: confirmação genérica não avisava quando o lote já
     // tinha lance real registrado — excluir perde current_bid/winner_id
     // (o histórico do lance) sem nenhum sinal específico disso ao admin.
-    const lot = lots.find(l => l.id === id)
+    const lot = lots.find(l => l.id === id) as Lote
     const mensagem = lot?.current_bid > 0
       ? `Este lote já tem um lance de R$ ${Number(lot.current_bid).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${lot.winner ? ` (${lot.winner.display_name || lot.winner.name})` : ''}. Excluir apaga esse histórico de lance permanentemente. Continuar?`
       : 'Tem certeza que deseja excluir este lote?'
@@ -295,7 +316,7 @@ export default function AdminAuctionLots() {
             &larr; Voltar para Leilões
           </Link>
           <h1 className="adm-page-title">Gestão de Lotes: {auction?.title}</h1>
-          <p className="adm-page-sub">{new Date(auction?.date).toLocaleString('pt-BR')} • {lots.length} {lots.length === 1 ? 'Lote cadastrado' : 'Lotes cadastrados'}</p>
+          <p className="adm-page-sub">{new Date(auction?.date as string).toLocaleString('pt-BR')} • {lots.length} {lots.length === 1 ? 'Lote cadastrado' : 'Lotes cadastrados'}</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           {Object.keys(contatos).length > 0 && <button className="adm-btn adm-btn--outline" onClick={baixarContatos}>Baixar contatos para a leiloeira</button>}

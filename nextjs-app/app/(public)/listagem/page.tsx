@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import AdsBrowser from '@/components/ads/AdsBrowser';
 import { getGeoParams, getAllCategories } from '@/lib/anuncios/listagem-utils';
-import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema } from '@/lib/services/ads.service';
+import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema, type AdsSearchParams } from '@/lib/services/ads.service';
 import { logError } from '@/lib/monitoring';
 import { t as _t } from '@/lib/constants';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
@@ -71,7 +71,7 @@ export async function generateMetadata({
     // abaixo, sem precisar tocar em getCategoryName (fora do escopo deste
     // agente, só devolve name_pt).
     const allCategories = await getAllCategories();
-    const category = allCategories.find((c: any) => c.id === parsedParams.categoria);
+    const category = allCategories.find((c: { id: string; name_pt?: string; name_es?: string }) => c.id === parsedParams.categoria);
     const categoryName = category ? (lang === 'es' ? category.name_es : category.name_pt) : null;
     if (categoryName) baseTitle = categoryName;
   }
@@ -179,11 +179,20 @@ function ListagemSkeleton({ lang }: { lang: 'pt' | 'es' }) {
 // páginas do projeto (agora centralizado em lib/seguranca/json-ld.ts, como em
 // eventos/page.tsx) para manter a mesma sanitização contra fechamento
 // prematuro da tag <script>.
-function buildItemListJsonLd(ads: any[], lang: 'pt' | 'es') {
+interface AnuncioJsonLd {
+  slug: string;
+  title_pt: string;
+  title_es?: string | null;
+  images?: string[] | null;
+  price?: number | null;
+  currency?: string | null;
+}
+
+function buildItemListJsonLd(ads: AnuncioJsonLd[], lang: 'pt' | 'es') {
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    itemListElement: ads.map((ad: any, index: number) => {
+    itemListElement: ads.map((ad: AnuncioJsonLd, index: number) => {
       const adTitle = lang === 'es' ? (ad.title_es || ad.title_pt) : ad.title_pt;
       const adUrl = `${SITE_URL}${localizedPath(`/anuncio/${ad.slug}`, lang)}`;
       return {
@@ -220,7 +229,7 @@ function buildItemListJsonLd(ads: any[], lang: 'pt' | 'es') {
   };
 }
 
-async function AdsBrowserWrapper({ parsedParams, geoContext, lang }: { parsedParams: any, geoContext: any, lang: 'pt' | 'es' }) {
+async function AdsBrowserWrapper({ parsedParams, geoContext, lang }: { parsedParams: AdsSearchParams, geoContext: Awaited<ReturnType<typeof getGeoParams>>, lang: 'pt' | 'es' }) {
   const [
     { ads, total, nextCursor, geoFallback, buscaAmpliada },
     categories

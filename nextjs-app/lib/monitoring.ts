@@ -47,11 +47,11 @@ function createLogPayload(level: LogPayload['level'], errorOrMessage: Error | un
     return { level, timestamp, message: errorOrMessage, context: context || {} };
   }
 
-  let errorObj: any;
+  let errorObj: LogPayload['error'];
   if (errorOrMessage instanceof Error) {
     errorObj = { message: errorOrMessage.message, stack: errorOrMessage.stack, name: errorOrMessage.name };
   } else if (typeof errorOrMessage === 'object' && errorOrMessage !== null) {
-    errorObj = errorOrMessage; // Pass the whole object (e.g. PostgrestError)
+    errorObj = errorOrMessage as LogPayload['error']; // Pass the whole object (e.g. PostgrestError)
   } else {
     errorObj = { message: String(errorOrMessage) };
   }

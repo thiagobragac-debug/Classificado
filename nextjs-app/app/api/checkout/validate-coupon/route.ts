@@ -133,7 +133,7 @@ export async function POST(req: Request) {
       discount_value: coupon.discount_value,
       discount_value_usd: coupon.discount_value_usd,
     })
-  } catch (err: any) {
+  } catch (err) {
     console.error('[validate-coupon] Error:', err)
     return NextResponse.json({ valid: false, error: tx.internal }, { status: 500 })
   }

@@ -6,6 +6,7 @@ import { useLang } from '@/lib/idioma/lang-context';
 import { useFavorites } from '@/lib/hooks/useFavorites';
 import { useRecentViews } from '@/lib/hooks/useRecentViews';
 import { AdCardHome } from './AdCardHome';
+import type { AnuncioCard } from './AdCardHome';
 
 const TRANSLATIONS = {
   pt: {
@@ -25,17 +26,9 @@ const TRANSLATIONS = {
 } as const;
 
 export function RecentAdsSection({
-  initialRecent, 
-  initialHasMore,
-  city,
-  state,
-  country
+  initialRecent,
 }: { 
-  initialRecent: any[], 
-  initialHasMore?: boolean,
-  city?: string,
-  state?: string,
-  country?: string
+  initialRecent: AnuncioCard[],
 }) {
   const { lang, t } = useLang();
   const { favs, toggleFav } = useFavorites();
@@ -63,7 +56,7 @@ export function RecentAdsSection({
             </h2>
             <>
               <div className="ads-grid" style={{ marginBottom: '2.5rem' }}>
-                {recentViews.map((ad: any) => (
+                {recentViews.map((ad: AnuncioCard) => (
                   <AdCardHome key={ad.id} ad={ad} lang={lang} isFav={!!favs[ad.id]} toggleFav={toggleFav} />
                 ))}
               </div>

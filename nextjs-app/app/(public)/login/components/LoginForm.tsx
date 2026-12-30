@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -56,7 +56,6 @@ const TRANSLATIONS = {
 
 
 export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }: LoginFormProps) {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const { t, lang } = useLang()
   const tr = TRANSLATIONS[lang]
@@ -95,7 +94,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
 
       // Hard redirect para garantir o envio correto dos cookies para o servidor
       window.location.href = safeRedirect
-    } catch (err: any) {
+    } catch (err) {
       // BUG CORRIGIDO (teste completo do site, 2026-08-24): mensagem de
       // erro do Supabase vinha crua em inglês ("Invalid login credentials"),
       // enquanto o resto do formulário é todo traduzido PT/ES.
@@ -105,15 +104,15 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
       // OUTRO erro do Supabase Auth (limite de taxa, rede, provedor
       // desabilitado) mostrava err.message cru em inglês pro usuário PT/ES.
       // O detalhe original ainda vai pro console pra depuração.
-      console.error('[Login] Erro de autenticação:', err.message)
-      const faltaConfirmar = err.code === 'email_not_confirmed' || err.message === 'Email not confirmed'
+      console.error('[Login] Erro de autenticação:', (err as Error).message)
+      const faltaConfirmar = (err as { code?: string }).code === 'email_not_confirmed' || (err as Error).message === 'Email not confirmed'
       setNaoConfirmado(faltaConfirmar ? data.email : '')
       const msg = faltaConfirmar
         ? tr.notConfirmed
-        : err.message === 'Invalid login credentials'
+        : (err as Error).message === 'Invalid login credentials'
           ? t('err_invalid_credentials')
           // Sem rede, o navegador falha antes de o servidor responder.
-          : !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(err.message || '')
+          : !navigator.onLine || /failed to fetch|networkerror|load failed/i.test((err as Error).message || '')
             ? tr.semConexao
             : tr.loginError
       onSetAlert(msg, 'error')
@@ -132,8 +131,8 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
       await resendVerificationEmail(naoConfirmado, captchaToken, lang, destinoDepoisDoLogin(searchParams))
       onSetAlert(tr.resent, 'success')
       setNaoConfirmado('')
-    } catch (err: any) {
-      console.error('[Login] Erro ao reenviar confirmação:', err.message)
+    } catch (err) {
+      console.error('[Login] Erro ao reenviar confirmação:', (err as Error).message)
       onSetAlert(tr.resendError, 'error')
     } finally {
       setCaptchaToken(undefined)
@@ -169,7 +168,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
       const { idToken, nonce } = await signInWithGooglePrompt()
       await loginWithGoogleIdToken(idToken, nonce)
       window.location.href = safeRedirect
-    } catch (err: any) {
+    } catch (err) {
       // Usuário fechou o seletor de conta sem escolher nada — não é erro,
       // só volta o botão ao normal em silêncio.
       if (err instanceof GoogleSignInCancelled) {
@@ -177,19 +176,19 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
         return
       }
       if (err instanceof GoogleIdentityUnavailable) {
-        console.info('[Login Google] Seletor de conta indisponível neste navegador, caindo pro fluxo de redirect:', err.message)
+        console.info('[Login Google] Seletor de conta indisponível neste navegador, caindo pro fluxo de redirect:', (err as Error).message)
         try {
           await loginWithGoogle(safeRedirect)
           return // signInWithOAuth já navega sozinho — não chega no finally
-        } catch (fallbackErr: any) {
-          console.error('[Login Google] Fallback de redirect também falhou:', fallbackErr.message)
+        } catch (fallbackErr) {
+          console.error('[Login Google] Fallback de redirect também falhou:', (fallbackErr as Error).message)
           onSetAlert(tr.googleError, 'error')
           setGoogleLoading(false)
           return
         }
       }
       // BUG CORRIGIDO (i18n): err.message do Supabase vazava cru em inglês na UI.
-      console.error('[Login Google] Erro:', err.message)
+      console.error('[Login Google] Erro:', (err as Error).message)
       onSetAlert(tr.googleError, 'error')
       setGoogleLoading(false)
     }

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import AdsBrowser from '@/components/ads/AdsBrowser';
 import { getGeoParams, getAllCategories } from '@/lib/anuncios/listagem-utils';
-import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema } from '@/lib/services/ads.service';
+import { getAdsListagemComFallbackGeografico, adsSearchParamsSchema, type AdsSearchParams } from '@/lib/services/ads.service';
 import { logError } from '@/lib/monitoring';
 import { t as _t, type Lang } from '@/lib/constants';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
@@ -122,6 +122,22 @@ function buildCategoryDescription(categoryName: string, categoryId: string, lang
     : `Compre e venda ${list} e mais na Tauze Class. Classificados do agronegócio do Mercosul.`;
 }
 
+interface CategoriaNome {
+  id: string;
+  name_pt?: string | null;
+  name_es?: string | null;
+}
+
+interface AnuncioJsonLd {
+  slug: string;
+  title_pt: string;
+  title_es?: string | null;
+  images?: string[] | null;
+  price?: number | null;
+  currency?: string | null;
+  status?: string;
+}
+
 type Props = {
   params: Promise<{ slug: string }> | { slug: string };
   searchParams: { [key: string]: string | string[] | undefined } | Promise<{ [key: string]: string | string[] | undefined }>;
@@ -149,18 +165,18 @@ type Props = {
 // fora do escopo desta rodada (arquivos compartilhados, fora da lista autorizada).
 async function resolveCategoryContext(slug: string, rawParams: { [key: string]: string | string[] | undefined }) {
   const allCategories = await getAllCategories();
-  const pageCategory = allCategories.find((c: any) => c.id === slug);
+  const pageCategory = allCategories.find((c: CategoriaNome) => c.id === slug);
   if (!pageCategory) return null;
 
   const overrideRaw = rawParams.categoria;
   const override = Array.isArray(overrideRaw) ? overrideRaw[0] : overrideRaw;
-  const effectiveCategoriaId = (override && allCategories.some((c: any) => c.id === override)) ? override : slug;
-  const effectiveCategory = allCategories.find((c: any) => c.id === effectiveCategoriaId) || pageCategory;
+  const effectiveCategoriaId = (override && allCategories.some((c: CategoriaNome) => c.id === override)) ? override : slug;
+  const effectiveCategory = allCategories.find((c: CategoriaNome) => c.id === effectiveCategoriaId) || pageCategory;
 
   return { allCategories, pageCategory, effectiveCategoriaId, effectiveCategory };
 }
 
-function categoryDisplayName(category: any, lang: Lang): string {
+function categoryDisplayName(category: CategoriaNome, lang: Lang): string {
   return (lang === 'es' ? category.name_es : category.name_pt) || category.name_pt || category.name_es || category.id;
 }
 
@@ -246,11 +262,11 @@ function CategoriaSkeleton({ lang }: { lang: Lang }) {
 // JSON-LD ItemList com os anúncios da página atual — mesmo padrão (e mesma
 // função, duplicada aqui) de listagem/page.tsx: essa função não é exportada
 // de lá, então implementamos inline conforme instruído.
-function buildItemListJsonLd(ads: any[], lang: Lang) {
+function buildItemListJsonLd(ads: AnuncioJsonLd[], lang: Lang) {
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    itemListElement: ads.map((ad: any, index: number) => {
+    itemListElement: ads.map((ad: AnuncioJsonLd, index: number) => {
       const adTitle = lang === 'es' ? (ad.title_es || ad.title_pt) : ad.title_pt;
       const adUrl = `${SITE_URL}${localizedPath(`/anuncio/${ad.slug}`, lang)}`;
       return {
@@ -287,7 +303,7 @@ function buildItemListJsonLd(ads: any[], lang: Lang) {
   };
 }
 
-async function CategoriaContent({ parsedParams, geoContext, lang, categoryName, slug }: { parsedParams: any, geoContext: any, lang: Lang, categoryName: string, slug: string }) {
+async function CategoriaContent({ parsedParams, geoContext, lang, categoryName, slug }: { parsedParams: AdsSearchParams, geoContext: Awaited<ReturnType<typeof getGeoParams>>, lang: Lang, categoryName: string, slug: string }) {
   const [
     { ads, total, nextCursor, geoFallback, buscaAmpliada },
     categories

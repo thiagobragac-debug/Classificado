@@ -12,9 +12,32 @@ import { baixarCsv, montarCsv } from '../_lib/csv'
 const STATUS_MAP: Record<string, string> = { 'Ativo': 'active', 'Bloqueado': 'blocked' }
 const PLAN_MAP: Record<string, string> = { 'Premium': 'premium', 'Pro': 'pro', 'Grátis': 'free' }
 
+type Usuario = {
+  id: string
+  name: string | null
+  display_name: string | null
+  email: string | null
+  phone_whatsapp: string | null
+  avatar_url: string | null
+  city: string | null
+  state: string | null
+  country: string | null
+  bio: string | null
+  plan: string | null
+  plan_expires_at: string | null
+  subscription_status: string | null
+  kyc_status: string | null
+  is_blocked: boolean | null
+  verified: boolean | null
+  email_verified: boolean | null
+  whatsapp_verified: boolean | null
+  ads_count: number | null
+  created_at: string
+}
+
 export default function AdminUsuarios() {
   const { confirm } = useConfirm()
-  const [users, setUsers] = useState<any[]>([])
+  const [users, setUsers] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -48,7 +71,7 @@ export default function AdminUsuarios() {
   const [inviting, setInviting] = useState(false)
   const [exporting, setExporting] = useState(false)
 
-  const [selectedUserForDetails, setSelectedUserForDetails] = useState<any>(null)
+  const [selectedUserForDetails, setSelectedUserForDetails] = useState<Usuario | null>(null)
   // Exclusão (LGPD): null = fechada; texto = o e-mail digitado para confirmar.
   const [emailExclusao, setEmailExclusao] = useState<string | null>(null)
   useEffect(() => setEmailExclusao(null), [selectedUserForDetails])
@@ -217,7 +240,7 @@ export default function AdminUsuarios() {
   const handleExport = async () => {
     setExporting(true)
     try {
-      let exportUsers: any[] = users
+      let exportUsers: Usuario[] = users
       try {
         const params = buildParams({ export: 'true' })
         const res = await fetch('/api/admin/users?' + params.toString())
@@ -299,8 +322,8 @@ export default function AdminUsuarios() {
       setIsInviteModalOpen(false)
       setInviteEmail('')
       loadUsers()
-    } catch (err: any) {
-      showToast(err.message, 'error')
+    } catch (err) {
+      showToast((err as Error).message, 'error')
     } finally {
       setInviting(false)
     }
