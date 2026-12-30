@@ -14,4 +14,20 @@ create policy "Admin envia imagens de anuncio e banner" on storage.objects for i
 -- Documento e selfie saem 180 dias depois da decisão. A rota só existe no site novo.
 insert into public.rotinas_diarias (rota, ordem) values ('purge-kyc-docs', 80) on conflict (rota) do nothing;
 
+-- O prazo passa a constar da Política de Privacidade, em Retenção e Exclusão de Dados.
+do $do$
+declare r record; n integer;
+begin
+  for r in select * from (values
+    ('content', '<strong data-i18n="inst_tpl_379">Logs de acesso:</strong>', '<li><strong>Fotos do documento e selfie da verificação:</strong> apagadas 180 dias depois da decisão. Ficam só o resultado e a data.</li>'),
+    ('content_es', '<strong data-i18n="inst_tpl_379">Registros de acceso:</strong>', '<li><strong>Fotos del documento y selfie de la verificación:</strong> se eliminan 180 días después de la decisión. Solo quedan el resultado y la fecha.</li>')
+  ) t(coluna, marca, novo) loop
+    execute format($q$update public.institutional_pages set %1$I = replace(%1$I, $1, $2), updated_at = now()
+      where id = 'privacidade' and position($1 in %1$I) > 0 and position($3 in %1$I) = 0$q$, r.coluna)
+      using '<li data-i18n="inst_tpl_html_381">' || r.marca, r.novo || E'\n      <li data-i18n="inst_tpl_html_381">' || r.marca, r.novo;
+    get diagnostics n = row_count;
+    if n = 0 then raise warning 'privacidade (%): texto ja incluido ou trecho nao encontrado', r.coluna; end if;
+  end loop;
+end $do$;
+
 notify pgrst, 'reload schema';

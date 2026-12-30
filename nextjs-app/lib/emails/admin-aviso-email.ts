@@ -3,7 +3,7 @@ import { SITE_URL } from '@/lib/idioma/locale'
 // E-mail para o administrador com cadastros novos e itens esperando decisão.
 // Os dados vêm de pendencias_admin() (migration 20261228150000).
 
-export type TipoAviso = 'cadastro' | 'anuncio' | 'denuncia' | 'verificacao' | 'contato'
+export type TipoAviso = 'cadastro' | 'anuncio' | 'denuncia' | 'verificacao' | 'contato' | 'desistencia' | 'assinatura'
 
 export interface PendenciasAdmin {
   agora: string
@@ -17,6 +17,8 @@ const TIPOS: Record<TipoAviso, { novo: string; um: string; varios: string; pagin
   denuncia: { novo: 'Denúncia', um: 'denúncia', varios: 'denúncias', pagina: '/admin/denuncias' },
   verificacao: { novo: 'Verificação de identidade', um: 'verificação de identidade', varios: 'verificações de identidade', pagina: '/admin/verificacoes' },
   contato: { novo: 'Mensagem de contato', um: 'mensagem de contato', varios: 'mensagens de contato', pagina: '/admin/mensagens-contato' },
+  assinatura: { novo: 'Assinatura para liberar', um: 'assinatura para liberar', varios: 'assinaturas para liberar', pagina: '/admin/assinaturas' },
+  desistencia: { novo: 'Desistiu de novo (valor já devolvido)', um: 'desistência repetida', varios: 'desistências repetidas', pagina: '/admin/assinaturas' },
   cadastro: { novo: 'Cadastro novo', um: 'cadastro', varios: 'cadastros', pagina: '/admin/usuarios' },
 }
 

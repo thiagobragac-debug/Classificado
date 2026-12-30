@@ -1,6 +1,7 @@
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { desceDeNivel, fracaoRestante } from '@/lib/pricing/diferenca-de-plano'
 import { NextResponse } from 'next/server'
+import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { selectGateway, isNativePlanSwitchEligible } from '@/lib/gateways'
 import { resolveCountryCode } from '@/lib/local/geoip'
@@ -20,6 +21,7 @@ import { documentoValido } from '@/lib/contas/documento'
 const ERRORS = {
   pt: {
     missingAuth: 'Cabeçalho de autorização ausente.',
+    desistenciaEmAnalise: 'Você desistiu de duas ou mais assinaturas nos últimos 12 meses. Para assinar de novo, nossa equipe precisa aprovar. Já recebemos o seu pedido e avisaremos por e-mail. Nada foi cobrado.',
     semPrecoNaMoeda: 'Sua assinatura atual foi paga em dólar e este plano não tem preço em dólar. Para não perder o tempo já pago, troque quando ela terminar ou escreva para contato@tauzeclass.com.br.',
     unauthorized: 'Não autorizado.',
     tooManyAttempts: 'Muitas tentativas. Aguarde um momento.',
@@ -32,6 +34,7 @@ const ERRORS = {
   },
   es: {
     missingAuth: 'Falta el encabezado de autorización.',
+    desistenciaEmAnalise: 'Desististe de dos o más suscripciones en los últimos 12 meses. Para suscribirte de nuevo, nuestro equipo debe aprobarlo. Ya recibimos tu pedido y te avisaremos por correo. No se cobró nada.',
     semPrecoNaMoeda: 'Tu suscripción actual se pagó en dólares y este plan no tiene precio en dólares. Para no perder el tiempo ya pagado, cambia cuando termine o escribe a contato@tauzeclass.com.br.',
     unauthorized: 'No autorizado.',
     tooManyAttempts: 'Demasiados intentos. Espera un momento.',
@@ -178,6 +181,10 @@ export async function POST(req: Request) {
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle()
+
+        if (!existingActiveSub && await esperaLiberacao(supabase, user.id, documentoValido(doc) ? impressaoDoDocumento(doc, settings) : null)) {
+          return NextResponse.json({ error: tx.desistenciaEmAnalise }, { status: 409 })
+        }
 
         const isPlanSwitch = !!(existingActiveSub && (existingActiveSub.plan !== plan.name || existingActiveSub.billing_cycle !== billingCycle))
 

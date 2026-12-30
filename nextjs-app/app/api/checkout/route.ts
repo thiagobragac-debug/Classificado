@@ -18,6 +18,7 @@ import { somarCiclo } from '@/lib/datas/somar-meses'
 import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
 import { desceDeNivel, diferencaDePlano, fracaoRestante, nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
 import { enviarSemBloquear, montarEmailConfirmacao } from '@/lib/emails/subscription-emails'
+import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
 
@@ -231,6 +232,11 @@ export async function POST(req: Request) {
     const substituiAtual = isPlanSwitch || emAtraso
     if (existingActiveSub && !substituiAtual) {
       return NextResponse.json({ error: tx.alreadyHasPlan }, { status: 409 })
+    }
+
+    // Só para assinatura nova: quem já é assinante segue trocando de plano normalmente.
+    if (!existingActiveSub && await esperaLiberacao(supabase, user.id, impressaoDoDocumento(billingData?.doc, settings))) {
+      return NextResponse.json({ error: tx.desistenciaEmAnalise, code: 'withdraw_approval' }, { status: 409 })
     }
 
     // --- Build adapter with keys from DB ---

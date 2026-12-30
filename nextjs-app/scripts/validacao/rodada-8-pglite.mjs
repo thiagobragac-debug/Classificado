@@ -144,6 +144,18 @@ await db.exec(`update profiles set is_blocked = false where id = '${CAIO}'; upda
 await db.exec(`update user_secrets set document_number = null where id = '${ANA}'; update profiles set kyc_status = 'none' where id = '${ANA}'`);
 await db.query(`select set_config('request.jwt.claims', '', false)`);
 
+// Quem desiste repetidamente espera a equipe: só o servidor vê os pedidos, e o admin é avisado.
+await db.exec(`insert into liberacoes_assinatura (user_id, desistencias) values ('${CAIO}', 2)`);
+await db.exec(`insert into webhook_failures (gateway, event_type, reason, details) values ('pagarme', 'x', 'withdraw_repeated', '{"userId":"${CAIO}"}')`);
+for (const [quem, papel] of [[null, 'anon'], [CAIO, 'authenticated'], [ADM, 'authenticated']]) reg(`liberação: ${papel} não lê direto`, falhou(await como(quem, 'select count(*) from liberacoes_assinatura', papel), '42501'));
+reg('liberação: dono não se libera', falhou(await como(CAIO, `update liberacoes_assinatura set decisao = 'liberada' returning 1`), '42501'));
+const pend = await como(null, "select pendencias_admin(now() - interval '1 hour')", 'service_role');
+reg('liberação: entra nas pendências e nas novidades', pend.pendentes?.assinatura === 1 && ['assinatura', 'desistencia'].every(t => pend.novos.some(n => n.tipo === t && n.titulo === 'caio')), pend);
+reg('pendências seguem só do servidor', falhou(await como(CAIO, 'select pendencias_admin(now())'), '42501'));
+await db.exec("update liberacoes_assinatura set decisao = 'recusada'");
+reg('liberação: decidida sai das pendências', (await como(null, 'select pendencias_admin(now())', 'service_role')).pendentes?.assinatura === undefined);
+await db.exec(`insert into institutional_pages (id, title, group_name, content, content_es) values ('privacidade', 'P', 'G', '<ul><li data-i18n="inst_tpl_html_381"><strong data-i18n="inst_tpl_379">Logs de acesso:</strong></li></ul>', '<ul><li data-i18n="inst_tpl_html_381"><strong data-i18n="inst_tpl_379">Registros de acceso:</strong></li></ul>') on conflict (id) do update set content = excluded.content, content_es = excluded.content_es`);
+
 const k = migration('20261231120000_kyc_status_privado.sql');
 await db.exec(k); await db.exec(k);
 for (const [quem, papel] of [[null, 'anon'], [ANA, 'authenticated']]) {
@@ -158,6 +170,7 @@ reg('servidor lê tudo', await como(null, `select kyc_status from profiles where
 reg('vendedor não envia mais foto direto', falhou(await envia(BIA, 'ad-images', `${BIA}/draft/c.webp`), '42501'));
 reg('nem miniatura', falhou(await envia(BIA, 'ad-images', `${BIA}/draft/a.v2.thumb.webp`), '42501'));
 reg('admin segue enviando banner', await envia(ADM, 'ad-images', `${ADM}/banners/x.webp`) !== undefined && !falhou(await envia(ADM, 'ad-images', `${ADM}/banners/y.webp`), '42501'));
+reg('privacidade: prazo dos documentos entra uma vez, nos dois idiomas', await um(`select (length(content) - length(replace(content, '180 dias', ''))) = 8 and (length(content_es) - length(replace(content_es, '180 días', ''))) = 8 from institutional_pages where id = 'privacidade'`) === true);
 reg('rotina de documentos cadastrada uma vez', await um(`select count(*) from rotinas_diarias where rota = 'purge-kyc-docs'`) === 1);
 
 // Busca por distância: 320 anúncios em volta de Brasília, um longe e um rascunho perto.

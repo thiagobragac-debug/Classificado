@@ -6,6 +6,7 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { getCurrencySymbol } from '@/lib/currency'
+import PedidosDeLiberacao from './PedidosDeLiberacao'
 
 type Assinatura = {
   id: string
@@ -185,6 +186,8 @@ export default function AdminAssinaturas() {
         <h1 className="adm-page-title">Gestão de Assinaturas</h1>
         <p className="adm-page-sub">Gerencie planos, pagamentos e receita recorrente do portal.</p>
       </div>
+
+      <PedidosDeLiberacao />
 
       {/* BUG CORRIGIDO (reteste do site, 2026-08-25): `atrasados` já era
           calculado mas não tinha card nenhum no grid — uma assinatura

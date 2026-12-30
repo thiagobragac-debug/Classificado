@@ -19,6 +19,11 @@ describe('montarEmailAdmin', () => {
     expect(e.text).toContain('e mais 3')
     expect(e.text).toContain('/admin/usuarios')
   })
+  it('desistência repetida e assinatura para liberar levam às Assinaturas', () => {
+    const e = montarEmailAdmin({ ...base, novos: [{ tipo: 'desistencia', titulo: 'Ana' }], total_novos: 1, pendentes: { assinatura: 1 } })!
+    expect(e.text).toContain('Desistiu de novo (valor já devolvido): Ana')
+    expect(e.text).toMatch(/- 1 assinatura para liberar: \S+\/admin\/assinaturas/)
+  })
   it('só pendências antigas vira lembrete', () => {
     const e = montarEmailAdmin({ ...base, pendentes: { denuncia: 2, verificacao: 1 } })!
     expect(e.subject).toMatch(/^Lembrete/)

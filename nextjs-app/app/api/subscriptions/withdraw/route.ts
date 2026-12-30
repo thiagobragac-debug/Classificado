@@ -4,7 +4,8 @@ import type { GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
-import { assinaturaADevolver, fimDoPrazoDeDesistencia } from '@/lib/contas/desistencia'
+import { assinaturaADevolver } from '@/lib/contas/desistencia'
+import { desistenciasRecentes } from '@/lib/contas/desistencias-repetidas'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 
@@ -75,9 +76,8 @@ export async function POST(req: Request) {
       console.error(`[Desistência] sub ${sub.id} devolvida, mas o encerramento falhou (HTTP ${r.status}).`)
       await logWebhookFailure(supabase, gateway, 'payment.refunded', 'withdraw_close_failed', { subscriptionId: sub.id })
     }
-    // Nada é negado a quem repete: fica o registro no monitoramento, para o admin decidir.
-    const anteriores = todas.filter(s => s.id !== sub.id && s.status === 'cancelled' && s.cancel_at_period_end === false && s.gateway_subscription_id && s.current_period_end
-      && new Date(s.current_period_end) <= fimDoPrazoDeDesistencia(s.created_at)).length
+    // Nada é negado a quem repete: fica o registro, e o admin recebe por e-mail (pendencias_admin).
+    const anteriores = desistenciasRecentes(todas.filter(s => s.id !== sub.id)).length
     if (anteriores > 0) await logWebhookFailure(supabase, gateway, 'payment.refunded', 'withdraw_repeated', { userId: user.id, anteriores })
     return NextResponse.json({ success: true, message: tx.ok })
   } catch (err) {

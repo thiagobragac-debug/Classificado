@@ -277,6 +277,16 @@ export function montarEmailAviso(tipo: AvisoAssinatura, d: { plano: string; vali
   return { subject, text: [es ? 'Hola,' : 'Olá,', '', ...linhas, '', 'Tauze Class'].join('\n') }
 }
 
+/** Decisão da equipe sobre quem já desistiu duas vezes em 12 meses. */
+export function montarEmailLiberacao(liberada: boolean, idioma: Idioma): { subject: string; text: string } {
+  const es = idioma === 'es', link = `${SITE_URL}${es ? '/es' : ''}/planos`
+  const [assunto, corpo] = liberada
+    ? es ? ['Ya puedes suscribirte de nuevo', `Revisamos tu pedido y ya puedes elegir un plan: ${link}`] : ['Você já pode assinar de novo', `Analisamos o seu pedido e você já pode escolher um plano: ${link}`]
+    : es ? ['Sobre tu pedido de suscripción', 'Revisamos tu pedido y, por ahora, no fue posible liberar una nueva suscripción. Tu cuenta sigue activa en el plan Gratis. Si tienes dudas, escribe a contato@tauzeclass.com.br.']
+      : ['Sobre o seu pedido de assinatura', 'Analisamos o seu pedido e, por enquanto, não foi possível liberar uma nova assinatura. Sua conta continua ativa no plano Grátis. Se tiver dúvida, escreva para contato@tauzeclass.com.br.']
+  return { subject: `${assunto} — Tauze Class`, text: [es ? 'Hola,' : 'Olá,', '', corpo, '', 'Tauze Class'].join('\n') }
+}
+
 /** Busca o e-mail e o país do cliente e envia o aviso. Nunca lança. */
 export async function avisarCliente(
   supabase: ReturnType<typeof createAdminClient>,
