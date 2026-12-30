@@ -12,15 +12,15 @@ import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
 import { devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
 import { documentoJaConsumiuPromo, promoEmCursoComDocumento, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
-import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
-import { somarCiclo } from '@/lib/datas/somar-meses'
 import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
-import { desceDeNivel, diferencaDePlano, fracaoRestante, nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
-import { enviarSemBloquear, montarEmailConfirmacao } from '@/lib/emails/subscription-emails'
+import { desceDeNivel, diferencaDePlano, fracaoRestante } from '@/lib/pricing/diferenca-de-plano'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
+import { trocarNoLugar } from '@/app/api/checkout/trocar-no-lugar'
+import { encerrarAntiga } from '@/app/api/checkout/encerrar-antiga'
+import { ativarSemCobranca } from '@/app/api/checkout/ativar-sem-cobranca'
 
 // Tolerância de centavo entre o valor que o cliente exibiu e o que o servidor
 // calcula (a conta do cliente usa float; a do servidor arredonda a centavos).
@@ -642,216 +642,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
     }
 
-    // --- Troca de plano com assinatura já existente ---
-    //
-    // Quando dá pra trocar a MESMA assinatura na Stripe (gateway atual e
-    // antigo são os dois Stripe), usa o suporte nativo de proration dela —
-    // é o único gateway com essa API pronta. Upgrade cobra a diferença
-    // proporcional agora (proration_behavior=always_invoice), downgrade só
-    // aplica o preço novo na próxima fatura, sem cobrar nem creditar nada
-    // agora (proration_behavior=none) — o `prorate` abaixo é essa decisão,
-    // baseada em qual preço é maior.
-    //
-    // Pros demais gateways (sem essa API) ou troca entre gateways
-    // diferentes, cai no caminho antigo: cancela a assinatura anterior e
-    // cria uma nova.
-    //
-    // BUG CORRIGIDO (validação do zero, 4ª rodada): um cupom de 100% off
-    // aplicado numa troca nativa entrava aqui com finalPrice=0 e
-    // proration_behavior=always_invoice (upgrade) gravava unit_amount=0
-    // como preço RECORRENTE PERMANENTE da assinatura na Stripe — sem
-    // nenhum mecanismo de restaurar o preço depois. Confirmado ao vivo.
-    // Excluir finalPrice<=0 daqui empurra pro caminho de baixo (cancela a
-    // assinatura antiga de verdade + bypass local), que é o mesmo
-    // tratamento que uma assinatura nova com cupom 100% já recebe.
-    // BUG CORRIGIDO (validação do zero, rodada 6): Mercado Pago, Pagar.me e
-    // Asaas ganharam updateSubscriptionPlan nesta rodada, mas nenhum deles
-    // tem conceito de proração (não dá pra cobrar a diferença de upgrade na
-    // hora como a Stripe faz) — por isso só entram aqui em DOWNGRADE
-    // (!prorate). Upgrade nessas 3 gateways continua no fallback de
-    // cancelar+recriar abaixo, que já cobra o preço cheio na hora (mesmo
-    // comportamento de sempre, não piorou nem melhorou nesta rodada).
-    // A decisão (trocaNoLugar, acima) vem de lib/gateways/index.ts, fonte única.
-    //
-    // BUG CORRIGIDO (achado ao vivo, teste completo de pagamento, 2026-09-01):
-    // uma assinatura Stripe (e o item de preço dela) fica travada na moeda da
-    // 1ª cobrança — a API rejeita de verdade um items[0][price_data][currency]
-    // diferente do já estabelecido ("The price specified only supports `brl`.
-    // This doesn't match the expected currency: `usd`."), confirmado ao vivo
-    // trocando PRO/USD -> Premium/BRL numa assinatura Stripe já existente.
-    // gatewaySuportaTrocaNativa não olhava pra moeda — todo cliente
-    // internacional trocando entre um plano com price_usd cadastrado e um
-    // sem (ou entre dois com price_usd em moedas diferentes) caía num 502
-    // determinístico ("Não foi possível trocar de plano"), preso pra sempre
-    // nessa combinação até um admin igualar a moeda dos dois planos: mesmo
-    // erro em toda nova tentativa, sem fallback. Quando a moeda muda, isto
-    // não é mais "atualizar a mesma assinatura" — é uma assinatura NOVA (que
-    // o fallback de cancelar-e-criar abaixo já sabe fazer, criando Customer/
-    // Product novos na moeda certa), então basta excluir esse caso da
-    // elegibilidade nativa em vez de tentar e falhar.
+    // Troca na mesma assinatura do gateway (ver trocar-no-lugar.ts).
     if (trocaNoLugar && adapter.updateSubscriptionPlan) {
-      try {
-        if (appliedCoupon) {
-          const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
-          if (rpcErr || success === false) {
-            await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
-            return NextResponse.json({ error: tx.couponLimitReachedRace }, { status: 400 })
-          }
-        }
-
-        // BUG CORRIGIDO (validação de 2026-08-26): checkoutId (UUID que o
-        // CheckoutModal gera por abertura do modal) como nonce de
-        // idempotência — ver comentário em lib/gateways/types.ts.
-        const idNoGateway = existingActiveSub!.gateway_subscription_id!
-        if (diferenca > 0) {
-          try {
-            await adapter.cobrarDiferenca!(idNoGateway, diferenca, `Diferença para o plano ${plan.name}`, checkoutId)
-          } catch (err) {
-            // Sem resposta certa o cartão pode ter sido cobrado: fica no Monitoramento.
-            if ((err as { declined?: boolean } | undefined)?.declined !== true) {
-              await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_unconfirmed', { subscriptionId: existingActiveSub!.id })
-            }
-            throw err
-          }
-        }
-        const trocarPreco = () => adapter.updateSubscriptionPlan!(idNoGateway, gatewayPlan, prorate, checkoutId)
-        // Depois de cobrar a diferença não dá para voltar atrás: o plano é liberado mesmo que
-        // o preço das próximas cobranças não tenha mudado, e a equipe é avisada.
-        const switchResult: { currentPeriodEnd?: string } = !cobraDiferenca ? await trocarPreco() : await trocarPreco().catch(trocarPreco).catch(async (err: unknown) => {
-          if (diferenca <= 0) throw err
-          console.error(`[Checkout] Diferença cobrada, mas o preço da sub ${existingActiveSub!.id} não mudou no gateway:`, (err as Error | undefined)?.message || err)
-          await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_price_update_failed', { subscriptionId: existingActiveSub!.id })
-          return {}
-        })
-
-        // BUG CORRIGIDO (validação do zero, rodada 6): condiciona o UPDATE ao
-        // status ainda ser o mesmo lido no topo desta requisição — fecha a
-        // mesma janela TOCTOU já corrigida em /api/subscriptions/cancel (um
-        // cancel concorrente rodando entre a leitura de existingActiveSub no
-        // topo desta requisição e este ponto). A chamada ao gateway já
-        // aconteceu (não dá pra desfazer de forma simples), então zero
-        // linhas afetadas aqui só vira um log — precisa de revisão manual,
-        // não bloqueia a resposta de sucesso pro usuário.
-        // BUG CORRIGIDO (achado ao vivo, varredura de segurança/
-        // confiabilidade, 2026-09-24): hardcoded pra 'active' — desde que
-        // existingActiveSub passou a incluir 'past_due' (mesma correção,
-        // ver comentário acima), esse guard sempre achava 0 linhas quando a
-        // assinatura original era 'past_due' (nunca virou 'active' antes),
-        // disparando o log de "revisão manual" numa condição normal, não
-        // numa corrida real. Usa o status realmente lido, não um literal.
-        const { data: switchUpdateResult } = await supabase.from('subscriptions').update({
-          plan: plan.name,
-          price: finalPrice,
-          currency,
-          billing_cycle: cycle,
-          // Só a subida cobra agora; na descida o ciclo atual foi pago pelo preço antigo.
-          paid_price: prorate ? finalPrice : pagoNoCiclo,
-          // BUG CORRIGIDO (validação do zero, 3ª rodada): current_period_end
-          // nunca era atualizado aqui — ficava com o valor da assinatura
-          // anterior à troca, o que é especialmente errado numa troca de
-          // CICLO (mensal↔anual), que a Stripe realinha de verdade.
-          ...(switchResult.currentPeriodEnd ? { current_period_end: switchResult.currentPeriodEnd } : {}),
-          // BUG CRÍTICO CORRIGIDO (revisão adversarial, 27/set/2026): sem
-          // isto, uma troca de plano nativa (upgrade/downgrade) dentro do 1o
-          // ciclo promocional do plano ANTIGO herdava promo_first_cycle_
-          // pending=true e promo_full_price do plano antigo — o webhook/cron
-          // de reajuste então reprecificava o plano NOVO com o preço cheio
-          // do plano ANTIGO, pra sempre (ex.: troca PRO->Premium com o
-          // desconto do PRO ainda pendente fazia o Premium ser reajustado
-          // pro preço cheio do PRO). A promoção nunca se aplica a uma troca
-          // de plano (promoAtiva já exige !isPlanSwitch, ver linha 315) —
-          // qualquer promoção pendente do plano antigo é encerrada aqui.
-          promo_first_cycle_pending: false,
-          promo_full_price: null,
-          updated_at: new Date().toISOString(),
-        }).eq('id', existingActiveSub!.id).eq('status', existingActiveSub!.status).select('id')
-
-        // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
-        // guarda abaixo detectava a corrida (0 linhas afetadas — outra
-        // operação, ex. um cancelamento concorrente, já mudou o status dessa
-        // assinatura) mas o bloco de sincronização de downgrade rodava
-        // incondicionalmente mesmo assim, sobrescrevendo profiles/
-        // user_secrets por cima do que a outra operação acabou de gravar.
-        // Detectar a corrida sem impedir a escrita seguinte não protegia
-        // nada — reproduzido em cenário de downgrade concorrente com
-        // cancelamento. Guarda agora bloqueia o bloco de entitlement inteiro.
-        const trocaAplicadaComSeguranca = !!switchUpdateResult && switchUpdateResult.length > 0
-        if (!trocaAplicadaComSeguranca) {
-          console.error(`[Checkout] Troca de plano aplicada na Stripe, mas a assinatura local ${existingActiveSub!.id} não estava mais 'active' no momento da escrita — revisão manual necessária, entitlement NÃO sincronizado.`)
-          if (diferenca > 0) await logWebhookFailure(supabase, gatewayName, 'checkout', 'entitlement_update_failed', { subscriptionId: existingActiveSub!.id })
-        }
-
-        // Quando o plano novo passa a valer (regra do dono, 30/12/2026):
-        // - descer: só na renovação, que lê subscriptions.plan. Até lá vale o que foi pago;
-        // - subir na Stripe: quando o aviso da fatura da diferença chega (plan_changed);
-        // - subir na Pagar.me: agora, porque a diferença acabou de ser paga.
-        if (cobraDiferenca && trocaAplicadaComSeguranca) {
-          const liberar = () => supabase.from('user_secrets').update({ plan: nivelDoPlano(plan.name), plan_id: plan.id }).eq('id', user.id)
-          await supabase.from('profiles').update({
-            subscription_status: 'active',
-            plan_expires_at: switchResult.currentPeriodEnd || existingActiveSub!.current_period_end || null,
-          }).eq('id', user.id)
-          let { error: liberarErr } = await liberar()
-          if (liberarErr) ({ error: liberarErr } = await liberar())
-          if (liberarErr) {
-            console.error(`[Checkout] Diferença paga, mas o plano não foi liberado para a sub ${existingActiveSub!.id}:`, liberarErr.message)
-            await logWebhookFailure(supabase, gatewayName, 'checkout', 'entitlement_update_failed', { subscriptionId: existingActiveSub!.id })
-          }
-          await reavaliarCotaAnuncios(supabase, user.id, plan.id)
-          if (diferenca > 0 && user.email) {
-            const fim = switchResult.currentPeriodEnd || existingActiveSub!.current_period_end
-            await enviarSemBloquear(user.email, montarEmailConfirmacao({
-              plano: plan.name, ciclo: cycle, valorPago: diferenca, moeda: currency,
-              proximaCobranca: fim ? new Date(fim) : null, idioma: lang,
-            }), `diferença de plano da assinatura ${existingActiveSub!.id}`)
-          }
-        }
-
-        // BUG CORRIGIDO (validação do zero, 4ª rodada — CRÍTICO): este
-        // bloco fazia DELETE do lock aqui, reabrindo a PK checkoutId pra um
-        // INSERT futuro. Um retry genuíno com o MESMO checkoutId depois do
-        // sucesso (ex.: resposta perdida por timeout, exatamente o cenário
-        // que motivou o design deste lock) passava pelo INSERT sem
-        // conflito, achava existingActiveSub.plan já igual ao alvo
-        // (isPlanSwitch=false) e caía em createSubscription — que SEMPRE
-        // cria Customer+Subscription novos e cobra na hora. Confirmado ao
-        // vivo, 3x de forma independente: segunda assinatura Stripe real
-        // criada e cobrada, assinatura original ficando ativa em paralelo.
-        // Marcar como status terminal (em vez de apagar) mantém a PK
-        // ocupada pra sempre — um retry com o mesmo checkoutId esbarra de
-        // novo no 23505, como deveria.
-        await supabase.from('subscriptions').update({
-          status: 'switch_applied',
-          updated_at: new Date().toISOString(),
-        }).eq('id', phantomSub.id)
-
-        return NextResponse.json({
-          success: true,
-          checkoutUrl: null,
-          gateway: gatewayName,
-          sessionId: null,
-          planSwitch: true,
-          prorated: prorate,
-        })
-      } catch (switchErr) {
-        if (appliedCoupon) {
-          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
-        }
-        await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
-        // BUG CORRIGIDO (validação de 2026-08-26): switchErr.message tinha
-        // o corpo cru da resposta de erro da Stripe concatenado direto no
-        // JSON devolvido ao cliente — incluía request_log_url (link do
-        // dashboard interno da Stripe) e o account ID do merchant. Loga o
-        // detalhe completo só no servidor; devolve mensagem genérica.
-        console.error('[Checkout] Failed to switch plan on existing subscription:', (switchErr as Error).message)
-        // Recusa definitiva (ex.: fatura de proração recusada): 402, pro
-        // modal rotacionar o checkoutId (a nonce de idempotência do update é
-        // derivada dele). Falha ambígua (rede/5xx) continua 502.
-        if ((switchErr as { declined?: boolean } | undefined)?.declined === true) {
-          return NextResponse.json({ error: tx.planSwitchDeclined }, { status: 402 })
-        }
-        return NextResponse.json({ error: tx.planSwitchFailed }, { status: 502 })
-      }
+      return await trocarNoLugar({
+        supabase, adapter, gatewayName, gatewayPlan, user, plan, cycle, currency, lang, checkoutId, tx,
+        existingActiveSub: existingActiveSub!, phantomSub, appliedCoupon, finalPrice, prorate, pagoNoCiclo, cobraDiferenca, diferenca,
+      })
     }
 
     // Fallback (gateways sem update nativo, troca entre gateways
@@ -886,72 +682,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // Chamada ao gateway (ou local) da assinatura NOVA já teve sucesso quando
-    // isto é chamado — cancela a antiga só agora. Nunca lança: uma falha aqui
-    // é logada pra revisão manual, mas não desfaz a assinatura nova (que já
-    // está paga/ativa).
-    //
-    // Assinatura vencida aqui dentro pode continuar viva no gateway (o vencimento
-    // local não a cancela, porque um pagamento atrasado ainda pode salvá-la). Quem
-    // assina de novo não pode acabar cobrado pelas duas.
-    const encerrarVencidasNoGateway = async () => {
-      try {
-        const { data: vencidas, error } = await supabase
-          .from('subscriptions')
-          .select('id, gateway, gateway_subscription_id')
-          .eq('user_id', user.id)
-          .eq('status', 'expired')
-          .neq('id', phantomSub.id)
-          .not('gateway_subscription_id', 'is', null)
-          .not('current_period_end', 'is', null)
-        if (error) throw error
-        for (const v of vencidas || []) {
-          const a = montarAdapter(settings, v.gateway)
-          if (!a) throw new Error(`Gateway '${v.gateway}' sem credenciais configuradas`)
-          await a.cancelSubscription(v.gateway_subscription_id!)
-          await supabase.from('subscriptions')
-            .update({ status: 'cancelled', cancel_at_period_end: false, updated_at: new Date().toISOString() })
-            .eq('id', v.id).eq('status', 'expired')
-        }
-      } catch (err) {
-        console.error('[Checkout] Falha ao encerrar no gateway uma assinatura vencida (a rotina diária tenta de novo):', (err as Error | undefined)?.message || err)
-        await logWebhookFailure(supabase, gatewayName, 'checkout', 'replaced_subscription_cancel_failed', { subscriptionId: phantomSub.id })
-      }
-    }
-    const finalizarCancelamentoAntigo = async () => {
-      await encerrarVencidasNoGateway()
-      if (!substituiAtual) return
-      try {
-        if (oldAdapterParaTrocaFallback) {
-          await oldAdapterParaTrocaFallback.cancelSubscription(existingActiveSub!.gateway_subscription_id!)
-        }
-        // BUG CORRIGIDO (achado ao vivo, varredura de segurança/
-        // confiabilidade, 2026-09-24): mesmo motivo do guard em
-        // updateSubscriptionPlan acima — usa o status realmente lido no
-        // topo da requisição, não o literal 'active', pra não confundir uma
-        // assinatura antiga 'past_due' (caso normal, agora suportado) com
-        // uma corrida real.
-        const { data: cancelOldResult } = await supabase.from('subscriptions').update({
-          status: 'cancelled',
-          cancel_at_period_end: false,
-          // BUG MÉDIO CORRIGIDO (revisão adversarial, 27/set/2026): mesma
-          // razão do fix acima na troca nativa -- sem isto, uma reativação
-          // futura desta linha (endpoint admin/subscriptions/reactivate)
-          // herdaria promo_first_cycle_pending=true e um promo_full_price
-          // referente a um plano que nem é mais o dela, disparando reajuste
-          // pro preço errado indefinidamente.
-          promo_first_cycle_pending: false,
-          promo_full_price: null,
-          updated_at: new Date().toISOString(),
-        }).eq('id', existingActiveSub!.id).eq('status', existingActiveSub!.status).select('id')
-        if (!cancelOldResult || cancelOldResult.length === 0) {
-          console.error(`[Checkout] Assinatura nova criada, mas a antiga ${existingActiveSub!.id} não estava mais 'active' na hora de cancelar — revisão manual necessária.`)
-        }
-      } catch (cancelErr) {
-        console.error('[Checkout] Assinatura nova criada com sucesso, mas falha ao cancelar a antiga no gateway (a rotina diária tenta de novo):', (cancelErr as Error).message)
-        await logWebhookFailure(supabase, gatewayName, 'checkout', 'replaced_subscription_cancel_failed', { subscriptionId: existingActiveSub!.id })
-      }
-    }
+    const finalizarCancelamentoAntigo = () => encerrarAntiga({
+      supabase, settings, gatewayName, userId: user.id, phantomSub, substituida: substituiAtual ? existingActiveSub : null, oldAdapter: oldAdapterParaTrocaFallback,
+    })
 
     const paymentData = {
       method: paymentMethod || 'card',
@@ -972,93 +705,9 @@ export async function POST(req: Request) {
       ip: resolverIpConfiavel(req.headers) ?? '127.0.0.1',
     }
 
-    // --- 100% OFF Bypass (Local Checkout) ---
-    // Este é o ÚNICO caminho sem nenhuma chamada de gateway — não há
-    // pagamento a reconciliar, então sincronizar o entitlement na hora é
-    // correto (não é o mesmo risco do bug de proração corrigido acima).
+    // Cupom de 100%: nada a cobrar, o plano é liberado aqui mesmo.
     if (finalPrice <= 0) {
-      if (appliedCoupon) {
-        const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
-        if (rpcErr || success === false) {
-           await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
-           return NextResponse.json({ error: tx.couponApplyError }, { status: 400 })
-        }
-      }
-
-      const end = somarCiclo(new Date(), cycle)
-      // Aqui não há cobrança a adiar: os dias já pagos entram depois do ciclo grátis.
-      if (credito) end.setTime(end.getTime() + credito.dias * 86400000)
-
-      // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): as
-      // 3 escritas abaixo (subscriptions/profiles/user_secrets) não checavam
-      // erro nenhum antes de finalizarCancelamentoAntigo() rodar — nesse
-      // caminho (bypass de 100% off) não existe gateway nenhum confirmando a
-      // nova assinatura, a ÚNICA "prova" de que ela existe é o UPDATE de
-      // subscriptions abaixo ter realmente afetado a linha. Se ele falhar
-      // (erro do Postgres, linha apagada concorrentemente) em silêncio — o
-      // postgrest-js nunca lança exceção por isso, só devolve {error} — a
-      // função de cancelamento rodava do mesmo jeito e cancelava a
-      // assinatura antiga de verdade, reproduzindo a exata falha ("cliente
-      // sem plano nenhum") que a correção original desta rodada queria
-      // eliminar, só que via erro de escrita local em vez de falha do
-      // gateway.
-      const { data: novaAtivadaResult, error: novaAtivadaErr } = await supabase.from('subscriptions').update({
-        status: 'active',
-        current_period_end: end.toISOString(),
-        ...(credito ? { credit_until: end.toISOString() } : {}),
-      }).eq('id', phantomSub.id).select('id')
-
-      if (novaAtivadaErr || !novaAtivadaResult || novaAtivadaResult.length === 0) {
-        console.error('[Checkout] Falha ao confirmar a nova assinatura (bypass 100% off) — assinatura antiga NÃO será cancelada:', novaAtivadaErr?.message || 'nenhuma linha afetada')
-        if (appliedCoupon) {
-          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
-        }
-        return NextResponse.json({ error: tx.internal }, { status: 500 })
-      }
-
-      await supabase.from('profiles').update({
-        subscription_status: 'active',
-        plan_expires_at: end.toISOString()
-      }).eq('id', user.id)
-
-      let planEnum = 'free'
-      if (plan.name.toLowerCase().includes('premium')) planEnum = 'premium'
-      else if (plan.name.toLowerCase().includes('pro')) planEnum = 'pro'
-
-      // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial):
-      // user_secrets.plan — não profiles.plan_id — é a fonte real de
-      // entitlement lida em produção (StepPhotos.tsx, ProfileTab.tsx,
-      // PricingClientUI.tsx). A guarda acima só cobria subscriptions.update;
-      // se ESTA escrita falhasse em silêncio (postgrest-js nunca lança
-      // exceção por erro de escrita), finalizarCancelamentoAntigo() rodava
-      // do mesmo jeito — cancelando a assinatura antiga de verdade enquanto
-      // o entitlement real do cliente ficava preso no plano antigo.
-      const { data: secretsResult, error: secretsErr } = await supabase.from('user_secrets').update({
-        plan: planEnum,
-        plan_id: plan.id
-      }).eq('id', user.id).select('id')
-
-      if (secretsErr || !secretsResult || secretsResult.length === 0) {
-        console.error('[Checkout] Falha ao sincronizar user_secrets (bypass 100% off) — assinatura antiga NÃO será cancelada:', secretsErr?.message || 'nenhuma linha afetada')
-        if (appliedCoupon) {
-          await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
-        }
-        return NextResponse.json({ error: tx.internal }, { status: 500 })
-      }
-
-      // Plano liberado na hora (bypass de 100%): reavalia a cota de anúncios --
-      // quem volta a assinar não pode herdar o prazo de graça de um
-      // rebaixamento anterior (ver lib/gateways/ad-quota-grace.ts).
-      await reavaliarCotaAnuncios(supabase, user.id, plan.id)
-
-      await finalizarCancelamentoAntigo()
-
-      return NextResponse.json({
-        success: true,
-        checkoutUrl: null,
-        gateway: 'local',
-        sessionId: null,
-      })
+      return await ativarSemCobranca({ supabase, user, plan, cycle, credito, phantomSub, appliedCoupon, tx, finalizarCancelamentoAntigo })
     }
 
     // --- Atomic Coupon Lock Before Gateway ---

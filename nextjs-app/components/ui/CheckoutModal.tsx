@@ -17,6 +17,10 @@ import { StripeCartaoForm } from './StripeCartaoForm'
 import TrocarCartaoModal from './TrocarCartaoModal'
 import { initMercadoPago, CardPayment } from '@mercadopago/sdk-react'
 import { TRANSLATIONS } from './checkout-textos'
+import type { CupomAplicado } from './checkout-modal/tipos'
+import CampoCupom from './checkout-modal/CampoCupom'
+import DadosDeCobranca from './checkout-modal/DadosDeCobranca'
+import FormularioCartao from './checkout-modal/FormularioCartao'
 
 // BUG CORRIGIDO (validação de 2026-08-26): o tipo tinha 'pix'/'boleto',
 // e existia um METHOD_LABELS (⚡ PIX / 🧾 Boleto) nunca renderizado em
@@ -36,14 +40,6 @@ interface PlanoCheckout {
   promotional_price?: number | string | null
   currency?: string | null
 }
-
-interface CupomAplicado {
-  code: string
-  discount_type: 'percentage' | 'fixed'
-  discount_value: number
-  discount_value_usd?: number | null
-}
-
 
 // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): "R$" estava
 // hardcoded em 4 lugares deste modal, enquanto os cards de /planos (fora
@@ -835,59 +831,9 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
 
           {/* Coupon (step 1 normal, ou na confirmação de troca nativa) */}
           {!initializing && (isNativePlanSwitch || step === 1) && (
-            <div style={{ marginBottom: '1.5rem', padding: '1rem', border: '1px dashed #cbd5e1', borderRadius: '10px' }}>
-              {!coupon ? (
-                <>
-                  <label htmlFor="coupon" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>
-                    {t.couponQuestion}
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      id="coupon" type="text" value={couponCode}
-                      onChange={e => setCouponCode(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          if (!loadingCoupon && couponCode) handleApplyCoupon()
-                        }
-                      }}
-                      placeholder={t.couponPlaceholder}
-                      style={{ flex: 1, padding: '10px 14px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '8px' }}
-                    />
-                    <button type="button" onClick={handleApplyCoupon} disabled={loadingCoupon || !couponCode}
-                      style={{ padding: '0 16px', background: '#334155', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}>
-                      {loadingCoupon ? t.couponApplying : t.couponApply}
-                    </button>
-                  </div>
-                  {couponError && <p style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: '6px' }}>{couponError}</p>}
-                </>
-              ) : (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: '0.85rem', color: '#10b981', fontWeight: 700 }}>{t.couponAppliedPrefix} {coupon.code} {t.couponAppliedSuffix}</div>
-                    {/* BUG CORRIGIDO (RESOLVER PROBLEMA CUPOM): antes sempre
-                        mostrava o valor cadastrado em R$ mesmo quando a
-                        cobrança é USD e o cupom fixo não tem equivalente em
-                        dólar — "cupom aplicado" com um desconto que não era
-                        de fato descontado do preço final. */}
-                    {couponInapplicable ? (
-                      <div style={{ fontSize: '0.8rem', color: '#f59e0b' }}>{t.couponNotApplicableCurrency}</div>
-                    ) : (
-                      <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                        {t.couponDiscount} {coupon.discount_type === 'percentage' ? `${coupon.discount_value}%` : `${currencySymbol} ${formatAmount(displayCurrency === 'BRL' ? coupon.discount_value : (couponFixedUsdAmount ?? coupon.discount_value), lang)}`}
-                      </div>
-                    )}
-                    {!couponInapplicable && finalPrice > 0 && !promoVenceu && (
-                      <div style={{ fontSize: '0.8rem', color: '#64748b' }}>{t.couponRecurring}</div>
-                    )}
-                  </div>
-                  <button type="button" onClick={() => { setCoupon(null); setCouponCode('') }}
-                    style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, textDecoration: 'underline' }}>
-                    {t.couponRemove}
-                  </button>
-                </div>
-              )}
-            </div>
+            <CampoCupom
+              couponCode={couponCode} setCouponCode={setCouponCode} couponError={couponError} loadingCoupon={loadingCoupon} coupon={coupon} setCoupon={setCoupon} handleApplyCoupon={handleApplyCoupon} couponInapplicable={couponInapplicable} displayCurrency={displayCurrency} couponFixedUsdAmount={couponFixedUsdAmount} currencySymbol={currencySymbol} recorrente={finalPrice > 0 && !promoVenceu} lang={lang} t={t}
+            />
           )}
 
           {/* Verificação inicial (prevê se esta troca vai cair no caminho
@@ -934,65 +880,9 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           ) : step === 1 ? (
             <form onSubmit={handleBillingSubmit} noValidate>
               {exigeDadosBrasil && (
-                <>
-                <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: '#475569' }}>
-                  {t.billingIntro}
-                </p>
-                <div style={{ marginBottom: '1rem' }}>
-                  <label htmlFor="checkout-name" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>
-                    {t.fullName}
-                  </label>
-                  <input
-                    id="checkout-name" type="text" required value={name} onChange={e => setName(e.target.value)}
-                    style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                  />
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
-                  <div>
-                    <label htmlFor="checkout-doc" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.doc}</label>
-                    <input
-                      id="checkout-doc" type="text" required value={doc} onChange={e => setDoc(e.target.value)}
-                      style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="checkout-phone" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.phone}</label>
-                    <input
-                      id="checkout-phone" type="tel" required value={phone} onChange={e => setPhone(e.target.value)}
-                      style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                </div>
-                <p style={{ marginBottom: '1rem', fontSize: '0.9rem', color: '#475569', fontWeight: 600 }}>{t.billingAddress}</p>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-                  <div>
-                    <label htmlFor="checkout-cep" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cep}</label>
-                    <input id="checkout-cep" type="text" required value={cep} onChange={e => setCep(e.target.value)} style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }} />
-                  </div>
-                  <div>
-                    <label htmlFor="checkout-street" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.street}</label>
-                    <input id="checkout-street" type="text" required value={street} onChange={e => setStreet(e.target.value)} style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }} />
-                  </div>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
-                  <div>
-                    <label htmlFor="checkout-num" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.number}</label>
-                    <input id="checkout-num" type="text" required value={addressNumber} onChange={e => setAddressNumber(e.target.value)} style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }} />
-                  </div>
-                  <div>
-                    <label htmlFor="checkout-neigh" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.neighborhood}</label>
-                    <input id="checkout-neigh" type="text" required value={neighborhood} onChange={e => setNeighborhood(e.target.value)} style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }} />
-                  </div>
-                  <div>
-                    <label htmlFor="checkout-city" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.city}</label>
-                    <input id="checkout-city" type="text" required value={city} onChange={e => setCity(e.target.value)} style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }} />
-                  </div>
-                  <div>
-                    <label htmlFor="checkout-state" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.state}</label>
-                    <input id="checkout-state" type="text" required value={state} onChange={e => setState(e.target.value)} maxLength={2} style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }} />
-                  </div>
-                </div>
-                </>
+                <DadosDeCobranca
+                  name={name} setName={setName} doc={doc} setDoc={setDoc} phone={phone} setPhone={setPhone} cep={cep} setCep={setCep} street={street} setStreet={setStreet} addressNumber={addressNumber} setAddressNumber={setAddressNumber} neighborhood={neighborhood} setNeighborhood={setNeighborhood} city={city} setCity={setCity} state={state} setState={setState} t={t}
+                />
               )}
 
               {error && (
@@ -1026,8 +916,6 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                 </button>
               </div>
 
-
-
               {paymentMethod === 'card' && gatewayConfig?.gateway === 'stripe' && stripePromise && gatewayConfig.clientSecret && (
                 <div style={{ marginBottom: '1.5rem' }}>
                   {/* GAP CORRIGIDO (auditoria completa de i18n, 2026-08-26/27):
@@ -1058,115 +946,15 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               )}
 
               {paymentMethod === 'card' && gatewayConfig?.gateway === 'asaas' && (
-                <form onSubmit={handleAsaasCardSubmit} style={{ marginBottom: '1.5rem' }}>
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label htmlFor="card-holder" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardHolderName}</label>
-                    <input
-                      id="card-holder" type="text" required autoComplete="cc-name"
-                      value={cardHolderName} onChange={e => setCardHolderName(e.target.value)}
-                      style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label htmlFor="card-number" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardNumber}</label>
-                    <input
-                      id="card-number" type="text" required inputMode="numeric" autoComplete="cc-number" placeholder="0000 0000 0000 0000"
-                      value={cardNumber} onChange={e => setCardNumber(e.target.value)}
-                      style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-                    <div>
-                      <label htmlFor="card-exp-month" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardExpiry}</label>
-                      <input
-                        id="card-exp-month" type="text" required inputMode="numeric" maxLength={2} placeholder="MM" autoComplete="cc-exp-month"
-                        value={cardExpMonth} onChange={e => setCardExpMonth(e.target.value)}
-                        style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="card-exp-year" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>&nbsp;</label>
-                      <input
-                        id="card-exp-year" type="text" required inputMode="numeric" maxLength={4} placeholder="AAAA" autoComplete="cc-exp-year"
-                        value={cardExpYear} onChange={e => setCardExpYear(e.target.value)}
-                        style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="card-cvv" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardCvv}</label>
-                      <input
-                        id="card-cvv" type="text" required inputMode="numeric" maxLength={4} placeholder="000" autoComplete="cc-csc"
-                        value={cardCvv} onChange={e => setCardCvv(e.target.value)}
-                        style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                  </div>
-
-                  <button type="submit" disabled={tokenizing || loading} style={{
-                    width: '100%', padding: '1rem',
-                    background: (tokenizing || loading) ? '#cbd5e1' : '#10b981', color: '#ffffff',
-                    border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600,
-                    cursor: (tokenizing || loading) ? 'not-allowed' : 'pointer', transition: 'background 200ms'
-                  }}>
-                    {tokenizing ? t.tokenizingCard : loading ? t.processing : credito ? t.creditConfirm : t.payWithCard}
-                  </button>
-                </form>
+                <FormularioCartao
+                  cardHolderName={cardHolderName} setCardHolderName={setCardHolderName} cardNumber={cardNumber} setCardNumber={setCardNumber} cardExpMonth={cardExpMonth} setCardExpMonth={setCardExpMonth} cardExpYear={cardExpYear} setCardExpYear={setCardExpYear} cardCvv={cardCvv} setCardCvv={setCardCvv} tokenizing={tokenizing} loading={loading} prefixo={''} credito={!!credito} onSubmit={handleAsaasCardSubmit} t={t}
+                />
               )}
 
               {paymentMethod === 'card' && gatewayConfig?.gateway === 'pagarme' && (
-                <form onSubmit={handlePagarmeCardSubmit} style={{ marginBottom: '1.5rem' }}>
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label htmlFor="pg-card-holder" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardHolderName}</label>
-                    <input
-                      id="pg-card-holder" type="text" required autoComplete="cc-name"
-                      value={cardHolderName} onChange={e => setCardHolderName(e.target.value)}
-                      style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label htmlFor="pg-card-number" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardNumber}</label>
-                    <input
-                      id="pg-card-number" type="text" required inputMode="numeric" autoComplete="cc-number" placeholder="0000 0000 0000 0000"
-                      value={cardNumber} onChange={e => setCardNumber(e.target.value)}
-                      style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-                    <div>
-                      <label htmlFor="pg-card-exp-month" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardExpiry}</label>
-                      <input
-                        id="pg-card-exp-month" type="text" required inputMode="numeric" maxLength={2} placeholder="MM" autoComplete="cc-exp-month"
-                        value={cardExpMonth} onChange={e => setCardExpMonth(e.target.value)}
-                        style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="pg-card-exp-year" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>&nbsp;</label>
-                      <input
-                        id="pg-card-exp-year" type="text" required inputMode="numeric" maxLength={4} placeholder="AAAA" autoComplete="cc-exp-year"
-                        value={cardExpYear} onChange={e => setCardExpYear(e.target.value)}
-                        style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="pg-card-cvv" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardCvv}</label>
-                      <input
-                        id="pg-card-cvv" type="text" required inputMode="numeric" maxLength={4} placeholder="000" autoComplete="cc-csc"
-                        value={cardCvv} onChange={e => setCardCvv(e.target.value)}
-                        style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
-                      />
-                    </div>
-                  </div>
-
-                  <button type="submit" disabled={tokenizing || loading} style={{
-                    width: '100%', padding: '1rem',
-                    background: (tokenizing || loading) ? '#cbd5e1' : '#10b981', color: '#ffffff',
-                    border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600,
-                    cursor: (tokenizing || loading) ? 'not-allowed' : 'pointer', transition: 'background 200ms'
-                  }}>
-                    {tokenizing ? t.tokenizingCard : loading ? t.processing : credito ? t.creditConfirm : t.payWithCard}
-                  </button>
-                </form>
+                <FormularioCartao
+                  cardHolderName={cardHolderName} setCardHolderName={setCardHolderName} cardNumber={cardNumber} setCardNumber={setCardNumber} cardExpMonth={cardExpMonth} setCardExpMonth={setCardExpMonth} cardExpYear={cardExpYear} setCardExpYear={setCardExpYear} cardCvv={cardCvv} setCardCvv={setCardCvv} tokenizing={tokenizing} loading={loading} prefixo={'pg-'} credito={!!credito} onSubmit={handlePagarmeCardSubmit} t={t}
+                />
               )}
 
               {paymentMethod === 'card' && gatewayConfig && !TOKENIZED_GATEWAYS.includes(gatewayConfig.gateway) && !CUSTOM_FORM_GATEWAYS.includes(gatewayConfig.gateway) && (

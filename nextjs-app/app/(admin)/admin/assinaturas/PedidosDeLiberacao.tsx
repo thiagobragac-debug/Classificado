@@ -19,7 +19,7 @@ export default function PedidosDeLiberacao() {
       showToast('Não foi possível carregar os pedidos de liberação.', 'error')
     }
   }, [])
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- busca inicial
+   
   useEffect(() => { carregar() }, [carregar])
 
   const decidir = async (userId: string, decisao: 'liberada' | 'recusada') => {
