@@ -49,6 +49,10 @@ export default function AdminUsuarios() {
   const [exporting, setExporting] = useState(false)
 
   const [selectedUserForDetails, setSelectedUserForDetails] = useState<any>(null)
+  // Exclusão (LGPD): null = fechada; texto = o e-mail digitado para confirmar.
+  const [emailExclusao, setEmailExclusao] = useState<string | null>(null)
+  useEffect(() => setEmailExclusao(null), [selectedUserForDetails])
+  const emailConfere = !!emailExclusao?.trim() && emailExclusao.trim().toLowerCase() === (selectedUserForDetails?.email || '').toLowerCase()
 
   useEffect(() => {
     loadCounts()
@@ -154,6 +158,26 @@ export default function AdminUsuarios() {
       loadCounts()
     } catch (err) {
       showToast('Erro ao alterar status: ' + (err as Error).message, 'error')
+    } finally {
+      setProcessingId(null)
+    }
+  }
+
+  const handleDeleteAccount = async (userId: string) => {
+    if (processingId || !emailExclusao) return
+    setProcessingId(userId)
+    try {
+      const res = await fetch('/api/admin/delete-user', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId, email: emailExclusao }),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(payload.error || 'Falha ao excluir a conta')
+      showToast(payload.arquivosFalharam ? 'Conta excluída, mas alguns arquivos não foram apagados. Veja o registro de erros em Monitoramento.' : 'Conta excluída.', payload.arquivosFalharam ? 'warning' : 'success')
+      setSelectedUserForDetails(null)
+      loadUsers()
+      loadCounts()
+    } catch (err) {
+      showToast((err as Error).message, 'error')
     } finally {
       setProcessingId(null)
     }
@@ -622,7 +646,29 @@ export default function AdminUsuarios() {
               </div>
             </div>
             
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
+            {emailExclusao !== null && (
+              <div style={{ marginTop: '20px', padding: '15px', border: '1px solid var(--adm-red)', borderRadius: '8px' }}>
+                <strong>Excluir esta conta</strong>
+                <p style={{ margin: '6px 0 12px', fontSize: '0.9rem' }}>
+                  Apaga anúncios, fotos, documentos, mensagens enviadas e dados pessoais, e cancela a assinatura. Cobranças e lances ficam guardados sem nome. Não tem volta.
+                </p>
+                <div className="adm-field">
+                  <label htmlFor="email-exclusao">Digite o e-mail da conta para confirmar</label>
+                  <input id="email-exclusao" type="email" className="adm-input" autoComplete="off" value={emailExclusao} onChange={e => setEmailExclusao(e.target.value)} />
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginTop: '20px' }}>
+              {emailExclusao === null ? (
+                <button className="adm-btn adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setEmailExclusao('')}>Excluir conta</button>
+              ) : (
+                <button className="adm-btn adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)', ...(emailConfere ? {} : { opacity: 0.45, cursor: 'not-allowed', boxShadow: 'none' }) }}
+                  disabled={!!processingId || !emailConfere}
+                  onClick={() => handleDeleteAccount(selectedUserForDetails.id)}>
+                  {processingId === selectedUserForDetails.id ? 'Excluindo...' : 'Excluir para sempre'}
+                </button>
+              )}
               <button className="adm-btn adm-btn--outline" onClick={() => setSelectedUserForDetails(null)}>Fechar Detalhes</button>
             </div>
           </div>

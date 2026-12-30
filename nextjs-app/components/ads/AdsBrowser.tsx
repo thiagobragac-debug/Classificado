@@ -19,6 +19,7 @@ import ListagemPagination from './ListagemPagination';
 const TRANSLATIONS = {
   pt: {
     allAds: 'Todos os Anúncios',
+    adsIn: (lugar: string) => `Anúncios em ${lugar}`,
     sortGroupAria: 'Ordenação',
     sortLabel: 'Ordenar:',
     sortAria: 'Ordenar por',
@@ -41,6 +42,7 @@ const TRANSLATIONS = {
   },
   es: {
     allAds: 'Todos los Anuncios',
+    adsIn: (lugar: string) => `Anuncios en ${lugar}`,
     sortGroupAria: 'Ordenar',
     sortLabel: 'Ordenar:',
     sortAria: 'Ordenar por',
@@ -316,7 +318,7 @@ export default function AdsBrowser({
                     </nav>
                   )}
                   <h1 className="list-hero-title">
-                    {heroTitle || currentCatName || T.allAds}
+                    {heroTitle || currentCatName || (!geoFallback && (cidade || estado) ? T.adsIn(cidade || estado) : T.allAds)}
                   </h1>
                   <p className="list-hero-count">
                     {`${initialTotal} ${T.found}`}
@@ -326,10 +328,10 @@ export default function AdsBrowser({
                   <label htmlFor="sort-select" className="sort-label">{T.sortLabel}</label>
                   <select id="sort-select" className="sort-select" aria-label={T.sortAria}
                     value={ordem} onChange={e => { applyFilters({ ordem: e.target.value, page: 1 }); }}>
+                    <option value="featured">{T.sortFeatured}</option>
                     <option value="recent">{T.sortRecent}</option>
                     <option value="price_asc">{T.sortPriceAsc}</option>
                     <option value="price_desc">{T.sortPriceDesc}</option>
-                    <option value="featured">{T.sortFeatured}</option>
                   </select>
                 </div>
               </div>

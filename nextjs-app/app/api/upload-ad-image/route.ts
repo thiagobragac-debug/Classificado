@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase-server';
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
 import { lerBytesLimitados } from '@/lib/seguranca/read-limited-body';
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin';
+import { cabeNaMemoria, FilaCheia, naFilaDeImagem } from '@/lib/anuncios/fila-imagem';
 import { aplicarMarcaDagua } from '@/lib/anuncios/marca-dagua';
 import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/anuncios/ad-image-variants';
 
@@ -13,11 +14,26 @@ const MAX_DIMENSION = 1600;
 const WEBP_QUALITY = 78;
 // Capas de leilão e de evento, enviadas pelo admin: sem marca d'água.
 const PASTAS_SEM_MARCA = new Set(['auctions', 'eventos']);
-// Teto de pixels da imagem de ENTRADA. O limite de 10 MB é do arquivo
-// comprimido: uma imagem pequena em bytes pode ter centenas de megapixels e
-// estourar a memória do processo ao ser decodificada (o padrão do sharp é
-// ~268 MP). 50 MP cobre foto de celular de alta resolução com folga.
-const MAX_INPUT_PIXELS = 50_000_000;
+
+async function converter(bytes: Buffer, folder: string): Promise<{ compressed: Buffer; miniatura: Buffer | null }> {
+  const reduzida = sharp(bytes)
+    .rotate() // aplica orientação EXIF (fotos de celular via upload direto, sem passar por canvas) antes de descartar os metadados
+    .resize(MAX_DIMENSION, MAX_DIMENSION, { fit: 'inside', withoutEnlargement: true });
+  let compressed: Buffer;
+  if (PASTAS_SEM_MARCA.has(folder)) {
+    compressed = await reduzida.webp({ quality: WEBP_QUALITY }).toBuffer();
+  } else {
+    // PNG sem compressão no meio do caminho: só a gravação final perde qualidade.
+    const { data, info } = await reduzida.png({ compressionLevel: 0 }).toBuffer({ resolveWithObject: true });
+    compressed = await (await aplicarMarcaDagua(data, info.width, info.height)).webp({ quality: WEBP_QUALITY }).toBuffer();
+  }
+  const miniatura = await sharp(compressed)
+    .resize(AD_THUMB_MAX_PX, AD_THUMB_MAX_PX, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 72 })
+    .toBuffer()
+    .catch(() => null);
+  return { compressed, miniatura };
+}
 
 // Comprime toda foto que entra em ad-images no servidor (sharp), em vez de
 // confiar só na compressão client-side (StepPhotos.tsx usa canvas.toBlob,
@@ -84,19 +100,18 @@ export async function POST(request: NextRequest) {
   const folder = (typeof folderRaw === 'string' ? folderRaw : '').replace(/[^a-zA-Z0-9_-]/g, '') || 'draft';
 
   let compressed: Buffer;
+  let miniatura: Buffer | null;
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
-    const reduzida = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
-      .rotate() // aplica orientação EXIF (fotos de celular via upload direto, sem passar por canvas) antes de descartar os metadados
-      .resize(MAX_DIMENSION, MAX_DIMENSION, { fit: 'inside', withoutEnlargement: true });
-    if (PASTAS_SEM_MARCA.has(folder)) {
-      compressed = await reduzida.webp({ quality: WEBP_QUALITY }).toBuffer();
-    } else {
-      // PNG sem compressão no meio do caminho: só a gravação final perde qualidade.
-      const { data, info } = await reduzida.png({ compressionLevel: 0 }).toBuffer({ resolveWithObject: true });
-      compressed = await (await aplicarMarcaDagua(data, info.width, info.height)).webp({ quality: WEBP_QUALITY }).toBuffer();
+    // O limite de 10 MB é do arquivo comprimido: poucos KB podem abrir centenas de MB.
+    if (!(await cabeNaMemoria(bytes))) {
+      return NextResponse.json({ error: 'Image too large' }, { status: 400 });
     }
-  } catch {
+    ({ compressed, miniatura } = await naFilaDeImagem(() => converter(bytes, folder)));
+  } catch (e) {
+    if (e instanceof FilaCheia) {
+      return NextResponse.json({ error: 'Busy' }, { status: 503, headers: { 'Retry-After': '5' } });
+    }
     return NextResponse.json({ error: 'Invalid image' }, { status: 400 });
   }
 
@@ -116,12 +131,9 @@ export async function POST(request: NextRequest) {
   let fileName = `${base}.webp`;
   let thumbName: string | null = null;
   try {
-    const thumb = await sharp(compressed)
-      .resize(AD_THUMB_MAX_PX, AD_THUMB_MAX_PX, { fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 72 })
-      .toBuffer();
+    if (!miniatura) throw new Error('conversão falhou');
     const candidato = `${base}${AD_IMAGE_THUMB_SUFFIX}`;
-    const { error: thumbErr } = await supabase.storage.from('ad-images').upload(candidato, comoArquivo(thumb), opcoes);
+    const { error: thumbErr } = await supabase.storage.from('ad-images').upload(candidato, comoArquivo(miniatura), opcoes);
     if (thumbErr) {
       console.error('[upload-ad-image] miniatura não gravada, seguindo sem ela:', thumbErr.message);
     } else {

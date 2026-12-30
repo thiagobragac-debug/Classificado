@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { resgatarRenovacoes } from '@/lib/gateways/resgate-renovacao'
 import { reconciliarPlanos } from '@/lib/gateways/reconciliar-plano'
+import { encerrarDuplicadas } from '@/lib/gateways/encerrar-substituidas'
 import { recolherDestaques } from '@/lib/anuncios/destaques'
 import { MARGEM_VENCIMENTO_MS } from '@/lib/contas/plano-vencido'
 import { assinaturaConfere } from '@/lib/gateways/signature'
@@ -62,6 +63,18 @@ export async function GET(req: Request) {
     } catch (err) {
       console.error('[EnforcePlanExpiration] Falha ao reconciliar planos:', err instanceof Error ? err.message : err)
       return NextResponse.json({ error: 'Falha ao reconciliar planos.' }, { status: 500 })
+    }
+  }
+
+  // Troca de plano cuja assinatura antiga não pôde ser cancelada na hora: tenta de
+  // novo. Uma falha aqui não impede o resto da rotina, mas aparece no monitor.
+  let duplicadas = { clientes: 0, falhas: 0 }
+  if (!soSimular) {
+    try {
+      duplicadas = await encerrarDuplicadas(supabase)
+    } catch (err) {
+      duplicadas.falhas++
+      console.error('[EnforcePlanExpiration] Falha ao procurar assinaturas em duplicidade:', err instanceof Error ? err.message : err)
     }
   }
 
@@ -126,7 +139,7 @@ export async function GET(req: Request) {
     falhas++
     console.error('[EnforcePlanExpiration] Falha ao recolher destaques:', err instanceof Error ? err.message : err)
   }
-  falhas += reconciliados.falhas
+  falhas += reconciliados.falhas + duplicadas.falhas
 
   const candidatos = vencidos?.length ?? 0
   // Falha total (ex.: RPC ausente/permissão) precisa aparecer no monitor do

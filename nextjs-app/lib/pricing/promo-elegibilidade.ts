@@ -1,3 +1,4 @@
+import { createHmac } from 'crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // Elegibilidade da promoção "50% OFF no primeiro ciclo" -- achado F01 da
@@ -43,6 +44,40 @@ export async function usuarioJaConsumiuPromo(
   const { data, error } = await q
   if (error) {
     console.error('[promo-elegibilidade] falha ao consultar histórico de assinaturas -- negando a promo por segurança:', error.message)
+    return true
+  }
+  return (data?.length ?? 0) > 0
+}
+
+/**
+ * Impressão do CPF/CNPJ de quem paga: serve para comparar, não para ler o número de
+ * volta. O segredo fica no banco (migration 20261230120000); sem ele um CPF seria
+ * descoberto por tentativa, porque existem poucos números possíveis.
+ */
+export function impressaoDoDocumento(doc: string | null | undefined, settings: Record<string, string>): string | null {
+  const numeros = (doc || '').replace(/\D/g, '')
+  const segredo = settings['promo_documento_secret']
+  return numeros && segredo ? createHmac('sha256', segredo).update(numeros).digest('hex') : null
+}
+
+/**
+ * Decisão do dono (30/12/2026): a promoção vale uma vez por CPF/CNPJ, mesmo em outra
+ * conta. Mesma regra de usuarioJaConsumiuPromo e mesma falha FECHADA.
+ */
+export async function documentoJaConsumiuPromo(supabase: SupabaseClient, impressao: string | null, ignorarSubscriptionId?: string): Promise<boolean> {
+  if (!impressao) return true
+  let q = supabase
+    .from('subscriptions')
+    .select('id')
+    .eq('payer_doc_hash', impressao)
+    .gt('price', 0)
+    .not('current_period_end', 'is', null)
+    .in('status', [...STATUS_QUE_PROVAM_PAGAMENTO])
+    .limit(1)
+  if (ignorarSubscriptionId) q = q.neq('id', ignorarSubscriptionId)
+  const { data, error } = await q
+  if (error) {
+    console.error('[promo-elegibilidade] falha ao procurar o documento -- negando a promo por segurança:', error.message)
     return true
   }
   return (data?.length ?? 0) > 0

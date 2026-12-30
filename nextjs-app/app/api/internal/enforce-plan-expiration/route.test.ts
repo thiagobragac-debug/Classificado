@@ -28,6 +28,7 @@ vi.mock('@/lib/gateways/resgate-renovacao', () => ({
   resgatarRenovacoes: async () => { if (resgateFalha) throw new Error('gateway fora'); return { resgatadas: 0, emDuvida: poupar.size, poupar }; },
 }));
 vi.mock('@/lib/gateways/reconciliar-plano', () => ({ reconciliarPlanos: async () => ({ corrigidos: 0, falhas: 0 }) }));
+vi.mock('@/lib/gateways/encerrar-substituidas', () => ({ encerrarDuplicadas: async () => ({ clientes: 0, falhas: 0 }) }));
 vi.mock('@/lib/anuncios/destaques', () => ({ recolherDestaques: async () => 0 }));
 
 import { GET } from './route';

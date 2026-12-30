@@ -21,8 +21,10 @@ import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pric
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
 import { devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
-import { usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
+import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
+import { montarAdapter } from '@/lib/gateways/montar-adapter'
+import { somarCiclo } from '@/lib/datas/somar-meses'
 import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
 
 // Tolerância de centavo entre o valor que o cliente exibiu e o que o servidor
@@ -71,6 +73,7 @@ const ERRORS = {
     couponPlanSwitch: 'Este cupom não pode ser usado nesta troca de plano. Remova o cupom para continuar.',
     processingInProgress: 'Processamento em andamento. Aguarde alguns segundos.',
     priceChanged: (valor: string) => `O valor da assinatura mudou e agora é ${valor}. Confira o novo valor na tela e confirme novamente — nenhuma cobrança foi feita.`,
+    promoUsedByDoc: (valor: string) => `Este CPF ou CNPJ já usou a promoção de 50%. O valor é ${valor}. Confira na tela e confirme novamente — nenhuma cobrança foi feita.`,
     creditChanged: 'Os dias que restam do seu plano atual mudaram. Confira a nova data da primeira cobrança na tela e confirme novamente — nenhuma cobrança foi feita.',
     couponLimitReachedRace: 'O limite de uso deste cupom acabou de ser atingido por outro usuário.',
     planSwitchFailed: 'Não foi possível trocar de plano no momento. Tente novamente ou contate o suporte.',
@@ -108,6 +111,7 @@ const ERRORS = {
     couponPlanSwitch: 'Este cupón no se puede usar en este cambio de plan. Quita el cupón para continuar.',
     processingInProgress: 'Procesamiento en curso. Espera unos segundos.',
     priceChanged: (valor: string) => `El valor de la suscripción cambió y ahora es ${valor}. Revisa el nuevo valor en pantalla y confirma de nuevo — no se realizó ningún cobro.`,
+    promoUsedByDoc: (valor: string) => `Este CPF o CNPJ ya usó la promoción del 50%. El valor es ${valor}. Revísalo en pantalla y confirma de nuevo — no se realizó ningún cobro.`,
     creditChanged: 'Los días que quedan de tu plan actual cambiaron. Revisa la nueva fecha del primer cobro en pantalla y confirma de nuevo — no se realizó ningún cobro.',
     couponLimitReachedRace: 'El límite de uso de este cupón acaba de ser alcanzado por otro usuario.',
     planSwitchFailed: 'No se pudo cambiar de plan en este momento. Inténtalo de nuevo o contacta al soporte.',
@@ -439,6 +443,13 @@ export async function POST(req: Request) {
     if (promoAtiva && planElegivelPromo && await usuarioJaConsumiuPromo(supabase, user.id, checkoutId)) {
       promoAtiva = false
     }
+    // Uma vez por CPF/CNPJ, mesmo em outra conta. Do exterior não há documento a comparar.
+    const docHash = impressaoDoDocumento(billingData?.doc, settings)
+    let promoNegadaPeloDocumento = false
+    if (promoAtiva && planElegivelPromo && (docHash || isNational) && await documentoJaConsumiuPromo(supabase, docHash, checkoutId)) {
+      promoAtiva = false
+      promoNegadaPeloDocumento = true
+    }
     const { finalPrice: finalPriceCalculado, promoVenceu, cupomTemEfeito } = calcularPrecoComMaiorDesconto({
       basePrice,
       fullPrice,
@@ -465,7 +476,7 @@ export async function POST(req: Request) {
     const moedaMudou = typeof moedaExibidaCliente === 'string' && moedaExibidaCliente !== currency
     if (typeof precoExibidoCliente === 'number' && Number.isFinite(precoExibidoCliente) && (moedaMudou || finalPrice > precoExibidoCliente + TOLERANCIA_PRECO)) {
       return NextResponse.json(
-        { error: tx.priceChanged(formatarValor(finalPrice, currency, lang)), code: 'price_changed', finalPrice, currency },
+        { error: (promoNegadaPeloDocumento ? tx.promoUsedByDoc : tx.priceChanged)(formatarValor(finalPrice, currency, lang)), code: 'price_changed', finalPrice, currency },
         { status: 409 }
       )
     }
@@ -639,6 +650,7 @@ export async function POST(req: Request) {
       current_period_start: new Date().toISOString(),
       price: finalPrice,
       currency,
+      ...(docHash ? { payer_doc_hash: docHash } : {}),
       ...(credito
         ? { credit_from: credito.origem, credit_days: credito.dias, credit_value: credito.valor, credit_until: credito.ate.toISOString() }
         : {}),
@@ -958,18 +970,9 @@ export async function POST(req: Request) {
     // o cancelamento da antiga falhar NAQUELE momento, a nova já existe e
     // está paga — o pior caso vira "assinatura antiga esquecida, precisa de
     // limpeza manual" em vez de "cliente sem plano nenhum".
-    const adapterDaAssinatura = (gateway: string | null): GatewayAdapter | null => {
-      switch (gateway) {
-        case 'stripe': return settings['stripe_secret_key'] ? stripeAdapter(settings['stripe_secret_key']) : null
-        case 'mercadopago': return settings['mp_access_token'] ? mercadoPagoAdapter(settings['mp_access_token']) : null
-        case 'pagarme': return settings['pagarme_api_key'] ? pagarmeAdapter(settings['pagarme_api_key']) : null
-        case 'asaas': return settings['asaas_api_key'] ? asaasAdapter(settings['asaas_api_key'], (settings['asaas_environment'] as 'sandbox' | 'production') || 'sandbox') : null
-        default: return null
-      }
-    }
     let oldAdapterParaTrocaFallback: GatewayAdapter | null = null
     if (substituiAtual && existingActiveSub!.gateway_subscription_id) {
-      oldAdapterParaTrocaFallback = adapterDaAssinatura(existingActiveSub!.gateway)
+      oldAdapterParaTrocaFallback = montarAdapter(settings, existingActiveSub!.gateway)
       if (!oldAdapterParaTrocaFallback) {
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
         return NextResponse.json({ error: tx.cannotVerifyCurrentSub }, { status: 503 })
@@ -996,15 +999,16 @@ export async function POST(req: Request) {
           .not('current_period_end', 'is', null)
         if (error) throw error
         for (const v of vencidas || []) {
-          const a = adapterDaAssinatura(v.gateway)
-          if (!a) continue
+          const a = montarAdapter(settings, v.gateway)
+          if (!a) throw new Error(`Gateway '${v.gateway}' sem credenciais configuradas`)
           await a.cancelSubscription(v.gateway_subscription_id!)
           await supabase.from('subscriptions')
             .update({ status: 'cancelled', cancel_at_period_end: false, updated_at: new Date().toISOString() })
             .eq('id', v.id).eq('status', 'expired')
         }
       } catch (err: any) {
-        console.error('[Checkout] Falha ao encerrar no gateway uma assinatura vencida (revisão manual necessária):', err?.message || err)
+        console.error('[Checkout] Falha ao encerrar no gateway uma assinatura vencida (a rotina diária tenta de novo):', err?.message || err)
+        await logWebhookFailure(supabase, gatewayName, 'checkout', 'replaced_subscription_cancel_failed', { subscriptionId: phantomSub.id })
       }
     }
     const finalizarCancelamentoAntigo = async () => {
@@ -1037,7 +1041,8 @@ export async function POST(req: Request) {
           console.error(`[Checkout] Assinatura nova criada, mas a antiga ${existingActiveSub!.id} não estava mais 'active' na hora de cancelar — revisão manual necessária.`)
         }
       } catch (cancelErr: any) {
-        console.error('[Checkout] Assinatura nova criada com sucesso, mas falha ao cancelar a antiga no gateway (revisão manual necessária):', cancelErr.message)
+        console.error('[Checkout] Assinatura nova criada com sucesso, mas falha ao cancelar a antiga no gateway (a rotina diária tenta de novo):', cancelErr.message)
+        await logWebhookFailure(supabase, gatewayName, 'checkout', 'replaced_subscription_cancel_failed', { subscriptionId: existingActiveSub!.id })
       }
     }
 
@@ -1073,9 +1078,7 @@ export async function POST(req: Request) {
         }
       }
 
-      const end = new Date()
-      if (cycle === 'annual') end.setFullYear(end.getFullYear() + 1)
-      else end.setMonth(end.getMonth() + 1)
+      const end = somarCiclo(new Date(), cycle)
       // Aqui não há cobrança a adiar: os dias já pagos entram depois do ciclo grátis.
       if (credito) end.setTime(end.getTime() + credito.dias * 86400000)
 

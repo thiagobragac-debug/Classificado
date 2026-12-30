@@ -77,7 +77,7 @@ export async function loginWithEmail(email: string, password: string, captchaTok
   return data;
 }
 
-export interface NovaConta { email: string; password: string; name: string; perfil: Record<string, string>; captchaToken?: string; destino?: string; lang: string }
+export interface NovaConta { email: string; name: string; perfil: Record<string, string>; captchaToken?: string; destino?: string; lang: string }
 
 /** Cria a conta pelo servidor. Ela só entra depois do link de confirmação enviado por e-mail. */
 export async function signupWithEmail(conta: NovaConta) {
@@ -412,7 +412,12 @@ export async function uploadAdImage(file: File, folder = 'draft'): Promise<strin
   formData.append('file', file);
   formData.append('folder', folder);
 
-  const res = await fetch('/api/upload-ad-image', { method: 'POST', body: formData });
+  // 503: o servidor converte uma foto por vez e a fila encheu. Passa em segundos.
+  let res = await fetch('/api/upload-ad-image', { method: 'POST', body: formData });
+  for (let i = 1; res.status === 503 && i <= 3; i++) {
+    await new Promise(r => setTimeout(r, i * 2000));
+    res = await fetch('/api/upload-ad-image', { method: 'POST', body: formData });
+  }
   if (!res.ok) {
     if (res.status === 401) throw new Error('Not authenticated');
     const body = await res.json().catch(() => ({}));
@@ -868,6 +873,18 @@ export async function deleteAd(adId: string) {
 
 // ── COTA DE ANÚNCIOS (janela de graça de downgrade) ─────────────────────────
 // Ver supabase/migrations/20260901110000_grace_period_pausa_anuncios_excedentes.sql.
+/** Anúncio vencido volta para a análise e, aprovado, fica no ar sem validade. */
+export async function renovarAnuncio(adId: string) {
+  const session = await getSession();
+  if (!session) throw new Error('Não autenticado');
+  const { data, error } = await getSupabase()
+    .from('ads').update({ status: 'pending', updated_at: new Date().toISOString() })
+    .eq('id', adId).eq('user_id', session.user.id).eq('status', 'expired')
+    .select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Anúncio não encontrado ou já renovado — recarregue a página.');
+}
+
 // Mesmo padrão de toggleAdStatus/rpcToggleFav logo acima: chamada direta do
 // client (anon key + sessão do usuário), não passa por rota de API — as duas
 // funções SQL abaixo derivam o usuário de auth.uid() internamente.

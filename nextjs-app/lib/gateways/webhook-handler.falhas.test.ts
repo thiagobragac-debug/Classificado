@@ -12,6 +12,7 @@ const e = vi.hoisted(() => ({
   falharUpdate: {} as Record<string, number>, // tabela -> quantas vezes falhar
   updates: [] as Array<{ tabela: string; dados: Linha }>,
   cancelados: [] as string[],
+  falharLeitura: 0, // quantas consultas de assinatura substituta falham
 }));
 
 function banco() {
@@ -29,6 +30,7 @@ function banco() {
         }
         if (op === 'delete') { (f.in || [f.id]).forEach((id: string) => e.eventos.delete(id)); return { data: null, error: null }; }
         if (tabela === 'subscriptions' && ehAntiga) return { data: e.antigas.filter(a => f.in.includes(a.status)), error: null };
+        if (tabela === 'subscriptions' && ehSubstituta && e.falharLeitura > 0) { e.falharLeitura--; return { data: null, error: { message: 'banco fora' } }; }
         if (tabela === 'subscriptions' && ehSubstituta) return { data: e.substituta ? [e.substituta] : [], error: null };
         return { data: null, error: null };
       };
@@ -45,6 +47,7 @@ function banco() {
         },
         maybeSingle: async () => {
           if (tabela === 'webhook_events') return { data: e.eventos.has(f.id) ? { id: f.id } : null, error: null };
+          if (tabela === 'subscriptions' && ehSubstituta && e.falharLeitura > 0) { e.falharLeitura--; return { data: null, error: { message: 'banco fora' } }; }
           if (tabela === 'subscriptions') return { data: ehSubstituta ? (soValidas && !e.substituta?.current_period_end ? null : e.substituta) : { ...e.sub }, error: null };
           return { data: null, error: null };
         },
@@ -76,7 +79,7 @@ const enviar = (id: string, type = 'invoice.paid') => processPaymentWebhook(new 
 const tocou = (t: string) => e.updates.filter(u => u.tabela === t);
 
 beforeEach(() => {
-  e.eventos.clear(); e.updates.length = 0; e.cancelados.length = 0; e.falharUpdate = {}; e.substituta = null; e.antigas = [];
+  e.eventos.clear(); e.updates.length = 0; e.cancelados.length = 0; e.falharUpdate = {}; e.falharLeitura = 0; e.substituta = null; e.antigas = [];
   e.sub = { id: 'local', user_id: 'u1', status: 'pending', plan: 'Produtor PRO', gateway: 'pagarme', gateway_subscription_id: 'sub_gw', billing_cycle: 'monthly', created_at: '2026-12-01T00:00:00Z', current_period_end: null, cancel_at_period_end: false };
   for (const m of ['info', 'warn', 'error'] as const) vi.spyOn(console, m).mockImplementation(() => {});
 });
@@ -90,6 +93,23 @@ describe('falha do banco não perde o pagamento', () => {
     expect((await enviar('h1')).status).toBe(200);
     expect(e.sub.status).toBe('active');
     expect(tocou('user_secrets')[0].dados.plan).toBe('pro');
+  });
+
+  it('pagamento de assinatura vencida: sem conseguir ler se foi trocada, pede reenvio em vez de adivinhar', async () => {
+    Object.assign(e.sub, { status: 'expired', current_period_end: '2026-12-20T00:00:00Z' });
+    e.falharLeitura = 1;
+    expect((await enviar('l1')).status).toBe(500);
+    expect([...e.eventos]).toEqual([]);
+    expect(e.updates).toEqual([]);
+    expect((await enviar('l1')).status).toBe(200);
+    expect(e.sub.status).toBe('active');
+  });
+
+  it('cobrança recusada: sem conseguir ler se há outra assinatura paga, não tira o plano', async () => {
+    Object.assign(e.sub, { status: 'active', current_period_end: '2026-12-20T00:00:00Z' });
+    e.falharLeitura = 3; // esgota as novas tentativas
+    expect((await enviar('l2', 'invoice.payment_failed')).status).toBe(200);
+    expect(tocou('user_secrets')).toEqual([]);
   });
 
   it('renovação: UPDATE falha => 409 e a marca do PAGAMENTO também sai; o reenvio renova', async () => {

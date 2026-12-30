@@ -29,6 +29,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 const PAGINA = {
   pt: {
     limite: ['Aguarde um momento', 'Você pediu muitos contatos em pouco tempo. Espere um minuto e tente de novo.'],
+    limiteDia: ['Limite de contatos de hoje', 'Você já abriu o WhatsApp de muitos vendedores hoje. Volte amanhã ou envie uma mensagem pelo próprio site.'],
     fora: ['Este anúncio não está mais no ar', 'O vendedor pode ter vendido, pausado ou retirado o anúncio.'],
     semContato: ['Este vendedor não tem WhatsApp disponível', 'Volte ao anúncio e envie uma mensagem pelo próprio site.'],
     email: ['Confirme o seu e-mail primeiro', 'Para ver o WhatsApp dos vendedores, abra o link de confirmação que enviamos para o seu e-mail.'],
@@ -37,6 +38,7 @@ const PAGINA = {
   },
   es: {
     limite: ['Espera un momento', 'Pediste muchos contactos en poco tiempo. Espera un minuto e inténtalo de nuevo.'],
+    limiteDia: ['Límite de contactos de hoy', 'Ya abriste el WhatsApp de muchos vendedores hoy. Vuelve mañana o envía un mensaje por el propio sitio.'],
     fora: ['Este anuncio ya no está disponible', 'El vendedor pudo haberlo vendido, pausado o retirado.'],
     semContato: ['Este vendedor no tiene WhatsApp disponible', 'Vuelve al anuncio y envía un mensaje por el propio sitio.'],
     email: ['Confirma tu correo primero', 'Para ver el WhatsApp de los vendedores, abre el enlace de confirmación que enviamos a tu correo.'],
@@ -45,7 +47,7 @@ const PAGINA = {
   },
 } as const;
 
-async function paginaDeErro(tipo: 'limite' | 'fora' | 'semContato' | 'email' | 'erro', status: number, adId: string | null, headers: Record<string, string> = {}) {
+async function paginaDeErro(tipo: 'limite' | 'limiteDia' | 'fora' | 'semContato' | 'email' | 'erro', status: number, adId: string | null, headers: Record<string, string> = {}) {
   const lang = await getRequestLang();
   const t = PAGINA[lang];
   const [titulo, texto] = t[tipo];
@@ -214,6 +216,10 @@ export async function GET(request: NextRequest) {
     }
 
     const { data: phone, error: phoneError } = await supabase.rpc('get_seller_phone', { p_ad_id: adId });
+    if (phoneError?.message.includes('limite_diario_de_contatos')) {
+      if (!isNativeBearer) return paginaDeErro('limiteDia', 429, adId);
+      return NextResponse.json({ error: 'Too Many Requests', message: 'Você atingiu o limite de contatos de hoje.' }, { status: 429 });
+    }
     if (phoneError) {
       console.error('[contact-seller] get_seller_phone falhou:', phoneError.message);
       if (!isNativeBearer) return paginaDeErro('erro', 500, adId);

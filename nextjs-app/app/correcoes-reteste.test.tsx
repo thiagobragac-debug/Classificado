@@ -59,7 +59,7 @@ describe('aviso de cookies', () => {
 describe('aceite dos Termos no cadastro', () => {
   const preencher = () => {
     const { container } = render(<RegisterForm onSetAlert={() => {}} onSuccess={() => {}} />);
-    const v = { name: 'Jose Teste', display: 'Fazenda', doc: '52998224725', phone: '31999998888', cep: '1', email: 'a@b.com', password: 'Senha123!', 'confirm-password': 'Senha123!' };
+    const v = { name: 'Jose Teste', display: 'Fazenda', doc: '52998224725', phone: '31999998888', cep: '1', email: 'a@b.com', };
     for (const [k, x] of Object.entries({ ...v, cep: '30130-010' })) fireEvent.input(container.querySelector(`#reg-${k}`)!, { target: { value: x } });
     return container;
   };

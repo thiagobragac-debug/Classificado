@@ -78,7 +78,7 @@ describe('cadastro', () => {
     m.signup.mockResolvedValue(undefined);
     const pronto = vi.fn();
     const { container } = render(<RegisterForm onSetAlert={() => {}} onSuccess={pronto} />);
-    const v: Record<string, string> = { name: 'Jose Teste', display: 'Fazenda', doc: '52998224725', phone: '31999998888', cep: '30130-010', email: 'a@b.com', password: 'Senha123!', 'confirm-password': 'Senha123!' };
+    const v: Record<string, string> = { name: 'Jose Teste', display: 'Fazenda', doc: '52998224725', phone: '31999998888', cep: '30130-010', email: 'a@b.com', };
     for (const [k, x] of Object.entries(v)) fireEvent.input(container.querySelector(`#reg-${k}`)!, { target: { value: x } });
     fireEvent.click(container.querySelector('#reg-terms')!);
     fireEvent.submit(container.querySelector('form')!);

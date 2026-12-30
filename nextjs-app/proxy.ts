@@ -253,6 +253,8 @@ export function buildCsp(nonce: string, pathname: string): string {
       // bloqueado e o evento se perdia, sem erro visível pro usuário.
       'https://www.googletagmanager.com',
     ]),
+    // Vídeo do anúncio (planos pagos), guardado no Storage; blob: é a prévia antes de enviar.
+    directive('media-src', [`'self'`, 'blob:', ...supabaseHttp]),
     // Fontes
     `font-src 'self' data: https://fonts.gstatic.com`,
     // Conexões fetch/XHR/WebSocket feitas pelo browser

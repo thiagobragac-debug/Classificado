@@ -28,8 +28,8 @@ const TEXTOS = {
     confirmacao: {
       assunto: 'Confirme seu e-mail no Tauze Class',
       titulo: 'Falta só confirmar seu e-mail',
-      corpo: 'Sua conta no Tauze Class foi criada. Toque no botão para confirmar que este e-mail é seu e entrar.',
-      botao: 'Confirmar e entrar',
+      corpo: 'Sua conta no Tauze Class foi criada. Toque no botão para confirmar que este e-mail é seu e criar sua senha.',
+      botao: 'Confirmar e criar senha',
       ignore: 'Se não foi você que criou a conta, ignore este e-mail: sem a confirmação, ela não funciona.',
     },
     jaTemConta: {
@@ -60,8 +60,8 @@ const TEXTOS = {
     confirmacao: {
       assunto: 'Confirma tu correo en Tauze Class',
       titulo: 'Solo falta confirmar tu correo',
-      corpo: 'Tu cuenta en Tauze Class fue creada. Toca el botón para confirmar que este correo es tuyo y entrar.',
-      botao: 'Confirmar y entrar',
+      corpo: 'Tu cuenta en Tauze Class fue creada. Toca el botón para confirmar que este correo es tuyo y crear tu contraseña.',
+      botao: 'Confirmar y crear contraseña',
       ignore: 'Si no creaste la cuenta, ignora este correo: sin la confirmación, no funciona.',
     },
     jaTemConta: {
@@ -107,7 +107,7 @@ ${prazo.map(p => `<p style="margin:0 0 8px;font-size:14px;line-height:1.6">${p}<
 }
 
 /**
- * Link que confirma o e-mail e já entra. Usa o código de recuperação, que o Supabase
+ * Link que confirma o e-mail e abre a criação da senha. Usa o código de recuperação, que o Supabase
  * também aceita para confirmar (a tela o confere com o tipo 'email'): o de cadastro
  * exigiria a senha para reenviar. Conta já confirmada recebe só um aviso, e apenas
  * no cadastro (`antesDoLink` presente).

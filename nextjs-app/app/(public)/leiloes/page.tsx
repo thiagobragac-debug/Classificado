@@ -1,3 +1,4 @@
+import { fimDoLeilao } from '@/lib/leiloes/termino';
 import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
@@ -126,7 +127,7 @@ async function fetchAuctions(searchParams: any) {
   // 60 s: com a 1 h padrão, um leilão que já começou seguia como "Agendado".
   const sb = createAnonClient(60);
   // (title_es: auditoria de i18n — coluna nova, com fallback pra title)
-  const fields = 'id, slug, title, title_es, date, cover, status, youtube, catalog, accepts_bids, organizer, organizer_contact, organizer_site';
+  const fields = 'id, slug, title, title_es, date, ends_at, cover, status, youtube, catalog, accepts_bids, organizer, organizer_contact, organizer_site';
 
   // BUG CORRIGIDO (varredura cruzada de cenários): a busca só comparava
   // contra `title`, nunca `title_es` — um usuário em espanhol buscando por
@@ -180,7 +181,7 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
     '@context': 'https://schema.org',
     '@graph': events.map((ev: any) => {
       const startDate = ev.date;
-      const endDate = new Date(new Date(ev.date).getTime() + 4 * 60 * 60 * 1000).toISOString();
+      const endDate = fimDoLeilao(ev).toISOString();
       const isOnline = !ev.location || ev.location.toLowerCase().includes('online');
       const evTitle = lang === 'es' && ev.title_es ? ev.title_es : ev.title;
       const evUrl = `${SITE_URL}${localizedPath(`/leiloes/${ev.slug}`, lang)}`;

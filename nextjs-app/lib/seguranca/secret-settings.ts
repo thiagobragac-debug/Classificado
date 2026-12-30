@@ -12,6 +12,7 @@ export const SECRET_SETTING_KEYS = [
   'pagarme_webhook_secret',
   'asaas_api_key',
   'asaas_webhook_token',
+  'promo_documento_secret',
   'resend_api_key',
   'smtp_password',
   's3_access_key',

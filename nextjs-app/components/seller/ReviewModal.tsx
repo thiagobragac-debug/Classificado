@@ -17,6 +17,7 @@ const TRANSLATIONS = {
     genericError: 'Erro ao enviar avaliação',
     reviewSent: 'Avaliação enviada com sucesso! Obrigado.',
     closeModal: 'Fechar modal de avaliação',
+    talkFirst: 'Você poderá avaliar depois de falar com este vendedor, pelo chat ou pelo WhatsApp de um anúncio.',
     title: 'Avaliar Vendedor',
     subtitle: 'Sua avaliação ajuda a construir um ambiente seguro para todos.',
     selectRating: 'Selecione uma avaliação',
@@ -34,6 +35,7 @@ const TRANSLATIONS = {
     genericError: 'Error al enviar la valoración',
     reviewSent: '¡Valoración enviada con éxito! Gracias.',
     closeModal: 'Cerrar modal de valoración',
+    talkFirst: 'Podrás valorar después de hablar con este vendedor, por el chat o por el WhatsApp de un anuncio.',
     title: 'Valorar Vendedor',
     subtitle: 'Tu valoración ayuda a construir un ambiente seguro para todos.',
     selectRating: 'Selecciona una valoración',
@@ -118,6 +120,8 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
         // Ambos em supabase/migrations/20260823090000_guard_seller_reviews.sql
         if (error.message.includes('duplicate')) throw new Error(tr.alreadyReviewed);
         if (error.message.includes('seller_reviews_nao_autoavaliar')) throw new Error(tr.cannotReviewSelf);
+        // Regra do banco: só avalia quem conversou ou abriu o WhatsApp do vendedor.
+        if (error.code === '42501') throw new Error(tr.talkFirst);
         throw error;
       }
 

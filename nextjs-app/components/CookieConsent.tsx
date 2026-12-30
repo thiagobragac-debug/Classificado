@@ -9,14 +9,14 @@ import { aoAbrirPreferencias, gravarConsentimento, type Consentimento } from '@/
 const TEXTOS = {
   pt: {
     titulo: 'Aviso de cookies',
-    texto: 'Usamos cookies necessários para o site funcionar. Com sua permissão, usamos também cookies do Google para medir visitas e exibir publicidade.',
+    texto: 'Usamos cookies necessários e, se você permitir, cookies do Google para medir visitas e exibir anúncios.',
     politica: 'Política de Cookies',
     recusar: 'Só os necessários',
     aceitar: 'Aceitar todos',
   },
   es: {
     titulo: 'Aviso de cookies',
-    texto: 'Usamos cookies necesarias para que el sitio funcione. Con tu permiso, también usamos cookies de Google para medir visitas y mostrar publicidad.',
+    texto: 'Usamos cookies necesarias y, si lo permites, cookies de Google para medir visitas y mostrar anuncios.',
     politica: 'Política de Cookies',
     recusar: 'Solo las necesarias',
     aceitar: 'Aceptar todas',

@@ -1,3 +1,4 @@
+import { fimDoLeilao, terminoPorExtenso } from '@/lib/leiloes/termino';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
@@ -229,7 +230,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // (place_lot_bid_atomic: lance >= currentBid + step) nunca chegava à
     // UI, que calculava os "lances rápidos" só a partir do current_bid.
     // title_es: coluna nova (auditoria de i18n, 2026-08-26/27), fallback pra title.
-    .select('id, slug, title, title_es, date, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp, organizer_site')
+    .select('id, slug, title, title_es, date, ends_at, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp, organizer_site')
     .eq('slug', slugParam)
     .maybeSingle();
 
@@ -290,6 +291,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
   const gravados = videos.length > 1;
 
   const inicio = new Date(auction.date);
+  const termino = terminoPorExtenso(auction.ends_at, lang);
   const dataPorExtenso = inicio.toLocaleDateString(dateLocale, { dateStyle: 'long', timeZone: 'America/Sao_Paulo' });
   const [hora, minuto] = inicio.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).split(':');
 
@@ -305,7 +307,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     '@type': 'Event',
     name: auctionTitle,
     startDate: new Date(auction.date).toISOString(),
-    endDate: new Date(new Date(auction.date).getTime() + 4 * 60 * 60 * 1000).toISOString(),
+    endDate: fimDoLeilao(auction).toISOString(),
     url: auctionUrl,
     eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
     // Mesmo mapeamento da listagem: só 'cancelled' vira EventCancelled;
@@ -368,7 +370,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
               {isLive ? (
                 <div className={styles.quadroAoVivo}>
                   <dt>{T.liveBadge}</dt>
-                  <dd>{T.now}</dd>
+                  <dd>{T.now}{termino && <span>{termino}</span>}</dd>
                 </div>
               ) : (
                 <div>
@@ -376,6 +378,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
                   <dd>
                     {T.whenText(dataPorExtenso, hora, minuto)}
                     {isScheduled && <span><ContagemLeilao data={auction.date} /></span>}
+                    {isScheduled && termino && <span>{termino}</span>}
                   </dd>
                 </div>
               )}

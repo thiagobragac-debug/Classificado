@@ -22,7 +22,7 @@ const TRANSLATIONS = {
     recoverySessionBlocked: 'Este link é só para redefinir sua senha. Faça login normalmente para acessar sua conta.',
     inviteLinkFailed: 'Este convite já foi usado ou venceu. Digite abaixo o e-mail que recebeu o convite para criar sua senha.',
     recoveryLinkFailed: 'Este link já foi usado ou venceu. Digite seu e-mail abaixo para receber um novo.',
-    confirmLinkFailed: 'Este link de confirmação já foi usado ou venceu. Se você já confirmou, é só entrar. Se não, digite e-mail e senha abaixo: vai aparecer a opção de receber outro link.',
+    confirmLinkFailed: 'Este link de confirmação já foi usado ou venceu. Se você já criou sua senha, volte e entre. Se não, digite seu e-mail abaixo para receber outro link.',
     confirming: 'Confirmando seu e-mail...',
   },
   es: {
@@ -30,7 +30,7 @@ const TRANSLATIONS = {
     recoverySessionBlocked: 'Este enlace es solo para restablecer tu contraseña. Inicia sesión normalmente para acceder a tu cuenta.',
     inviteLinkFailed: 'Esta invitación ya fue usada o venció. Escribe abajo el correo que recibió la invitación para crear tu contraseña.',
     recoveryLinkFailed: 'Este enlace ya fue usado o venció. Escribe tu correo abajo para recibir uno nuevo.',
-    confirmLinkFailed: 'Este enlace de confirmación ya fue usado o venció. Si ya confirmaste, solo tienes que entrar. Si no, escribe tu correo y contraseña abajo: aparecerá la opción de recibir otro enlace.',
+    confirmLinkFailed: 'Este enlace de confirmación ya fue usado o venció. Si ya creaste tu contraseña, vuelve e ingresa. Si no, escribe tu correo abajo para recibir otro enlace.',
     confirming: 'Confirmando tu correo...',
   },
 } as const
@@ -52,7 +52,9 @@ export function AuthContainer() {
   // tinha que redigitá-lo na tela de login. Guarda o último e-mail conhecido
   // para repassar como initialEmail à LoginForm nesses dois retornos.
   const [knownEmail, setKnownEmail] = useState('')
-  const [convidado, setConvidado] = useState(false)
+  const [origem, setOrigem] = useState<'convite' | 'cadastro' | undefined>()
+  // Quem acabou de se cadastrar já entra depois de criar a senha, e volta para onde estava.
+  const [destinoDoCadastro, setDestinoDoCadastro] = useState<string | undefined>()
 
   useEffect(() => {
     if (searchParams.get('mode') === 'register') {
@@ -71,8 +73,14 @@ export function AuthContainer() {
         const { data, error } = token_hash
           ? await getSupabase().auth.verifyOtp({ token_hash, type: 'email' })
           : { data: { session: null }, error: null }
-        if (error || !data.session) return setAlertInfo({ msg: tr.confirmLinkFailed, type: 'error' })
-        window.location.href = destino
+        if (error || !data.session) {
+          setMode('forgot_password')
+          return setAlertInfo({ msg: tr.confirmLinkFailed, type: 'error' })
+        }
+        // Quem fez o cadastro pode não ser o dono do e-mail: a senha é criada aqui.
+        setOrigem('cadastro')
+        setDestinoDoCadastro(destino)
+        await abrirRecuperacao(data.session)
       }
       void confirmar()
     }
@@ -92,7 +100,7 @@ export function AuthContainer() {
           return
         }
         await abrirRecuperacao(data.session)
-        setConvidado(ehConvite)
+        setOrigem(ehConvite ? 'convite' : undefined)
       }
       void abrirLink()
     }
@@ -254,7 +262,8 @@ export function AuthContainer() {
         {mode === 'reset_password' && (
           <m.div key="reset" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}>
             <ResetPasswordForm
-              convidado={convidado}
+              origem={origem}
+              destino={destinoDoCadastro}
               onSetAlert={handleSetAlert}
               onSuccess={() => setMode('login')}
               onBack={async () => {

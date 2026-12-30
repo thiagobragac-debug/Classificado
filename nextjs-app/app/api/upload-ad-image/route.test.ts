@@ -73,6 +73,14 @@ describe('upload de foto de anúncio', () => {
     expect(removidos).toEqual(enviados.map((e) => e.nome));
   });
 
+  it('várias ao mesmo tempo: as que cabem na fila entram, as demais recebem 503 para tentar de novo', async () => {
+    const bytes = await foto(1500, 1000);
+    const status = (await Promise.all(Array.from({ length: 12 }, () => enviar(bytes)))).map((r) => r.status);
+    expect(status.filter((s) => s === 200).length).toBeGreaterThanOrEqual(7);
+    expect(status.every((s) => s === 200 || s === 503)).toBe(true);
+    expect((await enviar(bytes)).status).toBe(200);
+  }, 30_000); // converte de verdade: com a máquina ocupada passa dos 5 s padrão
+
   it('recusa imagem acima do teto de pixels, origem estranha e visitante sem sessão', async () => {
     expect((await enviar(await foto(8000, 7000))).status).toBe(400);
     expect((await enviar(await foto(10, 10), 'https://evil.example')).status).toBe(403);

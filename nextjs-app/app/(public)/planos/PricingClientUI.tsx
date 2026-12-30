@@ -58,7 +58,7 @@ const TRANSLATIONS = {
   pt: {
     heroTitle: 'Compare e escolha seu plano',
     heroSubtitle: 'Venda mais nos classificados agro do Mercosul. Cancele quando quiser.',
-    promoSubtitle: 'Metade do preço no primeiro mês, ou no primeiro ano se você escolher o anual.',
+    promoSubtitle: 'Metade do preço no primeiro mês, ou no primeiro ano se você escolher o anual. Uma vez por CPF ou CNPJ.',
     cancelNote: 'Cancele quando quiser, sem multa e sem fidelidade.',
     billingMonthly: 'Mensal',
     billingAnnual: 'Anual, 20% menos',
@@ -123,7 +123,7 @@ const TRANSLATIONS = {
   es: {
     heroTitle: 'Compara y elige tu plan',
     heroSubtitle: 'Vende más en los clasificados agro del Mercosur. Cancela cuando quieras.',
-    promoSubtitle: 'Mitad de precio el primer mes, o el primer año si eliges el anual.',
+    promoSubtitle: 'Mitad de precio el primer mes, o el primer año si eliges el anual. Una vez por CPF o CNPJ.',
     cancelNote: 'Cancela cuando quieras, sin multa ni permanencia.',
     billingMonthly: 'Mensual',
     billingAnnual: 'Anual, 20% menos',

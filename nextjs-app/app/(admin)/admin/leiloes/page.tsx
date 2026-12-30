@@ -50,6 +50,7 @@ export default function AdminLeiloes() {
     title: '', 
     title_es: '',
     date: '', 
+    ends_at: '',
     status: 'scheduled',
     youtube: '',
     cover: '',
@@ -160,7 +161,7 @@ export default function AdminLeiloes() {
     }
   }
 
-  const emptyForm = { title: '', title_es: '', date: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, organizer: '', organizer_contact: '', organizer_whatsapp: '', organizer_site: '', accepts_bids: true }
+  const emptyForm = { title: '', title_es: '', date: '', ends_at: '', status: 'scheduled', youtube: '', cover: '', catalog: '', min_bid: 0, step: 0, organizer: '', organizer_contact: '', organizer_whatsapp: '', organizer_site: '', accepts_bids: true }
 
   const openNew = () => {
     setEditingId(null)
@@ -178,13 +179,16 @@ export default function AdminLeiloes() {
     statusAoAbrir.current = auc.status
     // datetime-local espera "YYYY-MM-DDTHH:mm" no horário local; auc.date
     // vem em ISO/UTC do banco.
-    const d = new Date(auc.date)
     const pad = (n: number) => String(n).padStart(2, '0')
-    const localDateTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    const paraCampo = (iso: string) => {
+      const d = new Date(iso)
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
     setForm({
       title: auc.title || '',
       title_es: auc.title_es || '',
-      date: localDateTime,
+      date: paraCampo(auc.date),
+      ends_at: auc.ends_at ? paraCampo(auc.ends_at) : '',
       status: auc.status,
       youtube: auc.youtube || '',
       cover: auc.cover || '',
@@ -204,6 +208,9 @@ export default function AdminLeiloes() {
   const handleSave = async () => {
     if (!form.title || !form.date) {
       return showToast('Preencha o título e a data', 'error')
+    }
+    if (form.ends_at && new Date(form.ends_at) <= new Date(form.date)) {
+      return showToast('O término precisa ser depois do início.', 'error')
     }
     const youtubeId = idsDoYoutube(form.youtube).join(',') || null
     if (form.youtube.trim() && !youtubeId) {
@@ -227,6 +234,7 @@ export default function AdminLeiloes() {
       title: form.title,
       title_es: form.title_es.trim() || null,
       date: new Date(form.date).toISOString(),
+      ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : null,
       status: form.status,
       youtube: youtubeId,
       cover: form.cover || null,
@@ -553,6 +561,12 @@ export default function AdminLeiloes() {
               <div className="adm-field">
                 <label>Data e Hora *</label>
                 <input aria-label="Data e Hora" type="datetime-local" className="adm-input" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
+              </div>
+
+              <div className="adm-field">
+                <label htmlFor="ends_at">Término (Opcional)</label>
+                <input id="ends_at" type="datetime-local" className="adm-input" min={form.date || undefined} value={form.ends_at} onChange={e => setForm({ ...form, ends_at: e.target.value })} />
+                <small style={{ color: 'var(--adm-text-muted)' }}>Os lances param nesta hora. Vazio: encerra sozinho 48 horas depois do início.</small>
               </div>
               
               <div className="adm-field">

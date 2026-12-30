@@ -69,6 +69,7 @@ const TRANSLATIONS = {
     submitSuccess: 'Anúncio enviado com sucesso!',
     alreadySent: 'Este anúncio já foi enviado em outra aba ou aparelho, e as mudanças feitas aqui não foram salvas. Para alterar, abra Meus Anúncios e toque em Editar.',
     submitError: 'Erro ao publicar o anúncio. Tente novamente.',
+    pendingLimitError: 'Você já tem muitos anúncios aguardando análise. Espere a revisão deles para enviar outro.',
     photoLimitError: (n: string) => `Seu plano permite até ${n} fotos por anúncio. Remova algumas fotos e envie de novo.`,
     videoPlanError: 'Seu plano não inclui vídeo. Remova o vídeo e envie de novo.',
     draftNotice: (titulo: string) => `Você está continuando um rascunho${titulo ? `: "${titulo}"` : ''}.`,
@@ -97,6 +98,7 @@ const TRANSLATIONS = {
     submitSuccess: '¡Anuncio enviado con éxito!',
     alreadySent: 'Este anuncio ya se envió en otra pestaña o dispositivo, y los cambios hechos aquí no se guardaron. Para modificarlo, abre Mis Anuncios y toca Editar.',
     submitError: 'Error al publicar el anuncio. Inténtalo de nuevo.',
+    pendingLimitError: 'Ya tienes muchos anuncios en revisión. Espera a que se revisen para enviar otro.',
     photoLimitError: (n: string) => `Tu plan permite hasta ${n} fotos por anuncio. Quita algunas fotos y envíalo de nuevo.`,
     videoPlanError: 'Tu plan no incluye video. Quita el video y envíalo de nuevo.',
     draftNotice: (titulo: string) => `Estás continuando un borrador${titulo ? `: "${titulo}"` : ''}.`,
@@ -542,6 +544,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       const limiteFotos = /permite ate (\d+) fotos/.exec(err?.message || '')
       showToast(
         err instanceof RascunhoJaEnviado ? tr.alreadySent
+          : /anuncios em analise atingido/.test(err?.message || '') ? tr.pendingLimitError
           : limiteFotos ? tr.photoLimitError(limiteFotos[1])
           : /video no anuncio nao esta incluido/.test(err?.message || '') ? tr.videoPlanError
           : tr.submitError,
@@ -686,7 +689,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
                 )}
                 {currentStep === 3 && (
                   <m.div key="step3" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
-                    <StepPhotos onPrev={() => navigateToStep(2)} isSubmitting={isSubmitting} />
+                    <StepPhotos onPrev={() => navigateToStep(2)} isSubmitting={isSubmitting} jaNoAr={isEditMode && initialData?.status === 'active'} />
                   </m.div>
                 )}
               </AnimatePresence>

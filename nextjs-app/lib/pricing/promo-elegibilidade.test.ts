@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { usuarioJaConsumiuPromo, STATUS_QUE_PROVAM_PAGAMENTO } from './promo-elegibilidade';
+import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo, STATUS_QUE_PROVAM_PAGAMENTO } from './promo-elegibilidade';
 
 // F01 (auditoria 12/out/2026): a promoção vale uma vez por usuário. Estes testes
 // usam um Supabase falso que APLICA os filtros de verdade (o fake de
 // promo-reajuste.test.ts ignora todos), então remover um filtro da regra quebra
 // o teste.
-type Linha = { id: string; user_id: string; price: number; status: string; current_period_end: string | null };
+type Linha = { id: string; user_id: string; price: number; status: string; current_period_end: string | null; payer_doc_hash?: string | null };
 
 function criarSupabase(linhas: Linha[], erro?: string) {
   const filtros: Array<(l: Linha) => boolean> = [];
@@ -68,5 +68,31 @@ describe('usuarioJaConsumiuPromo', () => {
 
   it('a lista de status que provam pagamento cobre os estados terminais reais', () => {
     expect([...STATUS_QUE_PROVAM_PAGAMENTO].sort()).toEqual(['active', 'cancelled', 'expired', 'past_due', 'switch_applied']);
+  });
+});
+
+describe('promoção uma vez por CPF/CNPJ', () => {
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => vi.restoreAllMocks());
+  const S = { promo_documento_secret: 'segredo' };
+  const h = impressaoDoDocumento('529.982.247-25', S);
+
+  it('a pontuação não muda a impressão, e o número não aparece nela', () => {
+    expect(impressaoDoDocumento('52998224725', S)).toBe(h);
+    expect(h).not.toContain('52998224725');
+    expect(impressaoDoDocumento('52998224725', { promo_documento_secret: 'outro' })).not.toBe(h);
+    expect(impressaoDoDocumento('52998224725', {})).toBeNull();
+    expect(impressaoDoDocumento('', S)).toBeNull();
+  });
+  it('outra conta com o mesmo documento já pagou: sem promoção', async () => {
+    expect(await documentoJaConsumiuPromo(criarSupabase([base({ user_id: 'outro', payer_doc_hash: h })]), h)).toBe(true);
+  });
+  it('documento novo, ou compra que nunca foi paga: tem promoção', async () => {
+    expect(await documentoJaConsumiuPromo(criarSupabase([base({ user_id: 'outro', payer_doc_hash: 'x' })]), h)).toBe(false);
+    expect(await documentoJaConsumiuPromo(criarSupabase([base({ status: 'expired', current_period_end: null, payer_doc_hash: h })]), h)).toBe(false);
+  });
+  it('sem impressão ou com o banco fora: nega', async () => {
+    expect(await documentoJaConsumiuPromo(criarSupabase([]), null)).toBe(true);
+    expect(await documentoJaConsumiuPromo(criarSupabase([], 'fora'), h)).toBe(true);
   });
 });

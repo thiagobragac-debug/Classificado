@@ -10,7 +10,7 @@ import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { createAdminClient } from '@/lib/supabase-admin'
 
-// Cria a conta e manda o link de confirmação. Com `reenviar`, só manda outro link.
+// Cria a conta e manda o link de confirmação, onde a pessoa cria a senha. Com `reenviar`, só manda outro link.
 // A resposta é a mesma exista ou não a conta, e o trabalho acontece depois dela:
 // nem o texto nem a demora revelam quem tem cadastro.
 export async function POST(request: NextRequest) {
@@ -24,13 +24,10 @@ export async function POST(request: NextRequest) {
   }
   const texto = (v: unknown) => (typeof v === 'string' ? v : '')
   const email = texto(body?.email).trim().toLowerCase()
-  const senha = texto(body?.password)
   const nome = texto(body?.name).trim()
   const reenviar = body?.reenviar === true
   const emailOk = email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  // Mesma regra de senha da tela; 72 é o limite do Supabase.
-  const senhaOk = senha.length >= 8 && senha.length <= 72 && /[A-Za-z]/.test(senha) && /\d/.test(senha)
-  if (!emailOk || (!reenviar && (!senhaOk || nome.length < 3 || nome.length > 120))) {
+  if (!emailOk || (!reenviar && (nome.length < 3 || nome.length > 120))) {
     return NextResponse.json({ error: 'Invalid payload' }, { status: 400 })
   }
   const idioma = body.lang === 'es' ? 'es' : 'pt'
@@ -50,7 +47,7 @@ export async function POST(request: NextRequest) {
       if (!(await dentroDoLimiteFallback({ bucket: `cadastro_email_${chave}`, limit: 5, windowSeconds: 3600, logPrefix: 'cadastro' }))) return
       const admin = createAdminClient()
       if (reenviar) await enviarConfirmacao(admin, email, idioma, { destino })
-      else await criarConta(admin, { email, senha, nome, perfil: filtrarPerfil(body.perfil), idioma, destino })
+      else await criarConta(admin, { email, nome, perfil: filtrarPerfil(body.perfil), idioma, destino })
     } catch (err) {
       logError(err, { context: 'cadastro' })
     }

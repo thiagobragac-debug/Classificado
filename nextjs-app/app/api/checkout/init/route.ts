@@ -7,7 +7,8 @@ import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import { buscarCredito, emCredito } from '@/lib/gateways/credito'
-import { usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
+import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
+import { documentoValido } from '@/lib/contas/documento'
 
 // BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem de erro desta
 // rota voltava em português (ou em inglês, no caso da auth) regardless do
@@ -57,10 +58,12 @@ export async function POST(req: Request) {
     // selecionado) mantém o comportamento de sempre.
     let planId: string | undefined
     let billingCycle: 'monthly' | 'annual' | undefined
+    let doc = ''
     try {
       const body = await lerJsonLimitado(req)
       planId = body?.planId
       billingCycle = body?.billingCycle === 'annual' ? 'annual' : 'monthly'
+      if (typeof body?.doc === 'string') doc = body.doc.slice(0, 30)
     } catch {
       // sem corpo — segue sem previsão de troca nativa
     }
@@ -133,6 +136,7 @@ export async function POST(req: Request) {
     // divergir do que /api/checkout realmente cobra. Só vale pra assinatura
     // nova (mesma regra do servidor); troca de plano nunca ativa a promo.
     let promoAtiva = false
+    let promoUsadaNoDocumento = false
     let credito: { dias: number; planoOrigem: string; primeiraCobranca: string } | null = null
     if (planId) {
       const { data: plan } = await supabase.from('plans').select('id, name, price, promotional_price, price_usd, promotional_price_usd').eq('id', planId).eq('is_active', true).single()
@@ -204,6 +208,11 @@ export async function POST(req: Request) {
         // F01: a promoção vale uma vez por usuário (mesma regra de /api/checkout) --
         // o preview não pode prometer 50% a quem o checkout vai cobrar cheio.
         if (promoAtiva && await usuarioJaConsumiuPromo(supabase, user.id)) promoAtiva = false
+        // A tela manda o CPF/CNPJ assim que ele é digitado, para mostrar já o valor certo.
+        if (promoAtiva && documentoValido(doc) && await documentoJaConsumiuPromo(supabase, impressaoDoDocumento(doc, settings))) {
+          promoAtiva = false
+          promoUsadaNoDocumento = true
+        }
       }
     }
 
@@ -285,6 +294,7 @@ export async function POST(req: Request) {
       unitPrice,
       fullPrice,
       promoAtiva,
+      promoUsadaNoDocumento,
       credito,
     })
   } catch (err: any) {

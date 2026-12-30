@@ -15,6 +15,8 @@ import { logWebhookFailure } from './webhook-failure-log'
 import { tentarReajustarPrimeiroCiclo } from './promo-reajuste'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { emCredito } from './credito'
+import { encerrarSubstituidas } from './encerrar-substituidas'
+import { somarCiclo } from '@/lib/datas/somar-meses'
 import { montarAdapter } from './montar-adapter'
 import { lerCorpoLimitado } from '@/lib/seguranca/read-limited-body'
 import { montarEmailConfirmacao, enviarSemBloquear, avisarCliente, idiomaPorPais } from '@/lib/emails/subscription-emails'
@@ -343,6 +345,15 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       marcas.push(eventKey)
     }
 
+    // Erro ao LER o banco não pode virar "não existe": desfaz as marcas para o
+    // gateway reenviar o aviso.
+    const bancoNaoLido = async (erro: { message: string }) => {
+      console.error(`[Webhook:${gateway}] Leitura do banco falhou na sub ${sub.id}:`, erro.message)
+      await logWebhookFailure(supabase, gateway, event.type, 'database_read_failed', { subscriptionId: sub.id })
+      await desfazerMarcas()
+      return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
+    }
+
     if (event.type === 'payment.refunded') {
       return await encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desfazerMarcas, aoAlterar: () => { assinaturaAlterada = true } })
     }
@@ -411,7 +422,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // Só conta como substituta a que chegou a VALER (tem período). Uma tentativa
       // de compra abandonada também é mais nova, e por causa dela a renovação
       // paga era descartada: cliente cobrado e sem plano.
-      const { data: substituta } = await supabase
+      const { data: substituta, error: substitutaErr } = await supabase
         .from('subscriptions')
         .select('id, current_period_end')
         .eq('user_id', sub.user_id)
@@ -421,6 +432,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         .gt('created_at', sub.created_at)
         .limit(1)
         .maybeSingle()
+      if (substitutaErr) return await bancoNaoLido(substitutaErr)
       const canceladaDeImediato = sub.status === 'cancelled' && sub.cancel_at_period_end === false
       if (substituta || canceladaDeImediato) {
         console.warn(`[Webhook:${gateway}] Ignorando ${effectiveType} para sub ${sub.id} (status '${sub.status}', substituída=${!!substituta}) -- evento atrasado de assinatura já substituída`)
@@ -518,10 +530,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       updateData.current_period_start = now.toISOString()
       updateData.paid_price = sub.price
       updateData.updated_at = now.toISOString()
-      const end = new Date(now)
-      if (sub.billing_cycle === 'annual') end.setFullYear(end.getFullYear() + 1)
-      else end.setMonth(end.getMonth() + 1)
-      updateData.current_period_end = end.toISOString()
+      updateData.current_period_end = somarCiclo(now, sub.billing_cycle).toISOString()
 
     } else if (effectiveType === 'subscription.renewed') {
       // BUG CORRIGIDO (achado ao vivo, teste de estresse completo,
@@ -545,15 +554,10 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       let subAtual = sub
       let renovado = false
       for (let tentativa = 0; tentativa < 5 && !renovado; tentativa++) {
-        const base = subAtual.current_period_end ? new Date(subAtual.current_period_end) : now
-        if (subAtual.billing_cycle === 'annual') base.setFullYear(base.getFullYear() + 1)
-        else base.setMonth(base.getMonth() + 1)
+        const ancora = subAtual.credit_until || subAtual.current_period_start || subAtual.created_at
+        let base = somarCiclo(subAtual.current_period_end ? new Date(subAtual.current_period_end) : now, subAtual.billing_cycle, 1, ancora)
         // Pagou depois de um ciclo inteiro de atraso: o plano vale a partir de hoje.
-        if (base.getTime() <= now.getTime()) {
-          base.setTime(now.getTime())
-          if (subAtual.billing_cycle === 'annual') base.setFullYear(base.getFullYear() + 1)
-          else base.setMonth(base.getMonth() + 1)
-        }
+        if (base.getTime() <= now.getTime()) base = somarCiclo(now, subAtual.billing_cycle, 1, ancora)
 
         let query = supabase
           .from('subscriptions')
@@ -718,7 +722,13 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       else if (sub.plan.toLowerCase().includes('pro')) planEnum = 'pro'
 
       // Lookup plan UUID from plans table
-      const { data: planData } = await supabase.from('plans').select('id').eq('name', sub.plan).maybeSingle()
+      const { data: planData, error: planErr } = await comNovaTentativa(() => supabase.from('plans').select('id').eq('name', sub.plan).maybeSingle())
+      if (planErr) {
+        // A assinatura já foi gravada: não dá para pedir reenvio. O nível do plano
+        // (que libera os recursos) segue sendo gravado, e plan_id fica como está.
+        console.error(`[Webhook:${gateway}] Plano '${sub.plan}' não lido (sub ${sub.id}):`, planErr.message)
+        await logWebhookFailure(supabase, gateway, event.type, 'plan_lookup_failed', { subscriptionId: sub.id })
+      }
 
       // Assinar NÃO concede o selo: profiles.verified e kyc_status só mudam pela
       // conferência de identidade (/api/admin/verify-user).
@@ -739,7 +749,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
           plan: planEnum,
           // Plano renomeado no admin não é achado pelo nome: a renovação mantém o
           // plano que a pessoa já tem em vez de apagá-lo.
-          ...(planData?.id || effectiveType === 'subscription.activated' ? { plan_id: planData?.id || null } : {}),
+          ...(planData?.id || (effectiveType === 'subscription.activated' && !planErr) ? { plan_id: planData?.id || null } : {}),
         })
         .eq('id', sub.user_id))
       // user_secrets.plan é o que libera o plano: falha aqui = cliente pagou e
@@ -759,10 +769,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       if (effectiveType === 'subscription.renewed' && sub.status !== 'active' && planData?.id) {
         await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
       }
-      if (effectiveType === 'subscription.activated') {
-        await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
-        await encerrarSubstituidas({ supabase, sub, tipo: event.type })
-      }
+      if (effectiveType === 'subscription.activated') await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
+      // Na renovação também: se o cancelamento da antiga falhou na troca, tenta de novo.
+      await encerrarSubstituidas({ supabase, sub, tipo: event.type })
       // Quem regularizou um atraso também recebe a confirmação.
       if (effectiveType === 'subscription.activated' || (event.type === 'subscription.activated' && sub.status === 'past_due')) {
 
@@ -979,14 +988,21 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // se já existe uma assinatura mais recente pra este usuário.
       // Tentativa abandonada não conta; a pendente conta, porque pode estar sendo
       // ativada neste instante e o rebaixamento passaria por cima dela.
-      const { data: maisRecentes } = await supabase
+      const { data: maisRecentes, error: maisRecentesErr } = await comNovaTentativa(() => supabase
         .from('subscriptions')
         .select('id, status, current_period_end')
         .eq('user_id', sub.user_id)
         .neq('id', sub.id)
         .neq('status', 'switch_applied')
         .gt('created_at', sub.created_at)
-        .limit(20)
+        .limit(20))
+      if (maisRecentesErr) {
+        // Sem saber se há outra assinatura paga, não tira o plano de ninguém: a
+        // rotina diária rebaixa quem venceu mesmo.
+        console.error(`[Webhook:${gateway}] Não deu para conferir se a sub ${sub.id} foi substituída -- plano preservado:`, maisRecentesErr.message)
+        await logWebhookFailure(supabase, gateway, event.type, 'downgrade_skipped_read_failed', { subscriptionId: sub.id })
+        return NextResponse.json({ received: true, handled: true, eventType: event.type })
+      }
       const subMaisRecente = (maisRecentes || []).find((r: any) => r.current_period_end || r.status === 'pending')
 
       if (subMaisRecente) {
@@ -1018,15 +1034,19 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         profileUpdate.plan_expires_at = null
       }
 
-      const { error: profErr2 } = await supabase
+      const { error: profErr2 } = await comNovaTentativa(() => supabase
         .from('profiles')
         .update(profileUpdate)
-        .eq('id', sub.user_id)
+        .eq('id', sub.user_id))
       if (profErr2) console.error(`[Webhook:${gateway}] Failed to reset profiles:`, profErr2.message)
 
       if (downgradeNow) {
         // Also reset user_secrets.plan and plan_id so PainelClient shows free and RLS is blocked
-        await supabase.from('user_secrets').update({ plan: 'free', plan_id: null }).eq('id', sub.user_id)
+        const { error: secErr3 } = await comNovaTentativa(() => supabase.from('user_secrets').update({ plan: 'free', plan_id: null }).eq('id', sub.user_id))
+        if (secErr3) {
+          console.error(`[Webhook:${gateway}] Plano vencido NÃO rebaixado (sub ${sub.id}):`, secErr3.message)
+          await logWebhookFailure(supabase, gateway, event.type, 'entitlement_update_failed', { subscriptionId: sub.id })
+        }
         // BUG CORRIGIDO (achado ao vivo, 03/out/2026): este rebaixamento
         // nunca agendava o prazo de graça dos anúncios excedentes (só
         // enforce_plan_expiration agenda, e ele exige plan<>'free' e
@@ -1044,47 +1064,6 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       try { await desfazerMarcas() } catch { /* quem chamou registra a falha */ }
     }
     throw err
-  }
-}
-
-/**
- * Uma assinatura foi paga e ativada: as anteriores do mesmo cliente não podem
- * continuar cobrando. O checkout já as cancela, mas não quando o gateway demorou a
- * responder na troca de plano e a confirmação só veio por este aviso. Nunca lança.
- */
-async function encerrarSubstituidas({ supabase, sub, tipo }: { supabase: ReturnType<typeof createAdminClient>; sub: any; tipo: string }): Promise<void> {
-  try {
-    const { data: antigas, error } = await supabase
-      .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id')
-      .eq('user_id', sub.user_id)
-      .neq('id', sub.id)
-      .in('status', ['active', 'past_due'])
-      .lt('created_at', sub.created_at)
-      .limit(20)
-    if (error) throw error
-    if (!antigas?.length) return
-    const settings = await getSettings(supabase)
-    for (const antiga of antigas) {
-      try {
-        if (antiga.gateway_subscription_id) {
-          const a = montarAdapter(settings, antiga.gateway)
-          if (!a) throw new Error(`Gateway '${antiga.gateway}' sem credenciais configuradas`)
-          await a.cancelSubscription(antiga.gateway_subscription_id)
-        }
-        const { error: e } = await supabase.from('subscriptions').update({
-          status: 'cancelled', cancel_at_period_end: false, promo_first_cycle_pending: false, promo_full_price: null,
-          updated_at: new Date().toISOString(),
-        }).eq('id', antiga.id).eq('status', antiga.status)
-        if (e) throw e
-      } catch (err: any) {
-        console.error(`[Webhook:${sub.gateway}] Assinatura ${antiga.id}, substituída por ${sub.id}, pode continuar cobrando:`, err?.message || err)
-        await logWebhookFailure(supabase, sub.gateway, tipo, 'replaced_subscription_cancel_failed', { subscriptionId: antiga.id })
-      }
-    }
-  } catch (err: any) {
-    console.error(`[Webhook:${sub.gateway}] Falha ao procurar assinaturas substituídas por ${sub.id}:`, err?.message || err)
-    await logWebhookFailure(supabase, sub.gateway, tipo, 'replaced_subscription_cancel_failed', { subscriptionId: sub.id })
   }
 }
 
@@ -1133,11 +1112,9 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
   // Estorno de um ciclo que já passou (cortesia, por exemplo) não tira o ciclo
   // atual, que continua pago. 7 dias de folga: a renovação pode ser cobrada
   // pouco antes da virada, e somar/subtrair um mês não volta ao mesmo dia no fim
-  // do mês (31/jan + 1 mês = 3/mar; - 1 mês = 3/fev, depois da compra). Sem a data do pagamento, considera o ciclo atual.
+  // do mês. Sem a data do pagamento, considera o ciclo atual.
   if (event.paidAt && sub.current_period_end) {
-    const inicio = new Date(sub.current_period_end)
-    if (sub.billing_cycle === 'annual') inicio.setFullYear(inicio.getFullYear() - 1)
-    else inicio.setMonth(inicio.getMonth() - 1)
+    const inicio = somarCiclo(new Date(sub.current_period_end), sub.billing_cycle, -1)
     if (new Date(event.paidAt).getTime() < inicio.getTime() - 7 * 86400000) {
       console.info(`[Webhook:${gateway}] Estorno de ciclo anterior na sub ${sub.id} -- plano atual preservado.`)
       return NextResponse.json({ received: true, handled: true, ignored: 'refund_of_past_cycle', eventType: event.type })
@@ -1176,7 +1153,7 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
 
   // O plano só cai se vinha DESTA assinatura: não se ela nunca valeu, nem se o
   // cliente já tem outra mais nova (troca de plano).
-  const { data: maisNovas } = await supabase
+  const { data: maisNovas, error: maisNovasErr } = await comNovaTentativa(() => supabase
     .from('subscriptions')
     .select('id')
     .eq('user_id', sub.user_id)
@@ -1184,7 +1161,12 @@ async function encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desf
     .neq('status', 'switch_applied')
     .not('current_period_end', 'is', null)
     .gt('created_at', sub.created_at)
-    .limit(50)
+    .limit(50))
+  if (maisNovasErr) {
+    console.error(`[Webhook:${gateway}] Estorno aplicado na sub ${sub.id}, mas não deu para conferir se há outra paga -- plano preservado:`, maisNovasErr.message)
+    await logWebhookFailure(supabase, gateway, event.type, 'entitlement_update_failed', { subscriptionId: sub.id })
+    return NextResponse.json({ received: true, handled: true, eventType: event.type })
+  }
   const maisNova = (maisNovas || []).find((r: any) => !encerradas.includes(r.id))
   if (jaValeu && !maisNova) {
     const { error: e1 } = await comNovaTentativa(() => supabase.from('user_secrets').update({ plan: 'free', plan_id: null }).eq('id', sub.user_id))

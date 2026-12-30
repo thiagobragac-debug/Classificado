@@ -7,7 +7,9 @@ import { sessaoDoJwt } from '@/lib/seguranca/jwt-payload'
 import { useLang } from '@/lib/idioma/lang-context'
 
 interface ResetPasswordFormProps {
-  convidado?: boolean
+  origem?: 'convite' | 'cadastro'
+  /** Só no cadastro: continua conectado e vai para cá depois de criar a senha. */
+  destino?: string
   onSetAlert: (msg: string, type: 'success' | 'error') => void
   onSuccess: () => void
   onBack: () => void
@@ -22,6 +24,9 @@ const TRANSLATIONS = {
     showPassword: 'Mostrar senha',
     inviteTitle: 'Bem-vindo ao Tauze Class',
     inviteDesc: 'Crie sua senha para usar a conta. Depois é só entrar com o seu e-mail.',
+    signupTitle: 'E-mail confirmado',
+    signupDesc: 'Agora crie sua senha. Você vai usar seu e-mail e esta senha para entrar.',
+    signupBtn: 'Criar senha e entrar',
     codeLabel: 'Código do aplicativo autenticador',
     codeNeeded: 'Sua conta usa verificação em duas etapas. Digite o código do aplicativo autenticador para trocar a senha.',
     codeWrong: 'Código incorreto ou vencido. Digite o código que aparece agora no aplicativo.',
@@ -31,13 +36,16 @@ const TRANSLATIONS = {
     showPassword: 'Mostrar contraseña',
     inviteTitle: 'Te damos la bienvenida a Tauze Class',
     inviteDesc: 'Crea tu contraseña para usar la cuenta. Después ingresa con tu correo.',
+    signupTitle: 'Correo confirmado',
+    signupDesc: 'Ahora crea tu contraseña. Usarás tu correo y esta contraseña para ingresar.',
+    signupBtn: 'Crear contraseña e ingresar',
     codeLabel: 'Código de la aplicación autenticadora',
     codeNeeded: 'Tu cuenta usa verificación en dos pasos. Escribe el código de la aplicación autenticadora para cambiar la contraseña.',
     codeWrong: 'Código incorrecto o vencido. Escribe el código que aparece ahora en la aplicación.',
   },
 } as const
 
-export function ResetPasswordForm({ convidado, onSetAlert, onSuccess, onBack }: ResetPasswordFormProps) {
+export function ResetPasswordForm({ origem, destino, onSetAlert, onSuccess, onBack }: ResetPasswordFormProps) {
   const { t, lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const [loading, setLoading] = useState(false)
@@ -98,14 +106,22 @@ export function ResetPasswordForm({ convidado, onSetAlert, onSuccess, onBack }: 
       // proxy.ts) assim que a senha é trocada com sucesso — sem isso, a
       // linha só some quando a tabela for limpa manualmente, embora o
       // signOut() logo abaixo já invalide a sessão de qualquer forma.
+      let liberada = false
       try {
         const { data: { session } } = await getSupabase().auth.getSession()
         const sessionId = sessaoDoJwt(session?.access_token)
         if (sessionId) {
-          await getSupabase().from('pending_password_recovery').delete().eq('session_id', sessionId)
+          const { error: marcaErr } = await getSupabase().from('pending_password_recovery').delete().eq('session_id', sessionId)
+          liberada = !marcaErr
         }
       } catch (cleanupErr) {
         console.error('[ResetPassword] Falha ao limpar marcação de recuperação (não bloqueia o fluxo):', cleanupErr)
+      }
+
+      // Com a marca ainda lá, o proxy barraria o painel: nesse caso segue para o login.
+      if (destino && liberada) {
+        window.location.assign(destino)
+        return
       }
 
       // BUG CORRIGIDO (feature aprovada pelo usuário): a sessão de
@@ -137,9 +153,9 @@ export function ResetPasswordForm({ convidado, onSetAlert, onSuccess, onBack }: 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <div style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
-        <h3 style={{ fontSize: '1.2rem', marginBottom: '0.5rem', color: 'var(--clr-text)' }}>{convidado ? tr.inviteTitle : t('auth_reset_title')}</h3>
+        <h3 style={{ fontSize: '1.2rem', marginBottom: '0.5rem', color: 'var(--clr-text)' }}>{origem === 'convite' ? tr.inviteTitle : origem === 'cadastro' ? tr.signupTitle : t('auth_reset_title')}</h3>
         <p style={{ fontSize: '0.9rem', color: 'var(--clr-text-muted)' }}>
-          {convidado ? tr.inviteDesc : t('auth_reset_desc')}
+          {origem === 'convite' ? tr.inviteDesc : origem === 'cadastro' ? tr.signupDesc : t('auth_reset_desc')}
         </p>
       </div>
 
@@ -200,7 +216,7 @@ export function ResetPasswordForm({ convidado, onSetAlert, onSuccess, onBack }: 
       )}
 
       <button type="submit" className="btn btn--accent btn--lg" style={{ width: '100%', justifyContent: 'center', marginBottom: '1rem' }} disabled={loading}>
-        {loading ? t('auth_reset_ing') : t('auth_reset_btn')}
+        {loading ? t('auth_reset_ing') : origem === 'cadastro' ? tr.signupBtn : t('auth_reset_btn')}
       </button>
 
       {/* BUG CORRIGIDO (validação adversarial final): sem isso, um erro

@@ -8,7 +8,7 @@ import { useLang } from '@/lib/idioma/lang-context';
 
 const TRANSLATIONS = {
   pt: {
-    stars: 'Estrelas', reviews: 'Avaliações', yearsSelling: 'Anos vendendo',
+    stars: 'Estrelas', reviews: 'Avaliações', yearsSelling: 'Anos vendendo', novo: 'Novo', noSite: 'no site',
     noReviewsYet: '(Nenhuma avaliação ainda)',
     // BUG CORRIGIDO (validação do zero, rodada 6): 'avaliação' + 'ões' vira
     // "avaliaçãoões" — precisa trocar o SUFIXO (ção/ções), não concatenar,
@@ -22,7 +22,7 @@ const TRANSLATIONS = {
     avatarOf: (name: string) => `Avatar de ${name}`,
   },
   es: {
-    stars: 'Estrellas', reviews: 'Valoraciones', yearsSelling: 'Años vendiendo',
+    stars: 'Estrellas', reviews: 'Valoraciones', yearsSelling: 'Años vendiendo', novo: 'Nuevo', noSite: 'en el sitio',
     noReviewsYet: '(Aún sin valoraciones)',
     ratingSummary: (total: number, avg: number) => `(${total} valoraci${total > 1 ? 'ones' : 'ón'}) • Promedio ${avg.toFixed(1)}`,
     share: 'Compartir', shareProfile: 'Compartir perfil', evaluate: 'Valorar',
@@ -148,9 +148,9 @@ export default function SellerProfileHeader({
                 )}
                 <div className={styles.statItem}>
                   <span className={styles.statValue}>
-                    {yearsActive !== null ? (yearsActive > 0 ? `${yearsActive}+` : '<1') : '—'}
+                    {yearsActive !== null ? (yearsActive > 0 ? `${yearsActive}+` : tr.novo) : '—'}
                   </span>
-                  <span className={styles.statLabel}>{tr.yearsSelling}</span>
+                  <span className={styles.statLabel}>{yearsActive === 0 ? tr.noSite : tr.yearsSelling}</span>
                 </div>
 
                 {/* Estrelas inline */}

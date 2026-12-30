@@ -113,7 +113,8 @@ export async function POST(request: Request) {
     .select('id')
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    const repetido = error.code === '23505'
+    return NextResponse.json({ error: repetido ? 'Este documento já foi verificado em outra conta. Confira antes de aprovar.' : error.message }, { status: repetido ? 409 : 500 })
   }
   if (!updatedProfiles || updatedProfiles.length === 0) {
     return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 })

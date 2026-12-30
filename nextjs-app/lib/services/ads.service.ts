@@ -88,7 +88,8 @@ export const adsSearchParamsSchema = z.object({
     .transform(val => Array.isArray(val) ? val[0] : val)
     .transform(val => val?.trim().slice(0, 200)) // máximo 200 chars — previne sobrecarga do parser FTS
     .optional(),
-  ordem: z.enum(['recent', 'price_asc', 'price_desc', 'featured']).catch('recent'),
+  // Padrão: destaque pago primeiro (decisão do dono, 30/12/2026) -- é o que os planos prometem.
+  ordem: z.enum(['recent', 'price_asc', 'price_desc', 'featured']).catch('featured'),
   destaque: z.enum(['true', 'false']).optional(),
   negociavel: z.enum(['true', 'false']).optional(),
 });
@@ -195,14 +196,16 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
     // Cursor para preços precisaria de lógica complexa (preço + id), fallback para id/created_at se possível
   } else if (ordem === 'price_desc') {
     q = q.order('price', { ascending: false, nullsFirst: false });
-  } else if (ordem === 'featured') {
-    q = q.order('featured', { ascending: false }).order('created_at', { ascending: false });
-  } else {
+  } else if (ordem === 'recent') {
     q = q.order('created_at', { ascending: false });
+  } else {
+    q = q.order('featured', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false });
   }
+  // Desempate: sem ele, anúncios com a mesma data podem se repetir ou sumir entre páginas.
+  q = q.order('id');
 
   // Paginação - Se houver cursor e for uma busca simples por created_at
-  if (params.cursor && (ordem === 'recent' || !ordem)) {
+  if (params.cursor && ordem === 'recent') {
      // Apenas retorna anúncios criados antes do cursor (que será a data de criação do último item)
      q = q.lt('created_at', params.cursor);
      q = q.limit(PAGE_SIZE);
@@ -255,7 +258,7 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: any, i
 
   // Determinar o próximo cursor
   let nextCursor = undefined;
-  if (validatedAds.length === PAGE_SIZE && (ordem === 'recent' || !ordem)) {
+  if (validatedAds.length === PAGE_SIZE && ordem === 'recent') {
     nextCursor = validatedAds[validatedAds.length - 1].created_at;
   } else if (validatedAds.length === PAGE_SIZE) {
      nextCursor = String((params.page || 1) + 1); // Passa a próxima page disfarçada de cursor para fallback

@@ -7,7 +7,7 @@ import Link from 'next/link';
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import useSWR, { mutate as mutateGlobal } from 'swr';
-import { alterarDestaque, contarDestaques, getMyAds, toggleAdStatus } from '@/lib/supabase';
+import { alterarDestaque, contarDestaques, getMyAds, renovarAnuncio, toggleAdStatus } from '@/lib/supabase';
 import { deleteAd } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
 import { AdQuotaGraceBanner } from './AdQuotaGraceBanner';
@@ -37,6 +37,8 @@ const TRANSLATIONS = {
     highlightNone: 'Quer aparecer na frente nas buscas? Os destaques fazem parte dos planos pagos.', seePlans: 'Ver planos',
     waitingSlot: 'Aguardando vaga — você atingiu o limite de anúncios ativos do seu plano',
     views: 'visualizações',
+    renew: 'Renovar', renewed: 'Anúncio enviado para análise. Ele volta ao ar em até 24h.', renewError: 'Não foi possível renovar. Recarregue a página e tente de novo.',
+    pendingLimit: 'Você já tem muitos anúncios aguardando análise. Espere a revisão deles para renovar outro.',
     edit: 'Editar', reactivate: 'Reativar', pause: 'Pausar', delete: 'Excluir',
     confirmDelete: 'Tem certeza que deseja excluir este anúncio?',
     confirmTitle: 'Confirmação',
@@ -66,6 +68,8 @@ const TRANSLATIONS = {
     highlightNone: '¿Quieres aparecer primero en las búsquedas? Los destacados son parte de los planes de pago.', seePlans: 'Ver planes',
     waitingSlot: 'Esperando lugar — alcanzaste el límite de anuncios activos de tu plan',
     views: 'visualizaciones',
+    renew: 'Renovar', renewed: 'Anuncio enviado a revisión. Vuelve a publicarse en hasta 24h.', renewError: 'No se pudo renovar. Recarga la página e inténtalo de nuevo.',
+    pendingLimit: 'Ya tienes muchos anuncios en revisión. Espera a que se revisen para renovar otro.',
     edit: 'Editar', reactivate: 'Reactivar', pause: 'Pausar', delete: 'Eliminar',
     confirmDelete: '¿Estás seguro de que deseas eliminar este anuncio?',
     confirmTitle: 'Confirmación',
@@ -175,6 +179,21 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       mutateGlobal(['adStats', userId]);
     } catch {
       showToast(t.deleteError, 'error');
+    }
+  };
+
+  const [renovando, setRenovando] = useState<string | null>(null);
+  const handleRenovar = async (id: string) => {
+    if (renovando) return;
+    setRenovando(id);
+    try {
+      await renovarAnuncio(id);
+      showToast(t.renewed, 'success');
+      recarregar(statusFilter !== 'all');
+    } catch (err) {
+      showToast(/anuncios em analise atingido/.test((err as Error)?.message || '') ? t.pendingLimit : t.renewError, 'error');
+    } finally {
+      setRenovando(null);
     }
   };
 
@@ -326,6 +345,11 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                       className={styles.destaqueBtn}
                     >
                       {ad.featured ? t.unhighlight : `⭐ ${t.highlight}`}
+                    </button>
+                  )}
+                  {ad.status === 'expired' && (
+                    <button type="button" onClick={() => handleRenovar(ad.id)} disabled={renovando !== null} className={styles.destaqueBtn}>
+                      {t.renew}
                     </button>
                   )}
                   <Link href={`/anunciar?id=${ad.id}`} title={t.edit} className={styles.actionBtn}>

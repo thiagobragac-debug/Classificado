@@ -31,6 +31,17 @@ jobs:
       - name: Testes unitários
         run: npm test
 
+      # Regras de lance, cota, moderação e exclusão de conta moram no banco: aqui elas
+      # rodam num Postgres em memória. A biblioteca fica fora do package.json.
+      - name: Regras do banco (Postgres em memória)
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pg" @electric-sql/pglite@0.6.4
+          falhou=0
+          for s in scripts/validacao/*-pglite.mjs; do
+            PGLITE_DIR="$RUNNER_TEMP/pg" node "$s" > "$RUNNER_TEMP/saida" 2>&1 || { echo "::error::$s"; cat "$RUNNER_TEMP/saida"; falhou=1; }
+          done
+          exit $falhou
+
       # 228 erros preexistentes na base (majoritariamente no-explicit-any),
       # a pagar aos poucos.
       # Roda e reporta, mas não derruba o CI enquanto essa dívida não for paga.

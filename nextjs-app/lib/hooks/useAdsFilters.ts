@@ -60,7 +60,7 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
   const raio = searchParams.get('raio') || '';
   const precoMin = searchParams.get('preco_min') || '';
   const precoMax = searchParams.get('preco_max') || '';
-  const ordem = searchParams.get('ordem') || 'recent';
+  const ordem = searchParams.get('ordem') || 'featured';
   const destaque = searchParams.get('destaque') === 'true';
   const negociavel = searchParams.get('negociavel') === 'true';
   const page = Math.max(1, Math.floor(Number(searchParams.get('page'))) || 1);
@@ -120,7 +120,7 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
     if (f.precoMax) params.set('preco_max', f.precoMax);
     if (f.destaque) params.set('destaque', 'true');
     if (f.negociavel) params.set('negociavel', 'true');
-    if (f.ordem && f.ordem !== 'recent') params.set('ordem', f.ordem);
+    if (f.ordem && f.ordem !== 'featured') params.set('ordem', f.ordem);
     if (p > 1) params.set('page', p.toString());
 
     // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):

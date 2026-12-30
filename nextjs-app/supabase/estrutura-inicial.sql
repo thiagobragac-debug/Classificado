@@ -1,6 +1,6 @@
--- Estrutura do banco do Tauze Class, extraída em 2026-12-29 por scripts/exportar-estrutura-banco.mjs.
+-- Estrutura do banco do Tauze Class, extraída em 2026-12-30 por scripts/exportar-estrutura-banco.mjs.
 -- NÃO aplicar em banco existente. Para um projeto Supabase novo e vazio:
---   1. rode este arquivo; 2. rode só as migrations que ainda não estavam aplicadas na data acima.
+--   1. rode este arquivo; 2. rode só as migrations posteriores a 20261229120000.
 -- Fora daqui: usuários, anúncios, platform_settings (chaves), cidades, arquivos do Storage e
 -- os segredos do Vault.
 
@@ -1249,6 +1249,45 @@ end;
 $function$;
 revoke all on function public.advance_scheduled_auctions() from public, anon, authenticated, service_role;
 grant execute on function public.advance_scheduled_auctions() to service_role;
+CREATE OR REPLACE FUNCTION public.anular_lance(p_bid_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_lot_id uuid;
+  v_bid    public.auction_lot_bids%rowtype;
+  v_antes  numeric;
+  v_atual  numeric;
+begin
+  if not public.is_admin() then
+    raise exception 'Apenas administradores podem anular lances.' using errcode = '42501';
+  end if;
+
+  select lot_id into v_lot_id from public.auction_lot_bids where id = p_bid_id;
+  -- Mesma trava de place_lot_bid_atomic: nenhum lance entra no meio da conta.
+  select current_bid into v_antes from public.auction_lots where id = v_lot_id for update;
+  delete from public.auction_lot_bids where id = p_bid_id returning * into v_bid;
+  if v_bid.id is null then
+    return jsonb_build_object('success', false, 'error', 'Lance não encontrado. Atualize a página.');
+  end if;
+
+  select max(amount) into v_atual from public.auction_lot_bids where lot_id = v_lot_id;
+  update public.auction_lots set current_bid = v_atual where id = v_lot_id;
+  -- Quem voltou a liderar precisa ser avisado de novo se for superado.
+  update public.auction_lot_bids set outbid_notified_at = null where lot_id = v_lot_id and amount = v_atual;
+
+  perform public.log_admin_action('void_bid', 'auction_lot', v_lot_id::text, jsonb_build_object(
+    'bid_id', v_bid.id, 'user_id', v_bid.user_id, 'amount', v_bid.amount, 'bid_at', v_bid.created_at,
+    'winner_notified_at', v_bid.winner_notified_at, 'current_bid_before', v_antes, 'current_bid_after', v_atual));
+
+  return jsonb_build_object('success', true, 'current_bid', v_atual);
+end;
+$function$;
+revoke all on function public.anular_lance(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.anular_lance(uuid) to service_role;
+grant execute on function public.anular_lance(uuid) to authenticated;
 CREATE OR REPLACE FUNCTION public.apply_ad_quota_grace_selection(p_keep_ad_ids uuid[])
  RETURNS void
  LANGUAGE plpgsql
@@ -1287,6 +1326,19 @@ end $function$;
 revoke all on function public.apply_ad_quota_grace_selection(uuid[]) from public, anon, authenticated, service_role;
 grant execute on function public.apply_ad_quota_grace_selection(uuid[]) to service_role;
 grant execute on function public.apply_ad_quota_grace_selection(uuid[]) to authenticated;
+CREATE OR REPLACE FUNCTION public.aproximar_localizacao()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  new.lat := round(new.lat::numeric, 1)::double precision;
+  new.lng := round(new.lng::numeric, 1)::double precision;
+  return new;
+end;
+$function$;
+revoke all on function public.aproximar_localizacao() from public, anon, authenticated, service_role;
+grant execute on function public.aproximar_localizacao() to service_role;
 CREATE OR REPLACE FUNCTION public.arquivar_anuncios_antigos(p_limite integer DEFAULT 50)
  RETURNS TABLE(anuncio_id uuid, fotos_sem_uso text[])
  LANGUAGE plpgsql
@@ -2709,6 +2761,14 @@ begin
       using errcode = '42501';
   end if;
 
+  -- 2026-12-29: rascunho e so o anuncio que nunca foi enviado. Uma aba antiga
+  -- gravava por cima e tirava do ar um anuncio ja aprovado.
+  if new.status = 'draft'::public.ad_status and old.status is distinct from 'draft'::public.ad_status then
+    raise exception
+      'ads: um anuncio ja enviado nao volta a ser rascunho.'
+      using errcode = '42501';
+  end if;
+
   -- BRECHA FECHADA (2026-12-24): so um anuncio ATIVO pode ser pausado: assim
   -- 'paused' sempre significa 'ja foi aprovado'.
   if new.status = 'paused'::public.ad_status
@@ -3312,6 +3372,7 @@ declare
   v_lot       record;
   v_bid_id    uuid;
   v_min_valid numeric;
+  v_max_valid numeric;
 begin
   if v_user_id is null then
     return jsonb_build_object('success', false, 'error', 'Não autenticado');
@@ -3366,6 +3427,22 @@ begin
       'success', false,
       'error', format('Lance deve ser de pelo menos %s', v_min_valid),
       'min_valid', v_min_valid
+    );
+  end if;
+
+  -- Mesma conta de lanceMaximo (lib/leiloes/lance-minimo.ts): um zero a mais, ou um
+  -- lance de má-fé, travava o lote porque ninguém conseguia cobrir.
+  v_max_valid := greatest(
+    10 * greatest(coalesce(v_lot.current_bid, 0), coalesce(v_lot.min_bid, 0)),
+    100 * coalesce(v_lot.event_step, 0),
+    10000,
+    v_min_valid
+  );
+  if p_amount > v_max_valid then
+    return jsonb_build_object(
+      'success', false,
+      'error', format('Lance deve ser de no máximo %s', v_max_valid),
+      'max_valid', v_max_valid
     );
   end if;
 
@@ -3539,6 +3616,32 @@ grant execute on function public.resolve_location(text,text,text) to public;
 grant execute on function public.resolve_location(text,text,text) to anon;
 grant execute on function public.resolve_location(text,text,text) to authenticated;
 grant execute on function public.resolve_location(text,text,text) to service_role;
+CREATE OR REPLACE FUNCTION public.retirar_selo_ao_trocar_nome()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  norm constant text := '\s+';
+begin
+  if auth.role() is null or auth.role() = 'service_role' or public.is_admin() then
+    return new;
+  end if;
+  if (old.verified or old.kyc_status = 'approved') and (
+       lower(extensions.unaccent(regexp_replace(trim(coalesce(new.name, '')), norm, ' ', 'g')))
+         is distinct from lower(extensions.unaccent(regexp_replace(trim(coalesce(old.name, '')), norm, ' ', 'g')))
+    or lower(extensions.unaccent(regexp_replace(trim(coalesce(new.display_name, '')), norm, ' ', 'g')))
+         is distinct from lower(extensions.unaccent(regexp_replace(trim(coalesce(old.display_name, '')), norm, ' ', 'g')))
+  ) then
+    new.verified := false;
+    new.kyc_status := 'none';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.retirar_selo_ao_trocar_nome() from public, anon, authenticated, service_role;
+grant execute on function public.retirar_selo_ao_trocar_nome() to service_role;
 CREATE OR REPLACE FUNCTION public.revert_coupon_usage(p_coupon_id uuid, p_user_id uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -4309,6 +4412,7 @@ CREATE UNIQUE INDEX user_secrets_document_number_unique ON public.user_secrets U
 CREATE INDEX webhook_failures_created_at_idx ON public.webhook_failures USING btree (created_at DESC);
 
 -- ─── gatilhos ───
+CREATE TRIGGER aa_aproximar_localizacao BEFORE INSERT OR UPDATE ON public.ads FOR EACH ROW EXECUTE FUNCTION aproximar_localizacao();
 CREATE TRIGGER aa_guard_ad_insert BEFORE INSERT ON public.ads FOR EACH ROW EXECUTE FUNCTION guard_ad_insert();
 CREATE TRIGGER aa_guard_ad_rejection_reason BEFORE INSERT OR UPDATE ON public.ads FOR EACH ROW EXECUTE FUNCTION guard_ad_rejection_reason();
 CREATE TRIGGER ads_search_vector_trigger BEFORE INSERT OR UPDATE ON public.ads FOR EACH ROW EXECUTE FUNCTION ads_search_vector_update();
@@ -4334,6 +4438,7 @@ CREATE TRIGGER guard_profile_verification BEFORE UPDATE ON public.profiles FOR E
 CREATE TRIGGER on_profile_created_secret AFTER INSERT ON public.profiles FOR EACH ROW EXECUTE FUNCTION handle_new_profile_secret();
 CREATE TRIGGER profiles_set_slug BEFORE INSERT ON public.profiles FOR EACH ROW EXECUTE FUNCTION set_profiles_slug();
 CREATE TRIGGER tr_protect_sensitive_profile_fields BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION protect_sensitive_profile_fields();
+CREATE TRIGGER zz_retirar_selo_ao_trocar_nome BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION retirar_selo_ao_trocar_nome();
 CREATE TRIGGER aa_fixar_campos_do_servidor BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION fixar_campos_do_servidor();
 CREATE TRIGGER enforce_report_rate_limit BEFORE INSERT ON public.reports FOR EACH ROW EXECUTE FUNCTION check_report_rate_limit();
 CREATE TRIGGER update_subscriptions_updated_at BEFORE UPDATE ON public.subscriptions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

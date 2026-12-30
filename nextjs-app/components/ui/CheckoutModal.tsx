@@ -8,6 +8,7 @@ import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
 import { getCurrencySymbol as sharedGetCurrencySymbol, formatCurrencyAmount } from '@/lib/currency'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
+import { somarCiclo } from '@/lib/datas/somar-meses'
 
 import { loadStripe } from '@stripe/stripe-js'
 import { Elements } from '@stripe/react-stripe-js'
@@ -39,6 +40,7 @@ const TRANSLATIONS = {
     // desconto é SÓ do 1º ciclo e quanto/quando será a cobrança seguinte (CDC arts.
     // 6º III e 31; Decreto 7.962/13 art. 4º). Sem isto o '/mês' ao lado do valor
     // promocional afirmava recorrência de R$74,50 e a renovação vinha +100%.
+    promoUsadaNoDocumento: 'Este CPF ou CNPJ já usou a promoção de 50%. O valor abaixo é o preço normal do plano.',
     promoDisclosureMonthly: '🔥 50% OFF só no 1º mês. A partir de {data}, a cobrança passa a ser de {valor} /mês, automaticamente. Cancele quando quiser em Painel › Assinatura.',
     promoDisclosureAnnual: '🔥 50% OFF só no 1º ano. A partir de {data}, a cobrança passa a ser de {valor} /ano, automaticamente. Cancele quando quiser em Painel › Assinatura.',
     creditTitle: 'Nada será cobrado hoje',
@@ -111,6 +113,7 @@ const TRANSLATIONS = {
     annualSuffix: '(Anual)',
     perMonth: '/mes',
     perYear: '/año',
+    promoUsadaNoDocumento: 'Este CPF o CNPJ ya usó la promoción del 50%. El valor de abajo es el precio normal del plan.',
     promoDisclosureMonthly: '🔥 50% OFF solo el 1.er mes. A partir del {data}, el cobro pasa a ser de {valor} /mes, automáticamente. Cancela cuando quieras en Panel › Suscripción.',
     promoDisclosureAnnual: '🔥 50% OFF solo el 1.er año. A partir del {data}, el cobro pasa a ser de {valor} /año, automáticamente. Cancela cuando quieras en Panel › Suscripción.',
     creditTitle: 'Hoy no se cobrará nada',
@@ -225,7 +228,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const [paymentMethod] = useState<PaymentMethod>('card')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
+  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, promoUsadaNoDocumento?: boolean, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
   const [stripePromise, setStripePromise] = useState<any>(null)
   // BUG CORRIGIDO (feature aprovada pelo usuário): trocar entre dois planos
   // PAGOS (ex. Pro→Premium) mandava o usuário preencher endereço/dados de
@@ -337,9 +340,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   // 1ª renovação (hoje + 1 mês/ano), no idioma ativo.
   let promoDisclosure = ''
   if (promoVenceu) {
-    const renovacao = new Date()
-    if (billingCycle === 'annual') renovacao.setFullYear(renovacao.getFullYear() + 1)
-    else renovacao.setMonth(renovacao.getMonth() + 1)
+    const renovacao = somarCiclo(new Date(), billingCycle)
     const dataRenovacao = renovacao.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
     promoDisclosure = (billingCycle === 'annual' ? t.promoDisclosureAnnual : t.promoDisclosureMonthly)
       .replace('{data}', dataRenovacao)
@@ -433,7 +434,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       const res = await fetch('/api/checkout/init', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-        body: JSON.stringify({ planId: plan.id, billingCycle }),
+        body: JSON.stringify({ planId: plan.id, billingCycle, ...(exigeDadosBrasil && documentoValido(doc) ? { doc } : {}) }),
       })
       const data = await res.json()
       if (res.ok) setGatewayConfig(data)
@@ -487,6 +488,18 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !loading && !trocandoCartao) onClose()
+      // Tab não pode sair para a página que está atrás da janela de pagamento.
+      const caixa = dialogRef.current
+      if (e.key !== 'Tab' || !caixa) return
+      const itens = [...caixa.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])')]
+        .filter(el => el.offsetParent !== null && el.tabIndex >= 0)
+      if (!itens.length) return
+      const atual = document.activeElement
+      const alvo = e.shiftKey ? itens[0] : itens[itens.length - 1]
+      if (atual === alvo || atual === caixa && e.shiftKey || !caixa.contains(atual)) {
+        e.preventDefault()
+        ;(e.shiftKey ? itens[itens.length - 1] : itens[0]).focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -555,7 +568,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   // aqui, no submit — agora essa chamada acontece no mount do modal (ver
   // useEffect acima), porque a decisão de MOSTRAR este formulário ou não já
   // depende do resultado dela (isNativePlanSwitch). Aqui só valida e avança.
-  const handleBillingSubmit = (e: React.FormEvent) => {
+  const handleBillingSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!gatewayConfig) {
       setError(t.errCheckoutInit)
@@ -576,6 +589,13 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     }
     if (cupomSemAplicar()) return
     setError('')
+    // A promoção vale uma vez por CPF/CNPJ: confere antes de mostrar a tela do cartão.
+    // Voltou e trocou o documento? Confere de novo, para o desconto poder reaparecer.
+    if (exigeDadosBrasil && (gatewayConfig.promoAtiva || gatewayConfig.promoUsadaNoDocumento)) {
+      setLoading(true)
+      await atualizarPreco()
+      setLoading(false)
+    }
     setStep(2)
   }
 
@@ -898,6 +918,12 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               }}
             >
               {promoDisclosure}
+            </div>
+          )}
+
+          {!initializing && gatewayConfig?.promoUsadaNoDocumento && (
+            <div role="status" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
+              {t.promoUsadaNoDocumento}
             </div>
           )}
 

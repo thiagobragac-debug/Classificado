@@ -227,16 +227,20 @@ export default function AdminAnuncios() {
     status === 'active' && anuncio?.expires_at && new Date(anuncio.expires_at) < new Date()
       ? { status, expires_at: null } : { status }
 
-  const handleStatusUpdate = async (adId: string, newStatus: string) => {
+  // Recebe o anúncio como está na tela, não só o id: a aprovação vale para o que foi lido.
+  const handleStatusUpdate = async (anuncio: any, newStatus: string) => {
     const supabase = getSupabase()
-    const anuncio = ads.find(a => a.id === adId)
+    const adId: string = anuncio.id
     if (newStatus === 'active') {
       const limite = await avisoDeLimite([adId])
-      const situacao = anuncio?.status !== 'pending' ? ` Situação atual: ${STATUS_LABEL[anuncio?.status] || anuncio?.status}.` : ''
-      if (!(await confirm(`"${anuncio?.title_pt || 'Sem título'}" vai aparecer no site para todos.${situacao}${limite}`, 'Aprovar e publicar?'))) return
+      const situacao = anuncio.status !== 'pending' ? ` Situação atual: ${STATUS_LABEL[anuncio.status] || anuncio.status}.` : ''
+      if (!(await confirm(`"${anuncio.title_pt || 'Sem título'}" vai aparecer no site para todos.${situacao}${limite}`, 'Aprovar e publicar?'))) return
     }
     // Rascunho ainda é do vendedor e excluído não volta, mesmo se a tela estiver velha.
-    const { data, error } = await supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus)).eq('id', adId).not('status', 'in', '(draft,deleted)').select()
+    let gravar = supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus)).eq('id', adId).not('status', 'in', '(draft,deleted)')
+    // O vendedor pode editar enquanto o anúncio está em análise: só publica o texto que foi lido.
+    if (newStatus === 'active') gravar = gravar.eq('updated_at', anuncio.updated_at)
+    const { data, error } = await gravar.select('id')
     if (!error && data && data.length > 0) {
       showToast(newStatus === 'active' ? 'Anúncio aprovado!' : `Anúncio atualizado para ${STATUS_LABEL[newStatus] || newStatus}!`, 'success')
       // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
@@ -248,7 +252,9 @@ export default function AdminAnuncios() {
       loadCounts()
       if (newStatus === 'active') void avisarVendedores([adId], 'aprovado')
     } else if (!error) {
-      showToast('Nada mudou: o anúncio pode ter virado rascunho ou sido excluído. Recarregue a lista.', 'error')
+      showToast(newStatus === 'active'
+        ? 'Não foi aprovado: o anúncio mudou depois que você abriu a lista. Ela foi atualizada; confira de novo antes de aprovar.'
+        : 'Nada mudou: o anúncio pode ter virado rascunho ou sido excluído.', 'error', 8000)
       loadAds()
     } else if (error.message.includes('Limite de') && error.message.includes('anuncios ativos')) {
       // BUG CORRIGIDO (3ª varredura de pré-lançamento, 2026-08-26): a
@@ -309,19 +315,21 @@ export default function AdminAnuncios() {
     // identificáveis) pro admin decidir o que fazer.
     const results = await Promise.all(alvo.map(async (anuncio) => {
       const { id } = anuncio
-      const { error } = await supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus)).eq('id', id).not('status', 'in', '(draft,deleted)')
-      return { id, error }
+      const { data, error } = await supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus))
+        .eq('id', id).eq('updated_at', anuncio.updated_at).not('status', 'in', '(draft,deleted)').select('id')
+      const erro = error?.message ?? (data?.length ? null : 'o anúncio mudou depois que a lista foi aberta. Confira de novo antes de aprovar.')
+      return { id, erro }
     }))
 
-    const succeededIds = results.filter(r => !r.error).map(r => r.id)
-    const failed = results.filter(r => r.error)
+    const succeededIds = results.filter(r => !r.erro).map(r => r.id)
+    const failed = results.filter(r => r.erro)
 
     if (failed.length === 0) {
       showToast(`${succeededIds.length} ${succeededIds.length === 1 ? 'anúncio aprovado' : 'anúncios aprovados'}!`, 'success')
     } else if (succeededIds.length === 0) {
-      showToast(`Nenhum anúncio atualizado. Erro: ${failed[0].error.message}`, 'error')
+      showToast(`Nenhum anúncio atualizado. Erro: ${failed[0].erro}`, 'error')
     } else {
-      showToast(`${succeededIds.length} atualizados, ${failed.length} falharam: ${failed[0].error.message}`, 'error')
+      showToast(`${succeededIds.length} atualizados, ${failed.length} falharam: ${failed[0].erro}`, 'error')
     }
 
     setSelectedIds(failed.map(r => r.id)) // mantém selecionados só os que falharam, pra inspeção
@@ -529,13 +537,13 @@ export default function AdminAnuncios() {
                   <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'center' }}>
                       {!['active', 'draft', 'deleted'].includes(ad.status) && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(ad.id, 'active')} title="Aprovar">Aprovar</button>
+                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(ad, 'active')} title="Aprovar">Aprovar</button>
                       )}
                       {!['rejected', 'deleted', 'draft'].includes(ad.status) && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setRecusaIds([ad.id])} title="Recusar com motivo">Rejeitar</button>
                       )}
                       {ad.status === 'active' && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleStatusUpdate(ad.id, 'paused')} title="Pausar">Pausar</button>
+                        <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleStatusUpdate(ad, 'paused')} title="Pausar">Pausar</button>
                       )}
                       {ad.status === 'active' && (
                         <button
@@ -632,7 +640,7 @@ export default function AdminAnuncios() {
         <AnuncioDetalheModal
           ad={detalhe}
           categoria={categories.find(c => c.id === detalhe.category_id)?.name_pt || detalhe.category_id || 'Sem categoria'}
-          onAprovar={() => { handleStatusUpdate(detalhe.id, 'active'); setDetalhe(null) }}
+          onAprovar={() => { handleStatusUpdate(detalhe, 'active'); setDetalhe(null) }}
           onRecusar={() => { setRecusaIds([detalhe.id]); setDetalhe(null) }}
           onFechar={() => setDetalhe(null)}
         />

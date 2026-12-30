@@ -11,6 +11,8 @@ import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
 
 interface StepPhotosProps {
+  /** Editando um anúncio que está publicado: salvar tira ele do ar até a revisão. */
+  jaNoAr?: boolean
   onPrev: () => void;
   isSubmitting: boolean;
 }
@@ -42,6 +44,7 @@ const TRANSLATIONS = {
     uploadingVideo: 'Enviando vídeo...',
     clickChooseVideo: 'Clique para escolher um vídeo',
     videoFormats: 'MP4 ou WebM, máximo 50 MB',
+    editNote: 'Ao salvar, o anúncio sai do ar e volta depois de uma nova revisão, em até 24h.',
     reviewNote: 'Seu anúncio ficará disponível após revisão em até 24h.',
     back: 'Voltar',
     publishing: 'Publicando...',
@@ -81,6 +84,7 @@ const TRANSLATIONS = {
     uploadingVideo: 'Subiendo video...',
     clickChooseVideo: 'Haz clic para elegir un video',
     videoFormats: 'MP4 o WebM, máximo 50 MB',
+    editNote: 'Al guardar, el anuncio sale del aire y vuelve después de una nueva revisión, en hasta 24h.',
     reviewNote: 'Tu anuncio estará disponible después de la revisión en hasta 24h.',
     back: 'Volver',
     publishing: 'Publicando...',
@@ -156,7 +160,7 @@ function usePlanMediaLimits(lang: Lang) {
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024 // 10 MB, antes da compressão
 
-export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
+export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
   const { setValue, watch, getValues, formState: { errors } } = useFormContext<AnuncioFormValues>()
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
@@ -513,7 +517,7 @@ export function StepPhotos({ onPrev, isSubmitting }: StepPhotosProps) {
         </button>
       </div>
       <p style={{ textAlign: 'right', fontSize: '.82rem', color: 'var(--clr-muted)', margin: 0, paddingTop: '1rem' }}>
-        {tr.reviewNote}
+        {jaNoAr ? tr.editNote : tr.reviewNote}
       </p>
     </div>
   )

@@ -129,6 +129,8 @@ export interface DadosAvisoRenovacao {
   plano: string
   ciclo: CicloCobranca
   valorCheio: number
+  /** Renovação comum: não fala em fim de desconto. */
+  semPromo?: boolean
   moeda: string
   dataCobranca: Date
   idioma: Idioma
@@ -146,7 +148,7 @@ export function montarEmailAvisoRenovacao(d: DadosAvisoRenovacao): { subject: st
       text: [
         'Hola,',
         '',
-        `El descuento de 50% de tu suscripción al plan ${d.plano} fue solo para el 1.er ${periodo}.`,
+        d.semPromo ? `Tu suscripción al plan ${d.plano} se renueva pronto.` : `El descuento de 50% de tu suscripción al plan ${d.plano} fue solo para el 1.er ${periodo}.`,
         `El ${data} se cobrará ${cheio} /${periodo}, automáticamente en la misma tarjeta, y así en cada ${periodo} hasta que canceles.`,
         '',
         `Si no quieres continuar, cancela antes de esa fecha en: ${LINK_PAINEL()} (tu plan sigue activo hasta el final del período ya pagado).`,
@@ -161,7 +163,7 @@ export function montarEmailAvisoRenovacao(d: DadosAvisoRenovacao): { subject: st
     text: [
       'Olá,',
       '',
-      `O desconto de 50% da sua assinatura do plano ${d.plano} valeu só para o 1º ${periodo}.`,
+      d.semPromo ? `Sua assinatura do plano ${d.plano} será renovada em breve.` : `O desconto de 50% da sua assinatura do plano ${d.plano} valeu só para o 1º ${periodo}.`,
       `Em ${data} será cobrado ${cheio} /${periodo}, automaticamente no mesmo cartão, e assim a cada ${periodo} até você cancelar.`,
       '',
       `Se não quiser continuar, cancele antes dessa data em: ${LINK_PAINEL()} (seu plano segue ativo até o fim do período já pago).`,

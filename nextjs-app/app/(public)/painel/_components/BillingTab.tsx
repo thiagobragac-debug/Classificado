@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { useLang } from '@/lib/idioma/lang-context';
 import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } from '@/lib/contas/assinatura-vencida';
 import { formatPrice } from '@/lib/currency';
+import { somarCiclo } from '@/lib/datas/somar-meses';
 import styles from '../painel.module.css';
 
 const TRANSLATIONS = {
@@ -325,8 +326,10 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
               // assinatura internacional em USD mostrava "R$" porque isto
               // ignorava a moeda real e sempre assumia BRL.
               const amount = sub.price ? formatPrice(parseFloat(sub.price), sub.currency || 'BRL', lang) : '—';
-              const dateLabel = isApproved && sub.next_billing_at
-                ? `${t.nextBilling}: ${new Date(sub.next_billing_at).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR')}`
+              // Assinatura que renova sozinha: a data é a da próxima cobrança, não a do fim.
+              const renova = isApproved && !sub.cancel_at_period_end && !!sub.gateway_subscription_id;
+              const dateLabel = renova && sub.current_period_end
+                ? `${t.nextBilling}: ${new Date(sub.current_period_end).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR')}`
                 : sub.current_period_end
                   ? `${t.periodEnd}: ${new Date(sub.current_period_end).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR')}`
                   : d;
@@ -341,9 +344,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao }: { user: any, plan
                         das próximas cobranças, mesmo depois do reajuste do cron mudar `price`. */}
                     {sub.promo_full_price && (isApproved || isPending || isPastDue) && (() => {
                       // Só dentro do 1º ciclo: depois dele "você pagou X neste ciclo" perderia o sentido.
-                      const fimPrimeiroCiclo = new Date(sub.created_at);
-                      if (sub.billing_cycle === 'annual') fimPrimeiroCiclo.setFullYear(fimPrimeiroCiclo.getFullYear() + 1);
-                      else fimPrimeiroCiclo.setMonth(fimPrimeiroCiclo.getMonth() + 1);
+                      const fimPrimeiroCiclo = somarCiclo(new Date(sub.created_at), sub.billing_cycle);
                       if (Date.now() >= fimPrimeiroCiclo.getTime()) return null;
                       const cheio = parseFloat(sub.promo_full_price);
                       const pago = Math.round(cheio * 0.5 * 100) / 100;

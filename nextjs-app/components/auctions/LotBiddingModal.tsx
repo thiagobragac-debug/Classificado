@@ -162,6 +162,8 @@ export const TEXTO_LANCE = {
 const KNOWN_BID_ERRORS_ES: Record<string, string> = {
   'Não autenticado': 'No autenticado',
   'Lote não encontrado': 'Lote no encontrado',
+  'Este leilão já terminou.': 'Este remate ya terminó.',
+  'Cadastre seu telefone em Painel > Meu perfil antes de dar lances.': 'Registrá tu teléfono en Panel > Mi perfil antes de pujar.',
   'Este leilão não está ao vivo': 'Este remate no está en vivo',
   'Este leilão não está aceitando lances no momento': 'Este remate no está aceptando pujas en este momento',
   'Erro ao processar o lance. Tente novamente.': 'Error al procesar la puja. Intentá de nuevo.',

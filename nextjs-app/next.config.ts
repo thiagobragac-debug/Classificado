@@ -37,8 +37,10 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
     // Uma imagem de 1,5 MB pode ter 256 megapixels e gastar ~870 MB na conversão:
     // derruba o servidor de 512 MB. O upload pelo site grava no máximo 1600 px;
-    // isto barra o arquivo enviado direto ao Storage. O padrão do Next é 268 milhões.
-    imgOptMaxInputPixels: 25_000_000,
+    // isto barra o arquivo enviado direto ao Storage. O padrão do Next é 268 milhões. Aqui não há
+    // fila (até 4 conversões juntas), por isso o teto é baixo; acima dele o Next
+    // entrega a imagem original, sem converter.
+    imgOptMaxInputPixels: 3_000_000,
   },
   images: {
     // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24):

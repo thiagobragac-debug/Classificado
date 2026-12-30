@@ -11,6 +11,7 @@ import { useDebouncedCallback } from 'use-debounce';
 import { useLang } from '@/lib/idioma/lang-context';
 import { showToast } from '@/lib/toast';
 import { imageUrl } from '@/lib/anuncios/storage';
+import { fimDoLeilao } from '@/lib/leiloes/termino';
 import { baixarIcs } from '@/lib/leiloes/calendario';
 import Countdown from './Countdown';
 import ContagemLeilao from './ContagemLeilao';
@@ -426,7 +427,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
                         type="button"
                         className={styles.agenda}
                         onClick={() => {
-                          baixarIcs({ id: ev.id, titulo: evTitle, inicio: dateObj, url: `${window.location.origin}/leiloes/${ev.slug}` });
+                          baixarIcs({ id: ev.id, titulo: evTitle, inicio: dateObj, fim: fimDoLeilao(ev), url: `${window.location.origin}/leiloes/${ev.slug}` });
                           showToast(T.reminderOn, 'success');
                         }}
                       >

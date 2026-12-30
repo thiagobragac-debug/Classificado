@@ -1,8 +1,11 @@
 // Gera supabase/estrutura-inicial.sql a partir do catálogo do banco (só leitura; sem dados de
 // pessoas). Serve para recriar o banco do zero: as migrations deste repositório são ajustes
 // sobre tabelas que nasceram no painel do Supabase, então sozinhas não bastam.
-// Uso: node scripts/exportar-estrutura-banco.mjs   (lê .env.local; ENV_FILE muda o caminho)
+// Uso: node scripts/exportar-estrutura-banco.mjs <última migration aplicada, ex.: 20261229120000>
+//      (lê .env.local; ENV_FILE muda o caminho)
 import fs from 'node:fs';
+const ULTIMA = process.argv[2];
+if (!/^\d{14}$/.test(ULTIMA || '')) throw new Error('Informe a última migration já aplicada no banco (14 dígitos).');
 const env = Object.fromEntries(fs.readFileSync(process.env.ENV_FILE || '.env.local', 'utf8').split(/\r?\n/).filter(l => /^[A-Z_]+=/.test(l))
   .map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }));
 const ref = new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split('.')[0];
@@ -81,7 +84,7 @@ secao('rotinas agendadas', b.cron.map(c => `select cron.schedule(${lit(c.n)}, ${
 
 const sql = `-- Estrutura do banco do Tauze Class, extraída em ${new Date().toISOString().slice(0, 10)} por scripts/exportar-estrutura-banco.mjs.
 -- NÃO aplicar em banco existente. Para um projeto Supabase novo e vazio:
---   1. rode este arquivo; 2. rode só as migrations que ainda não estavam aplicadas na data acima.
+--   1. rode este arquivo; 2. rode só as migrations posteriores a ${ULTIMA}.
 -- Fora daqui: usuários, anúncios, platform_settings (chaves), cidades, arquivos do Storage e
 -- os segredos do Vault.
 ${L.join('\n')}

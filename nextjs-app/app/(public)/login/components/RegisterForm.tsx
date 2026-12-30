@@ -46,16 +46,12 @@ interface RegisterFormProps {
 // dicionário global I18N via t(), isso aqui cobre só o que faltava).
 const TRANSLATIONS = {
   pt: {
-    confirmEmail: 'Falta um passo: enviamos um link para o seu e-mail. Abra o e-mail neste aparelho e toque em "Confirmar e entrar". Se não chegar em alguns minutos, olhe a caixa de spam.',
+    confirmEmail: 'Falta um passo: enviamos um link para o seu e-mail. Abra o e-mail e toque em "Confirmar e criar senha". Se não chegar em alguns minutos, olhe a caixa de spam.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT ou CI)',
     docOtherPh: 'Número do documento',
     zipOther: 'Código postal (opcional)',
     createError: 'Não foi possível criar a conta. Verifique os dados e tente novamente.',
-    hidePassword: 'Ocultar senha',
-    showPassword: 'Mostrar senha',
-    confirmPassword: 'Confirmar Senha',
-    confirmPasswordPh: '••••••••',
     termsPre: 'Li e aceito os',
     terms: 'Termos de Uso',
     termsAnd: 'e a',
@@ -63,16 +59,12 @@ const TRANSLATIONS = {
     termsError: 'Para criar a conta, é preciso aceitar os Termos e a Política de Privacidade.',
   },
   es: {
-    confirmEmail: 'Falta un paso: enviamos un enlace a tu correo. Abre el correo en este dispositivo y toca "Confirmar y entrar". Si no llega en unos minutos, revisa el correo no deseado.',
+    confirmEmail: 'Falta un paso: enviamos un enlace a tu correo. Abre el correo y toca "Confirmar y crear contraseña". Si no llega en unos minutos, revisa el correo no deseado.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT o CI)',
     docOtherPh: 'Número de documento',
     zipOther: 'Código postal (opcional)',
     createError: 'No fue posible crear la cuenta. Verifica los datos e intenta de nuevo.',
-    hidePassword: 'Ocultar contraseña',
-    showPassword: 'Mostrar contraseña',
-    confirmPassword: 'Confirmar Contraseña',
-    confirmPasswordPh: '••••••••',
     termsPre: 'Leí y acepto los',
     terms: 'Términos de Uso',
     termsAnd: 'y la',
@@ -86,7 +78,6 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
   const searchParams = useSearchParams()
   const tr = TRANSLATIONS[lang]
   const [loading, setLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
   // captchaToken é single-use — captchaKey força o TurnstileWidget a
   // remontar (novo desafio) depois de cada tentativa de submit.
   const [captchaToken, setCaptchaToken] = useState<string | undefined>()
@@ -101,17 +92,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
     phone: z.string().refine(v => { const n = v.replace(/\D/g, '').length; return n >= 8 && n <= 15 }, t('err_phone')),
     cep: z.string().max(12, t('err_cep')),
     email: z.string().email(t('err_email')),
-    // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-    // só exigia min(8), sem nenhuma regra de complexidade — 'aaaaaaaa' ou
-    // '12345678' passavam sem aviso. Exige pelo menos 1 letra e 1 número
-    // (barreira mínima contra as senhas mais óbvias, sem exigir símbolo/
-    // maiúscula, que atrapalharia mais do que ajudaria pro público do site).
-    password: z.string().min(8, t('err_pass_min')).regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, t('err_pass_weak')),
-    confirmPassword: z.string().min(8, t('err_pass_min')),
     terms: z.boolean().refine(Boolean, tr.termsError),
-  }).refine(data => data.password === data.confirmPassword, {
-    message: t('err_pass_mismatch'),
-    path: ['confirmPassword'],
   }).superRefine((d, ctx) => {
     // Exigir CPF e CEP de todos impedia o cadastro de argentinos, paraguaios e uruguaios.
     const doc = d.doc.trim()
@@ -147,7 +128,7 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
 
       // A resposta é a mesma quando o e-mail já tem conta, de propósito: a pessoa
       // fica sabendo pelo próprio e-mail.
-      await signupWithEmail({ email: data.email, password: data.password, name: data.name, perfil, captchaToken, lang, destino: destinoDepoisDoLogin(searchParams) })
+      await signupWithEmail({ email: data.email, name: data.name, perfil, captchaToken, lang, destino: destinoDepoisDoLogin(searchParams) })
       onSuccess(data.email)
       onSetAlert(tr.confirmEmail, 'success')
     } catch (err: any) {
@@ -294,66 +275,6 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
           />
         </div>
         {errors.email && <span id="reg-email-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.email.message}</span>}
-      </div>
-
-      {/* BUG CORRIGIDO (usuário achou ao vivo, print do cadastro): este grupo
-          e o de confirmar senha tinham marginBottom:2rem hardcoded — todo
-          resto do formulário (nome, cpf, telefone, cep, e-mail) usa 0
-          (confirmado ao vivo: bottom de um campo == top do próximo, sem
-          gap nenhum), então esses dois criavam um respiro bem maior e
-          inconsistente bem no meio do form. Removido; o botão "Criar Conta"
-          é que ganha a separação de verdade (ver marginTop nele abaixo),
-          já que ele é uma ação, não mais um campo — não precisa fingir
-          consistência com os campos. */}
-      <div className="form-group">
-        <label htmlFor="reg-password" className="form-label">{t('auth_pass')}</label>
-        <div className="input-with-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          <input 
-            id="reg-password"
-            autoComplete="new-password"
-            type={showPassword ? "text" : "password"} 
-            className={`form-input ${errors.password ? 'is-invalid' : ''}`} 
-            placeholder={t('auth_pass_ph')}
-            aria-invalid={!!errors.password}
-            aria-describedby={errors.password ? "reg-password-error" : undefined}
-            {...register('password')} 
-          />
-          <button 
-            type="button"
-            aria-label={showPassword ? tr.hidePassword : tr.showPassword}
-            className="toggle-password" 
-            onClick={() => setShowPassword(!showPassword)}
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              {showPassword ? (
-                <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></>
-              ) : (
-                <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></>
-              )}
-            </svg>
-          </button>
-        </div>
-        {errors.password && <span id="reg-password-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.password.message}</span>}
-      </div>
-
-      <div className="form-group">
-        <label htmlFor="reg-confirm-password" className="form-label">{tr.confirmPassword}</label>
-        <div className="input-with-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          <input
-            id="reg-confirm-password"
-            autoComplete="new-password"
-            type={showPassword ? "text" : "password"}
-            className={`form-input ${errors.confirmPassword ? 'is-invalid' : ''}`}
-            placeholder={tr.confirmPasswordPh}
-            aria-invalid={!!errors.confirmPassword}
-            aria-describedby={errors.confirmPassword ? "reg-confirm-password-error" : undefined}
-            {...register('confirmPassword')}
-          />
-        </div>
-        {errors.confirmPassword && <span id="reg-confirm-password-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.confirmPassword.message}</span>}
       </div>
 
       <div className="form-group">

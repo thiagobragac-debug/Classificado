@@ -1,3 +1,4 @@
+import { terminoPorExtenso } from '@/lib/leiloes/termino';
 import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -56,7 +57,7 @@ type Lote = LotData & { images: string[] };
 const carregar = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data: leilao, error } = await supabase.from('auction_events')
-    .select('id, slug, title, title_es, date, status, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp, organizer_site')
+    .select('id, slug, title, title_es, date, ends_at, status, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp, organizer_site')
     .eq('slug', slug).maybeSingle();
   if (error) throw new Error(`[leiloes/lote] ${error.message}`);
   if (!leilao) return null;
@@ -146,6 +147,7 @@ export default async function PaginaDoLote({ params }: Props) {
             <p className={styles.sub}>
               {rotulo}, {tituloLeilao}
               {leilao.status === 'scheduled' && <><span>{quando}</span><span><ContagemLeilao data={leilao.date} /></span></>}
+              {['live', 'scheduled'].includes(leilao.status) && leilao.ends_at && <span>{terminoPorExtenso(leilao.ends_at, lang)}</span>}
             </p>
             <hr className={styles.linha} />
             <QuadroDoLote key={lote.id} lotes={[lote]} situacao={leilao.status} aceitaLances={leilao.accepts_bids !== false} step={leilao.step || 0}

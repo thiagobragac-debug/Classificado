@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase-server'
 import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
 // Emite URLs assinadas e de vida curta para os documentos de uma solicitação
 // de verificação.
@@ -98,6 +99,9 @@ export async function POST(request: Request) {
     const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(path, TTL_SEGUNDOS)
     urls[campo] = signed?.signedUrl ?? null
   }
+
+  // Documento de identidade é dado sensível: fica registrado quem abriu e quando.
+  await logAdminAction(supabase, 'kyc_view', 'verification_request', requestId)
 
   return NextResponse.json({ urls, expiresIn: TTL_SEGUNDOS })
 }

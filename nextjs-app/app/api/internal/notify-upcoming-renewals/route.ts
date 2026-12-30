@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 import { emCredito } from '@/lib/gateways/credito'
+import { somarCiclo } from '@/lib/datas/somar-meses'
 import { montarEmailAvisoRenovacao, montarEmailDiasExtras, enviarSemBloquear, idiomaPorPais } from '@/lib/emails/subscription-emails'
 
 // Aviso ANTES da 1ª cobrança cheia -- F11 da auditoria de 12/out/2026.
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
     .from('subscriptions')
     .select('id, user_id, plan, billing_cycle, currency, created_at, current_period_end, promo_full_price, cancel_at_period_end, price, credit_days, credit_until, gateway_subscription_id')
     .eq('status', 'active')
-    .or('promo_full_price.not.is.null,credit_until.not.is.null')
+    .or('promo_full_price.not.is.null,credit_until.not.is.null,billing_cycle.eq.annual')
     .not('current_period_end', 'is', null)
     .limit(1000)
   if (error) {
@@ -57,15 +58,15 @@ export async function GET(req: Request) {
       const faltamMs = fim.getTime() - agora
       if (faltamMs <= 0 || faltamMs > JANELA_DIAS[ciclo] * DIA_MS) continue
 
-      // só a 1ª renovação: o fim do período atual ~ criação + 1 ciclo
+      // Promoção: só a 1ª renovação (o fim do período atual ~ criação + 1 ciclo).
       // Quem começou com dias já pagos nunca foi cobrado nesta assinatura: a primeira
       // cobrança é no fim deles.
       const comDias = emCredito(s) && !!s.gateway_subscription_id
-      if (!comDias && s.promo_full_price == null) continue
-      const primeiroFim = new Date(s.created_at as string)
-      if (ciclo === 'annual') primeiroFim.setFullYear(primeiroFim.getFullYear() + 1)
-      else primeiroFim.setMonth(primeiroFim.getMonth() + 1)
-      if (!comDias && Math.abs(fim.getTime() - primeiroFim.getTime()) > 3 * DIA_MS) continue
+      const primeiroFim = somarCiclo(new Date(s.created_at as string), ciclo)
+      const fimDaPromo = s.promo_full_price != null && Math.abs(fim.getTime() - primeiroFim.getTime()) <= 3 * DIA_MS
+      // Anual: avisa em todas as renovações. Um valor alto cobrado sem aviso um ano
+      // depois vira contestação no cartão.
+      if (!comDias && !fimDaPromo && !(ciclo === 'annual' && s.gateway_subscription_id)) continue
 
       candidatos++
       const chave = `notice:renewal:${s.id}:${fim.toISOString().slice(0, 10)}`
@@ -98,7 +99,8 @@ export async function GET(req: Request) {
             }, 'aviso') : montarEmailAvisoRenovacao({
               plano: s.plan as string,
               ciclo,
-              valorCheio: Number(s.promo_full_price),
+              valorCheio: Number(fimDaPromo ? s.promo_full_price : s.price),
+              semPromo: !fimDaPromo,
               moeda: (s.currency as string) || 'BRL',
               dataCobranca: fim,
               idioma: idiomaPorPais(perfil?.country),

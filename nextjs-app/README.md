@@ -62,8 +62,8 @@ Os testes unitários ficam ao lado do arquivo testado (`*.test.ts` / `*.test.tsx
 
 `supabase/estrutura-inicial.sql` é a fotografia da estrutura da produção (tabelas, funções,
 regras de acesso e dados de referência; nenhum dado de pessoa). Para montar um banco novo,
-rode esse arquivo e depois só as migrations com data posterior à do cabeçalho dele. Para
-atualizá-lo: `node scripts/exportar-estrutura-banco.mjs` (só leitura).
+rode esse arquivo e depois só as migrations posteriores à que o cabeçalho dele cita. Para
+atualizá-lo: `node scripts/exportar-estrutura-banco.mjs <última migration aplicada>` (só leitura).
 
 Uma migration nova é aplicada à mão no Supabase (editor SQL) antes de publicar o
 código que depende dela.
