@@ -28,7 +28,7 @@ gravadas pelo painel de administração e ficam no banco.
 | `npx tsc --noEmit` | Conferir os tipos |
 | `npm test` | Testes automáticos (Vitest) |
 | `npm run test:e2e` | Testes de tela (Playwright) |
-| `npm run lint` | Lint (informativo; ainda há dívida antiga) |
+| `npm run lint` | Lint (sem erros; o CI barra erro novo) |
 | `npm run build` | Versão de produção. Copia `public` e `.next/static` para `.next/standalone` |
 | `npm run start:standalone` | Sobe a versão de produção montada |
 

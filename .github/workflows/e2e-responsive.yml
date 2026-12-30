@@ -19,8 +19,9 @@ name: E2E (Playwright)
 #
 # Precisa destes Secrets configurados em
 # Settings → Secrets and variables → Actions (nunca são impressos em log):
-#   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
-#   SUPABASE_SERVICE_ROLE_KEY
+#   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
+# A chave mestra (SUPABASE_SERVICE_ROLE_KEY) não entra aqui: os testes só abrem telas públicas,
+# e o código de um pull request não deve rodar com ela.
 # Sem eles a home/listagem não carregam dados reais e o job falha — de
 # propósito (fail-closed), pra nunca dar falso positivo de "passou" sem
 # ter testado nada de verdade.
@@ -38,6 +39,10 @@ on:
 defaults:
   run:
     working-directory: nextjs-app
+
+# O token do GitHub neste job só lê o código.
+permissions:
+  contents: read
 
 jobs:
   responsive-smoke:
@@ -62,7 +67,6 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: npm run test:e2e
 
       - name: Publica relatório (só quando falha)

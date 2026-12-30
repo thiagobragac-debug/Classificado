@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 import { Category } from './AdCard';
 import type { GeoFallbackInfo } from '@/lib/local/geo-cascade';
+import type { MoedaAnuncio } from '@/lib/currency';
 import type { AdsFilters } from '@/lib/hooks/useAdsFilters';
 
 export interface AdsFilterContextType {
@@ -48,6 +49,7 @@ export interface AdsFilterContextType {
   precoMax: string;
   setPrecoMax: (v: string) => void;
   setPrice: (min: string, max: string) => void;
+  moeda: MoedaAnuncio;
   
   destaque: boolean;
   setDestaque: (v: boolean) => void;

@@ -361,6 +361,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                   )}
                   <Link href={`/anunciar?id=${ad.id}`} title={t.edit} className={styles.actionBtn}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    <span className={styles.actionRotulo}>{t.edit}</span>
                   </Link>
                   {/* Só anúncio ativo pode ser pausado, e só pausado pode ser
                       reativado (regra do banco, trigger guard_ad_moderation).
@@ -376,9 +377,11 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                       ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                       : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
                     }
+                    <span className={styles.actionRotulo}>{ad.status === 'paused' ? t.reactivate : t.pause}</span>
                   </button>}
                   <button title={t.delete} onClick={() => handleDelete(ad.id)} className={`${styles.actionBtn} ${styles.actionBtnDanger}`}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    <span className={styles.actionRotulo}>{t.delete}</span>
                   </button>
                 </div>
               </div>

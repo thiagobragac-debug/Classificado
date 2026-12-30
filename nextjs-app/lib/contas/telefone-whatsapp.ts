@@ -7,6 +7,7 @@ const PAISES: Record<string, { codigo: string; digitos: number[] }> = {
   Argentina: { codigo: '549', digitos: [10] },
   Uruguai: { codigo: '598', digitos: [8] },
   Paraguai: { codigo: '595', digitos: [9] },
+  'Bolívia': { codigo: '591', digitos: [8] },
 }
 
 /**

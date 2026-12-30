@@ -6,6 +6,7 @@ import { useDebouncedCallback } from 'use-debounce';
 import { AdBanner } from '@/components/AdBanner';
 import { COUNTRY_FLAGS } from './AdCard';
 import { useAdsFilter } from './AdsFilterContext';
+import { getCurrencySymbol } from '@/lib/currency';
 import { clearGeoCache } from '@/lib/hooks/useGeoLocation';
 import { getPurposeOptions, getSubcategoryLabels } from '@/lib/anuncios/purposeOptions';
 import { RADIUS_CLOSE_KM, RADIUS_WIDE_KM, buildGeoFallbackMessage } from '@/lib/local/geo-cascade';
@@ -59,7 +60,7 @@ export default function AdsSidebar() {
     busca, categoria, subcategoria, toggleSubcategoria, finalidade,
     pais, estado, cidade,
     lat, lng, raio, setRaio,
-    precoMin, precoMax,
+    precoMin, precoMax, moeda,
     destaque, negociavel,
     geoFallback,
   } = useAdsFilter();
@@ -350,14 +351,8 @@ export default function AdsSidebar() {
         )}
       </FilterGroup>
 
-      {/* GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): "R$"
-          fixo aqui era enganoso — o site tem anúncios reais em ARS/UYU/USD
-          e este filtro compara o valor numérico cru sem conversão de
-          moeda (limitação conhecida, não corrigida nesta rodada — exigiria
-          câmbio). Remover o símbolo fixo evita afirmar uma moeda errada
-          pro usuário; o valor buscado é sempre o preço no anúncio como
-          está cadastrado, seja qual for a moeda dele. */}
-      <FilterGroup title={t.priceRange}>
+      {/* O filtro compara só anúncios nesta moeda; dá para trocar acima da lista. */}
+      <FilterGroup title={`${t.priceRange} (${getCurrencySymbol(moeda)})`}>
         <div className="price-input-group">
           <CampoValor className="price-input-clean" placeholder={t.min} aria-label={t.min} centavosFixos={false}
             value={precoMinInput} onValueChange={v => { setPrecoMinInput(v); debouncedPriceApply(v, precoMaxInput); }} />

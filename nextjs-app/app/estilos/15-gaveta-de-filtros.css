@@ -200,6 +200,11 @@
   .footer-col ul { gap: 0; }
 }
 
+/* Janela aberta (lance, compra, denúncia): o aviso cobria os botões dela. Volta ao fechar. */
+body:has([aria-modal="true"]) .cookie-consent { visibility: hidden; }
+/* Campo focado perto do fim da tela (resposta do chat) para acima do aviso. */
+html { scroll-padding-bottom: var(--cookie-h, 0px); }
+
 /* Espaço no fim da página enquanto o aviso de cookies está aberto: em telas
    baixas, "Entrar na Conta" e "Criar conta" ficavam atrás dele mesmo com a
    página toda rolada. */

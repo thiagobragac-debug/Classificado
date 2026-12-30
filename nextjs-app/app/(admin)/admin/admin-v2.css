@@ -355,6 +355,16 @@ table.adm-table {
 .adm-table tbody tr { transition: all var(--transition); }
 .adm-table tbody tr:hover { background: var(--adm-surface); transform: translateY(-1px); box-shadow: var(--adm-shadow); border-radius: var(--adm-r-md); }
 
+/* Notebook: o texto quebra em vez de empurrar os botões para fora, e a coluna de ações
+   fica presa à direita quando ainda assim a tabela rola. */
+@media (max-width: 1500px) {
+  .adm-table th { padding-inline: 8px; letter-spacing: .04em; }
+  .adm-table td { padding: 12px 8px; white-space: normal; }
+  .adm-table .adm-btn { white-space: nowrap; }
+  .adm-table img { flex-shrink: 0; }
+}
+.adm-table th:last-child:not(:first-child), .adm-table td:last-child:not(:first-child) { position: sticky; right: 0; background: var(--adm-surface); }
+
 /* ─── BADGES ─────────────────────────────── */
 .adm-badge {
   display: inline-flex; align-items: center; gap: 5px;

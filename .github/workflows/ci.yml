@@ -10,6 +10,10 @@ defaults:
   run:
     working-directory: nextjs-app
 
+# O token do GitHub neste job só lê o código.
+permissions:
+  contents: read
+
 jobs:
   ci:
     name: typecheck, testes, build
@@ -42,12 +46,8 @@ jobs:
           done
           exit $falhou
 
-      # 228 erros preexistentes na base (majoritariamente no-explicit-any),
-      # a pagar aos poucos.
-      # Roda e reporta, mas não derruba o CI enquanto essa dívida não for paga.
-      - name: Lint (informativo — não bloqueia)
+      - name: Lint
         run: npm run lint
-        continue-on-error: true
 
       # O build lê NEXT_PUBLIC_SUPABASE_URL/ANON_KEY em tempo de build (client
       # criado no module scope de alguns componentes). Não precisam ser reais —

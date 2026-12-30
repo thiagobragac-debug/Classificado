@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { consultaAmpla, consultaDeBusca } from './busca-texto'
+import { consultaAmpla, consultaDeBusca, corrigirBusca } from './busca-texto'
 
 describe('consultaDeBusca', () => {
   it('ignora acentos e maiúsculas', () => {
@@ -41,4 +41,12 @@ describe('consultaDeBusca', () => {
   it('não confunde nomes de propriedades do JavaScript com termos', () => {
     expect(consultaDeBusca('constructor')).toBe('constructor')
   })
+})
+
+describe('corrigirBusca', () => {
+  it.each([
+    ['tratro', 'trator'], ['tratro massey', 'trator massey'], ['neloer', 'nelore'], ['novilah', 'novilha'], ['cavlao', 'cavalo'],
+    ['colheitadiera', 'colheitadeira'], ['fazneda', 'fazenda'],
+  ])('%s vira %s', (errado, certo) => expect(corrigirBusca(errado)).toBe(certo))
+  it.each(['trator', 'tratores', 'nelore', 'yeguas', 'égua', 'boi', 'xyzwk', 'mf290', "a' | !b:*"])('%s fica como está', t => expect(corrigirBusca(t)).toBeNull())
 })

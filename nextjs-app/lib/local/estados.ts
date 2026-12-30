@@ -66,6 +66,11 @@ const PY_DEPARTMENTS = [
   'Asunción',
 ]
 
+const BO_DEPARTMENTS = [
+  'Beni', 'Chuquisaca', 'Cochabamba', 'La Paz', 'Oruro', 'Pando', 'Potosí',
+  'Santa Cruz', 'Tarija',
+]
+
 // Mapeia o `value` do <select> de país (ver JSX abaixo — mantido em PT,
 // canônico no banco) para a lista de estados/províncias correspondente.
 export const STATE_OPTIONS: Record<string, string[]> = {
@@ -73,6 +78,7 @@ export const STATE_OPTIONS: Record<string, string[]> = {
   'Argentina': AR_PROVINCES,
   'Uruguai': UY_DEPARTMENTS,
   'Paraguai': PY_DEPARTMENTS,
+  'Bolívia': BO_DEPARTMENTS,
 }
 
 // Nomes de estado variam por provedor ('Departamento Central', 'Provincia de

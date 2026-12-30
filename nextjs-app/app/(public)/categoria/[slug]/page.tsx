@@ -304,7 +304,7 @@ function buildItemListJsonLd(ads: AnuncioJsonLd[], lang: Lang) {
 
 async function CategoriaContent({ parsedParams, geoContext, lang, categoryName, slug }: { parsedParams: AdsSearchParams, geoContext: Awaited<ReturnType<typeof getGeoParams>>, lang: Lang, categoryName: string, slug: string }) {
   const [
-    { ads, total, nextCursor, geoFallback, buscaAmpliada },
+    { ads, total, nextCursor, geoFallback, buscaAmpliada, buscaCorrigida },
     categories
   ] = await Promise.all([
     getAdsListagemComFallbackGeografico(parsedParams, geoContext),
@@ -348,6 +348,7 @@ async function CategoriaContent({ parsedParams, geoContext, lang, categoryName, 
         initialGeo={!geoContext.hasManualGeo && geoContext.geoCookie ? geoContext.geoCookie : undefined}
         geoFallback={geoFallback}
         buscaAmpliada={buscaAmpliada}
+        buscaCorrigida={buscaCorrigida}
         nextCursor={nextCursor}
         categories={categories}
         heroTitle={categoryName}

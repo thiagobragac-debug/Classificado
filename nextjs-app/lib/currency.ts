@@ -1,3 +1,5 @@
+import { normalizeCountry } from '@/lib/local/geo-utils';
+
 // BUG CORRIGIDO (validação do zero, rodada 6): a reescrita de i18n de
 // 2026-08-26/27 trocou o mapa estático de símbolos (BRL→'R$', etc.) por
 // Intl.NumberFormat(locale, {style:'currency'}).formatToParts()/.format(),
@@ -18,7 +20,22 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   ARS: 'AR$',
   PYG: '₲',
   UYU: '$U',
+  BOB: 'Bs',
 };
+
+/** Moedas usadas nos anúncios, na ordem em que aparecem para escolher. */
+export const MOEDAS_ANUNCIO = ['BRL', 'USD', 'ARS', 'UYU', 'PYG', 'BOB'] as const;
+export type MoedaAnuncio = typeof MOEDAS_ANUNCIO[number];
+
+const MOEDA_DO_PAIS: Record<string, MoedaAnuncio> = { Brasil: 'BRL', Argentina: 'ARS', Uruguai: 'UYU', Paraguai: 'PYG', 'Bolívia': 'BOB' };
+
+/**
+ * Moeda em que os preços da lista são comparados. Não há câmbio no site: juntar
+ * reais e guaranis na mesma faixa de preço punha um trator ao lado de um saco de ração.
+ */
+export function moedaDeComparacao(escolhida?: string | null, pais?: string | null): MoedaAnuncio {
+  return MOEDAS_ANUNCIO.find(m => m === escolhida) ?? MOEDA_DO_PAIS[normalizeCountry(pais) ?? ''] ?? 'BRL';
+}
 
 export function getCurrencySymbol(currency?: string | null): string {
   const code = (currency || 'BRL').toUpperCase();

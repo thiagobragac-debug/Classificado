@@ -176,5 +176,20 @@ alter table public.ads drop constraint if exists ads_video_endereco;
 alter table public.ads add constraint ads_video_endereco
   check (coalesce(video_url, '') = '' or video_url ~ '/ad-videos/[A-Za-z0-9_-]+/[0-9a-f-]{36}/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$');
 
+-- ─── 8. Busca por distância sem corte ───
+-- A função antiga devolvia só os 300 ids mais próximos: numa região cheia, a contagem parava em 300
+-- e os filtros procuravam só dentro deles. Esta devolve os anúncios (com as regras de acesso de quem
+-- pede), e o site filtra, conta e pagina por cima. A antiga fica até a versão anterior sair do ar.
+create or replace function public.ads_no_raio(p_lat double precision, p_lng double precision, p_raio_km double precision)
+returns setof public.ads language sql stable set search_path to 'public', 'extensions' as $$
+  select a.* from public.ads a
+   where a.status = 'active' and a.lat is not null and a.lng is not null
+     and p_raio_km > 0 and p_raio_km <= 5000
+     and extensions.earth_box(extensions.ll_to_earth(p_lat, p_lng), p_raio_km * 1000) @> extensions.ll_to_earth(a.lat, a.lng)
+     and extensions.earth_distance(extensions.ll_to_earth(p_lat, p_lng), extensions.ll_to_earth(a.lat, a.lng)) <= p_raio_km * 1000;
+$$;
+revoke all on function public.ads_no_raio(double precision, double precision, double precision) from public;
+grant execute on function public.ads_no_raio(double precision, double precision, double precision) to anon, authenticated, service_role;
+
 commit;
 notify pgrst, 'reload schema';

@@ -1,4 +1,5 @@
 import { fimDoLeilao } from '@/lib/leiloes/termino';
+import { ordenarLeiloes, periodoDoFiltro } from '@/lib/leiloes/lista-de-leiloes';
 import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
@@ -112,24 +113,12 @@ function applySharedFilters(query: ConsultaLeiloes, status: string, month: strin
     query = query.in('status', ['live', 'scheduled']);
   }
 
-  if (month) {
-    const parts = month.split('-');
-    // Validar partes antes de usar como Date (evitar Date injection)
-    if (parts.length >= 3 && parts.every((p: string) => /^\d+$/.test(p))) {
-      // YYYY-MM-DD (Filtrar leilões a partir desta data)
-      const startOfDay = new Date(
-        parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])
-      ).toISOString();
-      query = query.gte('date', startOfDay);
-    } else if (parts.length === 2 && parts.every((p: string) => /^\d+$/.test(p))) {
-      // YYYY-MM (Filtrar mês inteiro)
-      const startOfMonth = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1).toISOString();
-      const endOfMonth = new Date(parseInt(parts[0]), parseInt(parts[1]), 0, 23, 59, 59).toISOString();
-      query = query.gte('date', startOfMonth).lte('date', endOfMonth);
-    }
-  }
+  const { de, ate } = periodoDoFiltro(month);
+  if (de) query = query.gte('date', de);
+  if (ate) query = query.lt('date', ate);
 
-  return query.order('date', { ascending: true }).limit(100);
+  // Só com os ativos o corte de 100 deve guardar os mais próximos; nos demais, os mais recentes.
+  return query.order('date', { ascending: !['closed', 'cancelled', 'todos'].includes(status) }).limit(100);
 }
 
 async function fetchAuctions(searchParams: Promise<Record<string, string | string[] | undefined>>) {
@@ -167,7 +156,6 @@ async function fetchAuctions(searchParams: Promise<Record<string, string | strin
       for (const ev of [...(resTitulo.data || []), ...(resTituloEs.data || [])]) {
         if (!vistos.has(ev.id)) { vistos.add(ev.id); data.push(ev); }
       }
-      data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     }
   } else {
     const res = await applySharedFilters(sb.from('auction_events').select(fields), status, month);
@@ -183,8 +171,7 @@ async function fetchAuctions(searchParams: Promise<Record<string, string | strin
     return { auctions: [], loadError: true };
   }
 
-  // Ao vivo primeiro; o resto segue pela data.
-  const auctions = (data || []).sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live'));
+  const auctions = ordenarLeiloes(data || []);
   return { auctions, loadError: false };
 }
 

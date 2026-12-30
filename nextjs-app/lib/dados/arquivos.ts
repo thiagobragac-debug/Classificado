@@ -78,7 +78,7 @@ export async function uploadAdVideo(file: File, folder = 'draft'): Promise<strin
   if (rateLimitError) {
     console.warn('[uploadAdVideo] rpc_check_video_upload_rate_limit falhou, seguindo sem pré-check client-side:', rateLimitError.message);
   } else if (dentroDoLimite === false) {
-    throw new Error('Muitos vídeos enviados em pouco tempo. Aguarde um momento.');
+    throw new Error('Muitos vídeos enviados em pouco tempo. Tente de novo em 10 minutos.');
   }
 
   const ext = safeFileExt(file.name);

@@ -48,6 +48,7 @@ const TRANSLATIONS = {
     currencyARS: 'ARS — Peso Argentino',
     currencyUYU: 'UYU — Peso Uruguaio',
     currencyPYG: 'PYG — Guarani Paraguaio',
+    currencyBOB: 'BOB — Boliviano',
     priceLabel: 'Preço',
     negotiate: 'A negociar',
     negotiateAria: 'Preço a negociar',
@@ -88,6 +89,7 @@ const TRANSLATIONS = {
     currencyARS: 'ARS — Peso Argentino',
     currencyUYU: 'UYU — Peso Uruguayo',
     currencyPYG: 'PYG — Guaraní Paraguayo',
+    currencyBOB: 'BOB — Boliviano',
     priceLabel: 'Precio',
     negotiate: 'A negociar',
     negotiateAria: 'Precio a negociar',
@@ -394,6 +396,7 @@ export function StepData({ onNext }: StepDataProps) {
                 <option value="ARS">{tr.currencyARS}</option>
                 <option value="UYU">{tr.currencyUYU}</option>
                 <option value="PYG">{tr.currencyPYG}</option>
+                <option value="BOB">{tr.currencyBOB}</option>
               </select>
             </div>
             <div>

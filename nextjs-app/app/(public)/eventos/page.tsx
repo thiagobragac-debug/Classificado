@@ -140,6 +140,8 @@ export default async function EventosPage({
   // (rede, RLS) renderizava a MESMA UI de "nenhum evento encontrado",
   // indistinguível de genuinamente não ter eventos cadastrados.
   let loadError = false;
+  // Sem ordem, o corte tirava itens ao acaso. Corta os mais antigos.
+  const TETO_AGENDA = 300;
 
   try {
     // Selecionar as colunas necessárias para renderização correta
@@ -150,7 +152,8 @@ export default async function EventosPage({
     let qAuctions = sb.from('auction_events')
       .select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact, organizer_site')
       .neq('status', 'draft')
-      .limit(50)
+      .order('date', { ascending: false })
+      .limit(TETO_AGENDA)
 
     const eventosFields = 'id, slug, title, title_es, date, image, location_str, location_str_es, organizer, organizer_es, link'
 
@@ -162,7 +165,7 @@ export default async function EventosPage({
     // paralelas de `eventos` logo abaixo (não dá pra ramificar qAuctions
     // com um .or(), então é uma query independente, mesclada por id).
     const qAuctionsPorTituloEs = searchQuery
-      ? sb.from('auction_events').select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact, organizer_site').neq('status', 'draft').ilike('title_es', `%${searchQuery}%`).limit(50)
+      ? sb.from('auction_events').select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact, organizer_site').neq('status', 'draft').ilike('title_es', `%${searchQuery}%`).order('date', { ascending: false }).limit(TETO_AGENDA)
       : null
 
     // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
@@ -188,16 +191,16 @@ export default async function EventosPage({
     // title/location_str: uma query .ilike() separada por coluna, sem
     // sanitizar o termo, mescladas e deduplicadas por id.
     const qEventosPorTitulo = searchQuery
-      ? sb.from('eventos').select(eventosFields).ilike('title', `%${searchQuery}%`).limit(50)
-      : sb.from('eventos').select(eventosFields).limit(50)
+      ? sb.from('eventos').select(eventosFields).ilike('title', `%${searchQuery}%`).order('created_at', { ascending: false }).limit(TETO_AGENDA)
+      : sb.from('eventos').select(eventosFields).order('created_at', { ascending: false }).limit(TETO_AGENDA)
     const qEventosPorTituloEs = searchQuery
-      ? sb.from('eventos').select(eventosFields).ilike('title_es', `%${searchQuery}%`).limit(50)
+      ? sb.from('eventos').select(eventosFields).ilike('title_es', `%${searchQuery}%`).order('created_at', { ascending: false }).limit(TETO_AGENDA)
       : null
     const qEventosPorLocal = searchQuery
-      ? sb.from('eventos').select(eventosFields).ilike('location_str', `%${searchQuery}%`).limit(50)
+      ? sb.from('eventos').select(eventosFields).ilike('location_str', `%${searchQuery}%`).order('created_at', { ascending: false }).limit(TETO_AGENDA)
       : null
     const qEventosPorLocalEs = searchQuery
-      ? sb.from('eventos').select(eventosFields).ilike('location_str_es', `%${searchQuery}%`).limit(50)
+      ? sb.from('eventos').select(eventosFields).ilike('location_str_es', `%${searchQuery}%`).order('created_at', { ascending: false }).limit(TETO_AGENDA)
       : null
 
     const [resAuctions, resAuctionsPorTituloEs, resEventosPorTitulo, resEventosPorTituloEs, resEventosPorLocal, resEventosPorLocalEs] = await Promise.all([

@@ -1,9 +1,10 @@
-import { consultaAmpla, consultaDeBusca } from '@/lib/anuncios/busca-texto'
+import { consultaAmpla, consultaDeBusca, corrigirBusca } from '@/lib/anuncios/busca-texto'
+import { MOEDAS_ANUNCIO, moedaDeComparacao } from '@/lib/currency'
 import type { Ad } from '@/components/ads/AdCard';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase-server';
 import { logError } from '@/lib/monitoring';
-import { MINIMO_PERTO, RADIUS_CLOSE_KM, RADIUS_WIDE_KM, type GeoFallbackLevel } from '@/lib/local/geo-cascade';
+import { MINIMO_PERTO, RADIUS_CLOSE_KM, RADIUS_WIDE_KM, type GeoFallbackInfo, type GeoFallbackLevel } from '@/lib/local/geo-cascade';
 
 const PAGE_SIZE = 24;
 
@@ -85,6 +86,7 @@ export const adsSearchParamsSchema = z.object({
   // nunca derruba a página.
   preco_min: z.coerce.number().optional().catch(undefined),
   preco_max: z.coerce.number().optional().catch(undefined),
+  moeda: z.enum(MOEDAS_ANUNCIO).optional().catch(undefined),
   busca: z.union([z.string(), z.array(z.string())])
     .transform(val => Array.isArray(val) ? val[0] : val)
     .transform(val => val?.trim().slice(0, 200)) // máximo 200 chars — previne sobrecarga do parser FTS
@@ -123,15 +125,22 @@ export const adSchema = z.object({
 export const adsResponseSchema = z.array(adSchema);
 export type AdValidated = z.infer<typeof adSchema>;
 
-// idsFilter é de uso INTERNO (busca por raio, ver
-// getAdsListagemComFallbackGeografico abaixo) — nunca vem direto de query
-// param do usuário, por isso não faz parte de AdsSearchParams/zod.
+// Uso interno (getAdsListagemComFallbackGeografico abaixo).
+type Raio = { lat: number; lng: number; km: number };
+const comparaPreco = (p: AdsSearchParams) => p.preco_min !== undefined || p.preco_max !== undefined || p.ordem === 'price_asc' || p.ordem === 'price_desc';
+
 type ContextoGeo = { pais?: string | null; estado?: string | null; cidade?: string | null; lat?: number | null; lng?: number | null };
 
-export async function getAdsListagem(params: AdsSearchParams, geoContext: ContextoGeo, idsFilter?: string[], ampla = false): Promise<{ ads: Ad[]; total: number; nextCursor: string | undefined }> {
+export async function getAdsListagem(params: AdsSearchParams, geoContext: ContextoGeo, raio?: Raio, ampla = false): Promise<{ ads: Ad[]; total: number; nextCursor: string | undefined }> {
   const sb = await createClient();
 
-  let q = sb.from('ads')
+  // A função devolve linhas de `ads`, com as mesmas regras de acesso: os filtros, a contagem e
+  // as páginas abaixo valem igual. Antes a lista de ids vinha cortada nos 300 mais próximos.
+  const origem = (raio
+    ? sb.rpc('ads_no_raio', { p_lat: raio.lat, p_lng: raio.lng, p_raio_km: raio.km }, { count: 'exact' })
+    : sb.from('ads')) as ReturnType<typeof sb.from>;
+
+  let q = origem
     // BUG CORRIGIDO (achado durante a validação do zero de i18n): a
     // migration 20260827100000_i18n_colunas_es.sql adicionou price_unit_es
     // e tags_es especificamente pra AdCard.tsx poder mostrar essas colunas
@@ -144,11 +153,6 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
     // leva milissegundos; reavaliar se a tabela passar de ~50 mil.
     .select('id, slug, title_pt, title_es, price, currency, price_unit_pt, price_unit_es, negotiable, country, state, city, location_text, images, tags_pt, tags_es, status, featured, created_at, category_id', { count: 'exact' })
     .eq('status', 'active');
-
-  // Busca por raio em KM (ver getAdsListagemComFallbackGeografico) — os ids
-  // já vêm filtrados por distância via RPC; aqui só restringe a consulta
-  // normal (categoria/preço/etc.) a esse conjunto.
-  if (idsFilter) q = q.in('id', idsFilter);
 
   // Filtros geográficos e de categoria
   if (params.categoria) q = q.eq('category_id', params.categoria);
@@ -178,6 +182,8 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
   // Filtros de valor e status
   if (params.preco_min !== undefined) q = q.gte('price', params.preco_min);
   if (params.preco_max !== undefined) q = q.lte('price', params.preco_max);
+  // Preços só se comparam na mesma moeda (a tela diz qual e deixa trocar).
+  if (comparaPreco(params)) q = q.eq('currency', moedaDeComparacao(params.moeda, pais));
   if (params.destaque === 'true') q = q.eq('featured', true);
   if (params.negociavel === 'true') q = q.eq('negotiable', true);
   
@@ -247,12 +253,12 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
       // pedida continua vazia (honesto), mas agora com total correto e
       // navegação de volta funcionando via ListagemPagination.
       if ((params.page ?? 1) !== 1) {
-        const { total: realTotal } = await getAdsListagem({ ...params, page: 1, cursor: undefined }, geoContext, idsFilter, ampla);
+        const { total: realTotal } = await getAdsListagem({ ...params, page: 1, cursor: undefined }, geoContext, raio, ampla);
         return { ads: [], total: realTotal, nextCursor: undefined };
       }
       return { ads: [], total: count ?? 0, nextCursor: undefined };
     }
-    logError(error, { context: 'getAdsListagem', params });
+    logError(error, { context: 'getAdsListagem', params, raioKm: raio?.km });
     throw new Error('Falha ao carregar anúncios.');
   }
 
@@ -274,6 +280,8 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
   };
 }
 
+type ListagemAmpliavel = Awaited<ReturnType<typeof getAdsListagem>> & { geoFallback: GeoFallbackInfo | null; buscaAmpliada: boolean; buscaCorrigida?: string };
+
 // BUG CORRIGIDO (achado ao vivo pelo usuário): cidade sem nenhum anúncio
 // caía direto na tela vazia "Nenhum anúncio encontrado" — sem sugerir nada,
 // mesmo já existindo anúncios no estado/país. getAdsListagem (acima) fica
@@ -284,7 +292,9 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
 // ampliar, pra a página mostrar um aviso em vez de silenciosamente trocar
 // os resultados. Local ESCOLHIDO pela pessoa só amplia quando está vazio; local
 // detectado sozinho amplia também quando há poucos anúncios (MINIMO_PERTO).
-export async function getAdsListagemComFallbackGeografico(params: AdsSearchParams, geoContext: ContextoGeo) {
+export async function getAdsListagemComFallbackGeografico(entrada: AdsSearchParams, geoContext: ContextoGeo): Promise<ListagemAmpliavel> {
+  // A moeda sai do país pedido, antes de a escada tirar o país da consulta.
+  const params = comparaPreco(entrada) ? { ...entrada, moeda: moedaDeComparacao(entrada.moeda, entrada.pais || geoContext.pais) } : entrada;
   const cidade: string | undefined = params.cidade || geoContext.cidade!;
   const estado: string | undefined = params.estado || geoContext.estado!;
   const pais: string | undefined = params.pais || geoContext.pais!;
@@ -332,20 +342,12 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
 
   const consultarNivel = async (tentativa: Tentativa): Promise<Awaited<ReturnType<typeof getAdsListagem>> | null> => {
     if (tentativa.nivel === 'radius_close' || tentativa.nivel === 'radius_wide') {
-      const sb = await createClient();
-      const { data: idsComDistancia, error: rpcError } = await sb.rpc('search_ads_ids_within_radius', {
-        p_lat: lat, p_lng: lng, p_radius_km: tentativa.raioKm, p_limit: 300,
-      });
-      if (rpcError) {
-        // Extensão/função pode não existir ainda em algum ambiente (ex.:
-        // migration aplicada em produção mas não num preview) — não
-        // derruba a página, só pula pro próximo nível da escada.
-        logError(rpcError, { context: 'search_ads_ids_within_radius', raioKm: tentativa.raioKm });
+      try {
+        return await getAdsListagem({ ...params, pais: undefined, estado: undefined, cidade: undefined }, {}, { lat: lat!, lng: lng!, km: tentativa.raioKm! });
+      } catch {
+        // Já registrado em getAdsListagem. Raio indisponível não derruba a página: vale o próximo nível.
         return null;
       }
-      const ids = (idsComDistancia || []).map((r: { id: string }) => r.id);
-      if (ids.length === 0) return null; // ninguém nesse raio, vale o próximo nível
-      return getAdsListagem({ ...params, pais: undefined, estado: undefined, cidade: undefined }, {}, ids);
     }
     return getAdsListagem(
       { ...params, pais: tentativa.pais, estado: tentativa.estado, cidade: tentativa.cidade },
@@ -383,6 +385,15 @@ export async function getAdsListagemComFallbackGeografico(params: AdsSearchParam
   const geoFallback = (nivelOriginal !== 'all' && nivelEncontrado !== nivelOriginal && resultado && resultado.total > 0 && rotuloOriginal)
     ? { level: nivelEncontrado, fromLabel: rotuloOriginal, toLabel: rotuloEncontrado, ...(primeiro?.total ? { poucos: primeiro.total } : {}) }
     : null;
+
+  if (resultado!.total === 0 && params.busca) {
+    // Letra trocada ou faltando ("tratro"): busca a palavra certa, e a tela diz qual foi.
+    const corrigida = corrigirBusca(params.busca);
+    if (corrigida) {
+      const r = await getAdsListagemComFallbackGeografico({ ...params, busca: corrigida }, geoContext);
+      if (r.total > 0 && !r.buscaAmpliada) return { ...r, buscaCorrigida: corrigida };
+    }
+  }
 
   // Nada com todas as palavras, em lugar nenhum: mostra parecidos, e a tela avisa.
   if (resultado!.total === 0 && params.busca && consultaAmpla(params.busca)) {

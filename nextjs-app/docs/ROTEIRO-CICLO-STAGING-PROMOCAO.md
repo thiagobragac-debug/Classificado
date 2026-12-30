@@ -2,7 +2,6 @@
 
 Objetivo: provar, em ordem crescente de risco, que compra → ativação → reajuste → aviso → renovação →
 cancelamento funcionam, e ter critérios objetivos de "pode ligar" e de "desliga".
-Relatório da auditoria: `docs/RELATORIO-VALIDACAO-DESCONTO-2026-10-13.md`.
 
 ## Fase 0 — Pré-requisitos (uma vez)
 - [ ] Migrations `20260927150000` e `20260927160000` aplicadas em **produção**; conferir as 5 colunas:

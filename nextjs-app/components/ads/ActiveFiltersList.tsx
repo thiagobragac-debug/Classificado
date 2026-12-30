@@ -9,6 +9,7 @@ import { Category } from '@/components/ads/AdCard';
 import { useLang } from '@/lib/idioma/lang-context';
 import { useSearchParams } from 'next/navigation';
 import { getSupabase } from '@/lib/supabase';
+import { getCurrencySymbol } from '@/lib/currency';
 import { getPurposeOptions } from '@/lib/anuncios/purposeOptions';
 import type { GeoFallbackInfo } from '@/lib/local/geo-cascade';
 
@@ -45,7 +46,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
 
   const {
     busca, categoria, subcategoria, finalidade, pais, estado, cidade,
-    precoMin, precoMax, destaque, negociavel,
+    precoMin, precoMax, moeda, destaque, negociavel,
     applyFilters, clearFilters, setCategoria, toggleSubcategoria, setFinalidade, setPais, setEstado, setCidade, setPrice, setDestaque, setNegociavel, setBusca
   } = useAdsFilters(initialGeo);
 
@@ -170,14 +171,10 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
       }, isGeo: true });
     }
 
-    // BUG CORRIGIDO (validação do zero, rodada 6): "R$" fixo aqui era
-    // enganoso — mesmo problema já corrigido em AdsSidebar.tsx (o site tem
-    // anúncios reais em ARS/UYU/USD e este filtro compara o valor numérico
-    // cru, sem conversão de moeda). Removido pra não afirmar uma moeda
-    // errada, igual ao componente irmão.
-    if (precoMin && precoMax) list.push({ key: 'preco', label: `${precoMin} - ${precoMax}`, action: () => { setPrice('', ''); }});
-    else if (precoMin) list.push({ key: 'precoMin', label: `${T.min} ${precoMin}`, action: () => { setPrice('', precoMax); }});
-    else if (precoMax) list.push({ key: 'precoMax', label: `${T.max} ${precoMax}`, action: () => { setPrice(precoMin, ''); }});
+    const simbolo = getCurrencySymbol(moeda);
+    if (precoMin && precoMax) list.push({ key: 'preco', label: `${simbolo} ${precoMin} - ${precoMax}`, action: () => { setPrice('', ''); }});
+    else if (precoMin) list.push({ key: 'precoMin', label: `${T.min} ${simbolo} ${precoMin}`, action: () => { setPrice('', precoMax); }});
+    else if (precoMax) list.push({ key: 'precoMax', label: `${T.max} ${simbolo} ${precoMax}`, action: () => { setPrice(precoMin, ''); }});
 
     if (destaque) list.push({ key: 'destaque', label: t('section_featured'), action: () => { setDestaque(false); }});
     if (negociavel) list.push({ key: 'negociavel', label: t('negociable'), action: () => { setNegociavel(false); }});

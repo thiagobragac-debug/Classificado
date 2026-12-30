@@ -6,6 +6,7 @@ import { unstable_cache } from 'next/cache';
 import { SUPABASE_URL, SUPABASE_ANON } from './supabase';
 import { compararAgenda, eventoEncerrado } from './leiloes/event-date';
 import { createAdminClient } from './supabase-admin';
+import { CHAVES_DA_EMPRESA, montarEmpresa, type DadosDaEmpresa } from './empresa';
 import type { Ad } from '@/components/ads/AdCard';
 import type { VendedorDestaque } from '@/components/home/TopSellersSection';
 import { vigiarRenovacao } from './seguranca/renovacao-de-sessao';
@@ -386,6 +387,26 @@ export const getServerAdsenseClientId = unstable_cache(
   ['adsense-client-id'],
   { revalidate: 3600, tags: ['platform-settings'] }
 );
+
+const lerDadosDaEmpresa = unstable_cache(
+  async () => {
+    const { data, error } = await createAdminClient().from('platform_settings').select('key, value').in('key', [...CHAVES_DA_EMPRESA]);
+    if (error) throw new Error(error.message); // erro não fica guardado como "sem empresa"
+    return montarEmpresa(data || []);
+  },
+  ['dados-da-empresa'],
+  { revalidate: 3600, tags: ['platform-settings'] }
+);
+
+/** Quem responde pelo site (rodapé, Termos, Privacidade). Null enquanto o admin não preencher. */
+export async function getDadosDaEmpresa(): Promise<DadosDaEmpresa | null> {
+  try {
+    return await lerDadosDaEmpresa();
+  } catch (err) {
+    console.error('[empresa] dados não lidos:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
 
 export async function getServerCategories() {
   const supabase = createAnonClient();

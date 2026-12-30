@@ -92,6 +92,7 @@ const TRANSLATIONS = {
     submitSuccess: 'Anúncio enviado com sucesso!',
     alreadySent: 'Este anúncio já foi enviado em outra aba ou aparelho, e as mudanças feitas aqui não foram salvas. Para alterar, abra Meus Anúncios e toque em Editar.',
     submitError: 'Erro ao publicar o anúncio. Tente novamente.',
+    draftLimitError: 'Você já tem muitos rascunhos guardados, então este não está sendo salvo. Exclua os que não usa em Meus Anúncios ou envie este anúncio agora.',
     pendingLimitError: 'Você já tem muitos anúncios aguardando análise. Espere a revisão deles para enviar outro.',
     photoLimitError: (n: string) => `Seu plano permite até ${n} fotos por anúncio. Remova algumas fotos e envie de novo.`,
     videoPlanError: 'Seu plano não inclui vídeo. Remova o vídeo e envie de novo.',
@@ -121,6 +122,7 @@ const TRANSLATIONS = {
     submitSuccess: '¡Anuncio enviado con éxito!',
     alreadySent: 'Este anuncio ya se envió en otra pestaña o dispositivo, y los cambios hechos aquí no se guardaron. Para modificarlo, abre Mis Anuncios y toca Editar.',
     submitError: 'Error al publicar el anuncio. Inténtalo de nuevo.',
+    draftLimitError: 'Ya tienes muchos borradores guardados, así que este no se está guardando. Elimina los que no uses en Mis Anuncios o envía este anuncio ahora.',
     pendingLimitError: 'Ya tienes muchos anuncios en revisión. Espera a que se revisen para enviar otro.',
     photoLimitError: (n: string) => `Tu plan permite hasta ${n} fotos por anuncio. Quita algunas fotos y envíalo de nuevo.`,
     videoPlanError: 'Tu plan no incluye video. Quita el video y envíalo de nuevo.',
@@ -162,6 +164,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const submittingRef = useRef(false)
   // Esta tela mostra um rascunho que já foi enviado por outra aba: parar de salvar.
   const jaEnviadoRef = useRef(false)
+  const avisouLimiteRef = useRef(false)
 
   // BUG CORRIGIDO (achado em auditoria de imagens): guarda o que está DE FATO
   // persistido no banco agora — atualizado depois de cada save bem-sucedido
@@ -447,6 +450,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           // apenas como 'error'.
           console.error("Erro ao salvar rascunho em background", e)
           setSaveStatus('error')
+          if (/anuncios em analise atingido/.test((e as Error).message || '') && !avisouLimiteRef.current) {
+            avisouLimiteRef.current = true // uma vez: o salvamento tenta de novo a cada tecla
+            showToast(tr.draftLimitError, 'error')
+          }
 
           // Prevenção contra spoofing/falha RLS: se não tem permissão para alterar este draft, limpa o ID
           if ((e as { code?: string }).code === '403' || (e as Error).message?.includes('RLS') || (e as { code?: string }).code === '42501') {

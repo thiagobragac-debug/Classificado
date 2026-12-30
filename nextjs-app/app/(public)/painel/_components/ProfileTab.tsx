@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { updateProfile, getSupabase, safeFileExt } from '@/lib/supabase';
 import { resendVerificationEmail } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
+import { ExcluirMinhaConta } from './ExcluirMinhaConta';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { documentoValido } from '@/lib/contas/documento';
 import { telefoneValido } from '@/lib/contas/telefone-whatsapp';
@@ -686,6 +687,8 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
           </div>
         </div>
       </div>
+
+      <ExcluirMinhaConta email={user.email || ''} />
     </div>
   );
 }

@@ -336,7 +336,7 @@
 @media (max-width: 640px) {
   .adCard { grid-template-columns: 84px minmax(0, 1fr); padding: 1rem; }
   .adCard .adCardImage { width: 84px; height: 64px; }
-  .adCard .adCardActions { grid-column: 1 / -1; justify-content: flex-end; }
+  .adCard .adCardActions { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; }
 }
 
 .adCardImage {
@@ -421,6 +421,14 @@
 }
 
 .destaqueInfo a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* No celular não há "passar o mouse" para ler o nome do botão. */
+.actionRotulo { display: none; }
+@media (max-width: 640px) {
+  .actionBtn { width: auto; min-width: 44px; height: 44px; padding: 0 .7rem; gap: .4rem; font-size: .85rem; font-weight: 600; color: var(--clr-text); }
+  .actionBtnDanger { color: var(--clr-error); }
+  .actionRotulo { display: inline; }
+}
 
 .actionBtn:hover {
   background: var(--clr-border);

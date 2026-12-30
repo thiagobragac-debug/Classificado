@@ -159,4 +159,20 @@ reg('vendedor não envia mais foto direto', falhou(await envia(BIA, 'ad-images',
 reg('nem miniatura', falhou(await envia(BIA, 'ad-images', `${BIA}/draft/a.v2.thumb.webp`), '42501'));
 reg('admin segue enviando banner', await envia(ADM, 'ad-images', `${ADM}/banners/x.webp`) !== undefined && !falhou(await envia(ADM, 'ad-images', `${ADM}/banners/y.webp`), '42501'));
 reg('rotina de documentos cadastrada uma vez', await um(`select count(*) from rotinas_diarias where rota = 'purge-kyc-docs'`) === 1);
+
+// Busca por distância: 320 anúncios em volta de Brasília, um longe e um rascunho perto.
+await db.exec('alter table ads disable trigger user');
+await db.exec(`insert into ads (user_id, category_id, title_pt, slug, price, status, lat, lng) select '${CAIO}', '${cat}', 'Perto ' || n, 'perto-' || n, 1, 'active', -15.8 + n * 0.0005, -47.9 from generate_series(1, 320) n`);
+await db.exec(`insert into ads (user_id, category_id, title_pt, slug, price, status, lat, lng) values ('${CAIO}', '${cat}', 'Longe', 'longe', 1, 'active', -23.5, -46.6), ('${CAIO}', '${cat}', 'Rascunho perto', 'rasc', 1, 'draft', -15.8, -47.9)`);
+await db.exec('alter table ads enable trigger user');
+const raio = (km, onde = '') => `select count(*)::int from ads_no_raio(-15.8, -47.9, ${km}) ${onde}`;
+reg('raio: passa dos 300', await como(null, raio(100), 'anon') === 320, await como(null, raio(100), 'anon'));
+reg('raio: respeita a distância', await como(null, raio(1000), 'anon') === 321 && await como(null, raio(1), 'anon') < 100);
+reg('raio: rascunho não aparece', await como(CAIO, raio(100, "where title_pt like 'Rascunho%'")) === 0);
+reg('raio: valor absurdo devolve vazio', await como(null, raio(-1), 'anon') === 0 && await como(null, raio(99999), 'anon') === 0);
+await db.exec(`update profiles set is_blocked = true where id = '${CAIO}'; update user_secrets set is_blocked = true where id = '${CAIO}'`).catch(async () => {
+  await db.query(`select set_config('request.jwt.claims', '{"role":"service_role"}', false)`);
+  await db.exec(`update profiles set is_blocked = true where id = '${CAIO}'; update user_secrets set is_blocked = true where id = '${CAIO}'`);
+});
+reg('raio: vendedor bloqueado some', await como(null, raio(100), 'anon') === 0);
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo'); process.exit(falhas ? 1 : 0);

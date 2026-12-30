@@ -483,7 +483,7 @@ export default function AdminDenuncias() {
                     )}
                   </td>
                   <td>{rep.profiles?.name || 'Desconhecido'}</td>
-                  <td>{rep.reason}</td>
+                  <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: '160px', maxWidth: '320px' }}>{rep.reason}</td>
                   <td>
                     {rep.severity === 'high' && <span className="adm-badge adm-badge--red">Alta</span>}
                     {rep.severity === 'medium' && <span className="adm-badge adm-badge--amber">Média</span>}

@@ -15,7 +15,8 @@ import { COOKIE_CONSENTIMENTO, validarConsentimento } from '@/lib/seguranca/cook
 import { CapacitorAuthBridge } from '@/components/CapacitorAuthBridge';
 import { CommandPaletteLazy } from '@/components/CommandPaletteLazy';
 import { NavigationProgress } from '@/components/NavigationProgress';
-import { createClient, getServerCategories, getServerAdsenseClientId } from '@/lib/supabase-server';
+import { linhaDaEmpresa } from '@/lib/empresa';
+import { createClient, getServerCategories, getServerAdsenseClientId, getDadosDaEmpresa } from '@/lib/supabase-server';
 import { CategoriesProvider } from '@/lib/categories-context';
 import { Inter, Sora } from 'next/font/google';
 
@@ -151,7 +152,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // categorias, config do AdSense) agora rodam em paralelo em vez de
   // sequenciais — cada uma delas era um round-trip somado ao TTFB de toda
   // página pública.
-  const [claimsResult, serverCategories, adsenseClientId] = await Promise.all([
+  const [claimsResult, serverCategories, adsenseClientId, empresa] = await Promise.all([
     supabase.auth.getClaims(),
     getServerCategories(),
     // GAP FECHADO (achado ao vivo pelo usuário, conta AdSense recém-criada
@@ -166,6 +167,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // getServerAdsenseClientId em lib/supabase-server.ts) — não precisa
     // bater no banco a cada request pra um valor que quase nunca muda.
     getServerAdsenseClientId(),
+    getDadosDaEmpresa(),
   ]);
 
   const claims = claimsResult.data?.claims as { sub?: string; email?: unknown; user_metadata?: { name?: string; display_name?: string } } | undefined;
@@ -217,7 +219,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <CommandPaletteLazy />
                 <Header initialIsLoggedIn={isLogged} initialUserInitials={userInitials} />
                 <main id="main-content">{children}</main>
-                <Footer />
+                <Footer empresa={empresa ? linhaDaEmpresa(empresa) : null} />
                 <PwaPrompt />
                 <CookieConsent
                   adsenseClientId={adsenseClientId}

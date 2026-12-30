@@ -92,3 +92,49 @@ export function consultaDeBusca(termo: string): string {
     })
     .join(' & ');
 }
+
+// Palavras certas do ramo, além das que já estão nas tabelas acima.
+const CONHECIDAS = `trator egua cavalo gado touro bezerro bezerra novilho novilha garrote vaca leiteira ovelha cordeiro carneiro
+cabra bode porco suino leitao galinha frango peixe tilapia abelha potro potra garanhao reprodutor matriz semen embriao
+nelore angus brangus braford hereford girolando holandes jersey senepol tabapua brahman guzera simental charoles limousin sindi canchim
+quarto milha crioulo mangalarga marchador campolina percheron appaloosa lusitano dorper texel suffolk boer saanen
+colheitadeira plantadeira semeadeira pulverizador caminhao caminhonete carreta reboque grade arado balanca maquina implemento rocadeira
+ensiladeira enfardadeira retroescavadeira carregadeira escavadeira guincho tanque ordenha ordenhadeira
+fazenda chacara sitio haras terreno hectare arrendamento aluguel irrigacao pivo galpao curral cerca arame
+soja milho algodao sorgo cevada aveia feno silagem trigo arroz feijao cafe cana semente adubo fertilizante calcario defensivo herbicida
+racao sal mineral proteinado vacina vermifugo medicamento pasto pastagem capim braquiaria mombaca leite madeira eucalipto
+massey ferguson valtra holland deere john case agrale yanmar ford mercedes volvo scania iveco volkswagen toyota chevrolet stara jacto
+amarelo vermelho verde azul branco preto novo usado grande pequeno registro premiado agricola pecuaria animal`.split(/\s+/);
+const VOCABULARIO = [...new Set([...CONHECIDAS, ...Object.keys(ES_PT), ...Object.keys(PT_PT), ...Object.values(ES_PT).flat(), ...Object.values(PT_PT).flat()])];
+const CONHECIDA = new Set(VOCABULARIO);
+
+/** Trocas de letra entre duas palavras; duas vizinhas invertidas contam como uma só. */
+function distancia(a: string, b: string): number {
+  const m = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    const custo = a[i - 1] === b[j - 1] ? 0 : 1;
+    m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + custo);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) m[i][j] = Math.min(m[i][j], m[i - 2][j - 2] + 1);
+  }
+  return m[a.length][b.length];
+}
+
+function corrigirPalavra(p: string): string {
+  if (p.length < 5 || /\d/.test(p) || [p, p.replace(/s$/, ''), p.replace(/es$/, '')].some(f => CONHECIDA.has(f))) return p;
+  const limite = p.length >= 8 ? 2 : 1;
+  let melhor = p, menor = limite + 1;
+  for (const v of VOCABULARIO) {
+    if (v.length < 4 || Math.abs(v.length - p.length) > limite) continue;
+    // Quem erra raramente erra a primeira letra: vale meio ponto a menos para desempatar.
+    const d = distancia(p, v) + (v[0] === p[0] ? 0 : 0.5);
+    if (d < menor && d <= limite + 0.5) { menor = d; melhor = v; }
+  }
+  return melhor;
+}
+
+/** "tratro massey" vira "trator massey"; null quando não há o que corrigir. */
+export function corrigirBusca(termo: string): string | null {
+  const antes = palavras(termo);
+  const depois = antes.map(corrigirPalavra);
+  return depois.some((p, i) => p !== antes[i]) ? depois.join(' ') : null;
+}

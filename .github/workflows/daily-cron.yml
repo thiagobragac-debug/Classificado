@@ -7,6 +7,10 @@ on:
     - cron: '17 5 * * *'
   workflow_dispatch: {}
 
+# O token do GitHub neste job só lê o código.
+permissions:
+  contents: read
+
 jobs:
   daily-jobs:
     name: expire-stale-subscriptions + enforce-ad-quota-deadlines + reconcile-promo-pricing + enforce-plan-expiration + archive-old-ads + notify-auction-winners

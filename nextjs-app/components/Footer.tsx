@@ -34,7 +34,8 @@ const TRANSLATIONS = {
   },
 } as const;
 
-export default function Footer() {
+/** `empresa`: razão social, CNPJ e contato, já prontos (ver lib/empresa.ts). */
+export default function Footer({ empresa = null }: { empresa?: string | null }) {
   const { lang, t } = useLang();
   const pathname = usePathname();
   const links = FOOTER_LINKS[lang as 'pt' | 'es'];
@@ -106,6 +107,7 @@ export default function Footer() {
             <Link href="/institucional?page=termos" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{tt.termsOfUse}</Link>
           </div>
         </div>
+        {empresa && <div className="container" style={{ marginTop: '.75rem', fontSize: '.8rem', overflowWrap: 'anywhere' }}>{empresa}</div>}
       </footer>
     );
   }
@@ -191,6 +193,7 @@ export default function Footer() {
         </div>
 
         <AvisoClassificado />
+        {empresa && <p style={{ margin: '0 0 var(--sp-3)', fontSize: 'var(--fs-xs)', textAlign: 'center', overflowWrap: 'anywhere' }}>{empresa}</p>}
         <div className="footer-bottom">
           <span>{t('footer_copy')}</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 'var(--sp-4)' }}>

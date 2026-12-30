@@ -13,6 +13,7 @@ import { buildGeoFallbackMessage, type GeoFallbackInfo } from '@/lib/local/geo-c
 import { useLang } from '@/lib/idioma/lang-context';
 import { localizedPath } from '@/lib/idioma/locale';
 import { getSupabase } from '@/lib/supabase';
+import { MOEDAS_ANUNCIO, getCurrencySymbol } from '@/lib/currency';
 import { getPurposeOptions } from '@/lib/anuncios/purposeOptions';
 import ActiveFiltersList from './ActiveFiltersList';
 import AdsGrid from './AdsGrid';
@@ -30,6 +31,8 @@ const TRANSLATIONS = {
     sortPriceDesc: 'Maior Preço',
     sortFeatured: 'Destaques Primeiro',
     found: 'encontrados',
+    corrigida: (busca: string, certa: string) => `Não achamos nada para "${busca}". Mostrando resultados para "${certa}".`,
+    moedaAviso: 'Comparando preços só na mesma moeda:', moedaAria: 'Moeda dos preços',
     parecidos: (busca: string) => `Não achamos nada para "${busca}". Veja anúncios parecidos.`,
     emptyTitle: 'Nenhum anúncio encontrado',
     emptyDesc: 'Não encontramos resultados exatos para estes filtros. Que tal ajustar as categorias ou remover o filtro de localização?',
@@ -53,6 +56,8 @@ const TRANSLATIONS = {
     sortPriceDesc: 'Mayor Precio',
     sortFeatured: 'Destacados Primero',
     found: 'encontrados',
+    corrigida: (busca: string, certa: string) => `No encontramos nada para "${busca}". Mostrando resultados para "${certa}".`,
+    moedaAviso: 'Comparando precios solo en la misma moneda:', moedaAria: 'Moneda de los precios',
     parecidos: (busca: string) => `No encontramos nada para "${busca}". Mira anuncios parecidos.`,
     emptyTitle: 'Ningún anuncio encontrado',
     emptyDesc: 'No encontramos resultados exactos para estos filtros. ¿Qué tal ajustar las categorías o quitar el filtro de ubicación?',
@@ -73,6 +78,7 @@ export default function AdsBrowser({
   initialGeo,
   geoFallback,
   buscaAmpliada,
+  buscaCorrigida,
   categories = [],
   sellerId,
   hideHero,
@@ -92,6 +98,7 @@ export default function AdsBrowser({
   // do nível mais amplo que funcionou, então só falta avisar o motivo.
   geoFallback?: GeoFallbackInfo | null,
   buscaAmpliada?: boolean,
+  buscaCorrigida?: string,
   categories?: Category[],
   sellerId?: string,
   hideHero?: boolean,
@@ -129,7 +136,7 @@ export default function AdsBrowser({
     estado, setEstado,
     cidade, setCidade,
     lat, lng, raio, setRaio,
-    precoMin, setPrecoMin, precoMax, setPrecoMax, setPrice,
+    precoMin, setPrecoMin, precoMax, setPrecoMax, setPrice, moeda,
     ordem,
     destaque, setDestaque,
     negociavel, setNegociavel,
@@ -217,7 +224,7 @@ export default function AdsBrowser({
     busca, categoria: displayCategoria, setCategoria, subcategoria, setSubcategoria, toggleSubcategoria, finalidade, setFinalidade,
     pais, setPais, estado, setEstado, cidade, setCidade,
     lat, lng, raio, setRaio,
-    precoMin, setPrecoMin, precoMax, setPrecoMax, setPrice,
+    precoMin, setPrecoMin, precoMax, setPrecoMax, setPrice, moeda,
     destaque, setDestaque, negociavel, setNegociavel,
     // BUG CORRIGIDO (usuário achou ao vivo, print da listagem): o chip
     // "Filtros Ativos" já avisava quando a busca geográfica amplia sozinha
@@ -364,9 +371,17 @@ export default function AdsBrowser({
                 anúncios ativos reais em outro lugar. */}
             <ActiveFiltersList categories={categories} initialGeo={initialGeo} disableAutoGeo={!!sellerId} geoFallback={geoFallback} effectiveCategoria={displayCategoria} />
 
-            {buscaAmpliada && (
+            {(precoMin || precoMax || ordem.startsWith('price_')) && (
+              <p style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--sp-2)', margin: '0 0 var(--sp-4)', fontSize: 'var(--fs-sm)', color: 'var(--clr-text-muted)' }}>
+                {T.moedaAviso}
+                <select className="sort-select" aria-label={T.moedaAria} value={moeda} onChange={e => applyFilters({ moeda: e.target.value })}>
+                  {MOEDAS_ANUNCIO.map(m => <option key={m} value={m}>{`${m} (${getCurrencySymbol(m)})`}</option>)}
+                </select>
+              </p>
+            )}
+            {(buscaAmpliada || buscaCorrigida) && (
               <p role="status" style={{ padding: 'var(--sp-3) var(--sp-4)', margin: '0 0 var(--sp-4)', background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a', borderRadius: 'var(--r-md)', fontSize: 'var(--fs-sm)', fontWeight: 600, overflowWrap: 'anywhere' }}>
-                {T.parecidos(busca)}
+                {buscaCorrigida ? T.corrigida(busca, buscaCorrigida) : T.parecidos(busca)}
               </p>
             )}
             {geoFallback && (

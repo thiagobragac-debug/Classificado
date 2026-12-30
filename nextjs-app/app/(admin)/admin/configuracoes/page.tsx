@@ -1,5 +1,6 @@
 'use client'
 
+import { documentoValido } from '@/lib/contas/documento'
 import React, { useEffect, useState, useCallback } from 'react'
 import { showToast } from '@/lib/toast'
 import { type Settings, TABS, FieldGroup, Toggle, PasswordField } from '@/app/(admin)/admin/configuracoes/campos'
@@ -413,6 +414,24 @@ export default function AdminConfiguracoes() {
                       simples em platform_settings (URL pública, não é
                       segredo) — sincronizam pro rodapé via o mesmo mecanismo
                       de localStorage que Header.tsx já usa pra tc_logo_url. */}
+                  <p className="cfg-section-title" style={{ marginTop: '2rem' }}>Dados da empresa</p>
+                  <p className="cfg-hint" style={{ marginTop: '-0.5rem', marginBottom: '1rem' }}>
+                    Aparecem no rodapé do site, nos Termos, na Privacidade e no Contato. Só entram no ar com razão social e CNPJ válido.
+                  </p>
+                  {([
+                    ['empresa_razao_social', 'Razão social', 'Nome da empresa como está no CNPJ'],
+                    ['empresa_cnpj', 'CNPJ', '00.000.000/0000-00'],
+                    ['empresa_endereco', 'Endereço completo', 'Rua, número, bairro, cidade, estado e CEP'],
+                    ['empresa_email', 'E-mail de atendimento', 'contato@seusite.com.br'],
+                    ['empresa_telefone', 'Telefone (opcional)', '(00) 0000-0000'],
+                  ] as const).map(([chave, rotulo, exemplo]) => (
+                    <FieldGroup key={chave} label={rotulo}
+                      hint={chave === 'empresa_cnpj' && get(chave) && (get(chave).replace(/\D/g, '').length !== 14 || !documentoValido(get(chave))) ? 'CNPJ inválido: os dados não aparecem no site até ele ser corrigido.' : undefined}>
+                      <input type="text" className="adm-input" maxLength={200} aria-label={rotulo} placeholder={exemplo}
+                        value={get(chave)} onChange={e => set(chave, e.target.value)} />
+                    </FieldGroup>
+                  ))}
+
                   <p className="cfg-section-title" style={{ marginTop: '2rem' }}>📱 Redes Sociais</p>
                   <p className="cfg-hint" style={{ marginTop: '-0.5rem', marginBottom: '1rem' }}>
                     O ícone só aparece no rodapé do site quando o campo está preenchido.

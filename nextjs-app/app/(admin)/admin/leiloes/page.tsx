@@ -487,10 +487,10 @@ export default function AdminLeiloes() {
                     </span>
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'flex-end' }}>
                       <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => openEdit(auc)}>Editar</button>
                       {['scheduled', 'active', 'draft'].includes(auc.status) && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(auc.id, 'live')}>Iniciar Transmissão</button>
+                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(auc.id, 'live')}>Iniciar</button>
                       )}
                       {auc.status === 'live' && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleStatusUpdate(auc.id, 'closed')}>Finalizar</button>

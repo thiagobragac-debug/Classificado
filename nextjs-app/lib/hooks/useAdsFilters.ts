@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useTransition } from 'react';
 import { clearGeoCookie } from './useGeoLocation';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
+import { moedaDeComparacao } from '@/lib/currency';
 
 export interface AdsFilters {
   busca: string;
@@ -25,6 +26,8 @@ export interface AdsFilters {
   raio: string;
   precoMin: string;
   precoMax: string;
+  // Vazio = moeda do país filtrado (ver moedaDeComparacao em lib/currency.ts).
+  moeda: string;
   ordem: string;
   destaque: boolean;
   negociavel: boolean;
@@ -60,6 +63,7 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
   const raio = searchParams.get('raio') || '';
   const precoMin = searchParams.get('preco_min') || '';
   const precoMax = searchParams.get('preco_max') || '';
+  const moeda = searchParams.get('moeda') || '';
   const ordem = searchParams.get('ordem') || 'featured';
   const destaque = searchParams.get('destaque') === 'true';
   const negociavel = searchParams.get('negociavel') === 'true';
@@ -79,11 +83,12 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
     raio,
     precoMin,
     precoMax,
+    moeda,
     ordem,
     destaque,
     negociavel,
     page
-  }), [debouncedBusca, categoria, subcategoria, finalidade, pais, estado, cidade, lat, lng, raio, precoMin, precoMax, ordem, destaque, negociavel, page]);
+  }), [debouncedBusca, categoria, subcategoria, finalidade, pais, estado, cidade, lat, lng, raio, precoMin, precoMax, moeda, ordem, destaque, negociavel, page]);
 
   const hasFilters = !!(categoria || subcategoria || finalidade || pais || estado || cidade || precoMin || precoMax || destaque || negociavel || debouncedBusca);
 
@@ -118,6 +123,7 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
     if (f.raio) params.set('raio', f.raio);
     if (f.precoMin) params.set('preco_min', f.precoMin);
     if (f.precoMax) params.set('preco_max', f.precoMax);
+    if (f.moeda && (f.precoMin || f.precoMax || f.ordem.startsWith('price_'))) params.set('moeda', f.moeda);
     if (f.destaque) params.set('destaque', 'true');
     if (f.negociavel) params.set('negociavel', 'true');
     if (f.ordem && f.ordem !== 'featured') params.set('ordem', f.ordem);
@@ -211,6 +217,7 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
     raio, setRaio,
     precoMin, setPrecoMin,
     precoMax, setPrecoMax, setPrice,
+    moeda: moedaDeComparacao(moeda, pais),
     ordem, setOrdem,
     destaque, setDestaque,
     negociavel, setNegociavel,

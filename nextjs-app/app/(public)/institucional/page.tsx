@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
-import { createClient, createAnonClient } from '@/lib/supabase-server';
+import { createClient, createAnonClient, getDadosDaEmpresa } from '@/lib/supabase-server';
 import { sanitizeInstitutionalHtml } from '@/lib/seguranca/sanitize';
 import { getLocale } from '@/lib/idioma/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
@@ -36,6 +36,7 @@ const TRANSLATIONS = {
     loadError: 'Erro ao carregar as páginas institucionais. Tente novamente em instantes.',
     retry: 'Tentar novamente',
     backHome: 'Voltar para o início',
+    empresaTitulo: 'Quem é responsável por este site', razao: 'Razão social', endereco: 'Endereço', email: 'E-mail', telefone: 'Telefone',
   },
   es: {
     breadcrumbInstitutional: 'Institucional',
@@ -47,6 +48,7 @@ const TRANSLATIONS = {
     loadError: 'Error al cargar las páginas institucionales. Intentá de nuevo en unos instantes.',
     retry: 'Intentar de nuevo',
     backHome: 'Volver al inicio',
+    empresaTitulo: 'Quién es responsable de este sitio', razao: 'Razón social', endereco: 'Dirección', email: 'Correo', telefone: 'Teléfono',
   },
 } as const;
 
@@ -319,6 +321,7 @@ export default async function InstitucionalPage({
       { '@type': 'ListItem', position: 2, name: localize(lang, activePage.title, activePage.title_es), item: activePageUrl },
     ],
   };
+  const empresa = ['termos', 'privacidade', 'cookies', 'sobre', 'contato'].includes(activePage.id) ? await getDadosDaEmpresa() : null;
   const safeBreadcrumbJsonLd = escapeJsonLd(breadcrumbJsonLd);
 
   const NavLink = ({ id, icon_name, label }: { id: string; icon_name: string; label: string }) => {
@@ -371,6 +374,16 @@ export default async function InstitucionalPage({
               <div className="inst-prose">
                 <p>{TRANSLATIONS[lang].emptyContent}</p>
               </div>
+            )}
+            {empresa && (
+              <section className="inst-prose" style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--clr-border)' }}>
+                <h2>{TRANSLATIONS[lang].empresaTitulo}</h2>
+                <ul>
+                  <li>{TRANSLATIONS[lang].razao}: {empresa.razaoSocial}</li>
+                  <li>CNPJ: {empresa.cnpj}</li>
+                  {(['endereco', 'email', 'telefone'] as const).map(c => empresa[c] && <li key={c}>{TRANSLATIONS[lang][c]}: {empresa[c]}</li>)}
+                </ul>
+              </section>
             )}
             {/* Substitui o <form> fake que vinha embutido no conteúdo do
                 banco (onsubmit cosmético, nunca enviava nada) — ver

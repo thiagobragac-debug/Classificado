@@ -45,7 +45,9 @@ const TRANSLATIONS = {
     close: 'Fechar',
     sentTitle: 'Denúncia enviada!',
     sentBody: 'Nossa equipe irá analisar em breve.',
-    rateLimited: 'Muitas denúncias em pouco tempo. Aguarde um momento.',
+    detailLabel: 'Conte o que aconteceu',
+    detailHint: 'Isso ajuda nossa equipe a entender o problema.',
+    rateLimited: 'Você enviou muitas denúncias seguidas. Espere um minuto e tente de novo.',
     genericError: 'Erro ao enviar denúncia. Tente novamente.',
     already: 'Você já denunciou este anúncio. Nossa equipe está analisando.',
     cancel: 'Cancelar',
@@ -65,7 +67,9 @@ const TRANSLATIONS = {
     close: 'Cerrar',
     sentTitle: '¡Denuncia enviada!',
     sentBody: 'Nuestro equipo la revisará pronto.',
-    rateLimited: 'Demasiadas denuncias en poco tiempo. Espera un momento.',
+    detailLabel: 'Cuéntanos qué pasó',
+    detailHint: 'Esto ayuda a nuestro equipo a entender el problema.',
+    rateLimited: 'Enviaste muchas denuncias seguidas. Espera un minuto e inténtalo de nuevo.',
     genericError: 'Error al enviar la denuncia. Inténtalo de nuevo.',
     already: 'Ya denunciaste este anuncio. Nuestro equipo lo está analizando.',
     cancel: 'Cancelar',
@@ -78,6 +82,7 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
   const { lang } = useLang();
   const tr = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [reportReason, setReportReason] = useState<ReportReasonCode | ''>('');
+  const [detalhe, setDetalhe] = useState('');
   const [reportSent, setReportSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -129,8 +134,11 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
+  // 'Outro' sozinho não diz nada a quem vai analisar.
+  const podeEnviar = !!reportReason && (reportReason !== 'other' || detalhe.trim().length >= 5);
+
   const sendReport = async () => {
-    if (!reportReason || !adId) return;
+    if (!podeEnviar || !reportReason || !adId) return;
     setIsSending(true);
     setErrorMsg('');
 
@@ -171,7 +179,7 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
       reporter_id: session?.user?.id ?? null,
       // Valor gravado continua o código estável em PT (REASON_DB_VALUE),
       // independente do idioma em que o motivo foi exibido/selecionado.
-      reason: REASON_DB_VALUE[reportReason],
+      reason: reportReason === 'other' ? `${REASON_DB_VALUE.other}: ${detalhe.trim()}` : REASON_DB_VALUE[reportReason],
     });
 
     if (error) {
@@ -188,6 +196,7 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
   const handleClose = () => {
     setReportSent(false);
     setReportReason('');
+    setDetalhe('');
     setErrorMsg('');
     onClose();
   };
@@ -221,6 +230,9 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
           borderRadius: '1rem',
           maxWidth: '500px',
           width: '100%',
+          // Celular baixo com o campo de texto aberto: rola em vez de cortar os botões.
+          maxHeight: 'calc(100dvh - 2rem)',
+          overflowY: 'auto',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
           position: 'relative'
         }}
@@ -275,6 +287,23 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
               ))}
             </div>
 
+            {reportReason === 'other' && (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <label htmlFor="report-detalhe" style={{ display: 'block', fontWeight: 600, marginBottom: '0.35rem' }}>{tr.detailLabel}</label>
+                <textarea
+                  id="report-detalhe"
+                  className="form-control"
+                  rows={3}
+                  maxLength={500}
+                  value={detalhe}
+                  onChange={e => setDetalhe(e.target.value)}
+                  aria-describedby="report-detalhe-dica"
+                  style={{ width: '100%', padding: '0.6rem 0.75rem', border: '1px solid var(--clr-border)', borderRadius: '0.5rem', font: 'inherit', resize: 'vertical' }}
+                />
+                <small id="report-detalhe-dica" style={{ color: 'var(--clr-text-muted)' }}>{tr.detailHint}</small>
+              </div>
+            )}
+
             {errorMsg && (
               <div style={{ marginBottom: '1rem', padding: '0.75rem', borderRadius: '0.5rem', fontSize: '0.85rem', background: '#fef2f2', color: '#991b1b' }}>
                 {errorMsg}
@@ -291,9 +320,9 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
               </button>
               <button
                 className="btn btn--primary"
-                style={{ flex: 1, padding: '0.8rem', borderRadius: '0.8rem', opacity: (!reportReason || isSending) ? 0.6 : 1 }}
+                style={{ flex: 1, padding: '0.8rem', borderRadius: '0.8rem', opacity: (!podeEnviar || isSending) ? 0.6 : 1 }}
                 onClick={sendReport}
-                disabled={!reportReason || isSending}
+                disabled={!podeEnviar || isSending}
               >
                 {isSending ? tr.sending : tr.send}
               </button>

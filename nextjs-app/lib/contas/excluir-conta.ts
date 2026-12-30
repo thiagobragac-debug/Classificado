@@ -39,11 +39,11 @@ async function listarPasta(admin: Admin, balde: string, pasta: string, saida: Se
  * banco (anonimizar_conta) e depois os arquivos. O que a lei manda guardar fica sem nome.
  * Pode ser repetida: se um arquivo não saiu, chamar de novo tenta outra vez.
  */
-export async function excluirConta(admin: Admin, userId: string): Promise<{ ok: true; arquivos: number; arquivosFalharam: boolean } | { ok: false; status: number; erro: string }> {
+export async function excluirConta(admin: Admin, userId: string): Promise<{ ok: true; arquivos: number; arquivosFalharam: boolean } | { ok: false; status: number; erro: string; motivo?: string }> {
   const { data: segredos, error: lerErr } = await admin.from('user_secrets').select('id, is_admin').eq('id', userId).maybeSingle()
   if (lerErr) return { ok: false, status: 500, erro: 'Não foi possível ler a conta. Tente de novo.' }
   if (!segredos) return { ok: false, status: 404, erro: MOTIVOS.conta_nao_encontrada }
-  if (segredos.is_admin) return { ok: false, status: 403, erro: MOTIVOS.conta_de_administrador }
+  if (segredos.is_admin) return { ok: false, status: 403, erro: MOTIVOS.conta_de_administrador, motivo: 'conta_de_administrador' }
 
   // As fotos dos anúncios têm de ser lidas antes de os anúncios sumirem.
   const arquivos: Arquivos = { 'ad-images': new Set(), 'ad-videos': new Set(), avatars: new Set(), 'profile-banners': new Set(), 'kyc-docs': new Set() }
@@ -64,7 +64,7 @@ export async function excluirConta(admin: Admin, userId: string): Promise<{ ok: 
     console.error('[excluir-conta] impedimento_exclusao:', impErr.message)
     return { ok: false, status: 500, erro: 'Não foi possível conferir a conta. Nada foi alterado; tente de novo.' }
   }
-  if (impedimento) return { ok: false, status: 409, erro: MOTIVOS[impedimento as string] ?? 'A conta não pode ser excluída agora.' }
+  if (impedimento) return { ok: false, status: 409, erro: MOTIVOS[impedimento as string] ?? 'A conta não pode ser excluída agora.', motivo: impedimento as string }
 
   const cobranca = await pararCobranca(admin, [userId])
   if (cobranca.falhas.length) return { ok: false, status: 502, erro: 'Não foi possível cancelar a cobrança no gateway. Nada foi apagado; tente de novo.' }
@@ -73,7 +73,7 @@ export async function excluirConta(admin: Admin, userId: string): Promise<{ ok: 
   if (error) {
     const motivo = Object.keys(MOTIVOS).find(m => error.message.includes(m))
     if (!motivo) console.error('[excluir-conta] anonimizar_conta:', error.message)
-    return { ok: false, status: motivo ? 409 : 500, erro: motivo ? MOTIVOS[motivo] : 'Não foi possível excluir a conta. Tente de novo.' }
+    return { ok: false, status: motivo ? 409 : 500, erro: motivo ? MOTIVOS[motivo] : 'Não foi possível excluir a conta. Tente de novo.', motivo }
   }
 
   let apagados = 0, falhou = false

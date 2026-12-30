@@ -8,6 +8,7 @@ import { AnuncioFormValues } from './schema'
 import { useLang } from '@/lib/idioma/lang-context'
 import { showToast } from '@/lib/toast'
 import { STATE_OPTIONS, acharEstado } from '@/lib/local/estados'
+import { normalizeCountry } from '@/lib/local/geo-utils'
 
 // Strings exclusivas deste passo do wizard — padrão local de TRANSLATIONS,
 // igual components/ads/AdsSidebar.tsx. Os `value` dos países permanecem em
@@ -25,6 +26,7 @@ const TRANSLATIONS = {
     argentina: 'Argentina',
     uruguai: 'Uruguai',
     paraguai: 'Paraguai',
+    bolivia: 'Bolívia',
     stateLabel: 'Estado',
     selectCountryFirst: 'Selecione o país primeiro',
     cityLabel: 'Cidade',
@@ -44,6 +46,7 @@ const TRANSLATIONS = {
     argentina: 'Argentina',
     uruguai: 'Uruguay',
     paraguai: 'Paraguay',
+    bolivia: 'Bolivia',
     stateLabel: 'Estado / Provincia',
     selectCountryFirst: 'Selecciona el país primero',
     cityLabel: 'Ciudad',
@@ -101,23 +104,6 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
     setIsLocating(true)
     const lerCampos = () => getValues(['pais', 'estado', 'cidade']).join('|')
     const camposNoClique = lerCampos()
-    // BUG CORRIGIDO (varredura cruzada de cenários): os provedores de geo
-    // (ipapi.co, Nominatim) retornam o nome do país em inglês/espanhol
-    // ("Uruguay", "Paraguay"), não nas grafias em PT usadas como `value`
-    // dos <option> ("Uruguai", "Paraguai"). Um país não reconhecido caía
-    // no `return nc` e era gravado cru no formulário — o <select> ficava
-    // preso em "Selecione..." (nenhum <option> bate com o valor) mas o
-    // RHF já considerava o campo "preenchido", deixando passar validação
-    // com um valor que não corresponde a nenhum país aceito.
-    const normalizeCountry = (nc: string): string | null => {
-      if (!nc) return null
-      if (nc.includes('Brasil') || nc === 'Brazil' || nc === 'BR') return 'Brasil'
-      if (nc.includes('Argentina')) return 'Argentina'
-      if (nc.includes('Uruguai') || nc.includes('Uruguay')) return 'Uruguai'
-      if (nc.includes('Paraguai') || nc.includes('Paraguay')) return 'Paraguai'
-      return null
-    }
-
     // BUG CORRIGIDO (achado ao vivo pelo usuário, plano cascata+raio):
     // pos.coords.latitude/longitude (e o par lat/long que ipapi.co também
     // devolve) eram lidos só pra montar a URL do Nominatim e depois
@@ -133,7 +119,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
       //    de troca de país logo acima zerava o estado e a cidade que este
       //    botão tinha acabado de preencher — só funcionava no 2º clique.
       //    prevPaisRef é atualizado aqui pra esse efeito não disparar;
-      //  - país fora dos 4 atendidos (VPN, viagem) ou estado fora da lista do
+      //  - país fora dos atendidos (VPN, viagem) ou estado fora da lista do
       //    país ainda gravavam estado/cidade: o select ficava em 'Selecione...'
       //    mas a validação passava, e o anúncio saía com um estado que nenhum
       //    filtro encontra. Agora só preenche o que bate com as opções.
@@ -250,6 +236,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
             <option value="Argentina">{tr.argentina}</option>
             <option value="Uruguai">{tr.uruguai}</option>
             <option value="Paraguai">{tr.paraguai}</option>
+            <option value="Bolívia">{tr.bolivia}</option>
           </select>
           {errors.pais && <span className={styles.errorText}>{errors.pais.message}</span>}
         </div>

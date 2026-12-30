@@ -25,7 +25,7 @@ import { useUmaVez } from '@/lib/hooks/useUmaVez'
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_BANNER_IMAGE_SIZE = 10 * 1024 * 1024 // 10 MB — mesmo limite do bucket ad-images
 
-const MERCOSUL_COUNTRIES = ['Brasil', 'Argentina', 'Uruguai', 'Paraguai']
+const MERCOSUL_COUNTRIES = ['Brasil', 'Argentina', 'Uruguai', 'Paraguai', 'Bolívia']
 
 const BR_STATE_NAMES = [
   'Acre', 'Alagoas', 'Amapá', 'Amazonas', 'Bahia', 'Ceará', 'Distrito Federal',
