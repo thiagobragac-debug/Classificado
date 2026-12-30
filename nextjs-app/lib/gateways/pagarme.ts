@@ -470,8 +470,8 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       return algum ? 'devolvido' : 'nada_pago'
     },
 
-    // Contrato conferido na documentação oficial (pedido com card_id e Idempotency-Key de
-    // 24 h), mas ainda NÃO na API real: a chave de teste está inválida (30/12/2026).
+    // Conferido na API de teste (scripts/validacao/diferenca-pagarme.test.ts, 30/12/2026): a recusa
+    // vem com HTTP 200 e situação 'failed', e a mesma chave devolve o mesmo pedido.
     async cobrarDiferenca(gatewaySubscriptionId, valor, descricao, chave) {
       const headers = { 'Authorization': basicAuth, 'Content-Type': 'application/json' }
       const lida = await fetch(`https://api.pagar.me/core/v5/subscriptions/${gatewaySubscriptionId}`, { headers })
