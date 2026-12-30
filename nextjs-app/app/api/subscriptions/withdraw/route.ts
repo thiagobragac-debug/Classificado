@@ -4,7 +4,7 @@ import type { GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
-import { assinaturaADevolver } from '@/lib/contas/desistencia'
+import { assinaturaADevolver, contratacao } from '@/lib/contas/desistencia'
 import { desistenciasRecentes } from '@/lib/contas/desistencias-repetidas'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
 
     const { data: subs, error } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, created_at, current_period_end, cancel_at_period_end, credit_until, credit_from')
+      .select('id, status, gateway, gateway_subscription_id, created_at, current_period_end, cancel_at_period_end, credit_until, credit_from, billing_cycle, plan_changed_event_created_at')
       .eq('user_id', user.id)
       .in('status', ['active', 'cancelled'])
       .order('created_at', { ascending: false })
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
 
     let devolucao
     try {
-      devolucao = await adapter.devolverPagamento(sub.gateway_subscription_id)
+      devolucao = await adapter.devolverPagamento(sub.gateway_subscription_id, contratacao(sub).desde)
     } catch (err) {
       console.error(`[Desistência] devolução da sub ${sub.id} não confirmada:`, (err as Error | undefined)?.message || err)
       await logWebhookFailure(supabase, gateway, 'payment.refunded', 'withdraw_refund_failed', { subscriptionId: sub.id })

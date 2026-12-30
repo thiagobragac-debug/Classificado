@@ -2,15 +2,18 @@ import crypto from 'crypto'
 import { GatewayAdapter, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway } from './types'
 import { assinaturaConfere, timestampRecente } from './signature'
 
+interface LinhaStripe { amount?: number; proration?: boolean; period?: { end?: number }; parent?: { subscription_item_details?: { proration?: boolean }; invoice_item_details?: { proration?: boolean } } }
+
 /** Campos da fatura usados aqui. */
 interface FaturaStripe {
-  lines?: { data?: { amount?: number; proration?: boolean; period?: { end?: number }; parent?: { subscription_item_details?: { proration?: boolean }; invoice_item_details?: { proration?: boolean } } }[] }
+  lines?: { data?: LinhaStripe[] }
   parent?: { subscription_details?: { subscription?: string; metadata?: { subscription_id?: string } } }
   subscription?: string
   billing_reason?: string
   status_transitions?: { paid_at?: number }
   created?: number
 }
+type FaturaPaga = FaturaStripe & { id: string; amount_paid?: number }
 
 // Fatura de troca de plano: a linha do plano novo termina no fim do período novo.
 function fimDoPeriodoDaFatura(fatura: FaturaStripe | null | undefined): string | undefined {
@@ -20,8 +23,8 @@ function fimDoPeriodoDaFatura(fatura: FaturaStripe | null | undefined): string |
 
 // Mudar de mensal para anual abre um ciclo novo e o cobra inteiro na fatura da troca; subir de
 // plano no mesmo ciclo só cobra a diferença (toda linha é proração).
-const cobraCicloNovo = (f: FaturaStripe) => (f.lines?.data || []).some(l => Number(l.amount) > 0
-  && (l.proration ?? l.parent?.subscription_item_details?.proration ?? l.parent?.invoice_item_details?.proration) === false)
+const ehProporcional = (l: LinhaStripe) => l.proration ?? l.parent?.subscription_item_details?.proration ?? l.parent?.invoice_item_details?.proration
+const cobraCicloNovo = (f: FaturaStripe) => (f.lines?.data || []).some(l => Number(l.amount) > 0 && ehProporcional(l) === false)
 
 export function stripeAdapter(secretKey: string): GatewayAdapter {
   // Desde a API 'basil' a cobrança não aponta mais para a fatura: o caminho é
@@ -532,29 +535,53 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       return { situacao: 'desconhecido', motivo: `assinatura ativa com fatura '${f?.status}'` }
     },
 
-    async devolverPagamento(gatewaySubscriptionId) {
-      const faturas = await lerStripe(`invoices?${new URLSearchParams({ subscription: gatewaySubscriptionId, status: 'paid', limit: '20' })}`)
-      if (!Array.isArray(faturas?.data)) throw new Error('Stripe: lista de faturas sem dados')
-      let algum = false
-      for (const f of faturas.data.filter((x: { id: string; amount_paid?: number }) => Number(x.amount_paid) > 0)) {
-        const pagamentos = await lerStripe(`invoice_payments?${new URLSearchParams({ invoice: f.id, status: 'paid', limit: '20' })}`)
-        const pis = (pagamentos?.data || []).map((p: { payment?: { payment_intent?: string | { id?: string } } }) => p.payment?.payment_intent).map((p: string | { id?: string } | undefined) => (typeof p === 'string' ? p : p?.id)).filter(Boolean)
+    async devolverPagamento(gatewaySubscriptionId, desde) {
+      const lista = await lerStripe(`invoices?${new URLSearchParams({ subscription: gatewaySubscriptionId, status: 'paid', limit: '20' })}`)
+      if (!Array.isArray(lista?.data)) throw new Error('Stripe: lista de faturas sem dados')
+      const pagas: FaturaPaga[] = lista.data.filter((f: FaturaPaga) => Number(f.amount_paid) > 0)
+      const corte = desde ? new Date(desde).getTime() / 1000 - 600 : 0
+      const devolver = pagas.filter(f => !desde || Number(f.created) >= corte)
+      const pagamentosDa = async (f: FaturaPaga): Promise<string[]> => {
+        const p = await lerStripe(`invoice_payments?${new URLSearchParams({ invoice: f.id, status: 'paid', limit: '20' })}`)
+        const pis = (p?.data || []).map((x: { payment?: { payment_intent?: string | { id?: string } } }) => x.payment?.payment_intent).map((x: string | { id?: string } | undefined) => (typeof x === 'string' ? x : x?.id)).filter(Boolean)
         if (!pis.length) throw new Error(`Stripe: fatura ${f.id} paga, mas sem o pagamento para devolver`)
-        for (const pi of pis) {
-          const r = await fetch('https://api.stripe.com/v1/refunds', {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': `desistencia_${pi}` },
-            body: new URLSearchParams({ payment_intent: pi, reason: 'requested_by_customer' }).toString(),
-          })
-          const c = await r.json().catch(() => null)
-          const jaDevolvido = c?.error?.code === 'charge_already_refunded'
-          if (!jaDevolvido && (!r.ok || !['succeeded', 'pending'].includes(c?.status))) {
-            throw new Error(`Stripe: devolução de ${pi} não confirmada (HTTP ${r.status}, ${c?.error?.code || c?.status})`)
-          }
-          algum = true
+        return pis
+      }
+      const estornar = async (pi: string, chave: string, extra: Record<string, string> = {}) => {
+        const r = await fetch('https://api.stripe.com/v1/refunds', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${secretKey}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': chave },
+          body: new URLSearchParams({ payment_intent: pi, reason: 'requested_by_customer', ...extra }).toString(),
+        })
+        const c = await r.json().catch(() => null)
+        const jaDevolvido = c?.error?.code === 'charge_already_refunded'
+        if (!jaDevolvido && (!r.ok || !['succeeded', 'pending'].includes(c?.status))) {
+          throw new Error(`Stripe: devolução de ${pi} não confirmada (HTTP ${r.status}, ${c?.error?.code || c?.status})`)
         }
       }
-      return algum ? 'devolvido' : 'nada_pago'
+
+      // O saldo do mensal que virou desconto no anual também foi pago pelo cliente: volta do
+      // pagamento anterior. Vem antes porque a devolução total abaixo encerra a assinatura, e
+      // depois disso não haveria nova tentativa.
+      const troca = desde ? devolver.reduce<FaturaPaga | null>((m, f) => (!m || Number(f.created) < Number(m.created) ? f : m), null) : null
+      if (troca) {
+        let saldo = -(troca.lines?.data || []).filter(l => Number(l.amount) < 0 && ehProporcional(l)).reduce((t, l) => t + Number(l.amount), 0)
+        for (const f of pagas.filter(x => Number(x.created) < corte).sort((x, y) => Number(y.created) - Number(x.created))) {
+          for (const pi of saldo > 0 ? await pagamentosDa(f) : []) {
+            const feitos = await lerStripe(`refunds?${new URLSearchParams({ payment_intent: pi, limit: '100' })}`)
+            if (!Array.isArray(feitos?.data)) throw new Error('Stripe: lista de devoluções sem dados')
+            const validos = feitos.data.filter((r: { status?: string }) => r.status !== 'failed' && r.status !== 'canceled')
+            const soma = (rs: { amount?: number }[]) => rs.reduce((t, r) => t + Number(r.amount || 0), 0)
+            const destaTroca = soma(validos.filter((r: { metadata?: { troca?: string } }) => r.metadata?.troca === troca.id))
+            const valor = Math.min(saldo, Number(f.amount_paid) - (soma(validos) - destaTroca)) - destaTroca
+            if (valor > 0) await estornar(pi, `desistencia_saldo_${troca.id}_${pi}`, { amount: String(valor), 'metadata[troca]': troca.id })
+            saldo -= destaTroca + Math.max(valor, 0)
+          }
+        }
+      }
+
+      for (const f of devolver) for (const pi of await pagamentosDa(f)) await estornar(pi, `desistencia_${pi}`)
+      return devolver.length ? 'devolvido' : 'nada_pago'
     },
 
     async cancelSubscription(gatewaySubscriptionId) {

@@ -173,7 +173,8 @@ export interface GatewayAdapter {
   // Devolve tudo o que foi pago nesta assinatura (desistência em 7 dias). Repetir é
   // seguro: o que já foi devolvido conta como devolvido. Sem certeza, LANÇA.
   // Não cancela a assinatura. Só Stripe e Pagar.me implementam.
-  devolverPagamento?(gatewaySubscriptionId: string): Promise<'devolvido' | 'nada_pago'>
+  // `desde` = só o que foi pago na troca para o anual, com o saldo do mensal que entrou como desconto.
+  devolverPagamento?(gatewaySubscriptionId: string, desde?: string): Promise<'devolvido' | 'nada_pago'>
   // Troca de cartão sem cancelar a assinatura. Só Stripe e Pagar.me implementam.
   // 'encerrada' = o gateway já não tem a assinatura viva: o caminho é assinar de novo.
   consultarCobranca?(gatewaySubscriptionId: string): Promise<{ encerrada: boolean; atraso: CobrancaAtrasada | null }>

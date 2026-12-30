@@ -29,9 +29,15 @@ beforeEach(() => {
 describe('desistência em 7 dias', () => {
   it('devolve primeiro e só então encerra o plano', async () => {
     expect((await pedir()).status).toBe(200)
-    expect(e.devolver).toHaveBeenCalledWith('gw')
+    expect(e.devolver).toHaveBeenCalledWith('gw', undefined)
     expect(e.aplicar.mock.calls[0][0].event).toMatchObject({ type: 'payment.refunded', gatewaySubscriptionId: 'gw', desistencia: true })
     expect(e.devolver.mock.invocationCallOrder[0]).toBeLessThan(e.aplicar.mock.invocationCallOrder[0])
+  })
+  it('troca recente para o anual: devolve só a partir da troca', async () => {
+    const troca = new Date(Date.now() - 2 * 86400000), fim = new Date(troca); fim.setUTCFullYear(fim.getUTCFullYear() + 1)
+    e.subs = [sub({ gateway: 'stripe', billing_cycle: 'annual', created_at: dias(-140), current_period_end: fim.toISOString(), plan_changed_event_created_at: Math.floor(troca.getTime() / 1000) })]
+    expect((await pedir()).status).toBe(200)
+    expect(Math.abs(new Date(e.devolver.mock.calls[0][1]).getTime() - troca.getTime())).toBeLessThan(86400000 + 1000)
   })
   it('fora do prazo não devolve nada', async () => {
     e.subs = [sub({ created_at: dias(-9) })]

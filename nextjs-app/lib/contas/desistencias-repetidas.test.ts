@@ -48,6 +48,11 @@ it('conta só o que foi desistência nos últimos 12 meses', () => {
     desistiu('nunca cobrada', 10, { gateway_subscription_id: null }), desistiu('troca paga com os dias da primeira', 9, { credit_from: 'a' })]
   expect(desistenciasRecentes(linhas).map(l => l.id)).toEqual(['a'])
 })
+it('desistir da troca para o anual conta, meses depois da contratação', () => {
+  const troca = (d: number) => new Date(dias(d)).getTime() / 1000
+  const l = [desistiu('troca', 200, { gateway: 'stripe', current_period_end: dias(-3), plan_changed_event_created_at: troca(-6) }), desistiu('encerrou bem depois', 200, { current_period_end: dias(-3), plan_changed_event_created_at: troca(-90) })]
+  expect(desistenciasRecentes(l).map(x => x.id)).toEqual(['troca'])
+})
 it('uma desistência não muda nada', async () => {
   h.db.subscriptions.length = 1
   expect([await espera(), pedido()]).toEqual([false, undefined])
