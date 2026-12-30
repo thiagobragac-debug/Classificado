@@ -1,0 +1,135 @@
+// Regra do dono (30/12/2026): descer só vale no fim do ciclo pago; subir cobra a diferença e vale na hora.
+import { it, expect, vi, beforeEach, afterEach } from 'vitest'
+const h = vi.hoisted(()=>({ u:'u1' as string, falha:0, db:{} as any, erroSelect:'' as string, settings:{} as any, quota:[] as any[], pais:'BR', criadas:[] as any[], trocas:[] as any[], cancel:[] as string[], emails:[] as string[] }))
+function banco(){ return {
+ auth:{ getUser:async()=>({data:{user:{id:h.u||'u1',email:'a@b.c'}},error:null}), admin:{getUserById:async()=>({data:{user:{email:'a@b.c'}}})} },
+ rpc: async(n:string)=>({data:n==='coupon_used_by_user'?false:true,error:null}),
+ from(t:string){ h.db[t] ||= []; const f:any[]=[]; let op='select',d:any,ord:any,lim=1e9
+  const run=()=>{ 
+   if(op==='insert'){ if(h.db[t].some((r:any)=>r.id===d.id||(d.credit_from&&r.credit_from===d.credit_from))) return {data:null,error:{code:'23505',message:'dup'}}; h.db[t].push({created_at:new Date().toISOString(),current_period_end:null,cancel_at_period_end:false,gateway_subscription_id:null,...d}); return {data:[d],error:null} }
+   if(op==='select' && h.erroSelect && t==='subscriptions'){ h.erroSelect=''; return {data:null,error:{message:'timeout'}} }
+   let rs=h.db[t].filter((r:any)=>f.every(x=>x(r)))
+   if(op==='update'){ rs.forEach((r:any)=>Object.assign(r,d)); return {data:rs,error:null} }
+   if(op==='delete'){ h.db[t]=h.db[t].filter((r:any)=>!rs.includes(r)); return {data:rs,error:null} }
+   if(ord) rs=[...rs].sort((a:any,b:any)=>(a[ord.c]>b[ord.c]?1:-1)*(ord.a?1:-1)); return {data:rs.slice(0,lim).map((r:any)=>({...r})),error:null} }
+  const q:any={ select:()=>q, eq:(c:string,v:any)=>(f.push((r:any)=>r[c]===v),q), neq:(c:string,v:any)=>(f.push((r:any)=>r[c]!==v),q), in:(c:string,v:any[])=>(f.push((r:any)=>v.includes(r[c])),q),
+   not:(c:string,o:string,v:any)=>(f.push((r:any)=>o==='is'?r[c]!=null:!String(v).includes(r[c])),q), is:(c:string,v:any)=>(f.push((r:any)=>(r[c]??null)===v),q), gt:(c:string,v:any)=>(f.push((r:any)=>r[c]>v),q), gte:(c:string,v:any)=>(f.push((r:any)=>r[c]>=v),q), lt:(c:string,v:any)=>(f.push((r:any)=>r[c]<v),q), or:()=>q,
+   order:(c:string,o:any)=>(ord={c,a:o?.ascending!==false},q), limit:(n:number)=>(lim=n,q),
+   insert:(x:any)=>(op='insert',d=x,q), update:(x:any)=>(op='update',d=x,q), delete:()=>(op='delete',q),
+   single:async()=>{const r=run();return{data:r.data?.[0]??null,error:r.error}}, maybeSingle:async()=>{const r=run();return{data:r.data?.[0]??null,error:r.error}}, then:(a:any,b:any)=>Promise.resolve(run()).then(a,b) }
+  return q } } }
+vi.mock('@/lib/supabase-admin',()=>({createAdminClient:()=>banco(),getSettings:async()=>h.settings}))
+vi.mock('@/lib/seguranca/rate-limit-fallback',()=>({dentroDoLimiteFallback:async()=>true}))
+vi.mock('@/lib/local/geoip',()=>({resolveCountryCode:async()=>h.pais}))
+vi.mock('@/lib/idioma/api-lang',()=>({getRequestLang:async()=>'pt'}))
+vi.mock('@/lib/gateways/ad-quota-grace',()=>({reavaliarCotaAnuncios:async(_:any,u:string,p:any)=>{h.quota.push(p)}}))
+vi.mock('@/lib/emails/send-email',()=>({sendEmail:async(m:any)=>{h.emails.push(m.subject)}}))
+import { POST } from '@/app/api/checkout/route'
+import { POST as INIT } from '@/app/api/checkout/init/route'
+import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
+import { createAdminClient } from '@/lib/supabase-admin'
+import crypto from 'crypto'
+const sub=()=>h.db.subscriptions[0]
+beforeEach(()=>{ h.db={plans:[{id:'g',name:'Grátis',price:0,is_active:true,max_ads:3},{id:'p',name:'Produtor PRO',price:79,price_usd:15,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:15},{id:'m',name:'Premium',price:149,price_usd:29,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:99}],profiles:[{id:'u1',country:'Brasil'}],user_secrets:[{id:'u1',plan:'free'}],subscriptions:[{id:'s1',user_id:'u1',plan:'Premium',price:149,currency:'BRL',gateway:'stripe',gateway_subscription_id:'gw',billing_cycle:'monthly',status:'pending',created_at:'2026-01-01T00:00:00Z',current_period_end:null,cancel_at_period_end:false}]}
+ h.falha=0;h.quota=[];h.emails=[];h.cancel=[];h.erroSelect='';h.pais='BR'; h.settings={stripe_secret_key:'k',stripe_webhook_secret:'w',asaas_api_key:'k',asaas_webhook_token:'t',gateway_nacional_padrao:'stripe',gateway_internacional_padrao:'stripe'}
+ for(const m of ['info','warn','error'] as const) vi.spyOn(console,m).mockImplementation(()=>{}) })
+afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals()})
+
+const dias = (n: number) => new Date(Date.now() + n * 864e5).toISOString()
+const comprar = (b: any) => POST(new Request('http://localhost/api/checkout', { method: 'POST', headers: { Authorization: 'Bearer x' }, body: JSON.stringify({ checkoutId: crypto.randomUUID(), billingCycle: 'monthly', ...b }) }))
+let ch: string[], pedidos: any[]
+/** pedidos: resposta de cada POST /orders, em ordem ('rede' = conexão caiu). */
+function rede(fila: any[] = [], precoFalha = 0) { ch = []; pedidos = []
+  vi.stubGlobal('fetch', async (u: string, o: any = {}) => {
+    const m = o.method || 'GET'
+    if (m !== 'GET') ch.push(m + ' ' + u.replace(/https:\/\/[^/]+/, ''))
+    if (u.endsWith('/orders')) {
+      pedidos.push({ chave: o.headers['Idempotency-Key'], ...JSON.parse(o.body) })
+      const r = fila.shift() ?? 'paid'
+      if (r === 'rede') throw new Error('rede')
+      if (typeof r === 'number') return new Response('{}', { status: r })
+      return new Response(JSON.stringify({ status: r, charges: [{ id: 'ch_d', status: r }] }))
+    }
+    if (u.includes('/charges/')) return new Response(JSON.stringify({ status: 'canceled' }))
+    if (u.includes('/items/') && precoFalha) return new Response('{}', { status: precoFalha })
+    return new Response(JSON.stringify({ id: 'gw', status: 'active', customer: { id: 'cus' }, card: { id: 'card' }, items: u.includes('stripe') ? { data: [{ id: 'it' }] } : [{ id: 'it' }] }))
+  }) }
+const assinante = (gateway: string, plano: 'pro' | 'premium', o: any = {}) => {
+  Object.assign(h.settings, { gateway_nacional_padrao: gateway, pagarme_api_key: 'k', pagarme_webhook_secret: 'u:s', pagarme_pub_key: 'p', stripe_pub_key: 'p' })
+  const preco = plano === 'pro' ? 79 : 149
+  Object.assign(sub(), { gateway, plan: plano === 'pro' ? 'Produtor PRO' : 'Premium', price: preco, paid_price: preco, status: 'active', created_at: dias(-15), current_period_end: dias(15), ...o })
+  h.db.user_secrets[0] = { id: 'u1', plan: plano, plan_id: plano === 'pro' ? 'p' : 'm' }
+}
+const previsao = (planId: string, billingCycle = 'monthly') => INIT(new Request('http://localhost/x', { method: 'POST', headers: { Authorization: 'Bearer x' }, body: JSON.stringify({ planId, billingCycle }) })).then(r => r.json())
+const acesso = () => h.db.user_secrets[0].plan
+const falhas = () => (h.db.webhook_failures || []).map((f: any) => f.reason)
+const renovar = (gateway: any) => aplicarEventoPagamento({ supabase: createAdminClient(), gateway, adapter: { cancelSubscription: async () => {} } as any, event: { type: 'subscription.renewed', eventId: 'e1', paymentId: 'f1', gatewaySubscriptionId: 'gw', raw: null } })
+
+it.each(['pagarme', 'stripe'])('%s: descer mantém o plano atual, sem cobrar, e o menor começa na renovação', async g => {
+  assinante(g, 'premium'); rede()
+  expect(await previsao('p')).toMatchObject({ isNativePlanSwitch: true, planoMenor: true, descidaEm: sub().current_period_end, diferenca: null })
+  expect((await comprar({ planId: 'p' })).status).toBe(200)
+  expect([acesso(), sub().plan, sub().price, sub().paid_price, pedidos.length, h.quota]).toEqual(['premium', 'Produtor PRO', 79, 149, 0, []])
+  await renovar(g)
+  expect([acesso(), h.db.user_secrets[0].plan_id, sub().paid_price, h.quota]).toEqual(['pro', 'p', 79, ['p']])
+})
+it('descer com o plano atual em promoção mais barata que o menor também não cobra', async () => {
+  assinante('pagarme', 'premium', { price: 74.5, paid_price: 74.5 }); rede()
+  expect((await comprar({ planId: 'p' })).status).toBe(200)
+  expect([acesso(), pedidos.length, sub().paid_price]).toEqual(['premium', 0, 74.5])
+})
+it('descer mudando para o anual: segue no atual até o fim e só então cobra', async () => {
+  assinante('pagarme', 'premium'); rede()
+  const p = await previsao('p', 'annual')
+  expect([p.isNativePlanSwitch, p.credito.dias, !!p.descidaEm]).toEqual([false, 15, true])
+  const r = await comprar({ planId: 'p', billingCycle: 'annual', gatewayToken: 't', billingData: { doc: '52998224725' }, billingAddress: { cep: '01310100', street: 'r', number: '1', neighborhood: 'b', city: 'c', state: 'SP' } })
+  expect([r.status, acesso(), h.db.subscriptions[1].status, h.quota]).toEqual([200, 'premium', 'active', []])
+  expect(h.emails[0]).toContain('marcada para')
+})
+it('Pagar.me: subir cobra só a diferença, libera na hora e atualiza as próximas cobranças', async () => {
+  assinante('pagarme', 'pro'); rede()
+  expect((await previsao('m')).diferenca).toMatchObject({ pagoNoCiclo: 79 })
+  const r = await comprar({ planId: 'm', diferenca: 35, checkoutId: 'c1' })
+  expect(r.status).toBe(200)
+  // Faltam 15 de 30 dias: metade de 149 - 79.
+  expect(pedidos).toMatchObject([{ chave: 'pagarme-dif-c1', code: 'dif_gw', customer_id: 'cus', items: [{ amount: 3500 }], payments: [{ credit_card: { card_id: 'card', installments: 1 } }] }])
+  expect([acesso(), sub().plan, sub().price, sub().paid_price, h.quota]).toEqual(['premium', 'Premium', 149, 149, ['m']])
+  expect(ch.some(x => x.startsWith('PUT') && x.includes('/subscriptions/gw/items/it'))).toBe(true)
+  expect(h.emails).toHaveLength(1)
+})
+it('cobra a partir do que foi pago: promoção paga mais, descida desfeita não paga nada', async () => {
+  assinante('pagarme', 'pro', { paid_price: 39.5 }); rede()
+  await comprar({ planId: 'm', diferenca: 54.75 }); expect(pedidos[0].items[0].amount).toBe(5475)
+  assinante('pagarme', 'premium', { plan: 'Produtor PRO', price: 79, paid_price: 149 }); rede()
+  expect((await comprar({ planId: 'm' })).status).toBe(200)
+  expect([pedidos.length, sub().plan, sub().price, acesso()]).toEqual([0, 'Premium', 149, 'premium'])
+})
+it('não cobra valor que a tela não mostrou', async () => {
+  assinante('pagarme', 'pro'); rede()
+  for (const diferenca of [undefined, 20]) expect((await comprar({ planId: 'm', diferenca })).status).toBe(409)
+  expect([pedidos.length, acesso(), sub().price]).toEqual([0, 'pro', 79])
+})
+it('cartão recusado ou em análise: nada muda e o plano atual continua', async () => {
+  for (const s of ['failed', 'pending', 422]) {
+    assinante('pagarme', 'pro'); rede([s]); h.db.subscriptions.length = 1
+    const r = await comprar({ planId: 'm', diferenca: 35 })
+    expect([s, r.status, acesso(), sub().plan, sub().price, ch.some(x => x.startsWith('PUT'))]).toEqual([s, 402, 'pro', 'Produtor PRO', 79, false])
+  }
+})
+it('resposta perdida: repete com a mesma chave; sem certeza, não libera e avisa a equipe', async () => {
+  assinante('pagarme', 'pro'); rede(['rede', 'paid'])
+  expect((await comprar({ planId: 'm', diferenca: 35 })).status).toBe(200)
+  expect(new Set(pedidos.map(p => p.chave)).size).toBe(1); expect(pedidos).toHaveLength(2)
+  assinante('pagarme', 'pro'); h.db.subscriptions.length = 1; rede([500, 500])
+  expect((await comprar({ planId: 'm', diferenca: 35 })).status).toBe(502)
+  expect([acesso(), falhas()]).toEqual(['pro', ['plan_difference_unconfirmed']])
+})
+it('diferença paga e preço futuro não atualizado: libera o plano e avisa a equipe', async () => {
+  assinante('pagarme', 'pro'); rede([], 500)
+  expect((await comprar({ planId: 'm', diferenca: 35 })).status).toBe(200)
+  expect([acesso(), falhas()]).toEqual(['premium', ['plan_price_update_failed']])
+})
+it('ciclo vencendo: espera a renovação em curso', async () => {
+  assinante('pagarme', 'pro', { current_period_end: dias(-0.01) }); rede()
+  expect([(await comprar({ planId: 'm', diferenca: 35 })).status, pedidos.length]).toEqual([429, 0])
+})

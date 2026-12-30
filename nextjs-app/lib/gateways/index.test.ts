@@ -66,8 +66,18 @@ describe('isNativePlanSwitchEligible', () => {
     expect(isNativePlanSwitchEligible({ ...base, basePrice: 19.9, finalPrice: 10 })).toBe(true);
   });
 
-  it('Mercado Pago/Pagar.me/Asaas só são elegíveis em downgrade (sem proração)', () => {
-    for (const gw of ['mercadopago', 'pagarme', 'asaas'] as const) {
+  it('Pagar.me: subir no mesmo ciclo troca no lugar, cobrando a diferença, mesmo com o ciclo pago por outro valor', () => {
+    const p = { ...base, existingSubGateway: 'pagarme', targetGatewayName: 'pagarme' as const };
+    expect(isNativePlanSwitchEligible({ ...p, existingSubPaidPrice: 24.95 })).toBe(true);
+    expect(isNativePlanSwitchEligible({ ...p, existingSubBillingCycle: 'monthly', targetBillingCycle: 'annual' })).toBe(false);
+  });
+
+  it('descer mudando de ciclo não troca no lugar: a Stripe cobraria na hora', () => {
+    expect(isNativePlanSwitchEligible({ ...base, planoMenor: true, existingSubBillingCycle: 'monthly', targetBillingCycle: 'annual' })).toBe(false);
+  });
+
+  it('Mercado Pago/Asaas só são elegíveis em downgrade (sem proração)', () => {
+    for (const gw of ['mercadopago', 'asaas'] as const) {
       expect(isNativePlanSwitchEligible({ ...base, existingSubGateway: gw, targetGatewayName: gw, finalPrice: 19.9 })).toBe(true);
       expect(isNativePlanSwitchEligible({ ...base, existingSubGateway: gw, targetGatewayName: gw, finalPrice: 149.9 })).toBe(false);
     }

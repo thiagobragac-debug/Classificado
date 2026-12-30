@@ -225,6 +225,11 @@ export interface GatewayAdapter {
     idempotencyNonce: string
   ): Promise<{ gatewaySubscriptionId: string; currentPeriodEnd?: string }>
 
+  // Cobra agora, no cartão da assinatura, um valor avulso: a diferença de quem sobe de
+  // plano. Para gateway sem proração própria (a Stripe tem). Recusa = GatewayDeclinedError;
+  // qualquer outro erro pode ter cobrado. Repetir com o mesmo `chave` não cobra de novo.
+  cobrarDiferenca?(gatewaySubscriptionId: string, valor: number, descricao: string, chave: string): Promise<void>
+
   // F13/F04 (auditoria 12/out/2026): lê no gateway o valor RECORRENTE vigente da
   // assinatura (na unidade principal: reais/dólares, não centavos). Usado pelo
   // reajuste da promoção para CONFERIR o efeito do PUT em vez de confiar só no HTTP

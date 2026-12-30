@@ -1,4 +1,5 @@
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
+import { desceDeNivel, fracaoRestante } from '@/lib/pricing/diferenca-de-plano'
 import { NextResponse } from 'next/server'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { selectGateway, isNativePlanSwitchEligible } from '@/lib/gateways'
@@ -141,6 +142,10 @@ export async function POST(req: Request) {
     let promoAtiva = false
     let promoUsadaNoDocumento = false
     let planoMenor = false
+    let descidaEm: string | null = null
+    let pagoNoCiclo = 0
+    let fracao = 0
+    let cobraDiferenca = false
     let credito: { dias: number; planoOrigem: string; primeiraCobranca: string } | null = null
     if (planId) {
       const { data: plan } = await supabase.from('plans').select('id, name, price, promotional_price, price_usd, promotional_price_usd').eq('id', planId).eq('is_active', true).single()
@@ -192,6 +197,7 @@ export async function POST(req: Request) {
         if (isPlanSwitch) {
           let finalPrice = unitPrice
           if (billingCycle === 'annual') finalPrice = (finalPrice * 0.8) * 12
+          const desce = desceDeNivel(plan.name, existingActiveSub!.plan)
 
           // Em atraso, o checkout cria uma assinatura nova e precisa de outro cartão.
           isNativePlanSwitch = existingActiveSub!.status !== 'past_due' && isNativePlanSwitchEligible({
@@ -206,17 +212,29 @@ export async function POST(req: Request) {
             targetGatewayName: gatewayName,
             targetCurrency: displayCurrency,
             finalPrice,
+            planoMenor: desce,
           })
+          if (isNativePlanSwitch && desce) descidaEm = existingActiveSub!.current_period_end
+          if (isNativePlanSwitch && !desce) {
+            // A tela faz a mesma conta de /api/checkout, porque o cupom só existe lá.
+            pagoNoCiclo = Number(existingActiveSub!.paid_price ?? existingActiveSub!.price ?? 0)
+            fracao = fracaoRestante(existingActiveSub!.current_period_end, billingCycle === 'annual' ? 'annual' : 'monthly')
+            cobraDiferenca = gatewayName === 'pagarme'
+          }
         }
 
         // Mesma conta de /api/checkout: dias já pagos do plano anterior viram dias
         // deste, e a primeira cobrança fica para quando acabarem.
         if (!isNativePlanSwitch && (gatewayName === 'stripe' || gatewayName === 'pagarme')) {
+          const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', user.id).maybeSingle()
+          if (acessoErr) throw new Error(`falha ao ler o plano em uso: ${acessoErr.message}`)
+          const menor = desceDeNivel(plan.name, acesso?.plan)
           const c = await buscarCredito(supabase, user.id, {
             nome: plan.name, ciclo: billingCycle === 'annual' ? 'annual' : 'monthly', moeda: displayCurrency,
-            preco: billingCycle === 'annual' ? (unitPrice * 0.8) * 12 : unitPrice,
+            preco: billingCycle === 'annual' ? (unitPrice * 0.8) * 12 : unitPrice, menor,
           }, existingActiveSub?.id)
           if (c) credito = { dias: c.dias, planoOrigem: c.planoOrigem, primeiraCobranca: c.ate.toISOString() }
+          if (c && menor) descidaEm = c.ate.toISOString()
         }
 
         promoAtiva = !existingActiveSub && settings['promo_primeiro_ciclo_ativo'] === '1' && planElegivelParaPromo(plan.name)
@@ -312,6 +330,8 @@ export async function POST(req: Request) {
       promoUsadaNoDocumento,
       credito,
       planoMenor,
+      descidaEm,
+      diferenca: cobraDiferenca ? { pagoNoCiclo, fracao } : null,
     })
   } catch (err) {
     // BUG CORRIGIDO (validação do zero, rodada 6): err.message cru (pode

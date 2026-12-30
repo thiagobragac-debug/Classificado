@@ -1,6 +1,7 @@
 import type { createAdminClient } from '@/lib/supabase-admin'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { logWebhookFailure } from './webhook-failure-log'
+import { desceDeNivel, nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
 import { enviarSemBloquear, idiomaPorPais, montarEmailDiasExtras } from '@/lib/emails/subscription-emails'
 
 // Dias já pagos que viram dias do plano novo (decisão do dono, 26/12/2026).
@@ -53,6 +54,8 @@ export interface PlanoAlvo {
   moeda: string
   /** Preço vigente do ciclo, sem cupom: um cupom não pode multiplicar os dias. */
   preco: number
+  /** Menor que o plano em uso: a pessoa segue no atual até o fim, então um dia vale um dia. */
+  menor?: boolean
 }
 
 /** A assinatura ainda está usando os dias trazidos de outra (nada foi cobrado nela)? */
@@ -83,7 +86,7 @@ export function calcularCredito(s: AssinaturaOrigem, alvo: PlanoAlvo, agora = Da
   const valor = valorRestante(s, agora)
   if (!(valor > 0)) return null
   const mesmoPlano = s.plan === alvo.nome && ciclo(s.billing_cycle) === alvo.ciclo
-  const dias = mesmoPlano
+  const dias = mesmoPlano || alvo.menor
     ? (new Date(s.current_period_end).getTime() - agora) / DIA
     : (valor * DIAS_DO_CICLO[alvo.ciclo]) / alvo.preco
   if (dias < 1) return null
@@ -151,6 +154,12 @@ export async function ativarPorCredito(supabase: Supabase, subId: string): Promi
   if (lerErr) throw new Error(lerErr.message)
   if (!sub?.credit_from || !sub.credit_until || new Date(sub.credit_until).getTime() <= Date.now()) return false
 
+  // Quem desce fica no plano atual até a primeira cobrança do menor, que faz a troca
+  // (aplicar-evento.ts). Aqui só a validade é estendida até lá.
+  const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', sub.user_id).maybeSingle()
+  if (acessoErr) throw new Error(acessoErr.message)
+  const desce = desceDeNivel(sub.plan, acesso?.plan)
+
   const { data: ativada, error } = await supabase
     .from('subscriptions')
     .update({ status: 'active', current_period_end: sub.credit_until, updated_at: new Date().toISOString() })
@@ -159,12 +168,11 @@ export async function ativarPorCredito(supabase: Supabase, subId: string): Promi
   if (error) throw new Error(error.message)
   if (!ativada?.length) return false
 
-  const nome = String(sub.plan).toLowerCase()
   const { data: plano } = await supabase.from('plans').select('id').eq('name', sub.plan).maybeSingle()
   const gravar = async () => {
     const [a, b] = [
       await supabase.from('profiles').update({ subscription_status: 'active', plan_expires_at: sub.credit_until }).eq('id', sub.user_id),
-      await supabase.from('user_secrets').update({ plan: nome.includes('premium') ? 'premium' : nome.includes('pro') ? 'pro' : 'free', plan_id: plano?.id || null }).eq('id', sub.user_id),
+      desce ? { error: null } : await supabase.from('user_secrets').update({ plan: nivelDoPlano(sub.plan), plan_id: plano?.id || null }).eq('id', sub.user_id),
     ]
     return a.error || b.error
   }
@@ -173,7 +181,7 @@ export async function ativarPorCredito(supabase: Supabase, subId: string): Promi
     console.error(`[Credito] Plano NÃO liberado para a sub ${subId}:`, falha.message)
     await logWebhookFailure(supabase, sub.gateway, undefined, 'entitlement_update_failed', { subscriptionId: subId })
   }
-  await reavaliarCotaAnuncios(supabase, sub.user_id, plano?.id)
+  if (!desce) await reavaliarCotaAnuncios(supabase, sub.user_id, plano?.id)
 
   try {
     const [{ data: conta }, { data: perfil }] = await Promise.all([
@@ -183,7 +191,7 @@ export async function ativarPorCredito(supabase: Supabase, subId: string): Promi
     if (conta?.user?.email) {
       await enviarSemBloquear(conta.user.email, montarEmailDiasExtras({
         plano: sub.plan, ciclo: ciclo(sub.billing_cycle), dias: Number(sub.credit_days), valor: Number(sub.price),
-        moeda: sub.currency || 'BRL', dataCobranca: new Date(sub.credit_until), idioma: idiomaPorPais(perfil?.country),
+        moeda: sub.currency || 'BRL', dataCobranca: new Date(sub.credit_until), idioma: idiomaPorPais(perfil?.country), planoMenor: desce,
       }, 'confirmacao'), `dias extras da assinatura ${subId}`)
     }
   } catch (err) {

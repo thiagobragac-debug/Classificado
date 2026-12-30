@@ -1,5 +1,6 @@
 'use client'
 
+import { diferencaDePlano } from '@/lib/pricing/diferenca-de-plano'
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { documentoValido } from '@/lib/contas/documento'
 import { useAuth } from '@/components/AuthProvider'
@@ -90,7 +91,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const [paymentMethod] = useState<PaymentMethod>('card')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, promoUsadaNoDocumento?: boolean, planoMenor?: boolean, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
+  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, promoUsadaNoDocumento?: boolean, planoMenor?: boolean, descidaEm?: string | null, diferenca?: { pagoNoCiclo: number, fracao: number } | null, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
   const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null)
   // BUG CORRIGIDO (feature aprovada pelo usuário): trocar entre dois planos
   // PAGOS (ex. Pro→Premium) mandava o usuário preencher endereço/dados de
@@ -211,6 +212,13 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
 
   // Dias já pagos do plano anterior: nada é cobrado hoje (com cupom de 100% não há cobrança a anunciar).
   const credito = finalPrice > 0 ? gatewayConfig?.credito : null
+  const emData = (d: string) => new Date(d).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const descidaTexto = gatewayConfig?.descidaEm
+    ? t.descida.replaceAll('{data}', emData(gatewayConfig.descidaEm)).replace('{plano}', planName).replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
+    : ''
+  // Subir de plano: mostra o valor exato que sai do cartão agora e o das próximas cobranças.
+  const diferenca = gatewayConfig?.diferenca
+    ? diferencaDePlano(finalPrice, gatewayConfig.diferenca.pagoNoCiclo, gatewayConfig.diferenca.fracao) : null
   const creditoTexto = credito
     ? t.creditNote
       .replace('{origem}', credito.planoOrigem)
@@ -525,6 +533,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           finalPrice,
           displayCurrency,
           primeiraCobranca: credito?.primeiraCobranca,
+          ...(diferenca != null ? { diferenca } : {}),
           billingData: isNativePlanSwitch || !exigeDadosBrasil ? undefined : { name, doc: docClean, phone: phoneClean },
           billingAddress,
           ...paymentData
@@ -801,7 +810,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
             </div>
           )}
 
-          {!initializing && credito && (
+          {!initializing && credito && !descidaTexto && (
             <div role="note" style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', color: '#065f46', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
               <strong style={{ display: 'block', marginBottom: '2px' }}>{t.creditTitle}</strong>
               {creditoTexto}
@@ -809,10 +818,18 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
             </div>
           )}
 
-          {!initializing && gatewayConfig?.planoMenor && (
+          {!initializing && (gatewayConfig?.planoMenor || descidaTexto) && (
             <div role="note" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
-              {t.planoMenor}
-              {isNativePlanSwitch && <> {t.planoMenorDias}</>}
+              {descidaTexto || t.planoMenor}
+            </div>
+          )}
+
+          {!initializing && isNativePlanSwitch && diferenca != null && (
+            <div role="note" style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', color: '#065f46', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
+              {(diferenca > 0 ? t.subida : t.subidaSemCobranca)
+                .replace('{hoje}', `${currencySymbol} ${formatAmount(diferenca, lang)}`)
+                .replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
+                .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)}
             </div>
           )}
 

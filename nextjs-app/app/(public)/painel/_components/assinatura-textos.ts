@@ -19,6 +19,7 @@ export const TRANSLATIONS = {
     statusPastDue: 'Pagamento atrasado', statusCancelled: 'Cancelada', statusCancelling: 'Cancela ao fim do período',
     cycleMonthly: 'Mensal', cycleAnnual: 'Anual',
     creditNote: 'Você está usando {dias} já pagos do plano anterior. Primeira cobrança, de {valor}, em {data}.',
+    downgradeNote: 'Troca marcada: você continua com o plano anterior até {data}. Depois começa este, por {valor}.',
     creditOneDay: '1 dia', creditDays: '{n} dias',
     nextBilling: 'Próxima cobrança', periodEnd: 'Válida até',
     // F31 (auditoria 12/out/2026): o valor da linha muda de 39,50 para 79,00 no dia
@@ -57,6 +58,7 @@ export const TRANSLATIONS = {
     statusPastDue: 'Pago atrasado', statusCancelled: 'Cancelada', statusCancelling: 'Cancela al final del período',
     cycleMonthly: 'Mensual', cycleAnnual: 'Anual',
     creditNote: 'Estás usando {dias} ya pagados del plan anterior. Primer cobro, de {valor}, el {data}.',
+    downgradeNote: 'Cambio programado: sigues con el plan anterior hasta el {data}. Después empieza este, por {valor}.',
     creditOneDay: '1 día', creditDays: '{n} días',
     nextBilling: 'Próximo cobro', periodEnd: 'Válida hasta',
     promoNote: 'Promoción del 1.er ciclo (50% OFF): en este primer ciclo pagaste {pago}. Próximos cobros: {cheio} {por}.',

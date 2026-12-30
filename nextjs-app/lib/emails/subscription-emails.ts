@@ -99,6 +99,8 @@ export interface DadosDiasExtras {
   moeda: string
   dataCobranca: Date
   idioma: Idioma
+  /** Desceu de plano: segue no atual até a data da cobrança. */
+  planoMenor?: boolean
 }
 
 /** Plano novo pago com os dias do anterior: na ativação e perto da primeira cobrança. */
@@ -114,6 +116,15 @@ export function montarEmailDiasExtras(d: DadosDiasExtras, momento: 'confirmacao'
   const cancelar = es
     ? `Si no quieres continuar, cancela antes de esa fecha en: ${LINK_PAINEL()}`
     : `Se não quiser continuar, cancele antes dessa data em: ${LINK_PAINEL()}`
+  if (d.planoMenor && momento === 'confirmacao') {
+    return {
+      subject: es ? `Cambio al plan ${d.plano} programado para el ${data} — Tauze Class` : `Troca para o plano ${d.plano} marcada para ${data} — Tauze Class`,
+      text: [es ? 'Hola,' : 'Olá,', '',
+        es ? `Sigues con tu plan actual hasta el ${data}. Después empieza el plan ${d.plano}, con sus límites. Hoy no se cobró nada.`
+          : `Você continua com o plano atual até ${data}. Depois começa o plano ${d.plano}, com os limites dele. Nada foi cobrado hoje.`,
+        cobranca, '', cancelar, '', 'Tauze Class'].join('\n'),
+    }
+  }
   const inicio = momento === 'aviso'
     ? [es ? `Los días que trajiste a tu plan ${d.plano} están por terminar.` : `Os dias que você trouxe para o plano ${d.plano} estão acabando.`]
     : es

@@ -25,6 +25,7 @@ export interface LinhaAssinatura extends AssinaturaDesistencia {
   plan: string;
   billing_cycle: string;
   price?: string | null;
+  paid_price?: number | string | null;
   currency?: string | null;
   promo_full_price?: string | null;
   credit_days?: number | null;

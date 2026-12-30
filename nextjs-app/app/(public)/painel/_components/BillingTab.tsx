@@ -318,6 +318,11 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
                           .replace('{data}', new Date(sub.credit_until).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR'))}
                       </div>
                     )}
+                    {isApproved && !sub.cancel_at_period_end && sub.gateway_subscription_id && sub.current_period_end && Number(sub.paid_price) > Number(sub.price) && (
+                      <div style={{ fontSize: '.78rem', color: '#065f46', fontWeight: 600, marginTop: '.2rem' }}>
+                        {t.downgradeNote.replace('{valor}', amount).replace('{data}', new Date(sub.current_period_end).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR'))}
+                      </div>
+                    )}
                     {assinaturaADevolver(sub, billing) && (
                       <div style={{ marginTop: '.5rem' }}>
                         <div style={{ fontSize: '.8rem', color: 'var(--clr-text-muted)' }}>

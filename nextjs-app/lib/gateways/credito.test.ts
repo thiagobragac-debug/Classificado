@@ -17,6 +17,10 @@ describe('dias já pagos no plano novo', () => {
     expect(calcularCredito(pro(), PREMIUM, agora)!.dias).toBe(11) // 52,67 / 4,97 = 10,6
     expect(calcularCredito(pro({ plan: 'Premium', price: 149 , paid_price: 149 }), PRO, agora)!.dias).toBe(38) // 99,33 / 2,63 = 37,7
   })
+  it('descer: segue no plano atual até o fim, um dia por um dia', () => {
+    const c = calcularCredito(pro({ plan: 'Premium', price: 149, paid_price: 149 }), { ...PRO, menor: true }, agora)!
+    expect([c.dias, c.valor]).toEqual([20, 99.33])
+  })
   it('vale o que foi pago, não o preço cheio que a promoção vai virar', () => {
     const c = calcularCredito(pro({ paid_price: 39.5 }), PREMIUM, agora)!
     expect([c.dias, c.valor]).toEqual([5, 26.33])

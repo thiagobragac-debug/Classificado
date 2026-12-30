@@ -122,7 +122,9 @@ describe.each(ROTAS)('dias já pagos (%s)', g => {
     prepara(g); rede(); await comprar({ planId: 'm' }); nova().created_at = dias(-0.1)
     expect((await previsao('p')).isNativePlanSwitch).toBe(false)
     const j = await (await comprar({ planId: 'p' })).json()
-    expect(j.diasExtras).toBeGreaterThanOrEqual(19); expect(j.diasExtras).toBeLessThanOrEqual(22)
+    // 20 dias do PRO viraram uns 11 do Premium; ao descer, segue no Premium por esses 11.
+    expect(j.diasExtras).toBeGreaterThanOrEqual(10); expect(j.diasExtras).toBeLessThanOrEqual(12)
+    expect(h.db.user_secrets[0].plan).toBe('premium')
     expect([h.db.subscriptions[1].status, h.db.subscriptions[2].status, h.db.subscriptions[2].credit_from]).toEqual(['cancelled', 'active', nova().id])
   })
   it('estorno do pagamento original encerra também quem usa os dias', async () => {
@@ -151,10 +153,10 @@ describe.each(ROTAS)('dias já pagos (%s)', g => {
   })
 })
 
-it('Pagar.me: subir de plano com assinatura ativa usa os dias e encerra a antiga', async () => {
+it('Pagar.me: mudar para o anual com assinatura mensal usa os dias e encerra a antiga', async () => {
   prepara('pagarme', { status: 'active', cancel_at_period_end: false }); const c = rede()
-  const j = await (await comprar({ planId: 'm' })).json()
-  expect([j.diasExtras > 9, sub().status, nova().status, c.some(x => x.startsWith('DELETE') && x.includes('/subscriptions/gw'))]).toEqual([true, 'cancelled', 'active', true])
+  const j = await (await comprar({ planId: 'm', billingCycle: 'annual' })).json()
+  expect([j.diasExtras > 1, sub().status, nova().status, c.some(x => x.startsWith('DELETE') && x.includes('/subscriptions/gw'))]).toEqual([true, 'cancelled', 'active', true])
 })
 it('Stripe: subir com assinatura já cobrada segue cobrando só a diferença', async () => {
   prepara('stripe', { status: 'active', cancel_at_period_end: false }); rede()

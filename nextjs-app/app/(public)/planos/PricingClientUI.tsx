@@ -132,7 +132,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   const [userPlanId, setUserPlanId] = useState<string | null>(null)
   // Assinatura que ainda renova (ativa ou em atraso). Sem ela, quem tem plano pago
   // cancelou e está usando os dias que restam: pode assinar de novo.
-  const [assinaturaViva, setAssinaturaViva] = useState<{ ciclo: 'monthly' | 'annual'; emAtraso: boolean } | null>(null)
+  const [assinaturaViva, setAssinaturaViva] = useState<{ ciclo: 'monthly' | 'annual'; emAtraso: boolean; plano: string } | null>(null)
   const [assinaturaLida, setAssinaturaLida] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null)
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly')
@@ -191,13 +191,13 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
           // activated/renewed) escreve em user_secrets.plan_id.
           const [{ data: secrets }, { data: viva, error: vivaErr }] = await Promise.all([
             sb.from('user_secrets').select('plan_id').eq('id', session.user.id).single(),
-            sb.from('subscriptions').select('status, billing_cycle').eq('user_id', session.user.id)
+            sb.from('subscriptions').select('status, billing_cycle, plan').eq('user_id', session.user.id)
               .in('status', ['active', 'past_due']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
           ])
           if (secrets?.plan_id) {
             setUserPlanId(secrets.plan_id)
           }
-          setAssinaturaViva(viva ? { ciclo: viva.billing_cycle === 'annual' ? 'annual' : 'monthly', emAtraso: viva.status === 'past_due' } : null)
+          setAssinaturaViva(viva ? { ciclo: viva.billing_cycle === 'annual' ? 'annual' : 'monthly', emAtraso: viva.status === 'past_due', plano: viva.plan } : null)
           setAssinaturaLida(!vivaErr)
         } catch (err) {
           console.error('Erro ao buscar plano do usuário:', err)
@@ -345,8 +345,13 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     const pagarAtraso = isCurrent && !isFree && !!assinaturaViva?.emAtraso
     // Quem já cancelou vai para o Grátis no fim do período: não há o que pedir.
     const gratisAgendado = isFree && !!userPlanId && !isCurrent && assinaturaLida && !assinaturaViva
-    const travado = gratisAgendado || (isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso)
-    const texto = gratisAgendado ? t.freeAtEndBtn
+    // Descida marcada: a assinatura já aponta para o plano menor, mas o atual vale até o fim do período.
+    const descidaMarcada = !!userPlanId && !!assinaturaViva && !assinaturaViva.emAtraso && initialPlans.some(p => p.name === assinaturaViva.plano && p.id !== userPlanId)
+    const proximo = descidaMarcada && plan.name === assinaturaViva!.plano && assinaturaViva!.ciclo === billingCycle
+    const desfazerDescida = descidaMarcada && isCurrent && !isFree
+    const travado = gratisAgendado || proximo || (isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso && !desfazerDescida)
+    const texto = gratisAgendado || proximo ? t.freeAtEndBtn
+      : desfazerDescida && !mudarParaAnual ? t.keepPlanBtn
       : travado ? (!isFree && assinaturaViva?.ciclo === 'annual' && !anual ? t.currentAnnualBtn : t.currentPlanBtn)
       : (cancelado || pagarAtraso) ? t.resubscribeBtn
       : mudarParaAnual ? t.toAnnualBtn

@@ -58,6 +58,8 @@ const GATEWAYS_COM_TROCA_NATIVA: GatewayName[] = (['stripe', 'mercadopago', 'pag
 const GATEWAYS_QUE_TROCAM_CICLO_NO_LUGAR: GatewayName[] = ['stripe', 'asaas']
 export function gatewaySuportaTrocaNativa(gatewayName: GatewayName, prorate: boolean, mudaCiclo = false): boolean {
   if (gatewayName === 'stripe') return true
+  // Na Pagar.me a subida é a cobrança avulsa da diferença (cobrarDiferenca) + preço novo.
+  if (gatewayName === 'pagarme' && prorate) return !mudaCiclo
   if (prorate || !GATEWAYS_COM_TROCA_NATIVA.includes(gatewayName)) return false
   return !mudaCiclo || GATEWAYS_QUE_TROCAM_CICLO_NO_LUGAR.includes(gatewayName)
 }
@@ -86,6 +88,8 @@ export function isNativePlanSwitchEligible(params: {
   existingSubPaidPrice?: number | string | null
   // Preço do ciclo SEM cupom. Subir ou descer de plano é decidido por ele.
   basePrice?: number
+  // Plano menor que o atual: nada é cobrado e o atual vale até o fim do ciclo pago.
+  planoMenor?: boolean
 }): boolean {
   if (params.existingSubEmCredito) return false
   // Cupom grande numa subida: o preço com desconto ficava abaixo do atual, a troca
@@ -98,16 +102,19 @@ export function isNativePlanSwitchEligible(params: {
   if (existingSubGateway !== targetGatewayName) return false
   if (existingSubCurrency !== targetCurrency) return false
   if (finalPrice <= 0) return false
-  const prorate = finalPrice > Number(existingSubPrice ?? 0)
+  const prorate = !params.planoMenor && finalPrice > Number(existingSubPrice ?? 0)
   // Subir cobrando a diferença faz o gateway descontar os dias que sobram pelo preço
   // ATUAL da assinatura. Se o ciclo foi pago por outro valor (50% da promoção, ou um
   // plano maior do qual o cliente desceu), a conta sai errada: crédito a mais ou o
   // mesmo tempo cobrado duas vezes. Vai pelo caminho que usa o valor pago (credito.ts).
-  if (prorate && params.existingSubPaidPrice != null && Math.abs(Number(params.existingSubPaidPrice) - Number(existingSubPrice ?? 0)) > 0.005) return false
+  // A Pagar.me não faz essa conta: lá a diferença já sai do valor pago.
+  if (prorate && existingSubGateway !== 'pagarme' && params.existingSubPaidPrice != null && Math.abs(Number(params.existingSubPaidPrice) - Number(existingSubPrice ?? 0)) > 0.005) return false
   // Mesma noção que checkout/route.ts usa na decisão real (ciclo nulo = mensal),
   // para previsão e decisão nunca divergirem.
   const cicloAtual = existingSubBillingCycle ?? 'monthly'
   const mudaCiclo = !!targetBillingCycle && cicloAtual !== targetBillingCycle
+  // Mudar de ciclo faz a Stripe cobrar na hora: descer vai pelo caminho que agenda a cobrança.
+  if (params.planoMenor && mudaCiclo) return false
   return gatewaySuportaTrocaNativa(targetGatewayName, prorate, mudaCiclo)
 }
 

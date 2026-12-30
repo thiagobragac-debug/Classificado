@@ -5,6 +5,9 @@ import { diaDoMesBrasil } from './data-brasil'
 type CobrancaPagarme = { id?: string; status?: string; paid_at?: string; canceled_amount?: number }
 type FaturaPagarme = { id: string; status?: string; subscription?: { id?: string }; subscription_id?: string; charge?: CobrancaPagarme }
 
+type PedidoPagarme = { code?: string; status?: string; charges?: CobrancaPagarme[] }
+const codigoDaDiferenca = (assinatura: string) => `dif_${assinatura}`
+
 export function pagarmeAdapter(apiKey: string): GatewayAdapter {
   const basicAuth = `Basic ${Buffer.from(apiKey + ':').toString('base64')}`
   
@@ -440,7 +443,15 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       if (!Array.isArray(lista)) throw new Error('Pagar.me: lista de faturas sem dados')
       // Confere o dono de cada fatura: a conta é compartilhada com o ERP e devolver a
       // de outro cliente seria irreversível.
-      const minhas = lista.filter((f: FaturaPagarme) => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId && f.charge?.id)
+      const minhas: { charge?: CobrancaPagarme }[] = lista.filter((f: FaturaPagarme) => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId && f.charge?.id)
+      // Quem subiu de plano pagou também a diferença, em pedido avulso (cobrarDiferenca).
+      const p = await chamar(`orders?code=${codigoDaDiferenca(gatewaySubscriptionId)}&size=30`)
+      if (!p.ok) throw new Error(`Pagar.me: falha ao ler as diferenças de plano (HTTP ${p.status})`)
+      const pedidos = (await p.json())?.data
+      if (!Array.isArray(pedidos)) throw new Error('Pagar.me: lista de pedidos sem dados')
+      for (const pedido of pedidos as PedidoPagarme[]) {
+        if (pedido.code === codigoDaDiferenca(gatewaySubscriptionId)) minhas.push(...(pedido.charges || []).filter(c => c.id).map(charge => ({ charge })))
+      }
       const devolvida = (c: CobrancaPagarme | null | undefined) => c?.status === 'canceled' && Number(c.canceled_amount || 0) > 0
       let algum = false
       for (const { charge } of minhas) {
@@ -457,6 +468,42 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         algum = true
       }
       return algum ? 'devolvido' : 'nada_pago'
+    },
+
+    // Contrato conferido na documentação oficial (pedido com card_id e Idempotency-Key de
+    // 24 h), mas ainda NÃO na API real: a chave de teste está inválida (30/12/2026).
+    async cobrarDiferenca(gatewaySubscriptionId, valor, descricao, chave) {
+      const headers = { 'Authorization': basicAuth, 'Content-Type': 'application/json' }
+      const lida = await fetch(`https://api.pagar.me/core/v5/subscriptions/${gatewaySubscriptionId}`, { headers })
+      if (!lida.ok) throw new Error(`Pagar.me: falha ao ler a assinatura (HTTP ${lida.status})`)
+      const s = await lida.json()
+      if (!s.customer?.id || !s.card?.id) throw new GatewayDeclinedError('Pagar.me: assinatura sem cartão salvo para cobrar a diferença')
+      const corpo = JSON.stringify({
+        code: codigoDaDiferenca(gatewaySubscriptionId),
+        customer_id: s.customer.id,
+        items: [{ code: 'diferenca-de-plano', amount: Math.round(valor * 100), description: descricao, quantity: 1 }],
+        payments: [{ payment_method: 'credit_card', credit_card: { card_id: s.card.id, installments: 1, operation_type: 'auth_and_capture' } }],
+      })
+      const pedir = () => fetch('https://api.pagar.me/core/v5/orders', {
+        method: 'POST', headers: { ...headers, 'Idempotency-Key': `pagarme-dif-${chave}` }, body: corpo,
+      })
+      // Resposta perdida: a mesma chave devolve o mesmo pedido, sem cobrar outra vez.
+      let r = await pedir().catch(() => null)
+      if (!r || r.status >= 500) r = await pedir()
+      if (!r.ok) {
+        const detalhe = `Pagar.me erro ao cobrar a diferença: ${await r.text()}`
+        throw recusadoPeloGateway(r.status) ? new GatewayDeclinedError(detalhe) : new Error(detalhe)
+      }
+      const pedido: PedidoPagarme = await r.json()
+      const c = pedido.charges?.[0]
+      if (c?.status === 'paid') return
+      if (c?.status === 'failed' || c?.status === 'canceled' || pedido.status === 'failed') throw new GatewayDeclinedError('Pagar.me: diferença de plano recusada')
+      // Em análise: desfaz para não cobrar depois de a tela ter dito que não deu certo.
+      if (c?.id) {
+        const d = await fetch(`https://api.pagar.me/core/v5/charges/${c.id}`, { method: 'DELETE', headers })
+        if (d.ok && (await d.json().catch(() => null))?.status === 'canceled') throw new GatewayDeclinedError('Pagar.me: diferença de plano em análise, cancelada')
+      }
+      throw new Error(`Pagar.me: cobrança da diferença sem resultado (situação '${c?.status}')`)
     },
 
     async cancelSubscription(gatewaySubscriptionId) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { desceDeNivel } from '@/lib/pricing/diferenca-de-plano'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { GatewayName, GatewayAdapter, WebhookEvent } from '@/lib/gateways'
 import { logWebhookFailure } from './webhook-failure-log'
@@ -577,6 +578,8 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         .eq('id', sub.user_id))
       if (profErr) console.error(`[Webhook:${gateway}] Failed to update profiles:`, profErr.message)
 
+      const { data: antes } = await supabase.from('user_secrets').select('plan').eq('id', sub.user_id).maybeSingle()
+      const desceu = effectiveType === 'subscription.renewed' && desceDeNivel(sub.plan, antes?.plan)
       // ALSO update user_secrets.plan and plan_id — this is what PainelClient reads
       const { error: secErr } = await comNovaTentativa(() => supabase
         .from('user_secrets')
@@ -601,7 +604,8 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // Exceção: a renovação que RECUPERA uma assinatura vencida ou em atraso. O
       // rebaixamento já agendou a pausa pelo teto do Grátis, e sem reavaliar aqui
       // os anúncios de quem acabou de pagar eram pausados dias depois.
-      if (effectiveType === 'subscription.renewed' && sub.status !== 'active' && planData?.id) {
+      // E a renovação que conclui uma descida de plano: os limites do menor começam agora.
+      if (effectiveType === 'subscription.renewed' && (sub.status !== 'active' || desceu) && planData?.id) {
         await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)
       }
       if (effectiveType === 'subscription.activated') await reavaliarCotaAnuncios(supabase, sub.user_id, planData?.id)

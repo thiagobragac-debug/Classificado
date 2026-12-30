@@ -28,6 +28,7 @@ import { POST } from '@/app/api/checkout/route'
 import { POST as INIT } from '@/app/api/checkout/init/route'
 import { stripeAdapter } from '@/lib/gateways'
 import { POST as DESISTIR } from '@/app/api/subscriptions/withdraw/route'
+import { ERRORS } from '@/app/api/checkout/textos'
 import crypto from 'crypto'
 const sub=()=>h.db.subscriptions[0]
 beforeEach(()=>{ h.db={plans:[{id:'g',name:'Grátis',price:0,is_active:true,max_ads:3},{id:'p',name:'Produtor PRO',price:79,price_usd:15,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:15},{id:'m',name:'Premium',price:149,price_usd:29,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:99}],profiles:[{id:'u1',country:'Brasil'}],user_secrets:[{id:'u1',plan:'free'}],subscriptions:[{id:'s1',user_id:'u1',plan:'Premium',price:149,currency:'BRL',gateway:'stripe',gateway_subscription_id:'gw',billing_cycle:'monthly',status:'pending',created_at:'2026-01-01T00:00:00Z',current_period_end:null,cancel_at_period_end:false}]}
@@ -45,6 +46,7 @@ function rede() { ch = []; let n = 0
     const m = o.method || 'GET'
     if (m !== 'GET') ch.push(m + ' ' + u.replace(/https:\/\/[^/]+/, '') + ' ' + (o.body || ''))
     if (h.falha && u.endsWith('/subscriptions') && m === 'POST') return new Response('{}', { status: h.falha })
+    if (u.includes('/orders?')) return new Response(JSON.stringify({ data: [] }))
     if (u.includes('/invoices?')) { const id = new URL(u).searchParams.get('subscription_id'); return new Response(JSON.stringify({ data: [{ id: 'f_' + id, status: 'paid', subscription: { id }, charge: { id: 'ch_' + id, status: 'paid' } }] })) }
     if (u.includes('/charges/') && m === 'DELETE') return new Response(JSON.stringify({ status: 'canceled', canceled_amount: 7900 }))
     return new Response(JSON.stringify({ id: 'novo' + (++n), status: 'active', data: [], items: { data: [{ id: 'it' }] } }))
@@ -54,7 +56,7 @@ const devolvidas = () => ch.filter(x => x.startsWith('DELETE /core/v5/charges/')
 const tudoEncerrado = () => h.db.subscriptions.every((s: any) => s.status === 'cancelled' && s.cancel_at_period_end === false && s.current_period_end <= new Date().toISOString())
 
 it('subiu de plano dentro dos 7 dias: devolve o que foi cobrado e encerra as duas', async () => {
-  pagarme(); expect((await comprar({ planId: 'm' })).status).toBe(200)
+  pagarme(); expect((await comprar({ planId: 'm', billingCycle: 'annual' })).status).toBe(200)
   expect((await desistir()).status).toBe(200)
   expect(devolvidas()).toEqual([expect.stringContaining('ch_gw')])
   expect(tudoEncerrado()).toBe(true)
@@ -62,13 +64,13 @@ it('subiu de plano dentro dos 7 dias: devolve o que foi cobrado e encerra as dua
   expect((await desistir()).status).toBe(409)
 })
 it('subiu duas vezes seguidas: segue até a que foi cobrada', async () => {
-  pagarme(); await comprar({ planId: 'm' }); h.db.subscriptions[1].created_at = dias(-0.5)
+  pagarme(); await comprar({ planId: 'p', billingCycle: 'annual' }); h.db.subscriptions[1].created_at = dias(-0.5)
   expect((await comprar({ planId: 'm', billingCycle: 'annual' })).status).toBe(200)
   expect((await desistir()).status).toBe(200)
   expect(devolvidas()).toHaveLength(1); expect(tudoEncerrado()).toBe(true)
 })
 it('a cobrança original já passou dos 7 dias: trocar de plano não reabre o prazo', async () => {
-  pagarme({ created_at: dias(-10), current_period_end: dias(20) }); await comprar({ planId: 'm' })
+  pagarme({ created_at: dias(-10), current_period_end: dias(20) }); await comprar({ planId: 'm', billingCycle: 'annual' })
   expect((await desistir()).status).toBe(409); expect(devolvidas()).toHaveLength(0)
 })
 it('repetir a desistência é aceito, mas fica registrado', async () => {
@@ -79,12 +81,13 @@ it('repetir a desistência é aceito, mas fica registrado', async () => {
 })
 
 const previsao = (planId: string, billingCycle: string) => INIT(new Request('http://localhost/i', { method: 'POST', headers: { Authorization: 'Bearer x' }, body: JSON.stringify({ planId, billingCycle }) })).then(async r => ({ status: r.status, ...(await r.json()) }))
-it('plano pago em reais, comprando do exterior: continua em reais e aproveita os dias', async () => {
+it('plano pago em reais, comprando do exterior: continua em reais e paga só a diferença', async () => {
   pagarme({ billing_cycle: 'annual', price: 758.4, paid_price: 758.4, created_at: dias(-30), current_period_end: dias(335) }); h.pais = 'US'
-  expect(await previsao('m', 'annual')).toMatchObject({ gateway: 'pagarme', currency: 'BRL', unitPrice: 149, exigeDadosBrasil: true, credito: { planoOrigem: 'Produtor PRO' } })
-  expect((await comprar({ planId: 'm', billingCycle: 'annual' })).status).toBe(200)
-  expect(h.db.subscriptions[1]).toMatchObject({ gateway: 'pagarme', currency: 'BRL', credit_from: 's1' })
-  expect(h.db.subscriptions[1].credit_days).toBeGreaterThan(100)
+  expect(await previsao('m', 'annual')).toMatchObject({ gateway: 'pagarme', currency: 'BRL', unitPrice: 149, exigeDadosBrasil: true, isNativePlanSwitch: true, diferenca: { pagoNoCiclo: 758.4 } })
+  // 335 de 365 dias da diferença entre 1.430,40 e 758,40.
+  const r = await comprar({ planId: 'm', billingCycle: 'annual', diferenca: 616.77 }); const j = await r.json()
+  expect([r.status, j.error]).toEqual([402, ERRORS.pt.planSwitchDeclined])
+  expect(sub()).toMatchObject({ gateway: 'pagarme', currency: 'BRL', plan: 'Produtor PRO' })
 })
 it('plano pago em dólar, comprando do Brasil: continua em dólar', async () => {
   pagarme({ gateway: 'stripe', currency: 'USD', price: 15, paid_price: 15 })

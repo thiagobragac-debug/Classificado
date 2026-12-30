@@ -1,0 +1,25 @@
+// Subir de plano: cobra agora só a diferença, proporcional aos dias que faltam no ciclo.
+// Função pura: a tela e o servidor usam a mesma conta.
+const DIAS_DO_CICLO = { monthly: 30, annual: 365 } as const
+/** Abaixo disto não vale uma cobrança no cartão. */
+const MINIMO = 1
+
+/** Parte do ciclo que ainda falta, de 0 a 1. */
+export function fracaoRestante(fimDoCiclo: string | null | undefined, ciclo: 'monthly' | 'annual', agora = Date.now()): number {
+  if (!fimDoCiclo) return 0
+  return Math.max(0, Math.min(1, (new Date(fimDoCiclo).getTime() - agora) / 86400000 / DIAS_DO_CICLO[ciclo]))
+}
+
+/** precoNovo e pago são do ciclo inteiro; `pago` é o que saiu do cartão neste ciclo. */
+export function diferencaDePlano(precoNovo: number, pago: number, fracao: number): number {
+  const v = Math.round((precoNovo - pago) * fracao * 100) / 100
+  return v >= MINIMO ? v : 0
+}
+
+const NIVEL: Record<string, number> = { free: 0, pro: 1, premium: 2 }
+export const nivelDoPlano = (nome: string | null | undefined): 'free' | 'pro' | 'premium' => {
+  const n = String(nome || '').toLowerCase()
+  return n.includes('premium') ? 'premium' : n.includes('pro') ? 'pro' : 'free'
+}
+/** O plano `novo` libera menos do que o que a pessoa já tem? */
+export const desceDeNivel = (novo: string, atual: string | null | undefined) => NIVEL[nivelDoPlano(novo)] < NIVEL[nivelDoPlano(atual)]

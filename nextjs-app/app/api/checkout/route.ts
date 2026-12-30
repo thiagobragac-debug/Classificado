@@ -16,6 +16,8 @@ import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { somarCiclo } from '@/lib/datas/somar-meses'
 import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
+import { desceDeNivel, diferencaDePlano, fracaoRestante, nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
+import { enviarSemBloquear, montarEmailConfirmacao } from '@/lib/emails/subscription-emails'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
 
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
     // finalPrice = valor que o CLIENTE exibiu (CheckoutModal envia). Nunca é usado
     // para cobrar -- o servidor recalcula tudo --, só para detectar divergência
     // (guard "price_changed" abaixo). Ausente (app antigo/Android) = sem guard.
-    const { checkoutId, planId, billingCycle, billingData, paymentMethod, creditCard, billingAddress, gatewayToken, couponCode, finalPrice: precoExibidoCliente, displayCurrency: moedaExibidaCliente, primeiraCobranca: primeiraCobrancaExibida } = body
+    const { checkoutId, planId, billingCycle, billingData, paymentMethod, creditCard, billingAddress, gatewayToken, couponCode, finalPrice: precoExibidoCliente, displayCurrency: moedaExibidaCliente, primeiraCobranca: primeiraCobrancaExibida, diferenca: diferencaExibida } = body
 
     if (!checkoutId) {
       return NextResponse.json({ error: tx.checkoutIdRequired }, { status: 400 })
@@ -474,7 +476,9 @@ export async function POST(req: Request) {
     // Mesma função que /api/checkout/init usa para prever: previsão e decisão nunca
     // divergem. Em atraso não troca no lugar: a cobrança iria para o mesmo cartão
     // recusado. Preço zero (cupom de 100%) viraria o preço recorrente no gateway.
+    const planoMenor = isPlanSwitch && desceDeNivel(plan.name, existingActiveSub!.plan)
     const dadosDaTroca = {
+      planoMenor,
       existingSubGateway: existingActiveSub?.gateway,
       existingSubGatewayId: existingActiveSub?.gateway_subscription_id,
       existingSubPrice: existingActiveSub?.price,
@@ -498,11 +502,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
     }
 
+    // Descer nunca cobra agora, mesmo que o preço em vigor (com cupom ou promoção) seja menor que o novo.
+    const prorate = !planoMenor && finalPrice > Number(existingActiveSub?.price ?? 0)
+    const pagoNoCiclo = Number(existingActiveSub?.paid_price ?? existingActiveSub?.price ?? 0)
+    const cobraDiferenca = trocaNoLugar && prorate && !!adapter.cobrarDiferenca
+    let diferenca = 0
+    if (cobraDiferenca) {
+      const fracao = fracaoRestante(existingActiveSub!.current_period_end, cycle)
+      // Ciclo no fim: a renovação está saindo pelo preço antigo. Espera ela terminar.
+      if (fracao <= 0) return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
+      diferenca = diferencaDePlano(finalPrice, pagoNoCiclo, fracao)
+      // Só cobra o que a tela mostrou. Tela antiga não manda o valor: pede para conferir.
+      if (diferenca > 0 && !(typeof diferencaExibida === 'number' && diferenca <= diferencaExibida + TOLERANCIA_PRECO)) {
+        return NextResponse.json({ error: tx.differenceChanged(formatarValor(diferenca, currency, lang)), code: 'price_changed', finalPrice, currency }, { status: 409 })
+      }
+    }
+
     // Dias já pagos do plano anterior viram dias deste (ver lib/gateways/credito.ts).
     // Um erro aqui interrompe a compra: cobrar sem saber seria tirar os dias do cliente.
     let credito: Credito | null = null
     if (!trocaNoLugar && (adapter.adiaPrimeiraCobranca || finalPrice <= 0)) {
-      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: basePrice }, existingActiveSub?.id)
+      const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', user.id).maybeSingle()
+      if (acessoErr) throw new Error(`falha ao ler o plano em uso: ${acessoErr.message}`)
+      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: basePrice, menor: desceDeNivel(plan.name, acesso?.plan) }, existingActiveSub?.id)
     }
     // A tela prometeu cobrar só numa data; cobrar antes dela exige nova confirmação.
     // Folga de 36 h: a data é arredondada para o dia.
@@ -636,7 +658,6 @@ export async function POST(req: Request) {
     // Excluir finalPrice<=0 daqui empurra pro caminho de baixo (cancela a
     // assinatura antiga de verdade + bypass local), que é o mesmo
     // tratamento que uma assinatura nova com cupom 100% já recebe.
-    const prorate = finalPrice > Number(existingActiveSub?.price ?? 0)
     // BUG CORRIGIDO (validação do zero, rodada 6): Mercado Pago, Pagar.me e
     // Asaas ganharam updateSubscriptionPlan nesta rodada, mas nenhum deles
     // tem conceito de proração (não dá pra cobrar a diferença de upgrade na
@@ -675,7 +696,27 @@ export async function POST(req: Request) {
         // BUG CORRIGIDO (validação de 2026-08-26): checkoutId (UUID que o
         // CheckoutModal gera por abertura do modal) como nonce de
         // idempotência — ver comentário em lib/gateways/types.ts.
-        const switchResult = await adapter.updateSubscriptionPlan(existingActiveSub!.gateway_subscription_id!, gatewayPlan, prorate, checkoutId)
+        const idNoGateway = existingActiveSub!.gateway_subscription_id!
+        if (diferenca > 0) {
+          try {
+            await adapter.cobrarDiferenca!(idNoGateway, diferenca, `Diferença para o plano ${plan.name}`, checkoutId)
+          } catch (err) {
+            // Sem resposta certa o cartão pode ter sido cobrado: fica no Monitoramento.
+            if ((err as { declined?: boolean } | undefined)?.declined !== true) {
+              await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_unconfirmed', { subscriptionId: existingActiveSub!.id })
+            }
+            throw err
+          }
+        }
+        const trocarPreco = () => adapter.updateSubscriptionPlan!(idNoGateway, gatewayPlan, prorate, checkoutId)
+        // Depois de cobrar a diferença não dá para voltar atrás: o plano é liberado mesmo que
+        // o preço das próximas cobranças não tenha mudado, e a equipe é avisada.
+        const switchResult: { currentPeriodEnd?: string } = !cobraDiferenca ? await trocarPreco() : await trocarPreco().catch(trocarPreco).catch(async (err: unknown) => {
+          if (diferenca <= 0) throw err
+          console.error(`[Checkout] Diferença cobrada, mas o preço da sub ${existingActiveSub!.id} não mudou no gateway:`, (err as Error | undefined)?.message || err)
+          await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_price_update_failed', { subscriptionId: existingActiveSub!.id })
+          return {}
+        })
 
         // BUG CORRIGIDO (validação do zero, rodada 6): condiciona o UPDATE ao
         // status ainda ser o mesmo lido no topo desta requisição — fecha a
@@ -698,7 +739,7 @@ export async function POST(req: Request) {
           currency,
           billing_cycle: cycle,
           // Só a subida cobra agora; na descida o ciclo atual foi pago pelo preço antigo.
-          ...(prorate ? { paid_price: finalPrice } : {}),
+          paid_price: prorate ? finalPrice : pagoNoCiclo,
           // BUG CORRIGIDO (validação do zero, 3ª rodada): current_period_end
           // nunca era atualizado aqui — ficava com o valor da assinatura
           // anterior à troca, o que é especialmente errado numa troca de
@@ -731,97 +772,35 @@ export async function POST(req: Request) {
         const trocaAplicadaComSeguranca = !!switchUpdateResult && switchUpdateResult.length > 0
         if (!trocaAplicadaComSeguranca) {
           console.error(`[Checkout] Troca de plano aplicada na Stripe, mas a assinatura local ${existingActiveSub!.id} não estava mais 'active' no momento da escrita — revisão manual necessária, entitlement NÃO sincronizado.`)
+          if (diferenca > 0) await logWebhookFailure(supabase, gatewayName, 'checkout', 'entitlement_update_failed', { subscriptionId: existingActiveSub!.id })
         }
 
-        // BUG CORRIGIDO (validação do zero, rodada 6): downgrade (prorate=
-        // false) deixava o entitlement (user_secrets.plan/plan_id,
-        // profiles.plan_expires_at) preso esperando a PRÓXIMA renovação
-        // natural pra sincronizar — até um ciclo de cobrança inteiro com o
-        // cliente pagando o plano barato mas mantendo os benefícios do caro.
-        // Isso nunca pode ser "explorado a favor do cliente" (é uma REDUÇÃO
-        // de acesso), diferente de upgrade — que precisa mesmo esperar a
-        // fatura de proração ser confirmada paga antes de conceder mais
-        // acesso. Só downgrade sincroniza aqui, na hora — e só quando a
-        // guarda acima confirmar que esta requisição realmente aplicou a
-        // troca na linha que ainda estava 'active'.
-        if (!prorate && trocaAplicadaComSeguranca) {
-          let downgradePlanEnum = 'free'
-          if (plan.name.toLowerCase().includes('premium')) downgradePlanEnum = 'premium'
-          else if (plan.name.toLowerCase().includes('pro')) downgradePlanEnum = 'pro'
-
+        // Quando o plano novo passa a valer (regra do dono, 30/12/2026):
+        // - descer: só na renovação, que lê subscriptions.plan. Até lá vale o que foi pago;
+        // - subir na Stripe: quando o aviso da fatura da diferença chega (plan_changed);
+        // - subir na Pagar.me: agora, porque a diferença acabou de ser paga.
+        if (cobraDiferenca && trocaAplicadaComSeguranca) {
+          const liberar = () => supabase.from('user_secrets').update({ plan: nivelDoPlano(plan.name), plan_id: plan.id }).eq('id', user.id)
           await supabase.from('profiles').update({
             subscription_status: 'active',
             plan_expires_at: switchResult.currentPeriodEnd || existingActiveSub!.current_period_end || null,
           }).eq('id', user.id)
-
-          // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/
-          // RLS, 2026-09-24): a cobrança no gateway já aconteceu (não dá pra
-          // reverter só porque esta escrita falhou, ao contrário do bypass de
-          // cupom 100% acima, onde nenhum dinheiro tinha se movido ainda) —
-          // por isso não vira 500 aqui. Mas user_secrets.plan/plan_id é a
-          // fonte real de entitlement lida em produção (StepPhotos.tsx,
-          // ProfileTab.tsx, PricingClientUI.tsx), então uma falha de escrita
-          // aqui deixa o cliente pagando o plano novo (mais barato) mas com
-          // acesso ao antigo (mais caro) até a próxima renovação — só um
-          // console.warn era fácil demais de passar despercebido. Tenta mais
-          // uma vez (a causa mais provável é um erro transitório de rede/DB) e,
-          // se persistir, escala pra error, mesmo padrão de "revisão manual
-          // necessária" já usado nos outros guards de escrita pós-gateway
-          // deste arquivo.
-          let { error: downgradeSecErr } = await supabase.from('user_secrets').update({
-            plan: downgradePlanEnum,
-            plan_id: plan.id,
-          }).eq('id', user.id)
-          if (downgradeSecErr) {
-            ({ error: downgradeSecErr } = await supabase.from('user_secrets').update({
-              plan: downgradePlanEnum,
-              plan_id: plan.id,
-            }).eq('id', user.id))
+          let { error: liberarErr } = await liberar()
+          if (liberarErr) ({ error: liberarErr } = await liberar())
+          if (liberarErr) {
+            console.error(`[Checkout] Diferença paga, mas o plano não foi liberado para a sub ${existingActiveSub!.id}:`, liberarErr.message)
+            await logWebhookFailure(supabase, gatewayName, 'checkout', 'entitlement_update_failed', { subscriptionId: existingActiveSub!.id })
           }
-          if (downgradeSecErr) {
-            console.error(`[Checkout] Falha ao sincronizar user_secrets no downgrade imediato (2 tentativas) pra ${user.id} — cliente pagando o plano novo mas com entitlement do antigo até a próxima renovação, revisão manual necessária:`, downgradeSecErr.message)
-          }
-
-          // GAP CORRIGIDO (achado ao vivo, 2026-09-01): downgrade nativo
-          // entre dois planos pagos (ex.: Premium -> PRO) atualizava o
-          // entitlement na hora mas nunca conferia a cota de anúncios ativos
-          // do plano novo — um Premium com mais anúncios ativos que o limite
-          // do PRO nunca tinha o excedente pausado, nem na hora nem depois
-          // (enforce_plan_expiration só cobre reversão pro Grátis). Agenda a
-          // mesma janela de graça de 7 dias usada em qualquer redução de
-          // cota — não pausa nada agora, só se o usuário não agir a tempo
-          // (ver supabase/migrations/20260901110000).
-          if (typeof plan.max_ads === 'number') {
-            const { error: quotaScheduleErr } = await supabase.rpc('schedule_ad_quota_enforcement', {
-              p_user_id: user.id,
-              p_max_ads: plan.max_ads,
-            })
-            if (quotaScheduleErr) console.warn('[Checkout] Falha ao agendar checagem de cota de anúncios no downgrade (não crítico):', quotaScheduleErr.message)
+          await reavaliarCotaAnuncios(supabase, user.id, plan.id)
+          if (diferenca > 0 && user.email) {
+            const fim = switchResult.currentPeriodEnd || existingActiveSub!.current_period_end
+            await enviarSemBloquear(user.email, montarEmailConfirmacao({
+              plano: plan.name, ciclo: cycle, valorPago: diferenca, moeda: currency,
+              proximaCobranca: fim ? new Date(fim) : null, idioma: lang,
+            }), `diferença de plano da assinatura ${existingActiveSub!.id}`)
           }
         }
 
-        // BUG CORRIGIDO (validação do zero, 3ª rodada): user_secrets.plan/
-        // plan_id e profiles.subscription_status NÃO são mais sincronizados
-        // aqui, na hora. Dois problemas do design anterior:
-        //   1) Upgrade (prorate=true): a chamada de update só confirma que
-        //      o PREÇO mudou na Stripe — a fatura de proração
-        //      (proration_behavior=always_invoice) é cobrada de forma
-        //      assíncrona e pode falhar depois (cartão recusado). O usuário
-        //      ganhava o plano novo mesmo se essa cobrança falhasse, sem
-        //      nenhuma reconciliação (o safety-net de payment.failed só
-        //      revoga se o período já tiver vencido, o que nunca é o caso
-        //      no meio do ciclo). Agora só o webhook
-        //      'subscription.plan_changed' (invoice.payment_succeeded com
-        //      billing_reason=subscription_update) concede o entitlement —
-        //      só depois da cobrança confirmada.
-        //   2) Downgrade (prorate=false): o preço só muda na PRÓXIMA
-        //      fatura (promessa do FAQ), mas o entitlement (cota de
-        //      anúncios, vídeo, banner, destaques) mudava JÁ — cliente
-        //      perdia benefício que ainda estava pagando no ciclo atual.
-        //      Como subscriptions.plan já foi atualizado acima, o entitlement
-        //      novo é aplicado sozinho quando a renovação natural chegar
-        //      (webhook 'subscription.renewed' já lê sub.plan em produção).
-        //
         // BUG CORRIGIDO (validação do zero, 4ª rodada — CRÍTICO): este
         // bloco fazia DELETE do lock aqui, reabrindo a PK checkoutId pra um
         // INSERT futuro. Um retry genuíno com o MESMO checkoutId depois do
