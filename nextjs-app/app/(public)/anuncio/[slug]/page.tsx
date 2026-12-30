@@ -190,7 +190,6 @@ interface AnuncioDaPagina {
     created_at: string;
     email_verified: boolean | null;
     phone_verified: boolean | null;
-    kyc_status: string | null;
   };
   categories: { name_pt: string; name_es: string; icon: string | null };
 }
@@ -199,7 +198,7 @@ const resolveAdBySlug = cache(async (slugParam: string) => {
   const supabase = createAnonClient(ANUNCIO_REVALIDATE_S);
   const { data } = await supabase
     .from('ads')
-    .select('id, slug, title_pt, title_es, description, description_es, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified, kyc_status), categories!inner(name_pt, name_es, icon)')
+    .select('id, slug, title_pt, title_es, description, description_es, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified), categories!inner(name_pt, name_es, icon)')
     .eq('slug', slugParam)
     .maybeSingle();
   return data as AnuncioDaPagina | null;
@@ -340,7 +339,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   const supabase = createAnonClient();
 
   // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltavam
-  // email_verified/phone_verified/kyc_status — AdSidebar.tsx usa esses 3
+  // email_verified/phone_verified — AdSidebar.tsx usa esses
   // campos pra decidir se mostra os selos de e-mail/telefone/identidade
   // verificados, que por isso nunca apareciam mesmo com o vendedor
   // realmente verificado no banco.

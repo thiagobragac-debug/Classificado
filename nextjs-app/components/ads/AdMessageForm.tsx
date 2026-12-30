@@ -113,7 +113,7 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
         <p style={{ margin: 0, marginBottom: '0.75rem', color: 'var(--clr-text-muted)', fontSize: '0.9rem' }}>{tr.needLogin}</p>
         <Link
           href={`/login?redirectTo=${encodeURIComponent(pathname || '/')}`}
-          className="btn btn-primary"
+          className="btn btn--primary"
           style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', display: 'flex', justifyContent: 'center', textDecoration: 'none' }}
         >
           {tr.loginCta}
@@ -174,7 +174,7 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
         {msgText.length}/{MAX_MESSAGE_LENGTH}
       </p>
       <button
-        className="btn btn-primary"
+        className="btn btn--primary"
         onClick={sendMessage}
         disabled={msgSending || !msgText.trim()}
         style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', opacity: (msgSending || !msgText.trim()) ? 0.7 : 1 }}

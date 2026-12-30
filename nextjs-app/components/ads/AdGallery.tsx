@@ -185,7 +185,7 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
             {totalMedia > 5 && (
               <button 
                 onClick={() => openLightbox(0)}
-                className="btn btn-outline"
+                className="btn btn--outline"
                 style={{ position: 'absolute', bottom: '1rem', right: '1rem', background: 'white', zIndex: 10, display: 'flex', gap: '0.5rem', alignItems: 'center' }}
               >
                 <Grid className="w-4 h-4"/> {tt.seeAllPhotos(totalMedia)}

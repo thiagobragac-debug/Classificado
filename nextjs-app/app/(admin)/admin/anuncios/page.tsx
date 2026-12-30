@@ -39,6 +39,7 @@ type Anuncio = React.ComponentProps<typeof AnuncioDetalheModal>['ad'] & {
   updated_at: string
   expires_at: string | null
   featured: boolean | null
+  pausado_pela_equipe?: boolean
 }
 type AnuncioExportado = Pick<Anuncio, 'id' | 'title_pt' | 'category_id' | 'price' | 'country' | 'status' | 'created_at' | 'profiles'>
 
@@ -538,7 +539,7 @@ export default function AdminAnuncios() {
                     {ad.status === 'active' && <span className="adm-badge adm-badge--green">Ativo</span>}
                     {ad.status === 'pending' && <span className="adm-badge adm-badge--amber">Pendente</span>}
                     {ad.status === 'rejected' && <span className="adm-badge adm-badge--red">Rejeitado</span>}
-                    {ad.status === 'paused' && <span className="adm-badge" style={{ background: 'var(--adm-surface-3)' }}>Pausado</span>}
+                    {ad.status === 'paused' && <span className="adm-badge" style={{ background: 'var(--adm-surface-3)' }}>{ad.pausado_pela_equipe ? 'Pausado pela equipe' : 'Pausado'}</span>}
                     {!['active', 'pending', 'rejected', 'paused'].includes(ad.status) && <span className="adm-badge">{STATUS_LABEL[ad.status] || ad.status}</span>}
                     <AvisoPorEmail aviso={avisos[ad.id]} status={ad.status} />
                   </td>
@@ -552,7 +553,7 @@ export default function AdminAnuncios() {
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setRecusaIds([ad.id])} title="Recusar com motivo">Rejeitar</button>
                       )}
                       {ad.status === 'active' && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleStatusUpdate(ad, 'paused')} title="Pausar">Pausar</button>
+                        <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleStatusUpdate(ad, 'paused')} title="Pausar: o vendedor só volta ao ar com nova aprovação">Pausar</button>
                       )}
                       {ad.status === 'active' && (
                         <button

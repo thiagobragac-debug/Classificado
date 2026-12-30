@@ -240,7 +240,7 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
             </div>
             <h3 style={{ fontSize: '1.5rem', fontWeight: 700 }}>{tr.sentTitle}</h3>
             <p style={{ color: 'var(--clr-text-muted)', marginTop: '0.5rem', marginBottom: '1.5rem' }}>{tr.sentBody}</p>
-            <button className="btn btn-primary" style={{ width: '100%' }} onClick={handleClose}>
+            <button className="btn btn--primary" style={{ width: '100%' }} onClick={handleClose}>
               {tr.close}
             </button>
           </div>
@@ -283,14 +283,14 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
 
             <div style={{ display: 'flex', gap: '1rem' }}>
               <button
-                className="btn btn-outline"
+                className="btn btn--outline"
                 style={{ flex: 1, padding: '0.8rem', borderRadius: '0.8rem' }}
                 onClick={handleClose}
               >
                 {tr.cancel}
               </button>
               <button
-                className="btn btn-primary"
+                className="btn btn--primary"
                 style={{ flex: 1, padding: '0.8rem', borderRadius: '0.8rem', opacity: (!reportReason || isSending) ? 0.6 : 1 }}
                 onClick={sendReport}
                 disabled={!reportReason || isSending}

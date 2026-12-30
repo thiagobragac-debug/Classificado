@@ -21,6 +21,7 @@ import styles from '../painel.module.css';
 const TRANSLATIONS = {
   pt: {
     title: 'Meus Anúncios', rejected: 'Recusados', reason: 'Motivo da recusa: ', fixAd: 'Corrija e envie de novo pelo lápis.',
+    pausedByTeam: 'Pausado pela nossa equipe. Para voltar ao ar, edite pelo lápis e envie para nova análise.',
     loading: 'Carregando...', noAds: 'Nenhum anúncio encontrado',
     ad: 'anúncio', ads: 'anúncios',
     allStatus: 'Todos os Status', active: 'Ativos', pending: 'Pendentes', paused: 'Pausados', expired: 'Expirados', draft: 'Rascunhos',
@@ -52,6 +53,7 @@ const TRANSLATIONS = {
   },
   es: {
     title: 'Mis Anuncios', rejected: 'Rechazados', reason: 'Motivo del rechazo: ', fixAd: 'Corrígelo y envíalo de nuevo con el lápiz.',
+    pausedByTeam: 'Pausado por nuestro equipo. Para volver a publicarlo, edítalo con el lápiz y envíalo a revisión.',
     loading: 'Cargando...', noAds: 'Ningún anuncio encontrado',
     ad: 'anuncio', ads: 'anuncios',
     allStatus: 'Todos los Estados', active: 'Activos', pending: 'Pendientes', paused: 'Pausados', expired: 'Expirados', draft: 'Borradores',
@@ -328,6 +330,9 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                       {ad.rejection_reason && <><strong>{t.reason}</strong>{ad.rejection_reason.replace(/([^.!?])$/, '$1.')} </>}{t.fixAd}
                     </p>
                   )}
+                  {ad.status === 'paused' && ad.pausado_pela_equipe && (
+                    <p style={{ margin: '0 0 .35rem', fontSize: '.8rem', color: '#b91c1c' }}>{t.pausedByTeam}</p>
+                  )}
                   <div className={styles.adCardMeta}>
                     <span className={styles.adCardPrice}>{fMoney(ad.price, ad.currency, lang)}</span>
                     {ad.city && <span>{ad.city}{ad.state ? `, ${ad.state}` : ''}</span>}
@@ -362,7 +367,7 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                       O botão aparecia em qualquer status: num anúncio pendente
                       ele permitia publicar sem moderação (brecha fechada no
                       banco em 2026-12-24) e hoje só mostraria erro. */}
-                  {(ad.status === 'active' || ad.status === 'paused') && <button
+                  {(ad.status === 'active' || (ad.status === 'paused' && !ad.pausado_pela_equipe)) && <button
                     title={ad.status === 'paused' ? t.reactivate : t.pause}
                     onClick={() => handleToggle(ad.id, ad.status)}
                     className={styles.actionBtn}

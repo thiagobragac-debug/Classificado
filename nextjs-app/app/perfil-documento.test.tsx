@@ -68,3 +68,29 @@ describe('selo de verificado e troca de nome', () => {
     await waitFor(() => expect(updateProfile).toHaveBeenCalled())
   })
 })
+
+describe('WhatsApp no perfil', () => {
+  beforeEach(() => updateProfile.mockClear())
+  afterEach(cleanup)
+  const fone = () => document.querySelector<HTMLInputElement>('[name="phone_whatsapp"]')!
+
+  it('recusa número sem DDD e mostra o motivo no campo', async () => {
+    for (const v of ['123', '99999-0000']) {
+      abrir()
+      fireEvent.change(fone(), { target: { value: v } })
+      salvar()
+      expect((await screen.findByRole('alert')).textContent).toMatch(/WhatsApp inválido/)
+      expect(updateProfile).not.toHaveBeenCalled()
+      cleanup()
+    }
+  })
+  it('aceita número completo, vazio, de outro país e o antigo que não mudou', async () => {
+    for (const [perfil, v] of [[{}, '(31) 99999-0000'], [{ phone_whatsapp: '31999990000' }, ''], [{ country: 'UY' }, '99123456'], [{ phone_whatsapp: '123' }, null]] as const) {
+      abrir(perfil)
+      if (v !== null) fireEvent.change(fone(), { target: { value: v } })
+      salvar()
+      await waitFor(() => expect(updateProfile).toHaveBeenCalled())
+      updateProfile.mockClear(); cleanup()
+    }
+  })
+})

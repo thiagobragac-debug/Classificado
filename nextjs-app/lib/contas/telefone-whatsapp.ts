@@ -26,3 +26,9 @@ export function telefoneParaWhatsApp(telefone: string, paisInformado: string | n
 /** Número digitado sem dizer o país: vale o Brasil, a não ser que comece com "+". */
 export const whatsappDigitado = (telefone: string): string | null =>
   telefoneParaWhatsApp(telefone, telefone.trim().startsWith('+') ? null : 'Brasil')
+
+/** Mesma regra do cadastro: de 8 a 15 dígitos e, no Brasil, com DDD. */
+export function telefoneValido(telefone: string, pais: string | null | undefined): boolean {
+  const digitos = telefone.replace(/\D/g, '').length
+  return digitos >= (normalizeCountry(pais) === 'Brasil' ? 10 : 8) && digitos <= 15
+}

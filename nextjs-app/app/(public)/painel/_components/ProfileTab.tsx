@@ -9,6 +9,7 @@ import { resendVerificationEmail } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
 import { useConfirm } from '@/components/ui/ConfirmProvider';
 import { documentoValido } from '@/lib/contas/documento';
+import { telefoneValido } from '@/lib/contas/telefone-whatsapp';
 import { useLang } from '@/lib/idioma/lang-context';
 import styles from '../painel.module.css';
 import { Lock } from 'lucide-react';
@@ -67,6 +68,7 @@ const TRANSLATIONS = {
     resendError: 'Erro ao reenviar e-mail.',
     nameTooShort: 'Nome muito curto',
     docInvalid: 'CPF ou CNPJ inválido. Confira os números.',
+    phoneInvalid: 'Número de WhatsApp inválido. Informe o DDD e o número.',
     msgEmailLabel: 'Avisar por e-mail quando eu receber uma mensagem',
     msgEmailHint: 'No máximo um aviso por conversa a cada 30 minutos.',
     msgEmailError: 'Não foi possível salvar a preferência.',
@@ -123,6 +125,7 @@ const TRANSLATIONS = {
     resendError: 'Error al reenviar el correo.',
     nameTooShort: 'Nombre muy corto',
     docInvalid: 'CPF o CNPJ inválido. Revisa los números.',
+    phoneInvalid: 'Número de WhatsApp inválido. Incluye el código de área y el número.',
     msgEmailLabel: 'Avisarme por correo cuando reciba un mensaje',
     msgEmailHint: 'Como máximo un aviso por conversación cada 30 minutos.',
     msgEmailError: 'No se pudo guardar la preferencia.',
@@ -214,6 +217,7 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
     }
     setSalvandoAviso(false);
   };
+  const foneGravado = useRef<string>(user.profile?.phone_whatsapp || '');
   // Último documento gravado: o prop `user` não muda depois de salvar.
   const docGravado = useRef<string>(user.profile?.document_number || '');
   const [kycStatus, setKycStatus] = useState<string | undefined>(user.profile?.kyc_status);
@@ -393,6 +397,11 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
       setError('document_number', { message: t.docInvalid }, { shouldFocus: true });
       return;
     }
+    const fone = (data.phone_whatsapp || '').trim();
+    if (fone && fone !== foneGravado.current.trim() && !telefoneValido(fone, data.country)) {
+      setError('phone_whatsapp', { message: t.phoneInvalid }, { shouldFocus: true });
+      return;
+    }
     // O selo vale para o nome conferido; o banco o retira na troca (migration 20261229120000).
     const perdeSelo = kycStatus === 'approved' && [data.name, data.display_name || ''].some((n, i) => nomeSimples(n) !== nomeSimples(nomeVerificado.current[i]));
     if (perdeSelo && !(await confirm(t.sealLossConfirm, t.sealLossTitle))) return;
@@ -405,13 +414,14 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
       // fossem documentos diferentes. Normaliza pra só dígitos, mesmo
       // padrão já usado em VerificacaoClient.tsx e no checkout.
       const { document_number: _digitado, ...resto } = data;
-      const payload: typeof resto & { document_number?: string | null } = { ...resto };
+      const payload: typeof resto & { document_number?: string | null } = { ...resto, phone_whatsapp: fone };
       // Só envia o documento quando ele mudou: mandar '' para quem tem o campo
       // vazio conta como troca, e o banco recusava o perfil inteiro.
       const docNovo = data.country === 'BR' ? doc : (data.document_number || '').trim();
       const docAntes = data.country === 'BR' ? docSalvo : docGravado.current.trim();
       if (!docTravado && docNovo !== docAntes) payload.document_number = docNovo || null;
       await updateProfile(user.id, payload);
+      foneGravado.current = fone;
       if ('document_number' in payload) docGravado.current = docNovo;
       if (perdeSelo) setKycStatus('none');
       showToast(t.saveSuccess, 'success');
@@ -503,32 +513,33 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
 
               <div>
                 <label htmlFor="perfil-phone_whatsapp" className={styles.formLabel}>{t.whatsapp}</label>
-                <input id="perfil-phone_whatsapp" {...register('phone_whatsapp')} placeholder={t.whatsappPh} type="tel" className={styles.formInput} />
+                <input id="perfil-phone_whatsapp" {...register('phone_whatsapp')} placeholder={t.whatsappPh} type="tel" maxLength={40} className={styles.formInput} aria-invalid={!!errors.phone_whatsapp} aria-describedby={errors.phone_whatsapp ? 'perfil-fone-erro' : undefined} />
+                {errors.phone_whatsapp && <span id="perfil-fone-erro" role="alert" className={styles.formError}>{errors.phone_whatsapp.message}</span>}
               </div>
 
               <div>
                 <label htmlFor="perfil-zip_code" className={styles.formLabel}>{country === 'BR' ? t.zip : t.zipOther}</label>
-                <input id="perfil-zip_code" {...register('zip_code')} onBlur={handleCep} placeholder={t.zipPh} className={styles.formInput} />
+                <input id="perfil-zip_code" {...register('zip_code')} maxLength={20} onBlur={handleCep} placeholder={t.zipPh} className={styles.formInput} />
               </div>
 
               <div>
                 <label htmlFor="perfil-street" className={styles.formLabel}>{t.street}</label>
-                <input id="perfil-street" {...register('street')} placeholder={t.streetPh} className={styles.formInput} />
+                <input id="perfil-street" {...register('street')} maxLength={200} placeholder={t.streetPh} className={styles.formInput} />
               </div>
 
               <div>
                 <label htmlFor="perfil-number" className={styles.formLabel}>{t.number}</label>
-                <input id="perfil-number" {...register('number')} placeholder={t.numberPh} className={styles.formInput} />
+                <input id="perfil-number" {...register('number')} maxLength={20} placeholder={t.numberPh} className={styles.formInput} />
               </div>
 
               <div>
                 <label htmlFor="perfil-complement" className={styles.formLabel}>{t.complement}</label>
-                <input id="perfil-complement" {...register('complement')} placeholder={t.complementPh} className={styles.formInput} />
+                <input id="perfil-complement" {...register('complement')} maxLength={200} placeholder={t.complementPh} className={styles.formInput} />
               </div>
 
               <div>
                 <label htmlFor="perfil-neighborhood" className={styles.formLabel}>{t.neighborhood}</label>
-                <input id="perfil-neighborhood" {...register('neighborhood')} placeholder={t.neighborhoodPh} className={styles.formInput} />
+                <input id="perfil-neighborhood" {...register('neighborhood')} maxLength={200} placeholder={t.neighborhoodPh} className={styles.formInput} />
               </div>
 
               <div>

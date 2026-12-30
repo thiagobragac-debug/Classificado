@@ -10,6 +10,7 @@ export interface MeuAnuncio {
   images?: string[] | null;
   featured?: boolean;
   rejection_reason?: string | null;
+  pausado_pela_equipe?: boolean;
   price: number;
   currency: string;
   city?: string | null;
@@ -132,7 +133,7 @@ export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): P
   const from = (page - 1) * limit;
   let q = getSupabase()
     .from('ads')
-    .select('id, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, rejection_reason', { count: 'exact' })
+    .select('id, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, rejection_reason, pausado_pela_equipe', { count: 'exact' })
     .eq('user_id', session.user.id)
     // BUG CORRIGIDO (achado ao vivo, varredura de segurança/confiabilidade,
     // 2026-09-24): sem este filtro, um anúncio excluído (status='deleted')

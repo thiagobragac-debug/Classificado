@@ -130,12 +130,15 @@ export default function VerificacaoClient() {
       // select('*') quebrava aqui: is_admin/is_blocked deixaram de ter grant
       // público (achado de segurança 2026-08-24) e um select com * exige
       // acesso a toda coluna, mesmo que o valor nunca seja usado no render.
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('id, name, verified, kyc_status, country').eq('id', session.user.id).single()
+      const [{ data: profile, error: profileError }, { data: kycStatus, error: kycError }] = await Promise.all([
+        supabase.from('profiles').select('id, name, verified, country').eq('id', session.user.id).single(),
+        supabase.rpc('meu_kyc_status'),
+      ])
       // supabase-js devolve { error } em vez de lançar: sem checar, uma falha
       // de leitura virava 'nunca enviou nada' e a pessoa mandava os documentos
       // de novo. Agora cai na tela de erro de carregamento (catch abaixo).
-      if (profileError) throw profileError
-      setUser(profile)
+      if (profileError || kycError) throw profileError || kycError
+      setUser({ ...profile, kyc_status: kycStatus })
 
       // Verifica se já tem request pendente
       const { data: req, error: reqError } = await supabase.from('verification_requests')

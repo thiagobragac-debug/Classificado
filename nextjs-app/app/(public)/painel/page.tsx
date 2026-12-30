@@ -105,14 +105,14 @@ export default async function PainelPage() {
   }
 
   // Buscar perfil e secrets em paralelo com colunas específicas
-  const [{ data: profileData }, { data: secretsData }] = await Promise.all([
+  const [{ data: profileData }, { data: secretsData }, { data: kycStatus, error: kycError }] = await Promise.all([
     supabase
       .from('profiles')
-      // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltava kyc_status,
+      // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltavam
       // email_verified e phone_verified — ProfileTab usa esses campos pros
       // badges de verificação, que por isso sempre mostravam "Não Enviado"/
       // "Pendente" mesmo com o status real já atualizado no banco.
-      .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, kyc_status, email_verified, phone_verified')
+      .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, email_verified, phone_verified')
       .eq('id', user.id)
       .single(),
     supabase
@@ -130,11 +130,15 @@ export default async function PainelPage() {
       // pública de profiles).
       .select('plan, document_number, zip_code, street, number, complement, neighborhood, phone_whatsapp')
       .eq('id', user.id)
-      .maybeSingle()
+      .maybeSingle(),
+    // A coluna não é pública: cada um lê só a própria situação.
+    supabase.rpc('meu_kyc_status'),
   ]);
+  if (kycError) console.error('[Painel] situação da verificação não lida:', kycError.message);
 
   let profile = profileData ? {
     ...profileData,
+    kyc_status: kycStatus ?? undefined,
     plan: secretsData?.plan || 'free',
     document_number: secretsData?.document_number || '',
     zip_code: secretsData?.zip_code || '',
@@ -155,11 +159,11 @@ export default async function PainelPage() {
         name: user.user_metadata?.name || user.email?.split('@')[0] || 'Usuário',
         display_name: user.user_metadata?.display_name || user.email?.split('@')[0] || 'Usuário'
       })
-      // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltava kyc_status,
+      // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltavam
       // email_verified e phone_verified — ProfileTab usa esses campos pros
       // badges de verificação, que por isso sempre mostravam "Não Enviado"/
       // "Pendente" mesmo com o status real já atualizado no banco.
-      .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, kyc_status, email_verified, phone_verified')
+      .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, email_verified, phone_verified')
       .single();
 
     if (newProfileRaw) {
@@ -167,6 +171,7 @@ export default async function PainelPage() {
       // dado de documento/endereço ainda.
       profile = {
         ...newProfileRaw,
+        kyc_status: 'none',
         plan: 'free',
         document_number: '',
         zip_code: '',
