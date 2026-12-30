@@ -319,7 +319,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
       )}
       <div className={styles.container}>
         {/* Dentro do container: ele já compensa a altura do cabeçalho fixo. */}
-        <AvisoTermos />
+        <AvisoTermos contaCriadaEm={initialUser.created_at} />
         {emAtraso && (
           <div role="alert" style={{ gridColumn: '1 / -1', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '.85rem', color: '#7f1d1d' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.75rem 1rem', padding: '1rem' }}>

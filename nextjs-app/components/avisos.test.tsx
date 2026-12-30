@@ -20,6 +20,14 @@ it('o aviso dos Termos some depois de fechado e não volta', () => {
   expect(screen.queryByText('Ler os Termos')).toBeNull();
 });
 
+it('conta criada depois dos Termos atuais não recebe o aviso de mudança', () => {
+  render(<AvisoTermos contaCriadaEm="2026-12-30T20:00:00Z" />);
+  expect(screen.queryByText('Ler os Termos')).toBeNull();
+  cleanup();
+  render(<AvisoTermos contaCriadaEm="2026-07-04T12:00:00Z" />);
+  expect(screen.getByText('Ler os Termos')).toBeTruthy();
+});
+
 it('só publica depois de marcar a declaração', () => {
   const enviar = vi.fn((e: React.FormEvent) => e.preventDefault());
   const Tela = () => {

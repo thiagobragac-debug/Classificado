@@ -161,6 +161,7 @@ export interface UsuarioPainel {
   id: string;
   email?: string;
   email_confirmed_at?: string;
+  created_at?: string;
   profile?: {
     name?: string | null;
     display_name?: string | null;

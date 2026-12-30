@@ -191,6 +191,7 @@ export default async function PainelPage() {
     // nunca repassava esse campo, então sempre mostrava "Pendente" mesmo
     // para conta com e-mail já confirmado.
     email_confirmed_at: user.email_confirmed_at,
+    created_at: user.created_at,
     profile,
   };
 
