@@ -42,7 +42,7 @@ export async function POST(req: Request) {
 
     const { data: subs, error } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, created_at, current_period_end, cancel_at_period_end, credit_until, credit_from, billing_cycle, plan_changed_event_created_at')
+      .select('id, status, gateway, gateway_subscription_id, created_at, current_period_end, cancel_at_period_end, credit_until, credit_from, billing_cycle, plan_changed_event_created_at, updated_at')
       .eq('user_id', user.id)
       .in('status', ['active', 'cancelled'])
       .order('created_at', { ascending: false })

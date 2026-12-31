@@ -56,6 +56,8 @@ describe.skipIf(!arquivo).concurrent('Stripe de teste: desistência', () => {
     }
     expect([estado.status, estado.frozen_time]).toEqual(['ready', agora])
 
+    // O valor que a janela de compra mostra antes de confirmar.
+    const previsto = await a.previsaoDaTroca!(sub.id, anual)
     await a.updateSubscriptionPlan!(sub.id, anual, true, crypto.randomUUID())
     const fs = await faturas(sub.id)
     const troca = fs.find(f => f.billing_reason === 'subscription_update')
@@ -63,6 +65,8 @@ describe.skipIf(!arquivo).concurrent('Stripe de teste: desistência', () => {
     const saldo = -troca.lines.data.filter((x: any) => x.amount < 0).reduce((t: number, x: any) => t + x.amount, 0)
     console.log('troca cobrou', troca.amount_paid, 'saldo do mensal usado', saldo)
     expect(((troca.created - inicio) / DIA).toFixed(1)).toBe('10.0')
+    console.log('previsto', previsto)
+    expect(Math.abs(Math.round(previsto! * 100) - troca.amount_paid)).toBeLessThanOrEqual(5)
     // Cerca de 20 dos 30 dias do mensal viram desconto.
     expect(saldo).toBeGreaterThan(4800)
     expect(saldo).toBeLessThan(5700)

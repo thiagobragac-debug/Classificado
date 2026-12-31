@@ -83,3 +83,12 @@ it('quem já é assinante troca de plano sem esperar', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
   await chamar(INIT); expect(pedido()).toBeUndefined(); vi.unstubAllGlobals()
 })
+
+it('trocar de plano perto do fim do período não conta como desistência', () => {
+  // Assinou há 3 dias com 5 dias de crédito e trocou hoje: a antiga guarda o fim original.
+  const trocada = desistiu('trocada', 3, { current_period_end: dias(2), updated_at: dias(0) })
+  const devolvida = desistiu('devolvida', 3, { current_period_end: dias(-1), updated_at: dias(-1) })
+  expect(desistenciasRecentes([trocada, devolvida]).map(l => l.id)).toEqual(['devolvida'])
+  // Dias depois, com o fim já passado, continua não contando.
+  expect(desistenciasRecentes([desistiu('trocada', 30, { current_period_end: dias(-25), updated_at: dias(-27) })])).toEqual([])
+})

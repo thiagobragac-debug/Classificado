@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { selectGateway, isNativePlanSwitchEligible } from '@/lib/gateways'
+import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { resolveCountryCode } from '@/lib/local/geoip'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
@@ -149,6 +150,8 @@ export async function POST(req: Request) {
     let pagoNoCiclo = 0
     let fracao = 0
     let cobraDiferenca = false
+    // Stripe: ela mesma cobra a diferença; aqui só se avisa. valor null = não deu para prever.
+    let cobrancaHoje: { valor: number | null; preco: number; precoAtual: number } | null = null
     let credito: { dias: number; planoOrigem: string; primeiraCobranca: string } | null = null
     if (planId) {
       const { data: plan } = await supabase.from('plans').select('id, name, price, promotional_price, price_usd, promotional_price_usd').eq('id', planId).eq('is_active', true).single()
@@ -227,6 +230,12 @@ export async function POST(req: Request) {
             pagoNoCiclo = Number(existingActiveSub!.paid_price ?? existingActiveSub!.price ?? 0)
             fracao = fracaoRestante(existingActiveSub!.current_period_end, billingCycle === 'annual' ? 'annual' : 'monthly')
             cobraDiferenca = gatewayName === 'pagarme'
+            const precoAtual = Number(existingActiveSub!.price ?? 0)
+            if (gatewayName === 'stripe' && finalPrice > precoAtual) {
+              const adapter = montarAdapter(settings, 'stripe')
+              const valor = await adapter?.previsaoDaTroca?.(existingActiveSub!.gateway_subscription_id!, { price: finalPrice, billingCycle: billingCycle === 'annual' ? 'annual' : 'monthly', currency: displayCurrency }) ?? null
+              cobrancaHoje = { valor, preco: finalPrice, precoAtual }
+            }
           }
         }
 
@@ -339,6 +348,7 @@ export async function POST(req: Request) {
       planoMenor,
       descidaEm,
       diferenca: cobraDiferenca ? { pagoNoCiclo, fracao } : null,
+      cobrancaHoje,
     })
   } catch (err) {
     // BUG CORRIGIDO (validação do zero, rodada 6): err.message cru (pode

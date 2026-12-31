@@ -3,12 +3,10 @@ import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 import { GatewayName } from '@/lib/gateways'
 import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
+import { DIAS_CONFERENCIA } from '@/lib/contas/parar-cobranca'
 import { conferirCompra } from '@/lib/gateways/compra-anterior'
 import { devolverCupomDaCompra, devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
-
-// Quantos dias para trás a rotina ainda confere compras que nunca foram ativadas.
-const DIAS_CONFERENCIA = 7
 
 // BUG CORRIGIDO (validação do zero, rodada 6): a função SQL
 // expire_stale_pending_subscriptions() (supabase/migrations/
@@ -70,7 +68,7 @@ export async function GET(req: Request) {
 
   const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString()
   const inicioConferencia = new Date(Date.now() - DIAS_CONFERENCIA * 86400000).toISOString()
-  const colunas = 'id, gateway, gateway_subscription_id, status, created_at'
+  const colunas = 'id, user_id, gateway, gateway_subscription_id, status, created_at'
   const [pendentes, expiradas] = await Promise.all([
     supabase.from('subscriptions').select(colunas).eq('status', 'pending').lt('created_at', fifteenMinAgo),
     supabase.from('subscriptions').select(colunas).eq('status', 'expired')
@@ -107,6 +105,21 @@ export async function GET(req: Request) {
         await logWebhookFailure(supabase, gatewayName, undefined, 'payment_status_unknown', { subscriptionId: sub.id })
         results.push({ id: sub.id, gatewayCancelled: false, error: duvida })
         continue
+      }
+    }
+
+    // A linha pode ser a trava de uma subida de plano interrompida: se a diferença saiu do
+    // cartão, a equipe precisa saber, mesmo que a pessoa não tente de novo.
+    if (!noGateway && adapter?.diferencasPagas) {
+      try {
+        const { data: atual, error } = await supabase.from('subscriptions').select('id, gateway_subscription_id')
+          .eq('user_id', sub.user_id).eq('gateway', gatewayName).in('status', ['active', 'past_due']).limit(1).maybeSingle()
+        if (error) throw new Error(error.message)
+        if (atual?.gateway_subscription_id && (await adapter.diferencasPagas(atual.gateway_subscription_id)).some(p => p.chave === sub.id)) {
+          await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_unconfirmed', { subscriptionId: atual.id })
+        }
+      } catch (err) {
+        console.error(`[ExpireStaleSubscriptions] ${sub.id}: diferença de plano não conferida:`, (err as Error).message)
       }
     }
 

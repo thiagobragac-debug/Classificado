@@ -15,6 +15,7 @@ function banco(){ return {
   const q:any={ select:()=>q, eq:(c:string,v:any)=>(f.push((r:any)=>r[c]===v),q), neq:(c:string,v:any)=>(f.push((r:any)=>r[c]!==v),q), in:(c:string,v:any[])=>(f.push((r:any)=>v.includes(r[c])),q),
    not:(c:string,o:string,v:any)=>(f.push((r:any)=>o==='is'?r[c]!=null:!String(v).includes(r[c])),q), is:(c:string,v:any)=>(f.push((r:any)=>(r[c]??null)===v),q), gt:(c:string,v:any)=>(f.push((r:any)=>r[c]>v),q), gte:(c:string,v:any)=>(f.push((r:any)=>r[c]>=v),q), lt:(c:string,v:any)=>(f.push((r:any)=>r[c]<v),q), or:()=>q,
    order:(c:string,o:any)=>(ord={c,a:o?.ascending!==false},q), limit:(n:number)=>(lim=n,q),
+   upsert:async(x:any[])=>{for(const l of x){h.db[t]=[...h.db[t].filter((r:any)=>r.id!==l.id),l]}return{error:null}},
    insert:(x:any)=>(op='insert',d=x,q), update:(x:any)=>(op='update',d=x,q), delete:()=>(op='delete',q),
    single:async()=>{const r=run();return{data:r.data?.[0]??null,error:r.error}}, maybeSingle:async()=>{const r=run();return{data:r.data?.[0]??null,error:r.error}}, then:(a:any,b:any)=>Promise.resolve(run()).then(a,b) }
   return q } } }
@@ -31,18 +32,20 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import crypto from 'crypto'
 const sub=()=>h.db.subscriptions[0]
 beforeEach(()=>{ h.db={plans:[{id:'g',name:'Grátis',price:0,is_active:true,max_ads:3},{id:'p',name:'Produtor PRO',price:79,price_usd:15,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:15},{id:'m',name:'Premium',price:149,price_usd:29,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:99}],profiles:[{id:'u1',country:'Brasil'}],user_secrets:[{id:'u1',plan:'free'}],subscriptions:[{id:'s1',user_id:'u1',plan:'Premium',price:149,currency:'BRL',gateway:'stripe',gateway_subscription_id:'gw',billing_cycle:'monthly',status:'pending',created_at:'2026-01-01T00:00:00Z',current_period_end:null,cancel_at_period_end:false}]}
- h.falha=0;h.quota=[];h.emails=[];h.cancel=[];h.erroSelect='';h.pais='BR'; h.settings={stripe_secret_key:'k',stripe_webhook_secret:'w',asaas_api_key:'k',asaas_webhook_token:'t',gateway_nacional_padrao:'stripe',gateway_internacional_padrao:'stripe'}
+ naOperadora=[];buscaFora=false;previa=null;h.falha=0;h.quota=[];h.emails=[];h.cancel=[];h.erroSelect='';h.pais='BR'; h.settings={stripe_secret_key:'k',stripe_webhook_secret:'w',asaas_api_key:'k',asaas_webhook_token:'t',gateway_nacional_padrao:'stripe',gateway_internacional_padrao:'stripe'}
  for(const m of ['info','warn','error'] as const) vi.spyOn(console,m).mockImplementation(()=>{}) })
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals()})
 
 const dias = (n: number) => new Date(Date.now() + n * 864e5).toISOString()
 const comprar = (b: any) => POST(new Request('http://localhost/api/checkout', { method: 'POST', headers: { Authorization: 'Bearer x' }, body: JSON.stringify({ checkoutId: crypto.randomUUID(), billingCycle: 'monthly', ...b }) }))
-let ch: string[], pedidos: any[]
+let ch: string[], pedidos: any[], naOperadora: any[] = [], buscaFora = false, previa: any = null
 /** pedidos: resposta de cada POST /orders, em ordem ('rede' = conexão caiu). */
 function rede(fila: any[] = [], precoFalha = 0) { ch = []; pedidos = []
   vi.stubGlobal('fetch', async (u: string, o: any = {}) => {
     const m = o.method || 'GET'
     if (m !== 'GET') ch.push(m + ' ' + u.replace(/https:\/\/[^/]+/, ''))
+    if (u.includes('/orders?')) return buscaFora ? new Response('{}', { status: 503 }) : new Response(JSON.stringify({ data: naOperadora }))
+    if (u.endsWith('/create_preview')) return previa ? new Response(JSON.stringify(previa)) : new Response('{}', { status: 400 })
     if (u.endsWith('/orders')) {
       pedidos.push({ chave: o.headers['Idempotency-Key'], ...JSON.parse(o.body) })
       const r = fila.shift() ?? 'paid'
@@ -52,7 +55,7 @@ function rede(fila: any[] = [], precoFalha = 0) { ch = []; pedidos = []
     }
     if (u.includes('/charges/')) return new Response(JSON.stringify({ status: 'canceled' }))
     if (u.includes('/items/') && precoFalha) return new Response('{}', { status: precoFalha })
-    return new Response(JSON.stringify({ id: 'gw', status: 'active', customer: { id: 'cus' }, card: { id: 'card' }, items: u.includes('stripe') ? { data: [{ id: 'it' }] } : [{ id: 'it' }] }))
+    return new Response(JSON.stringify({ id: 'gw', status: 'active', customer: { id: 'cus' }, card: { id: 'card' }, items: u.includes('stripe') ? { data: [{ id: 'it', price: { product: 'prod' } }] } : [{ id: 'it' }] }))
   }) }
 const assinante = (gateway: string, plano: 'pro' | 'premium', o: any = {}) => {
   Object.assign(h.settings, { gateway_nacional_padrao: gateway, pagarme_api_key: 'k', pagarme_webhook_secret: 'u:s', pagarme_pub_key: 'p', stripe_pub_key: 'p' })
@@ -132,4 +135,46 @@ it('diferença paga e preço futuro não atualizado: libera o plano e avisa a eq
 it('ciclo vencendo: espera a renovação em curso', async () => {
   assinante('pagarme', 'pro', { current_period_end: dias(-0.01) }); rede()
   expect([(await comprar({ planId: 'm', diferenca: 35 })).status, pedidos.length]).toEqual([429, 0])
+})
+
+const pagaPerdida = (chave: string, valor = 35, o: any = {}) => ({ code: 'dif_gw', status: 'paid', metadata: { checkout_id: chave, destino: 'Premium|monthly' }, charges: [{ id: 'ch_' + chave, status: 'paid', amount: valor * 100 }], ...o })
+it('cobrou e a resposta se perdeu: outra janela usa o pagamento em vez de cobrar de novo', async () => {
+  assinante('pagarme', 'pro'); rede([500, 500])
+  expect((await comprar({ planId: 'm', diferenca: 35, checkoutId: 'c1' })).status).toBe(502)
+  naOperadora = [pagaPerdida('c1')]
+  rede()
+  expect((await comprar({ planId: 'm', diferenca: 35, checkoutId: 'c2' })).status).toBe(200)
+  expect([pedidos.length, acesso(), sub().plan, sub().price]).toEqual([0, 'premium', 'Premium', 149])
+  // O pagamento fica usado: não desconta de novo numa subida futura.
+  expect(h.db.subscriptions.find((s: any) => s.id === 'c1').status).toBe('switch_applied')
+  expect(h.db.subscriptions.find((s: any) => s.id === 'c1').user_id).toBe('u1')
+})
+it('a operadora confirma a cobrança cuja resposta se perdeu: libera na mesma tentativa', async () => {
+  assinante('pagarme', 'pro'); rede([500, 500])
+  const original = globalThis.fetch
+  vi.stubGlobal('fetch', async (u: string, o: any) => { const r = await original(u, o); if (u.endsWith('/orders')) naOperadora = [pagaPerdida('c1')]; return r })
+  expect((await comprar({ planId: 'm', diferenca: 35, checkoutId: 'c1' })).status).toBe(200)
+  expect([acesso(), falhas()]).toEqual(['premium', []])
+})
+it('desconta só o que foi pago e não usado; devolvido, já usado ou de outra assinatura não conta', async () => {
+  assinante('pagarme', 'pro'); rede()
+  h.db.subscriptions.push({ id: 'usada', user_id: 'u1', status: 'switch_applied', created_at: dias(-9) })
+  naOperadora = [pagaPerdida('usada'), pagaPerdida('devolvida', 35, { charges: [{ id: 'x', status: 'canceled', amount: 3500, canceled_amount: 3500 }] }),
+    pagaPerdida('alheia', 35, { code: 'dif_outra' }), pagaPerdida('valeu', 35, { metadata: { checkout_id: 'valeu', destino: 'Produtor PRO|monthly' } }), pagaPerdida('parcial', 10)]
+  expect((await comprar({ planId: 'm', diferenca: 35 })).status).toBe(200)
+  expect(pedidos.map(p => p.items[0].amount)).toEqual([2500])
+  expect(pedidos[0].metadata.destino).toBe('Premium|monthly')
+})
+it('sem conseguir conferir os pagamentos anteriores, não cobra', async () => {
+  assinante('pagarme', 'pro'); rede(); buscaFora = true
+  expect((await comprar({ planId: 'm', diferenca: 35 })).status).toBe(502)
+  expect([pedidos.length, acesso()]).toEqual([0, 'pro'])
+})
+it('Stripe: antes de confirmar, a janela recebe quanto sai hoje do cartão', async () => {
+  assinante('stripe', 'pro'); rede(); previa = { amount_due: 3512 }
+  expect((await previsao('m')).cobrancaHoje).toEqual({ valor: 35.12, preco: 149, precoAtual: 79 })
+  previa = null
+  expect((await previsao('m')).cobrancaHoje).toMatchObject({ valor: null })
+  assinante('stripe', 'premium')
+  expect((await previsao('p')).cobrancaHoje).toBeNull()
 })

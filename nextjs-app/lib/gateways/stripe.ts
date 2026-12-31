@@ -203,6 +203,34 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       return { checkoutUrl: '', sessionId: subscription.id, gatewaySubscriptionId: subscription.id, gatewayCustomerId: customer.id }
     },
     
+    // Consulta a fatura que a troca geraria (create_preview não cria nada). É só para a tela:
+    // qualquer falha devolve null e ela avisa da cobrança sem dizer o valor.
+    async previsaoDaTroca(gatewaySubscriptionId, plan) {
+      try {
+        const opcoes = { headers: { 'Authorization': `Bearer ${secretKey}` }, signal: AbortSignal.timeout(5000) }
+        const s = await fetch(`https://api.stripe.com/v1/subscriptions/${gatewaySubscriptionId}`, opcoes)
+        const item = s.ok ? (await s.json()).items?.data?.[0] : null
+        const produto = item?.price?.product
+        if (!item?.id || !produto) return null
+        const p = new URLSearchParams({
+          subscription: gatewaySubscriptionId,
+          'subscription_details[items][0][id]': item.id,
+          'subscription_details[items][0][price_data][currency]': (plan.currency || 'brl').toLowerCase(),
+          'subscription_details[items][0][price_data][product]': typeof produto === 'string' ? produto : produto.id,
+          'subscription_details[items][0][price_data][recurring][interval]': plan.billingCycle === 'annual' ? 'year' : 'month',
+          'subscription_details[items][0][price_data][unit_amount]': Math.round(plan.price * 100).toString(),
+          'subscription_details[proration_behavior]': 'always_invoice',
+        })
+        const r = await fetch('https://api.stripe.com/v1/invoices/create_preview', {
+          ...opcoes, method: 'POST', headers: { ...opcoes.headers, 'Content-Type': 'application/x-www-form-urlencoded' }, body: p.toString(),
+        })
+        const valor = r.ok ? (await r.json()).amount_due : null
+        return typeof valor === 'number' ? valor / 100 : null
+      } catch {
+        return null
+      }
+    },
+
     async updateSubscriptionPlan(gatewaySubscriptionId, plan, prorate, idempotencyNonce) {
       // 1. Busca a assinatura real pra achar o item a trocar (subscriptions
       // têm 1 item só neste app, mas a API sempre exige o id do item).

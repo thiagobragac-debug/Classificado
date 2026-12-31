@@ -2,7 +2,7 @@
 // Função pura: a tela e o servidor usam a mesma conta.
 const DIAS_DO_CICLO = { monthly: 30, annual: 365 } as const
 /** Abaixo disto não vale uma cobrança no cartão. */
-const MINIMO = 1
+export const MINIMO_DA_DIFERENCA = 1
 
 /** Parte do ciclo que ainda falta, de 0 a 1. */
 export function fracaoRestante(fimDoCiclo: string | null | undefined, ciclo: 'monthly' | 'annual', agora = Date.now()): number {
@@ -13,7 +13,7 @@ export function fracaoRestante(fimDoCiclo: string | null | undefined, ciclo: 'mo
 /** precoNovo e pago são do ciclo inteiro; `pago` é o que saiu do cartão neste ciclo. */
 export function diferencaDePlano(precoNovo: number, pago: number, fracao: number): number {
   const v = Math.round((precoNovo - pago) * fracao * 100) / 100
-  return v >= MINIMO ? v : 0
+  return v >= MINIMO_DA_DIFERENCA ? v : 0
 }
 
 const NIVEL: Record<string, number> = { free: 0, pro: 1, premium: 2 }

@@ -5,6 +5,7 @@ import { aplicarEventoPagamento } from './webhook-handler'
 import { ativarPorCredito } from './credito'
 import { devolverCupomDaCompra } from './cupom-devolucao'
 import { logWebhookFailure } from './webhook-failure-log'
+import { encerrarSemConfirmacao } from '@/lib/contas/compra-sem-confirmacao'
 
 type Supabase = ReturnType<typeof createAdminClient>
 
@@ -21,7 +22,7 @@ export type Conferencia =
  * foi, libera o plano pelo MESMO caminho do webhook. Usada pela rotina diária e
  * pelo checkout, para o cliente não pagar de novo o que já pagou.
  */
-export interface CompraPendente { id: string; gateway_subscription_id: string | null; created_at: string }
+export interface CompraPendente { id: string; user_id: string; status: string; gateway_subscription_id: string | null; created_at: string }
 
 export async function conferirCompra(
   supabase: Supabase, gateway: GatewayName, adapter: GatewayAdapter | null,
@@ -41,6 +42,15 @@ export async function conferirCompra(
     }
     const r = await adapter.consultarPagamento(noGateway)
     if (r.situacao === 'desconhecido') return { estado: 'duvida', motivo: r.motivo }
+    if (r.situacao === 'pago' || r.situacao === 'agendada') {
+      // Conta bloqueada ou excluída não recebe plano, e a pessoa não entra para cancelar.
+      const { data: conta, error } = await supabase.from('profiles').select('is_blocked').eq('id', sub.user_id).maybeSingle()
+      if (error) throw new Error(`falha ao ler a conta: ${error.message}`)
+      if (conta?.is_blocked) {
+        await encerrarSemConfirmacao(supabase, adapter, { ...sub, gateway, gateway_subscription_id: noGateway })
+        return { estado: 'ignorada' }
+      }
+    }
     if (r.situacao === 'pago') {
       const resposta = await aplicarEventoPagamento({
         supabase, gateway, adapter,
@@ -76,7 +86,7 @@ export async function resolverComprasAnteriores(
   const agora = Date.now()
   const { data, error } = await supabase
     .from('subscriptions')
-    .select('id, plan, status, gateway, gateway_subscription_id, created_at')
+    .select('id, user_id, plan, status, gateway, gateway_subscription_id, created_at')
     .eq('user_id', userId)
     .neq('id', checkoutId)
     .in('status', ['pending', 'expired'])

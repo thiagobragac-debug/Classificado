@@ -229,7 +229,12 @@ export interface GatewayAdapter {
   // Cobra agora, no cartão da assinatura, um valor avulso: a diferença de quem sobe de
   // plano. Para gateway sem proração própria (a Stripe tem). Recusa = GatewayDeclinedError;
   // qualquer outro erro pode ter cobrado. Repetir com o mesmo `chave` não cobra de novo.
-  cobrarDiferenca?(gatewaySubscriptionId: string, valor: number, descricao: string, chave: string): Promise<void>
+  // `destino` = plano e ciclo comprados; volta em diferencasPagas.
+  cobrarDiferenca?(gatewaySubscriptionId: string, valor: number, descricao: string, chave: string, destino: string): Promise<void>
+  // Diferenças pagas e não devolvidas desta assinatura. Sem certeza, LANÇA.
+  diferencasPagas?(gatewaySubscriptionId: string): Promise<{ chave: string; destino: string; valor: number }[]>
+  // Quanto sairia do cartão agora se a assinatura mudasse para este plano. Só consulta. null = não deu para saber.
+  previsaoDaTroca?(gatewaySubscriptionId: string, plan: Pick<GatewayPlan, 'price' | 'billingCycle' | 'currency'>): Promise<number | null>
 
   // F13/F04 (auditoria 12/out/2026): lê no gateway o valor RECORRENTE vigente da
   // assinatura (na unidade principal: reais/dólares, não centavos). Usado pelo

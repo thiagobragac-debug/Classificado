@@ -4,7 +4,7 @@ import type { GatewayAdapter, GatewayPlan } from '@/lib/gateways'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { enviarSemBloquear, montarEmailConfirmacao } from '@/lib/emails/subscription-emails'
-import { nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
+import { MINIMO_DA_DIFERENCA, nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
 import type { ERRORS } from './textos'
 
 interface Troca {
@@ -20,7 +20,7 @@ interface Troca {
   checkoutId: string
   tx: (typeof ERRORS)['pt' | 'es']
   /** A assinatura que muda de plano. */
-  existingActiveSub: { id: string; status: string; gateway_subscription_id: string | null; current_period_end: string | null }
+  existingActiveSub: { id: string; status: string; plan: string; billing_cycle: string; gateway_subscription_id: string | null; current_period_end: string | null }
   /** A linha criada só para travar cliques repetidos. */
   phantomSub: { id: string }
   appliedCoupon: { id: string } | null
@@ -29,6 +29,20 @@ interface Troca {
   pagoNoCiclo: number
   cobraDiferenca: boolean
   diferenca: number
+}
+
+const destinoDe = (plano: string, ciclo: string) => `${plano}|${ciclo}`
+
+/** Diferenças que saíram do cartão sem o plano mudar: a resposta se perdeu, ou o servidor caiu no meio. */
+async function pagasSemAplicar({ supabase, adapter, existingActiveSub }: Pick<Troca, 'supabase' | 'adapter' | 'existingActiveSub'>) {
+  const pagas = await adapter.diferencasPagas?.(existingActiveSub.gateway_subscription_id!) ?? []
+  // Se a assinatura já está no plano comprado, aquele pagamento valeu.
+  const suspeitas = pagas.filter(p => p.destino !== destinoDe(existingActiveSub.plan, existingActiveSub.billing_cycle))
+  if (!suspeitas.length) return []
+  const { data, error } = await supabase.from('subscriptions').select('id').in('id', suspeitas.map(p => p.chave)).eq('status', 'switch_applied')
+  if (error) throw new Error(`falha ao conferir as diferenças já usadas: ${error.message}`)
+  const usadas = new Set((data || []).map((l: { id: string }) => l.id))
+  return suspeitas.filter(p => !usadas.has(p.chave))
 }
 
 //
@@ -94,15 +108,23 @@ export async function trocarNoLugar({
     // CheckoutModal gera por abertura do modal) como nonce de
     // idempotência — ver comentário em lib/gateways/types.ts.
     const idNoGateway = existingActiveSub.gateway_subscription_id!
-    if (diferenca > 0) {
+    // O que uma tentativa anterior já cobrou é descontado desta. Sem conseguir conferir, nada é cobrado.
+    let aproveitadas = diferenca > 0 ? await pagasSemAplicar({ supabase, adapter, existingActiveSub }) : []
+    const jaPago = aproveitadas.reduce((t, p) => t + p.valor, 0)
+    const falta = Math.round((diferenca - jaPago) * 100) / 100
+    const cobrarAgora = falta >= MINIMO_DA_DIFERENCA ? falta : 0
+    if (cobrarAgora > 0) {
       try {
-        await adapter.cobrarDiferenca!(idNoGateway, diferenca, `Diferença para o plano ${plan.name}`, checkoutId)
+        await adapter.cobrarDiferenca!(idNoGateway, cobrarAgora, `Diferença para o plano ${plan.name}`, checkoutId, destinoDe(plan.name, cycle))
       } catch (err) {
-        // Sem resposta certa o cartão pode ter sido cobrado: fica no Monitoramento.
-        if ((err as { declined?: boolean } | undefined)?.declined !== true) {
+        if ((err as { declined?: boolean } | undefined)?.declined === true) throw err
+        // Resposta perdida: o cartão pode ter sido cobrado. Quem sabe é a operadora.
+        const agora = await pagasSemAplicar({ supabase, adapter, existingActiveSub }).catch(() => [])
+        if (!agora.some(p => p.chave === checkoutId)) {
           await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_unconfirmed', { subscriptionId: existingActiveSub.id })
+          throw err
         }
-        throw err
+        aproveitadas = agora
       }
     }
     const trocarPreco = () => adapter.updateSubscriptionPlan!(idNoGateway, gatewayPlan, prorate, checkoutId)
@@ -192,7 +214,7 @@ export async function trocarNoLugar({
       if (diferenca > 0 && user.email) {
         const fim = switchResult.currentPeriodEnd || existingActiveSub.current_period_end
         await enviarSemBloquear(user.email, montarEmailConfirmacao({
-          plano: plan.name, ciclo: cycle, valorPago: diferenca, moeda: currency,
+          plano: plan.name, ciclo: cycle, valorPago: jaPago + cobrarAgora, moeda: currency,
           proximaCobranca: fim ? new Date(fim) : null, idioma: lang,
         }), `diferença de plano da assinatura ${existingActiveSub.id}`)
       }
@@ -215,6 +237,18 @@ export async function trocarNoLugar({
       status: 'switch_applied',
       updated_at: new Date().toISOString(),
     }).eq('id', phantomSub.id)
+    // As cobranças de tentativas anteriores também ficam usadas: não descontam de novo na próxima subida.
+    const outras = aproveitadas.filter(p => p.chave !== checkoutId)
+    if (outras.length) {
+      const { error } = await supabase.from('subscriptions').upsert(outras.map(p => ({
+        id: p.chave, user_id: user.id, plan: plan.name, gateway: gatewayName, billing_cycle: cycle, status: 'switch_applied',
+        current_period_start: new Date().toISOString(), price: finalPrice, currency, updated_at: new Date().toISOString(),
+      })))
+      if (error) {
+        console.error(`[Checkout] Diferença anterior aproveitada, mas não marcada como usada (sub ${existingActiveSub.id}):`, error.message)
+        await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_not_marked', { subscriptionId: existingActiveSub.id })
+      }
+    }
 
     return NextResponse.json({
       success: true,

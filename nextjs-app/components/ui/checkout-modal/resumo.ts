@@ -97,6 +97,13 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
   // Subir de plano: mostra o valor exato que sai do cartão agora e o das próximas cobranças.
   const diferenca = gatewayConfig?.diferenca
     ? diferencaDePlano(finalPrice, gatewayConfig.diferenca.pagoNoCiclo, gatewayConfig.diferenca.fracao) : null
+  // Na Stripe quem calcula é ela. Com cupom o preço muda, e a previsão feita sem ele não vale.
+  const hoje = gatewayConfig?.cobrancaHoje
+  const avisoHoje = isNativePlanSwitch && hoje && finalPrice > hoje.precoAtual
+    ? (hoje.valor != null && Math.abs(finalPrice - hoje.preco) < 0.01 ? t.subidaHoje.replace('{hoje}', `${currencySymbol} ${formatCurrencyAmount(hoje.valor, lang)}`) : t.subidaHojeSemValor)
+      .replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)
+      .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)
+    : ''
   const creditoTexto = credito
     ? t.creditNote
       .replace('{origem}', credito.planoOrigem)
@@ -114,5 +121,5 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
       .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)
     : ''
 
-  return { basePrice, finalPrice, promoVenceu, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, renovaNota }
+  return { basePrice, finalPrice, promoVenceu, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, avisoHoje, renovaNota }
 }

@@ -35,9 +35,9 @@ describe.skipIf(!arquivo).concurrent('Pagar.me de teste: diferença de plano', (
     const id = await assinar('4000000000000010')
     const antes = (await api(`subscriptions/${id}`)).json
     const k = crypto.randomUUID()
-    await a.cobrarDiferenca!(id, 35, 'Diferença para o plano Premium', k)
+    await a.cobrarDiferenca!(id, 35, 'Diferença para o plano Premium', k, 'Premium|monthly')
     // Mesma chave de novo: não pode cobrar outra vez.
-    await a.cobrarDiferenca!(id, 35, 'Diferença para o plano Premium', k)
+    await a.cobrarDiferenca!(id, 35, 'Diferença para o plano Premium', k, 'Premium|monthly')
     let l = await pedidos(id)
     expect(l.map(p => [p.code, p.status, p.amount, p.charges?.length])).toEqual([[`dif_${id}`, 'paid', 3500, 1]])
 
@@ -69,7 +69,7 @@ describe.skipIf(!arquivo).concurrent('Pagar.me de teste: diferença de plano', (
     const s = (await api(`subscriptions/${id}`)).json
     // Sem telefone no cadastro a cobrança volta HTTP 200 com situação 'failed', como numa recusa.
     await api(`customers/${s.customer.id}`, 'PUT', { name: s.customer.name, email: s.customer.email, type: 'individual', document: '52998224725', document_type: 'CPF', phones: {} })
-    const erro = await a.cobrarDiferenca!(id, 35, 'Diferença', crypto.randomUUID()).then(() => null, e => e)
+    const erro = await a.cobrarDiferenca!(id, 35, 'Diferença', crypto.randomUUID(), 'Premium|monthly').then(() => null, e => e)
     expect(erro?.declined).toBe(true)
     expect((await pedidos(id)).filter(p => p.status === 'paid')).toEqual([])
   }, 60000)

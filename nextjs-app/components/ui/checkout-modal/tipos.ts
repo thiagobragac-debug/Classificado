@@ -28,6 +28,8 @@ export interface ConfigDoGateway {
   planoMenor?: boolean
   descidaEm?: string | null
   diferenca?: { pagoNoCiclo: number, fracao: number } | null
+  /** Stripe: a troca de `preco` cobra `valor` hoje (null = não deu para prever). */
+  cobrancaHoje?: { valor: number | null, preco: number, precoAtual: number } | null
   exigeDadosBrasil?: boolean
   credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null
 }
