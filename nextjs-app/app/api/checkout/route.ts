@@ -5,15 +5,13 @@ import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { resolverIpConfiavel } from '@/lib/seguranca/ip-utils'
 import { resolveCountryCode } from '@/lib/local/geoip'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
-import { selectGateway, isNativePlanSwitchEligible, stripeAdapter, mercadoPagoAdapter, pagarmeAdapter, asaasAdapter, GatewayAdapter, GatewayPlan, GatewayUser } from '@/lib/gateways'
+import { selectGateway, isNativePlanSwitchEligible, GatewayAdapter, GatewayPlan, GatewayUser } from '@/lib/gateways'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
-import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
-import { devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
-import { documentoJaConsumiuPromo, promoEmCursoComDocumento, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
+import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
-import { ativarPorCredito, buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
+import { buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
 import { desceDeNivel, diferencaDePlano, fracaoRestante } from '@/lib/pricing/diferenca-de-plano'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
@@ -21,21 +19,15 @@ import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
 import { trocarNoLugar } from '@/app/api/checkout/trocar-no-lugar'
 import { encerrarAntiga } from '@/app/api/checkout/encerrar-antiga'
 import { ativarSemCobranca } from '@/app/api/checkout/ativar-sem-cobranca'
+import { cobrarAssinaturaNova } from '@/app/api/checkout/cobrar-assinatura-nova'
+import { travarCompra } from '@/app/api/checkout/travar-compra'
+import { lerCupom, type CupomRow } from '@/app/api/checkout/cupom'
+import { precosDoPlano } from '@/app/api/checkout/precos'
+import { operadoraDaCompra, recebeAvisos } from '@/app/api/checkout/operadora'
 
 // Tolerância de centavo entre o valor que o cliente exibiu e o que o servidor
 // calcula (a conta do cliente usa float; a do servidor arredonda a centavos).
 const TOLERANCIA_PRECO = 0.011
-
-/** Campos da linha de `coupons` usados aqui. */
-interface CupomRow {
-  id: string
-  valid_until?: string | null
-  max_uses?: number | null
-  usage_count: number
-  discount_type: 'percentage' | 'fixed'
-  discount_value: number
-  discount_value_usd?: number | null
-}
 
 export async function POST(req: Request) {
   const lang = await getRequestLang()
@@ -240,38 +232,8 @@ export async function POST(req: Request) {
     }
 
     // --- Build adapter with keys from DB ---
-    let adapter: GatewayAdapter
-    switch (gatewayName) {
-      case 'stripe':
-        if (!settings['stripe_secret_key']) {
-          return NextResponse.json({ error: tx.stripeNotConfigured }, { status: 503 })
-        }
-        adapter = stripeAdapter(settings['stripe_secret_key'])
-        break
-      case 'mercadopago':
-        if (!settings['mp_access_token']) {
-          return NextResponse.json({ error: tx.mpNotConfigured }, { status: 503 })
-        }
-        adapter = mercadoPagoAdapter(settings['mp_access_token'])
-        break
-      case 'pagarme':
-        if (!settings['pagarme_api_key']) {
-          return NextResponse.json({ error: tx.pagarmeNotConfigured }, { status: 503 })
-        }
-        adapter = pagarmeAdapter(settings['pagarme_api_key'])
-        break
-      case 'asaas':
-        if (!settings['asaas_api_key']) {
-          return NextResponse.json({ error: tx.asaasNotConfigured }, { status: 503 })
-        }
-        adapter = asaasAdapter(
-          settings['asaas_api_key'],
-          (settings['asaas_environment'] as 'sandbox' | 'production') || 'sandbox'
-        )
-        break
-      default:
-        return NextResponse.json({ error: tx.invalidGateway }, { status: 500 })
-    }
+    const adapter = operadoraDaCompra(gatewayName, settings, tx)
+    if (adapter instanceof NextResponse) return adapter
 
     // --- Build plan & user objects for adapter ---
     // BUG CORRIGIDO (achado ao vivo, 2026-09-01): Stripe cobrava sempre em
@@ -283,73 +245,11 @@ export async function POST(req: Request) {
     // price_usd nulo preserva o comportamento antigo (cobra em BRL).
     const currency = useUsd ? 'USD' : 'BRL'
 
-    let basePrice = useUsd
-      ? (plan.promotional_price_usd !== null && plan.promotional_price_usd !== undefined
-          ? Number(plan.promotional_price_usd)
-          : Number(plan.price_usd))
-      : (plan.promotional_price !== null && plan.promotional_price !== undefined
-          ? Number(plan.promotional_price)
-          : Number(plan.price))
-
-    // BUG CRÍTICO CORRIGIDO (achado por revisão adversarial, 27/set/2026):
-    // fullPrice é o preço CHEIO do plano (sem promotional_price) -- usado
-    // pela promoção automática de 50% pra nunca compor com o desconto
-    // manual permanente de plans.promotional_price. Antes, a promoção
-    // automática calculava 50% sobre `basePrice` (já reduzido por
-    // promotional_price quando configurado), compondo os dois descontos
-    // (ex.: price=79, promotional_price=59 virava 59*0.5=29.50 no
-    // checkout real, enquanto /planos mostrava corretamente
-    // Math.min(59, 79*0.5)=39.50 -- cliente via um preço, pagava outro).
-    // Também é este o valor correto a gravar em subscriptions.
-    // promo_full_price (o preço a restaurar depois do 1o ciclo é o preço
-    // CHEIO do plano, nunca o promotional_price).
-    let fullPrice = useUsd ? Number(plan.price_usd) : Number(plan.price)
-
     const cycle: 'monthly' | 'annual' = billingCycle === 'annual' ? 'annual' : 'monthly'
+    const { basePrice, fullPrice } = precosDoPlano(plan, useUsd, cycle)
 
-    if (cycle === 'annual') {
-      basePrice = (basePrice * 0.8) * 12
-      fullPrice = (fullPrice * 0.8) * 12
-    }
-
-    // Apply Coupon Logic (read-only lookup — o RPC que efetivamente
-    // consome o uso do cupom só roda depois do lock de idempotência)
-    let couponData: CupomRow | null = null
-    if (couponCode) {
-      await devolverCuponsSemPagamento(supabase, user.id)
-      const { data } = await supabase
-        .from('coupons')
-        .select('*')
-        .eq('code', String(couponCode).toUpperCase())
-        .eq('is_active', true)
-        .single()
-      couponData = data
-
-      const valido = !!couponData &&
-        (!couponData.valid_until || new Date(couponData.valid_until) >= new Date()) &&
-        (!couponData.max_uses || couponData.usage_count < couponData.max_uses)
-
-      // BUG CORRIGIDO: quando o cupom deixava de ser válido bem entre o
-      // usuário aplicá-lo (checagem client-side em CheckoutModal) e o envio
-      // do pagamento — ex.: outra pessoa esgotou o último uso nesse
-      // intervalo —, esta rota simplesmente ignorava o cupom em silêncio e
-      // cobrava o preço cheio, sem avisar. O usuário via "cupom aplicado"
-      // na tela e era cobrado o valor sem desconto, sem nenhum erro.
-      if (!valido) {
-        return NextResponse.json({ error: tx.couponInvalid }, { status: 400 })
-      }
-
-      // Um uso por conta. A garantia contra duas tentativas simultâneas está
-      // em try_apply_coupon; aqui é só para responder com a mensagem certa.
-      const { data: jaUsou, error: jaUsouErr } = await supabase.rpc('coupon_used_by_user', { p_coupon_id: couponData!.id, p_user_id: user.id })
-      if (jaUsouErr) {
-        console.error('[Checkout] Falha ao conferir uso do cupom:', jaUsouErr.message)
-        return NextResponse.json({ error: tx.couponApplyError }, { status: 500 })
-      }
-      if (jaUsou) {
-        return NextResponse.json({ error: tx.couponAlreadyUsed }, { status: 400 })
-      }
-    }
+    const couponData = await lerCupom({ supabase, user, couponCode, tx })
+    if (couponData instanceof NextResponse) return couponData
 
     // Promoção "50% OFF no primeiro ciclo" (achado ao vivo, 27/set/2026):
     // só se aplica a uma assinatura NOVA (!isPlanSwitch) — quem já é
@@ -441,24 +341,8 @@ export async function POST(req: Request) {
     }
 
     if (finalPrice > 0) {
-      const webhookSecretKey: Record<string, string> = {
-        stripe: 'stripe_webhook_secret',
-        mercadopago: 'mp_webhook_secret',
-        pagarme: 'pagarme_webhook_secret',
-        asaas: 'asaas_webhook_token',
-      }
-      const secretKey = webhookSecretKey[gatewayName]
-      // Presença não basta: o adapter do Pagar.me exige o formato
-      // `usuario:senha` e rejeita TODO webhook se não vier assim -- achado ao
-      // vivo (03/out/2026): um secret sem ':' passava aqui, cobrava de
-      // verdade e depois nenhum webhook era aceito (cliente pago sem plano).
-      // Valor BRUTO: os adapters comparam/assinam com o valor cru, então um
-      // secret com espaço ou quebra de linha sobrando (colado do painel) passaria
-      // em um trim() e todo webhook seria rejeitado depois.
-      const secretValor = String(settings[secretKey] ?? '')
-      const secretMalformado = secretValor !== secretValor.trim() || (gatewayName === 'pagarme' && secretValor !== '' && !secretValor.includes(':'))
-      if (secretKey && (!secretValor.trim() || secretMalformado)) {
-        console.error(`[Checkout] Gateway '${gatewayName}' sem webhook secret configurado (${secretKey}) — bloqueando cobrança real para evitar cliente pago sem receber o plano.`)
+      if (!recebeAvisos(gatewayName, settings)) {
+        console.error(`[Checkout] Gateway '${gatewayName}' sem webhook secret configurado — bloqueando cobrança real para evitar cliente pago sem receber o plano.`)
         return NextResponse.json({ error: tx.gatewayNotReady }, { status: 503 })
       }
     }
@@ -542,105 +426,9 @@ export async function POST(req: Request) {
     }
     if (credito) await liberarCreditoDeTentativa(supabase, credito.origem)
 
-    // --- Idempotency: prevent double checkout (e.g., double-click or page refresh) ---
-    // Strict 15 seconds block for the EXACT SAME PLAN AND CYCLE to prevent double charges on gateway
-    //
-    // BUG CORRIGIDO (achado ao vivo, teste completo de pagamento, 2026-09-01):
-    // esta checagem não filtrava por status — uma linha 'cancelled' (deixada
-    // por um upgrade/downgrade anterior) ou 'switch_applied' (marcador
-    // terminal de uma troca nativa já aplicada, ver comentário mais abaixo)
-    // ainda contava, bloqueando com 429 um downgrade legítimo de volta pro
-    // MESMO plano que o usuário tinha há poucos segundos — reproduzido ao
-    // vivo (upgrade PRO->Premium seguido de downgrade Premium->PRO 9s
-    // depois). As duas são estados terminais, nunca vão virar uma cobrança
-    // em andamento — só 'pending'/'active'/'past_due' representam de fato
-    // "já existe uma tentativa recente pra este plano+ciclo".
-    const fifteenSecsAgo = new Date(Date.now() - 15 * 1000).toISOString()
-    const { data: existingRecent } = await supabase
-      .from('subscriptions')
-      .select('id, gateway_subscription_id, status, created_at')
-      .eq('user_id', user.id)
-      .eq('plan', plan.name)
-      .eq('billing_cycle', cycle)
-      .not('status', 'in', '(cancelled,switch_applied)')
-      .gte('created_at', fifteenSecsAgo)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (existingRecent) {
-      return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
-    }
-
-    // --- IMMEDIATE LOCK: Insert phantom subscription to block concurrent/retried clicks ---
-    // BUG CORRIGIDO (validação do zero, 3ª rodada): este lock (id=checkoutId,
-    // PRIMARY KEY) era inserido só depois de ~250 linhas de lógica de
-    // negócio — incluindo a troca nativa de plano na Stripe e o
-    // cancelamento real da assinatura anterior, ambos COM efeito colateral
-    // real no gateway. Reenviar o mesmo checkoutId (retry de rede, duplo
-    // clique antes do botão desabilitar, etc.) executava esse cancelamento/
-    // troca de novo antes de finalmente esbarrar no 23505 do INSERT. Agora
-    // o lock é adquirido ANTES de qualquer ação que mexa no gateway — uma
-    // 2ª chamada com o mesmo checkoutId é barrada aqui, sem chegar perto de
-    // cancelar ou trocar nada.
-    const { data: phantomSub, error: insertError } = await supabase.from('subscriptions').insert({
-      id: checkoutId,
-      user_id: user.id,
-      plan: plan.name,
-      gateway: gatewayName,
-      billing_cycle: cycle,
-      status: 'pending',
-      current_period_start: new Date().toISOString(),
-      price: finalPrice,
-      currency,
-      ...(docHash ? { payer_doc_hash: docHash } : {}),
-      ...(credito
-        ? { credit_from: credito.origem, credit_days: credito.dias, credit_value: credito.valor, credit_until: credito.ate.toISOString() }
-        : {}),
-      // promoVenceu só é true quando !isPlanSwitch (promoAtiva já exclui
-      // troca de plano) -- ver lib/pricing/first-cycle-promo.ts. fullPrice
-      // (não basePrice) é o snapshot correto do preço CHEIO a restaurar
-      // depois do 1o ciclo -- nunca recalculado a partir de `plans` depois
-      // (o plano pode mudar de preço entre isto e a renovação). BUG
-      // CORRIGIDO (revisão adversarial, 27/set/2026): gravava `basePrice`
-      // aqui, que já podia estar reduzido por promotional_price -- a
-      // reconciliação pós-1o-ciclo reverteria pro preço promocional
-      // permanente em vez do preço cheio real do plano.
-      //
-      // F08 (auditoria 12/out/2026): as colunas promo_* só entram no INSERT
-      // quando a promoção de fato venceu. Assim um checkout SEM promoção (flag
-      // desligada, cupom maior, plano não elegível, troca de plano) nunca depende
-      // da migration 20260927150000 ter sido aplicada -- os defaults do banco
-      // (false/null) já valem. Rollout: aplicar as migrations ANTES de ligar a flag.
-      ...(promoVenceu
-        ? {
-            promo_first_cycle_pending: true,
-            // Arredondado a centavos: no ciclo anual (×0.8×12) fullPrice carrega
-            // ruído de ponto flutuante (758.4000000000001) que iria parar no banco
-            // e, depois do reajuste, em subscriptions.price.
-            promo_full_price: Math.round(fullPrice * 100) / 100,
-          }
-        : {}),
-    }).select('id').single()
-
-    if (insertError) {
-      // F08: só a violação de unicidade (23505 = mesmo checkoutId já tem lock) é
-      // "processamento em andamento". Qualquer outro erro (coluna inexistente,
-      // RLS, banco fora) era mascarado como 429 enganoso -- agora é 500 com log.
-      if (insertError.code === '23505') {
-        console.error('[Checkout] Failed to create lock record (Double-Charge Blocked):', insertError.message)
-        return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
-      }
-      console.error('[Checkout] Falha INESPERADA ao criar o lock da assinatura (não é duplicidade):', insertError.code, insertError.message)
-      return NextResponse.json({ error: tx.internal }, { status: 500 })
-    }
-
-    // Duas compras ao mesmo tempo com o mesmo CPF: nenhuma via a outra na conferência acima.
-    // Agora que esta já está gravada, pelo menos uma das duas enxerga a outra e recua.
-    if (promoVenceu && docHash && await promoEmCursoComDocumento(supabase, docHash, checkoutId)) {
-      await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
-      return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
-    }
+    // Antes de qualquer efeito no gateway: a segunda tentativa igual para aqui.
+    const phantomSub = await travarCompra({ supabase, user, plan, cycle, gatewayName, checkoutId, finalPrice, fullPrice, currency, docHash, credito, promoVenceu, tx })
+    if (phantomSub instanceof NextResponse) return phantomSub
 
     // Troca na mesma assinatura do gateway (ver trocar-no-lugar.ts).
     if (trocaNoLugar && adapter.updateSubscriptionPlan) {
@@ -710,91 +498,7 @@ export async function POST(req: Request) {
       return await ativarSemCobranca({ supabase, user, plan, cycle, credito, phantomSub, appliedCoupon, tx, finalizarCancelamentoAntigo })
     }
 
-    // --- Atomic Coupon Lock Before Gateway ---
-    if (appliedCoupon) {
-      const { data: success, error: rpcErr } = await supabase.rpc('try_apply_coupon', { p_coupon_id: appliedCoupon.id, p_user_id: user.id, p_subscription_id: phantomSub.id })
-      if (rpcErr || success === false) {
-        // Rollback lock
-        await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
-        return NextResponse.json({ error: tx.couponLimitReachedRace }, { status: 400 })
-      }
-    }
-
-    // --- Call gateway ---
-    let result
-    try {
-      result = await adapter.createSubscription({ ...gatewayPlan, ...(credito ? { primeiraCobranca: credito.ate.toISOString() } : {}) }, gatewayUser, paymentData, phantomSub.id)
-    } catch (gatewayError) {
-      // F12 (auditoria 12/out/2026): só uma recusa DEFINITIVA (o gateway respondeu e
-      // rejeitou) apaga a linha-âncora. Num erro AMBÍGUO (timeout/5xx/rede) o
-      // gateway pode ter criado e COBRADO a assinatura mesmo sem resposta: apagar a
-      // linha deixava o webhook sem onde casar (404 por dias), o cliente cobrado
-      // todo mês sem plano e sem linha para o reaper cancelar. Mantém 'pending':
-      // o webhook (externalReference = id desta linha) ativa se houve cobrança, e
-      // o reaper expira/cancela se não houve. O cupom é devolvido como antes.
-      if ((gatewayError as { declined?: boolean } | undefined)?.declined === true) {
-        await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
-      } else {
-        // Com dias já pagos nada é cobrado agora: devolve os dias para o cliente
-        // tentar de novo. Se a assinatura tiver nascido no gateway, o primeiro
-        // pagamento dela é tratado como o de uma assinatura substituída.
-        if (credito) await supabase.from('subscriptions').update({ credit_from: null }).eq('id', phantomSub.id)
-        // O uso do cupom fica preso a esta linha: se a cobrança aconteceu, ele
-        // foi gasto; se a linha expirar sem pagamento, volta a valer sozinho
-        // (coupon_used_by_user).
-        console.error(`[Checkout] Erro AMBÍGUO no gateway -- mantendo a linha ${phantomSub.id} 'pending' para o webhook/reaper (pode ter havido cobrança).`)
-      }
-      if (appliedCoupon && (gatewayError as { declined?: boolean } | undefined)?.declined === true) {
-        await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
-      }
-      // BUG CORRIGIDO (validação do zero, 3ª rodada): antes este catch dava
-      // `throw gatewayError`, que caía no catch externo lá embaixo e
-      // devolvia gatewayError.message CRU pro cliente — mesma classe de
-      // vazamento já corrigida no bloco de troca de plano, mas nunca
-      // replicada aqui (o caminho de assinatura nova). Loga o detalhe
-      // completo só no servidor; devolve mensagem genérica.
-      console.error('[Checkout] Gateway error creating subscription:', (gatewayError as Error).message)
-      // Recusa DEFINITIVA (o gateway respondeu e rejeitou): 402 -- o modal gera
-      // um checkoutId novo, porque as chaves de idempotência são por checkoutId e
-      // o mesmo id devolveria a recusa em cache. Falha ambígua (rede/5xx) segue 502
-      // e MANTÉM o checkoutId, para a retentativa não cobrar duas vezes.
-      if ((gatewayError as { declined?: boolean } | undefined)?.declined === true) {
-        return NextResponse.json({ error: tx.paymentDeclined }, { status: 402 })
-      }
-      return NextResponse.json({ error: tx.paymentProcessingFailed }, { status: 502 })
-    }
-
-    // --- Update pending subscription with real gateway details ---
-    const { error: updateError } = await supabase.from('subscriptions').update({
-      gateway_subscription_id: result.gatewaySubscriptionId || result.sessionId || null,
-      gateway_customer_id: result.gatewayCustomerId || null,
-    }).eq('id', phantomSub.id)
-
-    if (updateError) {
-      console.error('[Checkout] Failed to update subscription with gateway details:', updateError.message)
-    }
-
-    // Nada foi cobrado, então nenhum aviso de pagamento virá: o plano é liberado aqui.
-    // Se falhar, a rotina diária libera (expire-stale-subscriptions).
-    if (credito) {
-      try {
-        if (!(await ativarPorCredito(supabase, phantomSub.id))) throw new Error('linha não estava pendente')
-      } catch (err) {
-        console.error(`[Checkout] Assinatura ${phantomSub.id} criada com dias já pagos, mas o plano ainda não foi liberado:`, (err as Error | undefined)?.message || err)
-        await logWebhookFailure(supabase, gatewayName, undefined, 'credit_activation_failed', { subscriptionId: phantomSub.id })
-      }
-    }
-
-    await finalizarCancelamentoAntigo()
-
-    return NextResponse.json({
-      success: true,
-      ...(credito ? { diasExtras: credito.dias, primeiraCobranca: credito.ate.toISOString() } : {}),
-      checkoutUrl: result.checkoutUrl || null,
-      gateway: gatewayName,
-      sessionId: result.sessionId || null,
-    })
-
+    return await cobrarAssinaturaNova({ supabase, adapter, gatewayName, gatewayPlan, gatewayUser, paymentData, user, phantomSub, appliedCoupon, credito, tx, finalizarCancelamentoAntigo })
   } catch (err) {
     // BUG CORRIGIDO (validação do zero, 3ª rodada): mesmo vazamento do
     // achado acima, na rede de segurança final — não repassa err.message

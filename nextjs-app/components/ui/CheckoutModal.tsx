@@ -1,15 +1,10 @@
 'use client'
 
-import { diferencaDePlano } from '@/lib/pricing/diferenca-de-plano'
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { documentoValido } from '@/lib/contas/documento'
 import { useAuth } from '@/components/AuthProvider'
 import { useLang } from '@/lib/idioma/lang-context'
 import { localizedPath } from '@/lib/idioma/locale'
-import type { Lang } from '@/lib/constants'
-import { getCurrencySymbol as sharedGetCurrencySymbol, formatCurrencyAmount } from '@/lib/currency'
-import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
-import { somarCiclo } from '@/lib/datas/somar-meses'
 
 import { loadStripe, type Stripe } from '@stripe/stripe-js'
 import { Elements } from '@stripe/react-stripe-js'
@@ -17,7 +12,11 @@ import { StripeCartaoForm } from './StripeCartaoForm'
 import TrocarCartaoModal from './TrocarCartaoModal'
 import { initMercadoPago, CardPayment } from '@mercadopago/sdk-react'
 import { TRANSLATIONS } from './checkout-textos'
-import type { CupomAplicado } from './checkout-modal/tipos'
+import type { ConfigDoGateway, CupomAplicado, PlanoCheckout } from './checkout-modal/tipos'
+import { montarResumo } from './checkout-modal/resumo'
+import { tokenizarAsaas, tokenizarPagarme } from './checkout-modal/tokenizar'
+import { useJanela, usePreencherDoCadastro } from './checkout-modal/hooks'
+import ResumoDoPlano from './checkout-modal/ResumoDoPlano'
 import CampoCupom from './checkout-modal/CampoCupom'
 import DadosDeCobranca from './checkout-modal/DadosDeCobranca'
 import FormularioCartao from './checkout-modal/FormularioCartao'
@@ -30,34 +29,6 @@ import FormularioCartao from './checkout-modal/FormularioCartao'
 // que nunca chegou a existir na UI — removido, junto do FAQ que prometia
 // Pix/boleto em /planos.
 type PaymentMethod = 'card'
-
-interface PlanoCheckout {
-  id: string
-  name: string
-  name_pt?: string | null
-  name_es?: string | null
-  price: number | string
-  promotional_price?: number | string | null
-  currency?: string | null
-}
-
-// GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): "R$" estava
-// hardcoded em 4 lugares deste modal, enquanto os cards de /planos (fora
-// deste modal) já mostravam plan.currency dinamicamente. Sem efeito prático
-// hoje (plans.currency é sempre 'BRL' em produção), mas se um dia um plano
-// for cadastrado em outra moeda, o valor cobrado mostrado aqui ficaria
-// errado silenciosamente.
-//
-// BUG CORRIGIDO (validação do zero, rodada 6): a "correção" de 2026-08-26/27
-// trocou o mapa estático de símbolos por Intl.NumberFormat variando o locale
-// por idioma — mas símbolo de moeda não é tradução (R$ continua R$ pra quem
-// vê a página em espanhol). es-AR não tem símbolo de BRL no CLDR, então o
-// Intl caía pro código ISO cru ("BRL 160.000,00" em vez de "R$ 160.000,00").
-// getCurrencySymbol/formatCurrencyAmount (lib/currency.ts) fazem a separação
-// certa: símbolo vem de mapa fixo, só o NÚMERO (separador decimal/milhar)
-// varia por idioma via Intl.
-const getCurrencySymbol = (currency: string) => sharedGetCurrencySymbol(currency)
-const formatAmount = (amount: number, lang: Lang) => formatCurrencyAmount(amount, lang)
 
 // Gateways que tokenizam o cartão no browser, com o próprio SDK do provedor
 // (iframe do Stripe Elements / Brick do MP) — nosso servidor nunca vê número
@@ -87,7 +58,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const [paymentMethod] = useState<PaymentMethod>('card')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [gatewayConfig, setGatewayConfig] = useState<{ gateway: string, publicKey: string, clientSecret?: string, currency?: string, unitPrice?: number | null, fullPrice?: number | null, promoAtiva?: boolean, promoUsadaNoDocumento?: boolean, planoMenor?: boolean, descidaEm?: string | null, diferenca?: { pagoNoCiclo: number, fracao: number } | null, exigeDadosBrasil?: boolean, credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null } | null>(null)
+  const [gatewayConfig, setGatewayConfig] = useState<ConfigDoGateway | null>(null)
   const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null)
   // BUG CORRIGIDO (feature aprovada pelo usuário): trocar entre dois planos
   // PAGOS (ex. Pro→Premium) mandava o usuário preencher endereço/dados de
@@ -127,6 +98,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const [cardExpMonth, setCardExpMonth] = useState('')
   const [cardExpYear, setCardExpYear] = useState('')
   const [cardCvv, setCardCvv] = useState('')
+  const cartao = { cardHolderName, cardNumber, cardExpMonth, cardExpYear, cardCvv }
   const [tokenizing, setTokenizing] = useState(false)
 
   // Coupons
@@ -139,98 +111,8 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   // (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt).
   const planName = (lang === 'es' && plan.name_es) ? plan.name_es : (plan.name_pt || plan.name)
 
-  // --- Price calculation ---
-  // BUG CORRIGIDO (achado ao vivo, 2026-09-01): sempre calculava a partir de
-  // `plan.price`/`plan.currency` (a prop vinda de PricingClientUI, sempre
-  // BRL) — pra um usuário internacional que a Stripe vai cobrar em USD
-  // (plans.price_usd, ver /api/checkout/route.ts), a tela mostrava "R$79,00"
-  // mas cobrava US$X. gatewayConfig.unitPrice/currency (devolvidos por
-  // /api/checkout/init, mesma fonte que decide a cobrança real) têm
-  // prioridade assim que carregam; a prop do plano continua sendo o
-  // fallback só enquanto `initializing` (evita a tela em branco/zero).
-  const hasResolvedPrice = gatewayConfig?.unitPrice !== null && gatewayConfig?.unitPrice !== undefined
-  let basePrice = hasResolvedPrice
-    ? Number(gatewayConfig!.unitPrice)
-    : ((plan.promotional_price !== null && plan.promotional_price !== undefined)
-        ? Number(plan.promotional_price)
-        : Number(plan.price))
-  if (billingCycle === 'annual') {
-    basePrice = (basePrice * 0.8) * 12
-  }
-  // BUG CRÍTICO CORRIGIDO (revisão adversarial, 27/set/2026): mesmo raciocínio
-  // do comentário acima sobre basePrice -- fullPrice precisa ser o preço
-  // CHEIO do plano (sem promotional_price), pra calcularPrecoComMaiorDesconto
-  // (abaixo) não compor os dois descontos no preview do cliente. Mesmo
-  // fallback de fonte (gatewayConfig assim que carrega, prop do plano antes
-  // disso) e mesmo ajuste de ciclo anual que basePrice já recebe.
-  let fullPrice = hasResolvedPrice && gatewayConfig!.fullPrice !== null && gatewayConfig!.fullPrice !== undefined
-    ? Number(gatewayConfig!.fullPrice)
-    : Number(plan.price)
-  if (billingCycle === 'annual') {
-    fullPrice = (fullPrice * 0.8) * 12
-  }
-  const displayCurrency = hasResolvedPrice ? (gatewayConfig!.currency || 'BRL') : (plan.currency || 'BRL')
-  // BUG CORRIGIDO (RESOLVER PROBLEMA CUPOM): cupom de valor fixo é
-  // cadastrado em BRL por padrão, com um equivalente em USD opcional
-  // (coupons.discount_value_usd, ver migration 20260901130000 e mesmo guard
-  // em app/api/checkout/route.ts) — sem esse equivalente, o cupom fixo não
-  // se aplica a uma cobrança em USD. `couponInapplicable` diferencia esse
-  // caso de "sem cupom" pra avisar o usuário em vez de mostrar "cupom
-  // aplicado" cobrando o preço cheio, como acontecia antes.
-  const couponFixedUsdAmount = coupon?.discount_value_usd !== null && coupon?.discount_value_usd !== undefined ? Number(coupon.discount_value_usd) : null
-  const couponInapplicable = !!coupon && coupon.discount_type === 'fixed' && displayCurrency !== 'BRL' && couponFixedUsdAmount === null
-  // Promoção "50% OFF no primeiro ciclo" (achado ao vivo, 27/set/2026):
-  // MESMA função pura usada em app/api/checkout/route.ts, pra nunca
-  // divergir do que a cobrança real vai aplicar. Cupom manual e promoção
-  // automática nunca se somam -- usa o maior desconto dos dois (ver
-  // lib/pricing/first-cycle-promo.ts).
-  const { finalPrice, promoVenceu } = calcularPrecoComMaiorDesconto({
-    basePrice,
-    fullPrice,
-    promoAtiva: !!gatewayConfig?.promoAtiva,
-    planElegivel: planElegivelParaPromo(plan.name),
-    useUsd: displayCurrency !== 'BRL',
-    coupon: coupon ? { discountType: coupon.discount_type, discountValue: coupon.discount_value, discountValueUsd: coupon.discount_value_usd } : null,
-  })
-  const currencySymbol = getCurrencySymbol(displayCurrency)
-
-  // F10: texto de transparência da promoção -- só quando o desconto de 1º ciclo é o
-  // que está valendo. Valor cheio (fullPrice, já com o ajuste anual) e a data da
-  // 1ª renovação (hoje + 1 mês/ano), no idioma ativo.
-  let promoDisclosure = ''
-  if (promoVenceu) {
-    const renovacao = somarCiclo(new Date(), billingCycle)
-    const dataRenovacao = renovacao.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    promoDisclosure = (billingCycle === 'annual' ? t.promoDisclosureAnnual : t.promoDisclosureMonthly)
-      .replace('{data}', dataRenovacao)
-      .replace('{valor}', `${currencySymbol} ${formatAmount(fullPrice, lang)}`)
-  }
-
-  // Dias já pagos do plano anterior: nada é cobrado hoje (com cupom de 100% não há cobrança a anunciar).
-  const credito = finalPrice > 0 ? gatewayConfig?.credito : null
-  const emData = (d: string) => new Date(d).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  const descidaTexto = gatewayConfig?.descidaEm
-    ? t.descida.replaceAll('{data}', emData(gatewayConfig.descidaEm)).replace('{plano}', planName).replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
-    : ''
-  // Subir de plano: mostra o valor exato que sai do cartão agora e o das próximas cobranças.
-  const diferenca = gatewayConfig?.diferenca
-    ? diferencaDePlano(finalPrice, gatewayConfig.diferenca.pagoNoCiclo, gatewayConfig.diferenca.fracao) : null
-  const creditoTexto = credito
-    ? t.creditNote
-      .replace('{origem}', credito.planoOrigem)
-      .replace('{dias}', credito.dias === 1 ? t.creditOneDay : t.creditDays.replace('{n}', String(credito.dias)))
-      .replace('{plano}', planName)
-      .replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
-      .replace('{data}', new Date(credito.primeiraCobranca).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }))
-    : ''
-
-  // Sem promoção nem dias trazidos: diz antes de pagar que renova, por quanto e quando.
-  const renovaNota = finalPrice > 0 && !promoVenceu && !credito && !isNativePlanSwitch
-    ? t.renovaNota
-      .replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
-      .replace('{data}', somarCiclo(new Date(), billingCycle).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }))
-      .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)
-    : ''
+  const resumo = montarResumo({ plan, planName, billingCycle, gatewayConfig, coupon, isNativePlanSwitch, lang, t })
+  const { finalPrice, promoVenceu, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, credito, diferenca } = resumo
 
   // --- Idempotency nonce ---
   // BUG CORRIGIDO (validação do zero, 3ª rodada): antes era gerado dentro
@@ -317,67 +199,8 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     }
   }
 
-  // F59 (auditoria 12/out/2026): o modal não era um diálogo para tecnologia
-  // assistiva (sem role/aria-modal, sem foco inicial, sem Esc). Foco no diálogo ao
-  // abrir (tabIndex -1) e Esc fecha -- exceto durante o envio do pagamento, quando o
-  // botão de fechar também fica desabilitado (não dá para abandonar a meio).
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    dialogRef.current?.focus()
-  }, [])
-
-  // O cadastro já pede nome, CPF, telefone e endereço: aproveita o que a
-  // pessoa já informou, sem sobrescrever o que ela digitar aqui.
-  const userId = session?.user?.id
-  useEffect(() => {
-    if (!userId) return
-    let cancelado = false
-    ;(async () => {
-      try {
-        const { getSupabase } = await import('@/lib/supabase')
-        const sb = getSupabase()
-        const [{ data: perfil }, { data: privado }] = await Promise.all([
-          sb.from('profiles').select('name, city, state').eq('id', userId).maybeSingle(),
-          sb.from('user_secrets').select('document_number, zip_code, street, number, neighborhood, phone_whatsapp').eq('id', userId).maybeSingle(),
-        ])
-        if (cancelado) return
-        const preencher = (valor: unknown, set: React.Dispatch<React.SetStateAction<string>>) => {
-          if (typeof valor === 'string' && valor.trim()) set(atual => atual || valor.trim())
-        }
-        preencher(perfil?.name, setName)
-        preencher(perfil?.city, setCity)
-        if (typeof perfil?.state === 'string' && perfil.state.trim().length === 2) preencher(perfil.state.toUpperCase(), setState)
-        preencher(privado?.document_number, setDoc)
-        preencher(privado?.phone_whatsapp, setPhone)
-        preencher(privado?.zip_code, setCep)
-        preencher(privado?.street, setStreet)
-        preencher(privado?.number, setAddressNumber)
-        preencher(privado?.neighborhood, setNeighborhood)
-      } catch {
-        // sem os dados do cadastro, o formulário segue em branco como antes
-      }
-    })()
-    return () => { cancelado = true }
-  }, [userId])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading && !trocandoCartao) onClose()
-      // Tab não pode sair para a página que está atrás da janela de pagamento.
-      const caixa = dialogRef.current
-      if (e.key !== 'Tab' || !caixa) return
-      const itens = [...caixa.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])')]
-        .filter(el => el.offsetParent !== null && el.tabIndex >= 0)
-      if (!itens.length) return
-      const atual = document.activeElement
-      const alvo = e.shiftKey ? itens[0] : itens[itens.length - 1]
-      if (atual === alvo || atual === caixa && e.shiftKey || !caixa.contains(atual)) {
-        e.preventDefault()
-        ;(e.shiftKey ? itens[itens.length - 1] : itens[0]).focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [loading, onClose, trocandoCartao])
+  const dialogRef = useJanela({ loading, trocandoCartao, onClose })
+  usePreencherDoCadastro(session?.user?.id, { setName, setCity, setState, setDoc, setPhone, setCep, setStreet, setAddressNumber, setNeighborhood })
 
   // --- Initialize Gateway SDK ---
   // Depende só de gateway/chave (não do objeto inteiro): renovar o
@@ -589,37 +412,8 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     setTokenizing(true)
     setError('')
     try {
-      const res = await fetch('/api/checkout/tokenize-card', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          creditCard: {
-            holderName: cardHolderName,
-            number: cardNumber.replace(/\s/g, ''),
-            expMonth: cardExpMonth,
-            expYear: cardExpYear,
-            cvv: cardCvv,
-          },
-          billingAddress: {
-            cep: cep.replace(/\D/g, ''),
-            street,
-            number: addressNumber,
-            neighborhood,
-            city,
-            state,
-          },
-          doc: doc.replace(/\D/g, ''),
-          phone: phone.replace(/\D/g, ''),
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error || t.errCheckoutInit)
-      }
-      await handleServerCheckout({ gatewayToken: data.token })
+      const endereco = { cep: cep.replace(/\D/g, ''), street, number: addressNumber, neighborhood, city, state }
+      await handleServerCheckout({ gatewayToken: await tokenizarAsaas({ accessToken: session.access_token, cartao, endereco, doc, phone, erro: t.errCheckoutInit }) })
     } catch (err) {
       setError((err as Error).message || t.errUnexpected)
     } finally {
@@ -644,31 +438,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     setTokenizing(true)
     setError('')
     try {
-      const tokRes = await fetch(`https://api.pagar.me/core/v5/tokens?appId=${gatewayConfig.publicKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'card',
-          card: {
-            number: cardNumber.replace(/\s/g, ''),
-            holder_name: cardHolderName,
-            exp_month: parseInt(cardExpMonth, 10),
-            exp_year: parseInt(cardExpYear, 10),
-            cvv: cardCvv,
-          },
-        }),
-      })
-      const tokData = await tokRes.json()
-      if (!tokRes.ok || !tokData.id) {
-        // BUG CORRIGIDO (achado ao vivo via workflow de auditoria,
-        // 2026-09-25): tokData.message é a mensagem crua da API da Pagar.me
-        // (sem locale, tipicamente PT/EN) — vazava sem tradução pro
-        // visitante ES, diferente dos caminhos Stripe/Mercado Pago neste
-        // mesmo arquivo, que já passam locale explícito. Usa sempre o texto
-        // traduzido local, igual aos outros gateways.
-        throw new Error(t.pagarmeCardError)
-      }
-      await handleServerCheckout({ gatewayToken: tokData.id })
+      await handleServerCheckout({ gatewayToken: await tokenizarPagarme(gatewayConfig.publicKey, cartao, t.pagarmeCardError) })
     } catch (err) {
       setError((err as Error).message || t.errUnexpected)
     } finally {
@@ -756,78 +526,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
         </div>
 
         <div style={{ padding: '2rem' }}>
-          {/* Plan summary */}
-          <div style={{
-            background: '#f1f5f9', padding: '1rem 1.5rem', borderRadius: '12px',
-            marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-          }}>
-            <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '1.1rem' }}>
-              {t.planPrefix} {planName} {billingCycle === 'annual' && <span style={{ fontSize: '0.8em', color: '#10b981' }}>{t.annualSuffix}</span>}
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              {(coupon && !couponInapplicable) || promoVenceu ? (
-                <>
-                  <div style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.9rem' }}>
-                    {currencySymbol} {formatAmount(basePrice, lang)} {billingCycle === 'annual' ? t.perYear : t.perMonth}
-                  </div>
-                  <div style={{ fontWeight: 800, color: '#10b981', fontSize: '1.3rem' }}>
-                    {currencySymbol} {formatAmount(finalPrice, lang)} {billingCycle === 'annual' ? t.perYear : t.perMonth}
-                  </div>
-                </>
-              ) : (
-                <div style={{ fontWeight: 800, color: '#10b981', fontSize: '1.3rem' }}>
-                  {currencySymbol} {formatAmount(finalPrice, lang)} {billingCycle === 'annual' ? t.perYear : t.perMonth}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* F10: a promoção vale só no 1º ciclo -- dizer isso, com valor e data, ANTES de pagar */}
-          {promoDisclosure && (
-            <div
-              role="note"
-              style={{
-                background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f',
-                padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem',
-                fontSize: '0.88rem', lineHeight: 1.45,
-              }}
-            >
-              {promoDisclosure}
-            </div>
-          )}
-
-          {!initializing && renovaNota && (
-            <p style={{ margin: '0 0 1.5rem', color: '#475569', fontSize: '0.88rem', lineHeight: 1.45 }}>{renovaNota}</p>
-          )}
-
-          {!initializing && gatewayConfig?.promoUsadaNoDocumento && (
-            <div role="status" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
-              {t.promoUsadaNoDocumento}
-            </div>
-          )}
-
-          {!initializing && credito && !descidaTexto && (
-            <div role="note" style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', color: '#065f46', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
-              <strong style={{ display: 'block', marginBottom: '2px' }}>{t.creditTitle}</strong>
-              {creditoTexto}
-              {step === 2 && <> {t.creditCardHint}</>}
-            </div>
-          )}
-
-          {!initializing && (gatewayConfig?.planoMenor || descidaTexto) && (
-            <div role="note" style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
-              {descidaTexto || t.planoMenor}
-            </div>
-          )}
-
-          {!initializing && isNativePlanSwitch && diferenca != null && (
-            <div role="note" style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', color: '#065f46', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
-              {(diferenca > 0 ? t.subida : t.subidaSemCobranca)
-                .replace('{hoje}', `${currencySymbol} ${formatAmount(diferenca, lang)}`)
-                .replace('{valor}', `${currencySymbol} ${formatAmount(finalPrice, lang)}`)
-                .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)}
-            </div>
-          )}
+          <ResumoDoPlano resumo={resumo} gatewayConfig={gatewayConfig} planName={planName} billingCycle={billingCycle} comDesconto={(!!coupon && !couponInapplicable) || promoVenceu} initializing={initializing} isNativePlanSwitch={isNativePlanSwitch} step={step} lang={lang} t={t} />
 
           {/* Coupon (step 1 normal, ou na confirmação de troca nativa) */}
           {!initializing && (isNativePlanSwitch || step === 1) && (

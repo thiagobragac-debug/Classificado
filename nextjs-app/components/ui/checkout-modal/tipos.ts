@@ -4,3 +4,30 @@ export interface CupomAplicado {
   discount_value: number
   discount_value_usd?: number | null
 }
+
+export interface PlanoCheckout {
+  id: string
+  name: string
+  name_pt?: string | null
+  name_es?: string | null
+  price: number | string
+  promotional_price?: number | string | null
+  currency?: string | null
+}
+
+/** Resposta de /api/checkout/init. */
+export interface ConfigDoGateway {
+  gateway: string
+  publicKey: string
+  clientSecret?: string
+  currency?: string
+  unitPrice?: number | null
+  fullPrice?: number | null
+  promoAtiva?: boolean
+  promoUsadaNoDocumento?: boolean
+  planoMenor?: boolean
+  descidaEm?: string | null
+  diferenca?: { pagoNoCiclo: number, fracao: number } | null
+  exigeDadosBrasil?: boolean
+  credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null
+}
