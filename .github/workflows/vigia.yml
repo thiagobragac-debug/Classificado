@@ -1,0 +1,25 @@
+# Alarme que não depende do site nem do banco: de hora em hora confere, de fora, se a página inicial
+# abre e se o banco responde. Quando falha, o GitHub manda e-mail a quem cuida do repositório.
+name: Vigia do site
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch: {}
+
+# Nada aqui precisa do código nem de segredo.
+permissions: {}
+
+jobs:
+  vigia:
+    name: Site e banco respondem
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # O serviço gratuito dorme: a primeira resposta pode levar perto de 1 minuto. Só falha depois de 5 tentativas.
+      - name: Página inicial
+        run: |
+          curl --fail --silent --show-error --max-time 90 --retry 5 --retry-all-errors --retry-delay 30 -o inicio.html https://www.tauzeclass.com.br/
+          grep -q 'Tauze' inicio.html
+      - name: Banco de dados
+        run: curl --fail-with-body --silent --show-error --max-time 60 --retry 5 --retry-all-errors --retry-delay 30 'https://www.tauzeclass.com.br/api/health?banco=1'

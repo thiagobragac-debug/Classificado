@@ -41,3 +41,16 @@ describe('/api/health', () => {
     expect(typeof corpo.uptimeSeconds).toBe('number');
   });
 });
+
+it('com ?banco=1 diz se o banco responde, e não pergunta de novo em 30 segundos', async () => {
+  vi.useFakeTimers()
+  const buscar = vi.fn(async () => ({ ok: true, json: async () => [{ id: 'p' }] }) as unknown as Response)
+  vi.stubGlobal('fetch', buscar)
+  const pedir = async () => (await GET(new Request('http://x/api/health?banco=1'))).status
+  expect([await pedir(), await pedir()]).toEqual([200, 200])
+  expect(buscar).toHaveBeenCalledTimes(1)
+  buscar.mockRejectedValue(new Error('fora'))
+  vi.advanceTimersByTime(31_000)
+  expect(await pedir()).toBe(503)
+  vi.useRealTimers(); vi.unstubAllGlobals()
+})
