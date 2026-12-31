@@ -1,7 +1,8 @@
 'use client'
 
 import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import { getSupabase } from '@/lib/supabase'
 import { imageUrl } from '@/lib/anuncios/storage'
 import { isSafeExternalUrl } from '@/lib/seguranca/safe-url'
 import { precoDoAnuncio } from '../_lib/preco'
@@ -54,6 +55,16 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
 }) {
   const janela = useJanela(true, onFechar)
 
+  // Mostrava o código interno ("sub-bovinos-nelore").
+  const [subcategoria, setSubcategoria] = useState('')
+  useEffect(() => {
+    if (!ad.subcategory_id) return
+    let ativo = true
+    void getSupabase().from('subcategories').select('name_pt').eq('id', ad.subcategory_id).maybeSingle()
+      .then(({ data }: { data: { name_pt: string } | null }) => { if (ativo) setSubcategoria(data?.name_pt || '') })
+    return () => { ativo = false }
+  }, [ad.subcategory_id])
+
   const fotos: string[] = ad.images || []
   const local = [ad.city, ad.state, ad.country].filter(Boolean).join(', ')
 
@@ -96,7 +107,7 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
             {precoDoAnuncio(ad.price, ad.currency)}
             {Number(ad.price) > 0 && ad.price_unit_pt ? ` / ${ad.price_unit_pt}` : ''}{ad.negotiable ? ' (negociável)' : ''}
           </Campo>
-          <Campo rotulo="Categoria">{categoria}{ad.subcategory_id ? ` / ${ad.subcategory_id}` : ''}</Campo>
+          <Campo rotulo="Categoria">{categoria}{subcategoria ? ` / ${subcategoria}` : ''}</Campo>
           <Campo rotulo="Local">{local || 'Não informado'}</Campo>
           <Campo rotulo="Vendedor">{ad.profiles?.name || 'Desconhecido'}</Campo>
           <Campo rotulo="Criado em">{new Date(ad.created_at).toLocaleString('pt-BR')}</Campo>

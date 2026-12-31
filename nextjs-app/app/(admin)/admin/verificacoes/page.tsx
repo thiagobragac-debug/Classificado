@@ -180,7 +180,7 @@ export default function VerificacoesPage() {
   }
 
   const handleApprove = async (req: Pedido) => {
-    if (!(await confirm(`Aprovar e conceder o selo para ${getUserName(req)}? ${nomesDiferentes(req) ? 'Os dois nomes aparecem no site: confira se são os do documento.' : 'Confira se é o nome do documento.'}`))) return
+    if (!(await confirm(`Aprovar e conceder o selo para ${getUserName(req)}? ${nomesDiferentes(req) ? 'No site aparece só o primeiro nome. Confira os dois com o documento.' : 'Confira se é o nome do documento.'}`))) return
     try {
       if (!(await aplicarVerificacao(req.user_id, true, req.id, undefined, false, req.profiles))) return
       showToast('Selo concedido com sucesso!', 'success')

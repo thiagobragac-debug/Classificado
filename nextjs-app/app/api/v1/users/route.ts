@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
   // Esta rota usa service_role, que ignora a policy que esconde bloqueados: o
   // filtro precisa estar aqui, e só funciona com !inner.
   const embed = `user_secrets!inner(${secretFields}, is_blocked)`
-  const selectFields = `id, name, avatar_url, bio, country, state, city, verified, ads_count, created_at, banner_url, ${embed}, ads!inner(id)`
+  const selectFields = `id, name:nome_publico, avatar_url, bio, country, state, city, verified, ads_count, created_at, banner_url, ${embed}, ads!inner(id)`
 
   const consultar = (soContar: boolean) => {
     let q = supabase

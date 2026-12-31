@@ -295,7 +295,7 @@ export default function AdminAuctionLots() {
     // current_bid/winner_id (o histórico do lance) sem nenhum sinal específico disso ao admin.
     const lot = lots.find(l => l.id === id) as Lote
     const mensagem = lot?.current_bid > 0
-      ? `Este lote já tem um lance de R$ ${Number(lot.current_bid).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${lot.winner ? ` (${lot.winner.display_name || lot.winner.name})` : ''}. Excluir apaga esse histórico de lance permanentemente. Continuar?`
+      ? `Este lote já tem um lance de R$ ${Number(lot.current_bid).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${lot.winner ? ` (${lot.winner.name})` : ''}. Excluir apaga esse histórico de lance permanentemente. Continuar?`
       : 'Tem certeza que deseja excluir este lote?'
     if (!(await confirm(mensagem))) return
     const supabase = getSupabase()
@@ -391,7 +391,7 @@ export default function AdminAuctionLots() {
                         </div>
                         {lot.winner && (
                           <div style={{ fontSize: '0.78rem', color: 'var(--adm-text-muted)' }}>
-                            🏆 {lot.winner.display_name || lot.winner.name}
+                            🏆 {lot.winner.name}
                           </div>
                         )}
                         {contatos[lot.id] && (

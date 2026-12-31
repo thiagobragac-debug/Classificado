@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ from: (t: string) => {
     delete: () => { apagar = true; return q },
     eq: (_c: string, v: unknown) => { if (apagar) { h.apagadas.push(v); h.avaliacoes = h.avaliacoes.filter(a => a.id !== v) } return q },
     then: (ok: (r: unknown) => unknown) => Promise.resolve({
-      data: apagar ? [{ id: 'x' }] : t === 'profiles' ? [{ id: 'ana', name: 'Ana', display_name: null, slug: null }, { id: 'loja', name: 'José', display_name: 'Loja Boa', slug: 'loja-boa' }] : h.avaliacoes,
+      data: apagar ? [{ id: 'x' }] : t === 'profiles' ? [{ id: 'ana', name: 'Ana', slug: null }, { id: 'loja', name: 'Loja Boa', slug: 'loja-boa' }] : h.avaliacoes,
       count: h.avaliacoes.length, error: null }).then(ok),
   }
   for (const m of ['select', 'order', 'range', 'in', 'or', 'limit']) q[m] = () => q
@@ -32,7 +32,7 @@ it('lista a avaliação e só apaga depois da confirmação', async () => {
   expect(await screen.findByText('Ofensa')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Loja Boa' })).toHaveAttribute('href', '/vendedor/loja-boa')
   fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Voltar' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   expect(h.apagadas).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))

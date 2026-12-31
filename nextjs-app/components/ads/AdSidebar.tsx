@@ -23,7 +23,7 @@ const TRANSLATIONS = {
     memberSince: 'Membro desde',
     whatsappCta: 'Falar pelo WhatsApp',
     whatsappUnavailable: 'Este vendedor não informou WhatsApp. Envie uma mensagem pelo site.',
-    sendMessage: 'Enviar Mensagem Interna',
+    sendMessage: 'Enviar mensagem pelo site',
     closeMessage: 'Fechar Mensagem',
     share: 'Compartilhar',
     copied: 'Copiado!',
@@ -49,7 +49,7 @@ const TRANSLATIONS = {
     memberSince: 'Miembro desde',
     whatsappCta: 'Hablar por WhatsApp',
     whatsappUnavailable: 'Este vendedor no informó WhatsApp. Envía un mensaje por el sitio.',
-    sendMessage: 'Enviar Mensaje Interno',
+    sendMessage: 'Enviar mensaje por el sitio',
     closeMessage: 'Cerrar Mensaje',
     share: 'Compartir',
     copied: '¡Copiado!',
@@ -75,7 +75,6 @@ interface Profile {
   id: string;
   slug: string;
   name: string | null;
-  display_name: string | null;
   avatar_url: string | null;
   verified: boolean | null;
   created_at: string;
@@ -163,7 +162,7 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
     }
   };
 
-  const sellerName = ad.profiles?.display_name || ad.profiles?.name || tr.defaultSeller;
+  const sellerName = ad.profiles?.name || tr.defaultSeller;
   const sellerInitial = sellerName.charAt(0).toUpperCase();
   const locationParts = [ad.city, ad.state, ad.country].filter(Boolean);
   // Mesmo padrão já correto de components/ads/AdCard.tsx pra price_unit_es

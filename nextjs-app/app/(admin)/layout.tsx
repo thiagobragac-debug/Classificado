@@ -51,7 +51,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const [{ data: profile }, pendingRecovery] = await Promise.all([
     supabase
       .from('profiles')
-      .select('name, user_secrets(is_admin, is_blocked)')
+      .select('name:nome_publico, user_secrets(is_admin, is_blocked)')
       .eq('id', user.id)
       .single(),
     sessaoEmRecuperacao(),

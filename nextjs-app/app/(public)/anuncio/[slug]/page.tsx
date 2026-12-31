@@ -178,7 +178,6 @@ interface AnuncioDaPagina {
     id: string;
     slug: string;
     name: string | null;
-    display_name: string | null;
     avatar_url: string | null;
     verified: boolean | null;
     created_at: string;
@@ -192,7 +191,7 @@ const resolveAdBySlug = cache(async (slugParam: string) => {
   const supabase = createAnonClient(0);
   const { data, error } = await supabase
     .from('ads')
-    .select('id, slug, title_pt, title_es, description, description_es, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified), categories!inner(name_pt, name_es, icon)')
+    .select('id, slug, title_pt, title_es, description, description_es, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name:nome_publico, avatar_url, verified, created_at, email_verified, phone_verified), categories!inner(name_pt, name_es, icon)')
     .eq('slug', slugParam)
     .maybeSingle();
   exigirLeitura('ads', error);
@@ -485,7 +484,7 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
             ...(ad.expires_at ? { priceValidUntil: new Date(ad.expires_at).toISOString().slice(0, 10) } : {}),
             seller: {
               '@type': 'Person',
-              name: ad.profiles?.display_name || ad.profiles?.name || 'Vendedor',
+              name: ad.profiles?.name || 'Vendedor',
             },
           },
         } : {}),

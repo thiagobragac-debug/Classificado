@@ -18,7 +18,7 @@ export async function getCurrentUser() {
     // 'pais' não existe em profiles (a coluna real é 'country') — a query inteira falhava (42703),
     // fazendo getCurrentUser() sempre devolver null. Função sem nenhum chamador hoje (código morto),
     // mas quebraria assim que alguém reativasse — corrigido preventivamente.
-    .select('id, name, display_name, avatar_url, verified, country, user_secrets(plan)')
+    .select('id, name:nome_publico, avatar_url, verified, country, user_secrets(plan)')
     .eq('id', session.user.id)
     .maybeSingle();
 

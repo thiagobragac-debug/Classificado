@@ -92,7 +92,7 @@ export default function AdminDenuncias() {
     const from = (currentPage - 1) * pageSize
     const to = from + pageSize - 1
 
-    let q = supabase.from('reports').select('*, ads(title_pt, slug, description, price, currency, images, video_url, city, state, updated_at), profiles!reporter_id(name)', { count: 'exact' })
+    let q = supabase.from('reports').select('*, ads(title_pt, slug, description, price, currency, images, video_url, city, state, updated_at), profiles!reporter_id(name:nome_publico)', { count: 'exact' })
     if (severityFilter) q = q.eq('severity', severityFilter)
     if (statusFilter) q = q.eq('status', statusFilter)
 
@@ -104,7 +104,7 @@ export default function AdminDenuncias() {
       const term = `%${debouncedSearch}%`
       const [adsMatch, profilesMatch] = await Promise.all([
         supabase.from('ads').select('id').ilike('title_pt', term).limit(500),
-        supabase.from('profiles').select('id').ilike('name', term).limit(500),
+        supabase.from('profiles').select('id').ilike('nome_publico', term).limit(500),
       ])
       const adIds = (adsMatch.data || []).map((a: { id: string }) => a.id)
       const reporterIds = (profilesMatch.data || []).map((p: { id: string }) => p.id)
@@ -265,7 +265,7 @@ export default function AdminDenuncias() {
       const term = `%${debouncedSearch}%`
       const [adsMatch, profilesMatch] = await Promise.all([
         supabase.from('ads').select('id').ilike('title_pt', term).limit(500),
-        supabase.from('profiles').select('id').ilike('name', term).limit(500),
+        supabase.from('profiles').select('id').ilike('nome_publico', term).limit(500),
       ])
       const adIds = (adsMatch.data || []).map((a: { id: string }) => a.id)
       const reporterIds = (profilesMatch.data || []).map((p: { id: string }) => p.id)

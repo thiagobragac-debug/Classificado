@@ -73,7 +73,7 @@ export async function getMyFavorites() {
   // /painel, não só quando a aba é aberta. Mesmo teto de lib/supabase-panel.ts/getMyBilling.
   const { data, error } = await getSupabase()
     .from('favorites')
-    .select('*, ads(*, profiles(name))')
+    .select('*, ads(*, profiles(name:nome_publico))')
     .eq('user_id', session.user.id)
     .order('created_at', { ascending: false })
     .limit(100);

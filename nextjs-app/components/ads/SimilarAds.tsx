@@ -38,7 +38,7 @@ export async function SimilarAds({ currentAdId, categoryId, city, state }: Simil
   // Faltava title_es/price_unit_es — mesma classe de bug já corrigida em getAdsListagem
   // (lib/services/ads.service.ts) — SimilarAdsCarousel.tsx sempre caía no fallback _pt mesmo com
   // tradução real preenchida, porque a coluna nem chegava até o componente.
-  const fields = 'id, slug, title_pt, title_es, price, currency, price_unit_pt, price_unit_es, images, city, state, featured, category_id, created_at, profiles!inner(id, name)';
+  const fields = 'id, slug, title_pt, title_es, price, currency, price_unit_pt, price_unit_es, images, city, state, featured, category_id, created_at, profiles!inner(id, name:nome_publico)';
 
   try {
     // Níveis 1 (cidade) e 2 (estado): Eram 2 round-trips SEQUENCIAIS mesmo sendo consultas

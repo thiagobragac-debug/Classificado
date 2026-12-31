@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
   const { data, error, count } = await filtrar(supabase
     .from('ads')
     .select(
-      'id, title_pt, title_es, description, price, currency, price_unit_pt, negotiable, condition, status, featured, images, category_id, city, state, country, location_text, views_count, created_at, expires_at, profiles!user_id(name, avatar_url, verified)',
+      'id, title_pt, title_es, description, price, currency, price_unit_pt, negotiable, condition, status, featured, images, category_id, city, state, country, location_text, views_count, created_at, expires_at, profiles!user_id(name:nome_publico, avatar_url, verified)',
       { count: 'exact' }
     )
     .order('featured', { ascending: false })

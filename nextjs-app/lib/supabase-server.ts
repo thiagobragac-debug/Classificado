@@ -162,7 +162,7 @@ export const getServerFeaturedAds = cachedPublic(async (city?: string, state?: s
       p_country: country || null,
       p_limit: limit
     })
-    .select('id, slug, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, profiles(name, avatar_url, verified)');
+    .select('id, slug, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, profiles(name:nome_publico, avatar_url, verified)');
 
   if (error) {
     console.error("Error fetching localized featured ads", error);
@@ -181,7 +181,7 @@ export const getServerRecentAds = cachedPublic(async (city?: string, state?: str
       p_limit: limit,
       p_offset: 0
     })
-    .select('id, slug, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, profiles(name, avatar_url, verified)')
+    .select('id, slug, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, profiles(name:nome_publico, avatar_url, verified)')
     .limit(limit);
     
   if (error) {

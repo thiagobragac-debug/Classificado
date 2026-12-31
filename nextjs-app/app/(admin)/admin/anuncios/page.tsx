@@ -136,7 +136,7 @@ export default function AdminAnuncios() {
     const to = from + pageSize - 1
 
     const aplicarFiltro = await montarFiltro()
-    const q = aplicarFiltro(supabase.from('ads').select('*, profiles(name)', { count: 'exact' }))
+    const q = aplicarFiltro(supabase.from('ads').select('*, profiles(name:nome_publico)', { count: 'exact' }))
     const { data, count, error } = await q.order('created_at', { ascending: false }).range(from, to)
 
     if (paginaAcabou(currentPage, data, error)) return setCurrentPage(currentPage - 1)
@@ -397,7 +397,7 @@ export default function AdminAnuncios() {
       const supabase = getSupabase()
       const aplicarFiltro = await montarFiltro()
       const exportAds = await buscarTudo<AnuncioExportado>((de, ate) =>
-        aplicarFiltro(supabase.from('ads').select('id, title_pt, category_id, price, country, status, created_at, profiles(name)'))
+        aplicarFiltro(supabase.from('ads').select('id, title_pt, category_id, price, country, status, created_at, profiles(name:nome_publico)'))
           .order('created_at', { ascending: false }).order('id').range(de, ate))
 
       baixarCsv('anuncios_export.csv', montarCsv(

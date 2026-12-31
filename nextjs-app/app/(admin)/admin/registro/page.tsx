@@ -154,6 +154,6 @@ async function buscarNomes(registros: Registro[]): Promise<Record<string, string
     if (error) console.warn(`[Registro] nomes de ${tabela}:`, error.message)
     return (data || []) as unknown as Record<string, string | null>[]
   }
-  const [pessoas, anuncios, leiloes] = await Promise.all([ler('profiles', 'id, name, display_name'), ler('ads', 'id, title_pt'), ler('auction_events', 'id, title')])
-  return Object.fromEntries([...pessoas, ...anuncios, ...leiloes].map(l => [l.id, l.name || l.display_name || l.title_pt || l.title || '']))
+  const [pessoas, anuncios, leiloes] = await Promise.all([ler('profiles', 'id, name:nome_publico'), ler('ads', 'id, title_pt'), ler('auction_events', 'id, title')])
+  return Object.fromEntries([...pessoas, ...anuncios, ...leiloes].map(l => [l.id, l.name || l.title_pt || l.title || '']))
 }

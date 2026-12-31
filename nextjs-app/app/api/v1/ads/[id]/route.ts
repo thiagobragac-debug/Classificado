@@ -76,8 +76,8 @@ export async function GET(
   // aplicava aqui. is_blocked sempre embutido (independe de full_access) só pra checar e descartar
   // abaixo — nunca sai na resposta.
   const profileFields = isFullAccess
-    ? 'id, name, avatar_url, verified, user_secrets(phone_whatsapp, is_blocked)'
-    : 'id, name, avatar_url, verified, user_secrets(is_blocked)'
+    ? 'id, name:nome_publico, avatar_url, verified, user_secrets(phone_whatsapp, is_blocked)'
+    : 'id, name:nome_publico, avatar_url, verified, user_secrets(is_blocked)'
   const { data: rawData, error } = await supabase
     .from('ads')
     .select(

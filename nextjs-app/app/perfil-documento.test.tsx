@@ -59,7 +59,7 @@ describe('selo de verificado e troca de nome', () => {
     fireEvent.change(nome(), { target: { value: 'Fazenda Famosa' } })
     salvar()
     await screen.findByRole('alertdialog')
-    fireEvent.click(screen.getByText('Cancelar'))
+    fireEvent.click(screen.getByText('Voltar'))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(updateProfile).not.toHaveBeenCalled()
   })

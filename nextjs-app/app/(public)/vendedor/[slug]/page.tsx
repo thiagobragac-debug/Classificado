@@ -20,7 +20,7 @@ type Props = {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const PROFILE_COLS = 'id, slug, name, display_name, created_at, verified, avatar_url, banner_url';
+const PROFILE_COLS = 'id, slug, name:nome_publico, created_at, verified, avatar_url, banner_url';
 
 // Next.js React cache dedups this call per request — generateMetadata e
 // VendedorPage chamam com o MESMO slugParam, então só bate no banco uma vez.
@@ -79,7 +79,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
   if (!profile) notFound();
 
-  const sellerName = profile.display_name || profile.name || 'Vendedor';
+  const sellerName = profile.name || 'Vendedor';
   const ogImage = toAbsoluteImageUrl(profile.avatar_url) || toAbsoluteImageUrl(profile.banner_url) || FALLBACK_OG_IMAGE;
 
   // ?lang= dependia da MESMA URL servir dois conteúdos — /es/vendedor/{slug} agora é uma URL real e
@@ -156,7 +156,7 @@ export default async function VendedorPage(props: Props) {
     geoCookie: null,
   };
 
-  const sellerName = profile.display_name || profile.name || (lang === 'es' ? 'Vendedor Anónimo' : 'Vendedor Anônimo');
+  const sellerName = profile.name || (lang === 'es' ? 'Vendedor Anónimo' : 'Vendedor Anônimo');
 
   return (
     <div className="flex-1 flex flex-col" style={{ marginTop: 'var(--header-h)' }}>

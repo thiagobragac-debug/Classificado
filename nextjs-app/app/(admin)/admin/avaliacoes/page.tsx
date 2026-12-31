@@ -43,7 +43,7 @@ export default function AdminAvaliacoes() {
     if (busca) {
       // Autor e vendedor ficam em outra tabela, sem ligação direta: acha as pessoas antes.
       const termo = contemParaOr(busca)
-      const { data } = await supabase.from('profiles').select('id').or(`name.ilike.${termo},display_name.ilike.${termo}`).limit(200)
+      const { data } = await supabase.from('profiles').select('id').ilike('nome_publico', termo).limit(200)
       const ids = (data || []).map((p: { id: string }) => p.id).join(',')
       q = q.or([`comment.ilike.${termo}`, ...(ids ? [`seller_id.in.(${ids})`, `reviewer_id.in.(${ids})`] : [])].join(','))
     }
@@ -55,7 +55,7 @@ export default function AdminAvaliacoes() {
     } else {
       const linhas = (data || []) as Avaliacao[]
       const ids = [...new Set(linhas.flatMap(a => [a.seller_id, a.reviewer_id]).filter(Boolean))]
-      const { data: perfis } = ids.length ? await supabase.from('profiles').select('id, name, display_name, slug').in('id', ids) : { data: [] }
+      const { data: perfis } = ids.length ? await supabase.from('profiles').select('id, name:nome_publico, slug').in('id', ids) : { data: [] }
       setPessoas(Object.fromEntries(((perfis || []) as Pessoa[]).map(p => [p.id, p])))
       setAvaliacoes(linhas)
       setTotal(count ?? 0)
@@ -63,7 +63,7 @@ export default function AdminAvaliacoes() {
     setLoading(false)
   }
 
-  const nomeDe = (id: string | null) => (id && (pessoas[id]?.display_name || pessoas[id]?.name)) || 'Desconhecido'
+  const nomeDe = (id: string | null) => (id && (pessoas[id]?.name)) || 'Desconhecido'
 
   const apagar = async (a: Avaliacao) => {
     if (apagando) return

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface LoteComLance { id: string; current_bid?: number | string | null }
-export interface Vencedor { name: string | null; display_name: string | null }
+export interface Vencedor { name: string | null }
 
 // Quem está vencendo cada lote. Só devolve algo para o admin: a leitura de
 // auction_lot_bids é restrita ao próprio licitante e ao admin (migration
@@ -24,7 +24,7 @@ export async function carregarVencedores(
   if (!lances.length) return {};
 
   const { data: perfis, error } = await supabase
-    .from('profiles').select('id, name, display_name').in('id', [...new Set(lances.map(l => l.user_id))]);
+    .from('profiles').select('id, name:nome_publico').in('id', [...new Set(lances.map(l => l.user_id))]);
   if (error) console.error('[vencedores-leilao]', error.message);
   const porId = new Map((perfis ?? []).map(p => [p.id, p as Vencedor]));
   return Object.fromEntries(lances.flatMap(l => {
@@ -49,7 +49,7 @@ export async function carregarLances(supabase: SupabaseClient, loteId: string): 
   if (error) { console.error('[vencedores-leilao]', error.message); return null; }
   if (!data?.length) return [];
   const { data: perfis } = await supabase
-    .from('profiles').select('id, name, display_name').in('id', [...new Set(data.map(l => l.user_id))]);
-  const nomes = new Map((perfis ?? []).map(p => [p.id, p.display_name || p.name]));
+    .from('profiles').select('id, name:nome_publico').in('id', [...new Set(data.map(l => l.user_id))]);
+  const nomes = new Map((perfis ?? []).map(p => [p.id, p.name]));
   return data.map(l => ({ id: l.id, valor: Number(l.amount), nome: nomes.get(l.user_id) || 'Sem nome', quando: l.created_at }));
 }
