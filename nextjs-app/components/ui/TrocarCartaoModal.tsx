@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useVoltarFecha } from '@/lib/telas/voltar-fecha'
 import { loadStripe, type Stripe } from '@stripe/stripe-js'
 import { Elements } from '@stripe/react-stripe-js'
 import { useAuth } from '@/components/AuthProvider'
@@ -45,8 +46,11 @@ const campo: React.CSSProperties = { width: '100%', padding: '12px 14px', border
 const rotulo: React.CSSProperties = { display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }
 const botao: React.CSSProperties = { width: '100%', padding: '1rem', background: '#047857', color: '#fff', border: 'none', borderRadius: '10px', fontSize: '1.05rem', fontWeight: 600, cursor: 'pointer' }
 
-/** Troca o cartão da assinatura vigente. O número do cartão vai direto do navegador para a operadora. */
-export default function TrocarCartaoModal({ onClose, onTrocado }: { onClose: () => void; onTrocado?: () => void }) {
+/**
+ * Troca o cartão da assinatura vigente. O número do cartão vai direto do navegador para a operadora.
+ * `onOcupado`: aberta por cima da compra, que cuida do "voltar" e precisa saber se há cobrança em curso.
+ */
+export default function TrocarCartaoModal({ onClose, onTrocado, onOcupado }: { onClose: () => void; onTrocado?: () => void; onOcupado?: (ocupado: boolean) => void }) {
   const { session } = useAuth()
   const { lang: idioma } = useLang()
   const lang = idioma === 'es' ? 'es' : 'pt'
@@ -89,6 +93,8 @@ export default function TrocarCartaoModal({ onClose, onTrocado }: { onClose: () 
 
   useEffect(() => { void iniciar() }, [iniciar])
   useEffect(() => { dialogo.current?.focus() }, [])
+  useEffect(() => { onOcupado?.(ocupado) }, [ocupado, onOcupado])
+  useVoltarFecha(!onOcupado, onClose, ocupado)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !ocupado) onClose() }
     window.addEventListener('keydown', tecla)

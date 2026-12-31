@@ -5,6 +5,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { imagemAbre } from '@/lib/anuncios/imagem-abre';
 import { updateProfile, getSupabase, safeFileExt } from '@/lib/supabase';
 import { resendVerificationEmail } from '@/lib/supabase-panel';
 import { showToast } from '@/lib/toast';
@@ -147,8 +148,8 @@ const SIGLAS: Record<string, string> = { brasil: 'BR', argentina: 'AR', paraguai
 const siglaDoPais = (pais?: string | null) => (pais && (SIGLAS[pais.trim().toLowerCase()] || pais.trim().toUpperCase())) || 'BR';
 
 const profileSchema = z.object({
-  name: z.string().min(2),
-  display_name: z.string().optional(),
+  name: z.string().trim().min(2),
+  display_name: z.string().trim().optional(),
   phone_whatsapp: z.string().optional(),
   document_number: z.string().optional(),
   zip_code: z.string().optional(),
@@ -277,6 +278,10 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
       showToast(t.imageTooLarge, 'error');
       return;
     }
+    if (!(await imagemAbre(file))) {
+      showToast(t.imageError, 'error');
+      return;
+    }
     setUploadingAvatar(true);
     try {
       const previousUrl = avatarUrl;
@@ -313,6 +318,10 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
     }
     if (file.size > MAX_IMAGEM_PERFIL) {
       showToast(t.imageTooLarge, 'error');
+      return;
+    }
+    if (!(await imagemAbre(file))) {
+      showToast(t.imageError, 'error');
       return;
     }
     setUploadingBanner(true);
@@ -501,13 +510,13 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
             <div className={styles.formGrid}>
               <div>
                 <label htmlFor="perfil-name" className={styles.formLabel}>{t.fullName}</label>
-                <input id="perfil-name" {...register('name')} placeholder={t.namePh} className={styles.formInput} />
+                <input id="perfil-name" {...register('name')} maxLength={120} placeholder={t.namePh} className={styles.formInput} />
                 {errors.name && <span className={styles.formError}>{t.nameTooShort}</span>}
               </div>
 
               <div>
                 <label htmlFor="perfil-display_name" className={styles.formLabel}>{t.displayName}</label>
-                <input id="perfil-display_name" {...register('display_name')} placeholder={t.displayNamePh} className={styles.formInput} />
+                <input id="perfil-display_name" {...register('display_name')} maxLength={120} placeholder={t.displayNamePh} className={styles.formInput} />
               </div>
 
               <div>
@@ -545,17 +554,17 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
 
               <div>
                 <label htmlFor="perfil-neighborhood" className={styles.formLabel}>{t.neighborhood}</label>
-                <input id="perfil-neighborhood" {...register('neighborhood')} maxLength={200} placeholder={t.neighborhoodPh} className={styles.formInput} />
+                <input id="perfil-neighborhood" {...register('neighborhood')} maxLength={150} placeholder={t.neighborhoodPh} className={styles.formInput} />
               </div>
 
               <div>
                 <label htmlFor="perfil-city" className={styles.formLabel}>{t.city}</label>
-                <input id="perfil-city" {...register('city')} placeholder={t.cityPh} className={styles.formInput} />
+                <input id="perfil-city" {...register('city')} maxLength={150} placeholder={t.cityPh} className={styles.formInput} />
               </div>
 
               <div>
                 <label htmlFor="perfil-state" className={styles.formLabel}>{country === 'BR' ? t.state : t.province}</label>
-                <input id="perfil-state" {...register('state')} placeholder={country === 'BR' ? t.statePh : ''} className={styles.formInput} />
+                <input id="perfil-state" {...register('state')} maxLength={100} placeholder={country === 'BR' ? t.statePh : ''} className={styles.formInput} />
               </div>
 
               <div>
@@ -571,7 +580,7 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
 
               <div style={{ gridColumn: '1 / -1' }}>
                 <label htmlFor="perfil-bio" className={styles.formLabel}>{t.bio}</label>
-                <textarea id="perfil-bio" {...register('bio')} rows={3} placeholder={t.bioPh} className={styles.formInput} style={{ resize: 'vertical' }} />
+                <textarea id="perfil-bio" {...register('bio')} rows={3} maxLength={5000} placeholder={t.bioPh} className={styles.formInput} style={{ resize: 'vertical' }} />
               </div>
             </div>
 

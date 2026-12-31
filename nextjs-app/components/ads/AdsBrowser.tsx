@@ -421,9 +421,9 @@ export default function AdsBrowser({
                   <p style={{ color: 'var(--clr-text-muted)', fontSize: 'var(--fs-base)', maxWidth: '360px', marginBottom: 'var(--sp-8)', lineHeight: 1.6 }}>{T.emptyDesc}</p>
                   {narrowestFilter ? (
                     <>
-                      <button onClick={narrowestFilter.action} className="btn btn--primary" style={{ padding: '12px 32px' }}>
+                      <button onClick={narrowestFilter.action} className="btn btn--primary" style={{ padding: '12px 32px', maxWidth: '100%' }}>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                        <span>{T.emptyBtnRemove(narrowestFilter.label)}</span>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{T.emptyBtnRemove(narrowestFilter.label)}</span>
                       </button>
                       <button onClick={clearFilters} style={{ marginTop: 'var(--sp-3)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--clr-text-muted)', fontSize: 'var(--fs-sm)', textDecoration: 'underline' }}>
                         {T.emptyBtnClearAll}

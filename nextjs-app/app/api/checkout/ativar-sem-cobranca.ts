@@ -3,6 +3,8 @@ import type { createAdminClient } from '@/lib/supabase-admin'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import type { Credito } from '@/lib/gateways/credito'
 import { somarCiclo } from '@/lib/datas/somar-meses'
+import { comNovaTentativa } from '@/lib/gateways/com-nova-tentativa'
+import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import type { ERRORS } from './textos'
 
 // Cupom de 100%.
@@ -59,11 +61,6 @@ export async function ativarSemCobranca({ supabase, user, plan, cycle, credito, 
     return NextResponse.json({ error: tx.internal }, { status: 500 })
   }
 
-  await supabase.from('profiles').update({
-    subscription_status: 'active',
-    plan_expires_at: end.toISOString()
-  }).eq('id', user.id)
-
   let planEnum = 'free'
   if (plan.name.toLowerCase().includes('premium')) planEnum = 'premium'
   else if (plan.name.toLowerCase().includes('pro')) planEnum = 'pro'
@@ -76,18 +73,26 @@ export async function ativarSemCobranca({ supabase, user, plan, cycle, credito, 
   // exceção por erro de escrita), finalizarCancelamentoAntigo() rodava
   // do mesmo jeito — cancelando a assinatura antiga de verdade enquanto
   // o entitlement real do cliente ficava preso no plano antigo.
-  const { data: secretsResult, error: secretsErr } = await supabase.from('user_secrets').update({
+  const { data: secretsResult, error: secretsErr } = await comNovaTentativa(() => supabase.from('user_secrets').update({
     plan: planEnum,
     plan_id: plan.id
-  }).eq('id', user.id).select('id')
+  }).eq('id', user.id).select('id'))
 
   if (secretsErr || !secretsResult || secretsResult.length === 0) {
     console.error('[Checkout] Falha ao sincronizar user_secrets (bypass 100% off) — assinatura antiga NÃO será cancelada:', secretsErr?.message || 'nenhuma linha afetada')
-    if (appliedCoupon) {
+    // O cupom só volta se a assinatura, que já ficou ativa, for desfeita: senão ele valeria duas vezes.
+    const { data: desfeita } = await comNovaTentativa(() => supabase.from('subscriptions').delete().eq('id', phantomSub.id).select('id'))
+    if (!desfeita?.length) await logWebhookFailure(supabase, 'local', 'checkout', 'entitlement_update_failed', { subscriptionId: phantomSub.id, userId: user.id })
+    else if (appliedCoupon) {
       await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
     }
     return NextResponse.json({ error: tx.internal }, { status: 500 })
   }
+
+  await supabase.from('profiles').update({
+    subscription_status: 'active',
+    plan_expires_at: end.toISOString()
+  }).eq('id', user.id)
 
   // Plano liberado na hora (bypass de 100%): reavalia a cota de anúncios --
   // quem volta a assinar não pode herdar o prazo de graça de um

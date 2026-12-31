@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { depoisDeFechar, janelaNoHistorico } from '@/lib/telas/voltar-fecha';
 import dynamic from 'next/dynamic';
 import useSWR, { mutate } from 'swr';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -237,10 +238,16 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   );
   const adStats = liveAdStats || initialStats;
 
+  const abaRef = useRef<Tab>('ads');
   const switchTab = (tab: Tab) => {
     setActiveTab(tab);
     if (typeof window === 'undefined') return;
-    window.history.replaceState(null, '', '#' + tab);
+    abaRef.current = tab;
+    const gravar = () => window.history.replaceState(null, '', '#' + abaRef.current);
+    // Com uma conversa aberta, a troca de aba a fecha e desfaz a parada dela no histórico: o endereço
+    // só muda depois, senão sobrava um "voltar" sem efeito.
+    if (janelaNoHistorico()) depoisDeFechar(gravar);
+    else gravar();
     mostrarConteudo(tab);
   };
 

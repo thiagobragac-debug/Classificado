@@ -568,19 +568,20 @@ export default function VerificacoesPage() {
       )}
 
       {/* ── Lightbox: Imagem ampliada ── */}
-      {lightbox && (
-        <div
-          onClick={() => setLightbox(null)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', padding: '20px' }}
-        >
-          <img
-            src={lightbox}
-            alt="Documento ampliado"
-            style={{ maxWidth: '90vw', maxHeight: '90vh', borderRadius: '8px', objectFit: 'contain', boxShadow: '0 8px 40px rgba(0,0,0,0.6)' }}
-          />
-          <button onClick={() => setLightbox(null)} style={{ position: 'absolute', top: 20, right: 24, background: 'rgba(255,255,255,0.15)', border: 'none', color: 'white', fontSize: '1.8rem', cursor: 'pointer', borderRadius: '50%', width: 44, height: 44, lineHeight: 1 }}>×</button>
-        </div>
-      )}
+      {lightbox && <DocumentoAmpliado src={lightbox} onFechar={() => setLightbox(null)} />}
+    </div>
+  )
+}
+
+function DocumentoAmpliado({ src, onFechar }: { src: string; onFechar: () => void }) {
+  const janela = useJanela(true, onFechar)
+  return (
+    <div
+      ref={janela} aria-label="Documento ampliado" onClick={onFechar}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out', padding: '20px' }}
+    >
+      <img src={src} alt="Documento ampliado" style={{ maxWidth: '90vw', maxHeight: '90vh', borderRadius: '8px', objectFit: 'contain', boxShadow: '0 8px 40px rgba(0,0,0,0.6)' }} />
+      <button type="button" onClick={onFechar} aria-label="Fechar" style={{ position: 'absolute', top: 20, right: 24, background: 'rgba(255,255,255,0.15)', border: 'none', color: 'white', fontSize: '1.8rem', cursor: 'pointer', borderRadius: '50%', width: 44, height: 44, lineHeight: 1 }}>×</button>
     </div>
   )
 }

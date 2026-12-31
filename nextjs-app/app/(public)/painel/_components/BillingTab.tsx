@@ -10,6 +10,7 @@ import { useLang } from '@/lib/idioma/lang-context';
 import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } from '@/lib/contas/assinatura-vencida';
 import { formatPrice } from '@/lib/currency';
 import { somarCiclo } from '@/lib/datas/somar-meses';
+import { diaEmBrasilia } from '@/lib/datas/dia-brasilia';
 import styles from '../painel.module.css';
 import { assinaturaADevolver, contratacao, fimDoPrazoDeDesistencia } from '@/lib/contas/desistencia';
 import { TRANSLATIONS } from './assinatura-textos'
@@ -268,7 +269,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
               const isApproved = approvedStatuses.includes(sub.status);
               const isPending = sub.status === 'pending';
               const isPastDue = sub.status === 'past_due';
-              const d = new Date(sub.created_at).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR');
+              const d = diaEmBrasilia(sub.created_at, lang);
               const planName = localizedPlanName(sub.plan || t.subscription);
               const cycleLabel = sub.billing_cycle === 'annual' ? t.cycleAnnual : t.cycleMonthly;
               // BUG CORRIGIDO (revalidação do zero da auditoria de i18n):
@@ -283,9 +284,9 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
               // Assinatura que renova sozinha: a data é a da próxima cobrança, não a do fim.
               const renova = isApproved && !sub.cancel_at_period_end && !!sub.gateway_subscription_id;
               const dateLabel = renova && sub.current_period_end
-                ? `${t.nextBilling}: ${new Date(sub.current_period_end).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR')}`
+                ? `${t.nextBilling}: ${diaEmBrasilia(sub.current_period_end, lang)}`
                 : sub.current_period_end
-                  ? `${t.periodEnd}: ${new Date(sub.current_period_end).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR')}`
+                  ? `${t.periodEnd}: ${diaEmBrasilia(sub.current_period_end, lang)}`
                   : d;
 
               return (
@@ -315,18 +316,18 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
                         {t.creditNote
                           .replace('{dias}', sub.credit_days === 1 ? t.creditOneDay : t.creditDays.replace('{n}', String(sub.credit_days)))
                           .replace('{valor}', amount)
-                          .replace('{data}', new Date(sub.credit_until).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR'))}
+                          .replace('{data}', diaEmBrasilia(sub.credit_until, lang))}
                       </div>
                     )}
                     {isApproved && !sub.cancel_at_period_end && sub.gateway_subscription_id && sub.current_period_end && Number(sub.paid_price) > Number(sub.price) && (
                       <div style={{ fontSize: '.78rem', color: '#065f46', fontWeight: 600, marginTop: '.2rem' }}>
-                        {t.downgradeNote.replace('{valor}', amount).replace('{data}', new Date(sub.current_period_end).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR'))}
+                        {t.downgradeNote.replace('{valor}', amount).replace('{data}', diaEmBrasilia(sub.current_period_end, lang))}
                       </div>
                     )}
                     {assinaturaADevolver(sub, billing) && (
                       <div style={{ marginTop: '.5rem' }}>
                         <div style={{ fontSize: '.8rem', color: 'var(--clr-text-muted)' }}>
-                          {(contratacao(assinaturaADevolver(sub, billing)!).desde ? t.withdrawSwitchNote : t.withdrawNote).replace('{data}', fimDoPrazoDeDesistencia(contratacao(assinaturaADevolver(sub, billing)!).em).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' }))}
+                          {(contratacao(assinaturaADevolver(sub, billing)!).desde ? t.withdrawSwitchNote : t.withdrawNote).replace('{data}', diaEmBrasilia(fimDoPrazoDeDesistencia(contratacao(assinaturaADevolver(sub, billing)!).em), lang, { timeZone: 'America/Sao_Paulo' }))}
                         </div>
                         <button type="button" onClick={desistir} disabled={isCancelling} className={styles.secondaryButton} style={{ marginTop: '.4rem', padding: '.4rem .8rem', fontSize: '.82rem' }}>
                           {isCancelling ? t.withdrawing : t.withdrawBtn}

@@ -70,7 +70,7 @@ export default function EventSearch({ lang = 'pt' }: { lang?: Lang }) {
           type="text"
           aria-label={t('events_search_placeholder')}
           placeholder={isLocating ? t('events_locating') : t('events_search_placeholder')}
-          style={{ borderLeft: '1px solid #e5e7eb', paddingLeft: '16px', width: '100%', borderTop: 'none', borderRight: 'none', borderBottom: 'none', outline: 'none' }}
+          style={{ borderLeft: '1px solid #e5e7eb', paddingLeft: '16px', width: '100%', borderTop: 'none', borderRight: 'none', borderBottom: 'none' }}
           autoComplete="off"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}

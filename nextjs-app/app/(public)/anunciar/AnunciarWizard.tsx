@@ -1,6 +1,7 @@
 'use client'
 
-import { segurarVoltar } from '@/lib/telas/segurar-saida'
+import { useEnvioDeMidia } from './_components/useEnvioDeMidia'
+import { passoNoHistorico, segurarVoltar } from '@/lib/telas/segurar-saida'
 import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -148,6 +149,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const tr = TRANSLATIONS[lang]
 
   const [currentStep, setCurrentStep] = useState(1)
+  const envio = useEnvioDeMidia()
   const [direction, setDirection] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [saveStatus, setSaveStatus] = useState<string>('idle')
@@ -363,14 +365,15 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       if (window.location.pathname + window.location.search === pagina) return
       e.stopImmediatePropagation() // antes de o Next trocar de tela
       desfazendo = true
-      window.history.go(1)
+      const passo = passoNoHistorico()
+      window.history.go(-passo)
       if (perguntando) return
       perguntando = true
       void perguntarRef.current().then(sair => {
         perguntando = false
         if (!sair) return
         enviadoRef.current = true
-        window.history.back()
+        window.history.go(passo)
       })
     })
   }, [perderiaAlteracoes])
@@ -771,7 +774,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
                 )}
                 {currentStep === 3 && (
                   <m.div key="step3" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
-                    <StepPhotos onPrev={() => navigateToStep(2)} isSubmitting={isSubmitting} jaNoAr={isEditMode && initialData?.status === 'active'} />
+                    <StepPhotos envio={envio} onPrev={() => navigateToStep(2)} isSubmitting={isSubmitting} jaNoAr={isEditMode && initialData?.status === 'active'} />
                   </m.div>
                 )}
               </AnimatePresence>

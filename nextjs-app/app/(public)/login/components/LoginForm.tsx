@@ -249,7 +249,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '', a
               aria-pressed={showPassword}
               className="toggle-password" 
               onClick={() => setShowPassword(!showPassword)}
-              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', outline: 'none' }}
+              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
             >
               {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
             </button>

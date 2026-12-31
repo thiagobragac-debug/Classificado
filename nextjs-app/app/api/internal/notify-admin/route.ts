@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Falha ao preparar o aviso.' }, { status: 500 })
   }
 
-  const { data, error } = await supabase.rpc('pendencias_admin', { p_desde: marca.ate })
+  const { data, error } = await supabase.rpc('pendencias_admin', { p_desde: marca.ate, p_cobranca: true })
   if (error || !data) {
     console.error('[NotifyAdmin] Falha ao listar pendências:', error?.message)
     return NextResponse.json({ error: 'Falha ao listar pendências.' }, { status: 500 })

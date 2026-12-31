@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { documentoValido } from '@/lib/contas/documento'
 import { useRouter } from 'next/navigation'
+import { imagemAbre } from '@/lib/anuncios/imagem-abre'
 import { showToast } from '@/lib/toast'
 import { useLang } from '@/lib/idioma/lang-context'
 
@@ -87,11 +88,17 @@ export default function VerificacaoClient() {
   const [showManual, setShowManual] = useState(false)
   const [uploading, setUploading] = useState(false)
   // Arquivo recusado ou escolha cancelada: some também o anterior, que seria enviado sem aparecer.
-  const escolher = (campo: HTMLInputElement, guardar: (f: File | null) => void) => {
+  const escolher = async (campo: HTMLInputElement, guardar: (f: File | null) => void) => {
     const f = campo.files?.[0]
     const serve = !!f && validateFile(f)
     if (!serve) campo.value = ''
     guardar(serve ? f : null)
+    // Um arquivo que não abre chegaria ao administrador como imagem quebrada.
+    if (serve && !(await imagemAbre(f)) && campo.files?.[0] === f) {
+      campo.value = ''
+      guardar(null)
+      showToast(t.fileTypeError, 'error')
+    }
   }
   const [docFront, setDocFront] = useState<File | null>(null)
   const [docBack, setDocBack] = useState<File | null>(null)
@@ -358,10 +365,10 @@ export default function VerificacaoClient() {
               <form onSubmit={handleManualSubmit} style={{ borderTop: '1px solid #e2e8f0', paddingTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {/* CPF / CNPJ */}
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>
+                  <label htmlFor="kyc-documento" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>
                     {noBrasil ? t.docLabel : t.docLabelOther} <span style={{ color: '#ef4444' }}>*</span>
                   </label>
-                  <input
+                  <input id="kyc-documento"
                     type="text"
                     placeholder={noBrasil ? t.docPh : t.docPhOther}
                     value={cpfCnpj}
@@ -378,22 +385,22 @@ export default function VerificacaoClient() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '16px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.docFront}</label>
-                    <input type="file" accept="image/*" onChange={e => escolher(e.target, setDocFront)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+                    <label htmlFor="kyc-frente" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.docFront}</label>
+                    <input id="kyc-frente" type="file" accept="image/*" onChange={e => escolher(e.target, setDocFront)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.docBack}</label>
-                    <input type="file" accept="image/*" onChange={e => escolher(e.target, setDocBack)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+                    <label htmlFor="kyc-verso" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.docBack}</label>
+                    <input id="kyc-verso" type="file" accept="image/*" onChange={e => escolher(e.target, setDocBack)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
                   </div>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.selfieLabel}</label>
+                  <label htmlFor="kyc-selfie" style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.selfieLabel}</label>
                   {/* BUG CORRIGIDO (achado de usabilidade): accept="image/*,capture=camera"
                       é sintaxe inválida — capture é um atributo próprio do
                       <input>, não um valor dentro de accept. Só a selfie
                       ganha capture="user" (abre a câmera frontal direto);
                       documentos frente/verso continuam sem capture. */}
-                  <input type="file" accept="image/*" capture="user" onChange={e => escolher(e.target, setSelfie)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+                  <input id="kyc-selfie" type="file" accept="image/*" capture="user" onChange={e => escolher(e.target, setSelfie)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
                 </div>
 
                 <button

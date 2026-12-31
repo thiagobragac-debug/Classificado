@@ -201,7 +201,9 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     }
   }
 
-  const dialogRef = useJanela({ loading, trocandoCartao, onClose })
+  const ocupado = loading || tokenizing
+  const [trocaOcupada, setTrocaOcupada] = useState(false)
+  const dialogRef = useJanela({ loading: ocupado, trocandoCartao, trocaOcupada, fecharTroca: () => setTrocandoCartao(false), onClose })
   usePreencherDoCadastro(session?.user?.id, { setName, setCity, setState, setDoc, setPhone, setCep, setStreet, setAddressNumber, setNeighborhood })
 
   // --- Initialize Gateway SDK ---
@@ -504,7 +506,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   }
 
   // Troca o cartão da assinatura atual e volta para a confirmação do plano.
-  if (trocandoCartao) return <TrocarCartaoModal onClose={() => setTrocandoCartao(false)} onTrocado={() => setError('')} />
+  if (trocandoCartao) return <TrocarCartaoModal onClose={() => setTrocandoCartao(false)} onTrocado={() => setError('')} onOcupado={setTrocaOcupada} />
 
   return (
     <div style={{
@@ -535,11 +537,11 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           <h3 id="checkout-modal-title" style={{ fontSize: '1.25rem', margin: 0, fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>💳</span> {t.title}
           </h3>
-          <button onClick={onClose} disabled={loading} aria-label={t.close} style={{
+          <button onClick={onClose} disabled={ocupado} aria-label={t.close} style={{
             background: 'none', border: 'none', fontSize: '1.5rem', color: '#64748b',
-            cursor: loading ? 'not-allowed' : 'pointer', width: '32px', height: '32px', display: 'flex',
+            cursor: ocupado ? 'not-allowed' : 'pointer', width: '32px', height: '32px', display: 'flex',
             alignItems: 'center', justifyContent: 'center', borderRadius: '50%',
-            opacity: loading ? 0.4 : 1
+            opacity: ocupado ? 0.4 : 1
           }}>&times;</button>
         </div>
 

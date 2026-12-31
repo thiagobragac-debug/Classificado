@@ -8,6 +8,7 @@ vi.mock('@/lib/supabase', async orig => ({ ...(await orig<object>()), getSession
 
 import AvisoTermos from './AvisoTermos';
 import { StepPhotos } from '@/app/(public)/anunciar/_components/StepPhotos';
+import { useEnvioDeMidia } from '@/app/(public)/anunciar/_components/useEnvioDeMidia'
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -32,7 +33,7 @@ it('só publica depois de marcar a declaração', () => {
   const enviar = vi.fn((e: React.FormEvent) => e.preventDefault());
   const Tela = () => {
     const m = useForm({ defaultValues: { fotos: [] } });
-    return <FormProvider {...m}><form onSubmit={enviar}><StepPhotos onPrev={() => {}} isSubmitting={false} /></form></FormProvider>;
+    return <FormProvider {...m}><form onSubmit={enviar}><StepPhotos onPrev={() => {}} isSubmitting={false} envio={useEnvioDeMidia()} /></form></FormProvider>;
   };
   render(<Tela />);
   const botao = document.querySelector<HTMLButtonElement>('button[type="submit"]')!;

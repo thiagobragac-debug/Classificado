@@ -267,7 +267,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
                     fontSize: '.9rem', 
                     boxShadow: 'var(--shadow-xs)' 
                   }}>
-                    {m.content}
+                    <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</div>
                     <div style={{ fontSize: '.7rem', opacity: .7, marginTop: '.3rem', textAlign: isMine ? 'right' : 'left' }}>{fDate(m.created_at, lang)}</div>
                   </div>
                 </div>

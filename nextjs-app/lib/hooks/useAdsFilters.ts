@@ -3,6 +3,7 @@ import { clearGeoCookie } from './useGeoLocation';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 import { moedaDeComparacao } from '@/lib/currency';
+import { janelaNoHistorico } from '@/lib/telas/voltar-fecha';
 
 export interface AdsFilters {
   busca: string;
@@ -165,7 +166,8 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
   const applyFilters = useCallback((overrides: Partial<AdsFilters> = {}, opts?: { replace?: boolean }) => {
     startTransition(() => {
       const url = getPageUrl(1, overrides);
-      if (opts?.replace) router.replace(url, { scroll: false });
+      // Com a gaveta de filtros aberta, a parada dela no histórico vira a do endereço novo.
+      if (opts?.replace || janelaNoHistorico()) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
     });
   }, [router, getPageUrl]);
@@ -176,7 +178,8 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
     // lib/anuncios/listagem-utils.ts → getGeoParams).
     clearGeoCookie();
     startTransition(() => {
-      router.push(pathname, { scroll: false });
+      if (janelaNoHistorico()) router.replace(pathname, { scroll: false });
+      else router.push(pathname, { scroll: false });
     });
   }, [pathname, router]);
 

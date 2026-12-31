@@ -113,14 +113,63 @@ reg('mensagens e configurações ficam registradas, sem o conteúdo', log.length
 
 // 10. Aviso de cobrança ao admin
 await db.query(`insert into webhook_failures (gateway, reason, details) values ('pagarme', 'plan_difference_refunded', $1), ('pagarme', 'sem_vinculo', '{}'), ('pagarme', 'gateway_id_not_saved', '{"subscriptionId":"abcdef12-x"}')`, [JSON.stringify({ subscriptionId: id(7) })]);
-const p = await um(`select pendencias_admin(now() - interval '1 hour')`);
+await db.query(`update subscriptions set status = 'active' where id = $1`, [id(7)]);
+reg('o site antigo não recebe o tipo novo', !JSON.stringify(await um(`select pendencias_admin(now() - interval '1 hour')`)).includes('cobranca'));
+const p = await um(`select pendencias_admin(now() - interval '1 hour', true)`);
 const cob = p.novos.filter(n => n.tipo === 'cobranca').map(n => n.titulo).sort();
 reg('falhas de cobrança chegam ao aviso do admin; as sem ação, não', cob.length === 2 && cob[0].startsWith('Assinatura abcdef12: compra') && cob[1].startsWith('bia: diferença'), cob);
+await db.query(`update subscriptions set status = 'cancelled' where id = $1`, [id(7)]);
+await db.exec(`insert into webhook_failures (gateway, reason, details) select 'pagarme', r, '{"subscriptionId":"${id(6)}"}' from unnest(array['payment_on_superseded_subscription', 'replaced_subscription_cancel_failed', 'refund_cancel_failed', 'plan_difference_excess']) r`);
+const cob2 = (await um(`select pendencias_admin(now() - interval '1 hour', true)`)).novos.filter(n => n.tipo === 'cobranca').map(n => n.titulo);
+reg('diferença devolvida na desistência não vira aviso; os quatro motivos novos, sim', cob2.length === 5 && !cob2.some(t => /diferença de plano devolvida|pagamento a devolver/.test(t)), cob2);
+reg('pendências só para o servidor', cod(await como(ANA, 'select pendencias_admin(now(), true)'), '42501') && cod(await como(null, 'select pendencias_admin(now())', 'anon'), '42501'));
 
 // 11 e 12. Leilão antigo e funções sem uso
 reg('leilão antigo só leitura', cod(await como(ANA, `insert into auctions (ad_id) values ('${adBia}') returning id`), '42501') && !cod(await como(null, 'select count(*) from auctions', 'anon'), '42501'));
 reg('funções sem uso saíram', await um(`select count(*)::int from pg_proc where proname in ('place_bid_atomic', 'get_platform_stats', 'search_ads', 'search_ads_ids_within_radius', 'increment_ad_views', 'get_sellers_ranked')`) === 0);
 reg('lance por lote continua de pé', await um(`select count(*)::int from pg_proc where proname = 'place_lot_bid_atomic'`) === 1);
+
+// 13. Recuperação de senha
+const marca = async (sessao, marcar) => {
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub: ANA, role: 'authenticated', session_id: sessao })]);
+  await db.exec('set role authenticated');
+  try { await db.query('insert into pending_password_recovery (session_id, user_id) values ($1, $2)', [marcar, ANA]); return 'ok'; } catch (e) { return e.code; }
+  finally { await db.exec('reset role'); await db.query(`select set_config('request.jwt.claims', '', false)`); }
+};
+reg('recuperação: marca a própria sessão, e só ela', await marca(id(9), id(9)) === 'ok' && await marca(id(9), id(8)) === '42501' && await marca(id(9), id(9)) === '23505');
+
+// 14 e 15. Armazenamento
+const enviar = (u, balde, nome) => como(u, `insert into storage.objects (bucket_id, name, owner) values ('${balde}', '${nome}', '${u}') returning 1`);
+reg('banner sem plano recusado', cod(await enviar(ANA, 'profile-banners', `${ANA}/b.webp`), '42501'));
+await db.exec(`update user_secrets set plan_id = (select id::text from plans where has_banner limit 1) where id = '${CAIO}'`);
+const b1 = await enviar(CAIO, 'profile-banners', `${CAIO}/b.webp`);
+reg('banner com o plano aceito', b1 === 1, b1);
+reg('avatar aceito', await enviar(ANA, 'avatars', `${ANA}/a.webp`) === 1);
+await db.exec(`insert into storage.objects (bucket_id, name, owner, created_at) select 'avatars', '${ANA}/v' || g || '.webp', '${ANA}', now() - interval '3 days' from generate_series(1, 59) g`);
+reg('teto de arquivos da conta', cod(await enviar(ANA, 'avatars', `${ANA}/z.webp`), '42501') && await enviar(CAIO, 'avatars', `${CAIO}/z.webp`) === 1);
+const teto = u => um(`select conta_no_teto_de_arquivos('${u}', 'ad-images')`);
+await db.exec(`insert into storage.objects (bucket_id, name) select 'ad-images', '${ANA}/draft/f' || g || '.webp' from generate_series(1, 599) g`);
+const quase = await teto(ANA);
+await db.exec(`insert into storage.objects (bucket_id, name) values ('ad-images', '${ANA}/draft/ultima.webp')`);
+reg('fotos: teto de 600 arquivos no grátis, contando os gravados pelo servidor', quase === false && await teto(ANA) === true && await teto(CAIO) === false);
+const guardar = (n, criado) => db.query(`insert into storage.objects (bucket_id, name, created_at) values ('ad-images', $1, $2)`, [n, criado]);
+await db.exec(`delete from storage.objects where name like '%/draft/%'`);
+await guardar(`${BIA}/draft/antiga.v2.webp`, '2026-06-01');
+await guardar(`${BIA}/draft/nova.v2.webp`, new Date());
+reg('limpeza: arquivos de antes de 2027 e os recentes ficam', (await db.query('select * from arquivos_sem_uso()')).rows.length === 0);
+// O mesmo filtro com as datas recuadas, para provar o que ele separa sem esperar 60 dias.
+await db.exec((await um(`select pg_get_functiondef('arquivos_sem_uso(int)'::regprocedure)`)).replace('2027-01-01', '2026-01-01'));
+await db.exec(`set session_replication_role = replica; update ads set images = array['https://x.supabase.co/storage/v1/object/public/ad-images/${BIA}/draft/emuso.v2.webp'] where id = '${adBia}'; set session_replication_role = default`);
+for (const n of [`${BIA}/draft/emuso.v2.webp`, `${BIA}/draft/emuso.v2.thumb.webp`, `${BIA}/draft/sobra.v2.webp`, `${BIA}/draft/sobra.v2.thumb.webp`, 'capas/admin.webp']) await guardar(n, '2026-07-01');
+const sobras = (await db.query('select nome from arquivos_sem_uso()')).rows.map(r => r.nome.split('/').pop()).sort();
+reg('limpeza: só o que nenhuma tabela cita', sobras.join() === 'antiga.v2.webp,sobra.v2.thumb.webp,sobra.v2.webp', sobras);
+reg('limpeza e teto só para o servidor', cod(await como(ANA, 'select count(*) from arquivos_sem_uso()'), '42501') && cod(await como(ANA, `select conta_no_teto_de_arquivos('${ANA}', 'avatars')`), '42501'));
+
+// 16 e 17
+reg('um pedido em análise por vez, mesmo com cliques simultâneos', await um(`select count(*)::int from pg_indexes where indexname in ('reports_uma_em_analise', 'verificacao_uma_em_analise') and indexdef like '%UNIQUE%'`) === 2);
+await db.query(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ($1, 'longo@teste.local', now(), $2)`, [id(9), JSON.stringify({ name: 'n'.repeat(200) })]);
+await db.query(`insert into profiles (id, name) values ($1, $2) on conflict (id) do nothing`, [id(9), 'n'.repeat(200)]);
+reg('nome de 200 letras cria a conta', (await um(`select slug from profiles where id = '${id(9)}'`))?.length === 159);
 
 console.log(falhas ? `${falhas} falha(s)` : 'tudo certo');
 process.exit(falhas ? 1 : 0);

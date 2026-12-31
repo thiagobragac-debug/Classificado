@@ -447,15 +447,19 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       if (!Array.isArray(lista)) throw new Error('Pagar.me: lista de faturas sem dados')
       // Confere o dono de cada fatura: a conta é compartilhada com o ERP e devolver a
       // de outro cliente seria irreversível.
-      const minhas: { charge?: CobrancaPagarme }[] = lista.filter((f: FaturaPagarme) => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId && f.charge?.id)
+      const faturas: { charge?: CobrancaPagarme }[] = lista.filter((f: FaturaPagarme) => (f.subscription?.id || f.subscription_id) === gatewaySubscriptionId && f.charge?.id)
       // Quem subiu de plano pagou também a diferença, em pedido avulso (cobrarDiferenca).
       const p = await chamar(`orders?code=${codigoDaDiferenca(gatewaySubscriptionId)}&size=30`)
       if (!p.ok) throw new Error(`Pagar.me: falha ao ler as diferenças de plano (HTTP ${p.status})`)
       const pedidos = (await p.json())?.data
+      // As diferenças voltam ANTES da fatura: o aviso de estorno da fatura encerra a assinatura, e uma
+      // falha dali em diante deixaria a diferença retida, sem nova tentativa possível.
+      const minhas: { charge?: CobrancaPagarme }[] = []
       if (!Array.isArray(pedidos)) throw new Error('Pagar.me: lista de pedidos sem dados')
       for (const pedido of pedidos as PedidoPagarme[]) {
         if (pedido.code === codigoDaDiferenca(gatewaySubscriptionId)) minhas.push(...(pedido.charges || []).filter(c => c.id).map(charge => ({ charge })))
       }
+      minhas.push(...faturas)
       const devolvida = (c: CobrancaPagarme | null | undefined) => c?.status === 'canceled' && Number(c.canceled_amount || 0) > 0
       let algum = false
       for (const { charge } of minhas) {

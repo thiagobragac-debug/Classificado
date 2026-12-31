@@ -16,6 +16,7 @@ const MESSAGES = {
     pais: 'O país é obrigatório',
     estado: 'O estado é obrigatório',
     cidade: 'A cidade é obrigatória',
+    cidadeMax: 'O nome da cidade deve ter no máximo 150 caracteres',
     fotoUrl: 'A foto deve ser uma URL válida',
     fotoMax: 'Você pode enviar no máximo 30 fotos',
     videoUrl: 'O vídeo deve ser uma URL válida',
@@ -35,6 +36,7 @@ const MESSAGES = {
     pais: 'El país es obligatorio',
     estado: 'El estado es obligatorio',
     cidade: 'La ciudad es obligatoria',
+    cidadeMax: 'El nombre de la ciudad debe tener como máximo 150 caracteres',
     fotoUrl: 'La foto debe ser una URL válida',
     fotoMax: 'Puedes enviar un máximo de 30 fotos',
     videoUrl: 'El video debe ser una URL válida',
@@ -57,7 +59,9 @@ function isValidPrecoString(value: string): boolean {
   return !isNaN(num) && num >= 0;
 }
 
-const PRECO_MAXIMO = 9_999_999_999_999.99; // o que a coluna do banco comporta
+const textoVisivel = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+const PRECO_MAXIMO = 999_999_999_999.99; // o banco recusa de 1 trilhão em diante (ads_price_valido)
 
 // Fábrica do schema: as mensagens de erro variam com `lang`, mas o
 // FORMATO dos dados é o mesmo nos dois idiomas — por isso AnuncioFormValues
@@ -66,11 +70,13 @@ export function createAnuncioSchema(lang: Lang = 'pt') {
   const m = MESSAGES[lang] ?? MESSAGES.pt;
 
   return z.object({
-    titulo: z.string().min(5, m.tituloMin).max(100, m.tituloMax),
+    // trim: só espaços não é texto, e era aceito.
+    titulo: z.string().trim().min(5, m.tituloMin).max(100, m.tituloMax),
     categoria: z.string().min(1, m.categoria),
     subcategoria: z.string().min(1, m.subcategoria),
     finalidade: z.string().nullable().optional(),
-    descricao: z.string().min(10, m.descricaoMin).max(5000, m.descricaoMax),
+    // O editor guarda HTML: conta só o texto que aparece.
+    descricao: z.string().refine(v => textoVisivel(v).length >= 10, m.descricaoMin).max(5000, m.descricaoMax),
     moeda: z.string(),
     preco: z.string().nullable().optional().refine(
       (val) => !val || isValidPrecoString(val),
@@ -81,7 +87,7 @@ export function createAnuncioSchema(lang: Lang = 'pt') {
     condicao: z.string().nullable().optional(),
     pais: z.string().min(1, m.pais),
     estado: z.string().min(1, m.estado),
-    cidade: z.string().min(1, m.cidade),
+    cidade: z.string().trim().min(1, m.cidade).max(150, m.cidadeMax),
     // Coordenadas opcionais — só preenchidas quando o vendedor usa "Usar
     // minha localização" (StepLocation.tsx). Nunca exigidas (quem digita a
     // cidade na mão publica normalmente, só fica fora da busca por raio em

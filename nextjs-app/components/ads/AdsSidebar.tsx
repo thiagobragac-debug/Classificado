@@ -1,6 +1,7 @@
 import { prenderTab } from '@/lib/telas/prender-tab';
+import { useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CampoValor } from '@/components/CampoValor';
 import { useDebouncedCallback } from 'use-debounce';
@@ -119,6 +120,8 @@ export default function AdsSidebar() {
   }, []);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+  // O voltar do celular fecha os filtros. Cada filtro escolhido muda o endereço: a parada é refeita.
+  useVoltarFecha(mobileOpen, closeMobile, false, useSearchParams().toString());
   const gavetaRef = useRef<HTMLDivElement>(null);
   const fecharRef = useRef<HTMLButtonElement>(null);
   const abrirRef = useRef<HTMLButtonElement>(null);

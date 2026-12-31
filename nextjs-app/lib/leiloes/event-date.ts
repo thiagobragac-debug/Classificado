@@ -39,7 +39,10 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
   // A lista ("10, 11 e 12 de Março") segue a mesma regra: vale o primeiro número.
   const rangeMatch = texto.match(/(?:^|\D)(\d{1,2})(?!\d)(?:\s*(?:,|-|–|a|à|e|y|al)\s*\d{1,2}(?!\d))+\D*?([a-zA-Zç]{3,})/i);
   const match = rangeMatch || texto.match(/(?:^|\D)(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/i);
-  if (!match) return NaN;
+  if (!match) {
+    const mes = soMesEAno(texto);
+    return mes ? meiaNoiteBrasilia(mes.ano, mes.mes, 1) : NaN;
+  }
   const day = parseInt(match[1], 10);
   const monthKey = match[2].toLowerCase().slice(0, 3);
   const month = MESES[monthKey];
@@ -66,10 +69,17 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
 /** Data e hora de leilão ("2027-03-01T19:00:00Z"). Nada mais: new Date("01/03/2027") lê 3 de janeiro. */
 export const dataIso = (s: string): number => (/^\s*\d{4}-\d{2}-\d{2}/.test(s) ? new Date(s).getTime() : NaN);
 
-/** "13 a 15/03/2027" -> "13 a 15 mar 2027". Mês que não existe fica como está (data não reconhecida). */
-const porExtenso = (s: string) => s.replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?!\d)/g, (tudo, dia, mes, ano) => {
+/** "Março 2027", sem dia: o mês inteiro. */
+function soMesEAno(texto: string): { mes: number; ano: number } | null {
+  const m = texto.match(/^\s*([a-zç]{3,})\.?(?:\s+de)?\s+(20\d{2})\s*$/i);
+  const mes = m ? MESES[m[1].toLowerCase().slice(0, 3)] : undefined;
+  return mes === undefined ? null : { mes, ano: parseInt(m![2], 10) };
+}
+
+/** "13 a 15/03/2027" (ou "/27") -> "13 a 15 mar 2027". Mês que não existe fica como está (data não reconhecida). */
+const porExtenso = (s: string) => s.replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?!\d)/g, (tudo, dia, mes, ano) => {
   const nome = Object.keys(MESES)[Number(mes) - 1];
-  return nome ? `${dia} ${nome}${ano ? ` ${ano}` : ''}` : tudo;
+  return nome ? `${dia} ${nome}${ano ? ` ${ano.length === 2 ? `20${ano}` : ano}` : ''}` : tudo;
 });
 
 /** Último "dia + mês" do texto, com o ano escrito depois dele. */
@@ -87,7 +97,10 @@ export function ultimoDiaDoEvento(dateStr: string, now: number = Date.now()): nu
   const inicio = parseEventDate(dateStr, now);
   if (isNaN(inicio) || !isNaN(dataIso(dateStr))) return inicio;
   const ultimo = ultimoDiaEMes(porExtenso(dateStr));
-  if (!ultimo) return inicio;
+  if (!ultimo) {
+    const mes = soMesEAno(dateStr);
+    return mes ? meiaNoiteBrasilia(mes.ano, mes.mes + 1, 0) : inicio;
+  }
   const { dia, mes } = ultimo;
   const ano = ultimo.ano ?? new Date(inicio).getUTCFullYear();
   const fim = meiaNoiteBrasilia(ano, mes, dia);

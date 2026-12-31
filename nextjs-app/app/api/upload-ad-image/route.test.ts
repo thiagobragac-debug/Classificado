@@ -13,6 +13,7 @@ let contados = 0;
 let permitido = true;
 let fila: string[] = []; // uma conta por pedido, quando os pedidos são simultâneos
 
+let teto: { data: boolean | null; error: { message: string } | null } = { data: false, error: null };
 vi.mock('@/lib/supabase-server', () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: fila.length ? { id: fila.shift()! } : usuario } }) },
@@ -22,6 +23,7 @@ vi.mock('@/lib/supabase-server', () => ({
 // Quem grava é o servidor: o cliente da sessão, acima, nem tem storage.
 vi.mock('@/lib/supabase-admin', () => ({
   createAdminClient: () => ({
+    rpc: async () => teto,
     storage: { from: () => ({
       upload: async (nome: string, arquivo: Blob) => {
         // Buffer cru chegava ilegível ao Storage no servidor compilado: exige Blob.
@@ -56,6 +58,7 @@ async function enviar(bytes: Buffer, origem = 'https://www.tauzeclass.com.br', p
 
 describe('upload de foto de anúncio', () => {
   beforeEach(() => {
+    teto = { data: false, error: null };
     enviados = []; removidos = []; falharEm = () => false; usuario = { id: 'uid-1' }; bloqueado = false; admin = false; contados = 0; permitido = true;
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -92,6 +95,16 @@ describe('upload de foto de anúncio', () => {
     expect((await enviar(await foto(10, 10), undefined, pasta)).status).toBe(403);
     admin = true;
     expect((await enviar(await foto(10, 10), undefined, pasta)).status).toBe(200);
+  });
+
+  it('conta no teto de arquivos: recusa, menos o administrador; sem resposta do banco, segue', async () => {
+    teto = { data: true, error: null };
+    const r = await enviar(await foto(10, 10));
+    expect([r.status, await r.json(), enviados.length]).toEqual([409, { error: 'Storage full' }, 0]);
+    admin = true;
+    expect((await enviar(await foto(10, 10))).status).toBe(200);
+    admin = false; teto = { data: null, error: { message: 'x' } };
+    expect((await enviar(await foto(10, 10))).status).toBe(200);
   });
 
   it('conta bloqueada não envia foto', async () => {

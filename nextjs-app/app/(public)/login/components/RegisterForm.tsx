@@ -87,8 +87,8 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
   const verificacao = useVerificacao(lang, onSetAlert)
 
   const registerSchema = useMemo(() => z.object({
-    name: z.string().min(3, t('err_name')),
-    displayName: z.string().min(2, t('err_display')),
+    name: z.string().trim().min(3, t('err_name')),
+    displayName: z.string().trim().min(2, t('err_display')),
     country: z.enum(['BR', 'AR', 'PY', 'UY', 'BO']),
     doc: z.string().max(20, t('err_doc')),
     // Conta dígitos: "+598 9..." do Uruguai e do Paraguai tem menos que o do Brasil.
@@ -171,7 +171,7 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
             placeholder={t('auth_name_ph')}
             aria-invalid={!!errors.name}
             aria-describedby={errors.name ? "reg-name-error" : undefined}
-            {...register('name')} 
+            {...register('name')} maxLength={120}
           />
         </div>
         {errors.name && <span id="reg-name-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.name.message}</span>}
@@ -188,7 +188,7 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
             placeholder={t('auth_display_ph')}
             aria-invalid={!!errors.displayName}
             aria-describedby={errors.displayName ? "reg-display-error" : undefined}
-            {...register('displayName')} 
+            {...register('displayName')} maxLength={120}
           />
         </div>
         {errors.displayName && <span id="reg-display-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.displayName.message}</span>}

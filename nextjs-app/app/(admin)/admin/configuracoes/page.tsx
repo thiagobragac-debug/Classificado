@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { segurarVoltar } from '@/lib/telas/segurar-saida'
+import { passoNoHistorico, segurarVoltar } from '@/lib/telas/segurar-saida'
 import { showToast } from '@/lib/toast'
 import { ESTILOS } from './estilos'
 import AbaMarca from './abas/AbaMarca'
@@ -74,8 +74,9 @@ export default function AdminConfiguracoes() {
       if (window.location.pathname === pagina) return
       e.stopImmediatePropagation()
       desfazendo = true
-      window.history.go(1)
-      void sairRef.current().then(sair => { if (sair) { saindo = true; window.history.back() } })
+      const passo = passoNoHistorico()
+      window.history.go(-passo)
+      void sairRef.current().then(sair => { if (sair) { saindo = true; window.history.go(passo) } })
     })
     return () => { document.removeEventListener('click', aoClicar, true); soltar() }
   }, [isDirty, router])

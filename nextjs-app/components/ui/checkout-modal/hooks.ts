@@ -5,13 +5,20 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 type Campo = Dispatch<SetStateAction<string>>
 
 /** Foco, Esc e Tab da janela de pagamento. Devolve a ref da caixa. */
-export function useJanela({ loading, trocandoCartao, onClose }: { loading: boolean; trocandoCartao: boolean; onClose: () => void }) {
+export function useJanela({ loading, trocandoCartao, trocaOcupada, fecharTroca, onClose }: {
+  loading: boolean; trocandoCartao: boolean; trocaOcupada: boolean; fecharTroca: () => void; onClose: () => void
+}) {
   // F59 (auditoria 12/out/2026): o modal não era um diálogo para tecnologia
   // assistiva (sem role/aria-modal, sem foco inicial, sem Esc). Foco no diálogo ao
   // abrir (tabIndex -1) e Esc fecha -- exceto durante o envio do pagamento, quando o
   // botão de fechar também fica desabilitado (não dá para abandonar a meio).
   const dialogRef = useRef<HTMLDivElement>(null)
-  useVoltarFecha(true, onClose, loading)
+  // A troca de cartão abre por cima: o voltar fecha só ela, e nada enquanto ela cobra.
+  useVoltarFecha(true, () => {
+    if (!trocandoCartao) return onClose()
+    fecharTroca()
+    return false
+  }, trocandoCartao ? trocaOcupada : loading)
   useEffect(() => {
     dialogRef.current?.focus()
   }, [])

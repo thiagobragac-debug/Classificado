@@ -44,7 +44,11 @@ describe('Pagar.me', () => {
     const ped = (code: string, id: string) => ({ code, charges: [{ id, status: 'paid' }] })
     const c = servidor([['GET', 'invoices?', 200, { data: [fat('s', 'ch_1')] }], ['GET', 'orders?code=dif_s&', 200, { data: [ped('dif_s', 'ch_d'), ped('ERP', 'ch_x')] }], ['DELETE', 'charges/', 200, devolvida]])
     expect(await a.devolverPagamento!('s')).toBe('devolvido')
-    expect(c.filter(x => x.startsWith('DELETE'))).toEqual(['DELETE v5/charges/ch_1', 'DELETE v5/charges/ch_d'])
+    expect(c.filter(x => x.startsWith('DELETE'))).toEqual(['DELETE v5/charges/ch_d', 'DELETE v5/charges/ch_1'])
+    // A diferença falhou: a fatura não é tocada (o estorno dela encerraria a assinatura e prenderia o resto).
+    const f = servidor([['GET', 'invoices?', 200, { data: [fat('s', 'ch_1')] }], ['GET', 'orders?code=dif_s&', 200, { data: [ped('dif_s', 'ch_d')] }], ['DELETE', 'charges/', 500, {}], ['GET', 'charges/ch_d', 200, { status: 'paid' }]])
+    await expect(a.devolverPagamento!('s')).rejects.toThrow('ch_d')
+    expect(f.filter(x => x.startsWith('DELETE'))).toEqual(['DELETE v5/charges/ch_d'])
     servidor([['GET', 'invoices?', 200, { data: [fat('s', 'ch_1')] }], ['GET', 'orders?', 500, {}]])
     await expect(a.devolverPagamento!('s')).rejects.toThrow('HTTP 500')
   })

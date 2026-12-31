@@ -1,6 +1,7 @@
 import { getCurrencySymbol, formatCurrencyAmount } from '@/lib/currency'
 import type { Lang } from '@/lib/constants'
 import { somarCiclo } from '@/lib/datas/somar-meses'
+import { diaEmBrasilia } from '@/lib/datas/dia-brasilia'
 import { diferencaDePlano } from '@/lib/pricing/diferenca-de-plano'
 import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
 import type { ConfigDoGateway, CupomAplicado, PlanoCheckout } from './tipos'
@@ -79,10 +80,11 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
   // F10: texto de transparência da promoção -- só quando o desconto de 1º ciclo é o
   // que está valendo. Valor cheio (fullPrice, já com o ajuste anual) e a data da
   // 1ª renovação (hoje + 1 mês/ano), no idioma ativo.
+  const emData = (d: string | Date) => diaEmBrasilia(d, lang, { day: '2-digit', month: '2-digit', year: 'numeric' })
   let promoDisclosure = ''
   if (promoVenceu) {
     const renovacao = somarCiclo(new Date(), billingCycle)
-    const dataRenovacao = renovacao.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    const dataRenovacao = emData(renovacao)
     promoDisclosure = (billingCycle === 'annual' ? t.promoDisclosureAnnual : t.promoDisclosureMonthly)
       .replace('{data}', dataRenovacao)
       .replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(fullPrice, lang)}`)
@@ -90,7 +92,6 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
 
   // Dias já pagos do plano anterior: nada é cobrado hoje (com cupom de 100% não há cobrança a anunciar).
   const credito = finalPrice > 0 ? gatewayConfig?.credito : null
-  const emData = (d: string) => new Date(d).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
   const descidaTexto = gatewayConfig?.descidaEm
     ? t.descida.replaceAll('{data}', emData(gatewayConfig.descidaEm)).replace('{plano}', planName).replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)
     : ''
@@ -110,14 +111,14 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
       .replace('{dias}', credito.dias === 1 ? t.creditOneDay : t.creditDays.replace('{n}', String(credito.dias)))
       .replace('{plano}', planName)
       .replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)
-      .replace('{data}', new Date(credito.primeiraCobranca).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }))
+      .replace('{data}', emData(new Date(credito.primeiraCobranca)))
     : ''
 
   // Sem promoção nem dias trazidos: diz antes de pagar que renova, por quanto e quando.
   const renovaNota = finalPrice > 0 && !promoVenceu && !credito && !isNativePlanSwitch
     ? t.renovaNota
       .replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)
-      .replace('{data}', somarCiclo(new Date(), billingCycle).toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }))
+      .replace('{data}', emData(somarCiclo(new Date(), billingCycle)))
       .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)
     : ''
 

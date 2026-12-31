@@ -1,5 +1,7 @@
 -- Rodada 10 (31/12/2026). Reaplicável. Aplicar ANTES de publicar o site: o site antigo funciona com ela.
 begin;
+-- Se alguma tabela estiver ocupada, desiste em 5 segundos em vez de deixar o site esperando.
+set local lock_timeout = '5s';
 
 -- 1. Tamanhos: campos gravados direto pelo navegador, sem limite, serviam para encher o banco.
 alter table public.profiles drop constraint if exists profiles_pais_tamanho;
@@ -344,8 +346,10 @@ begin
   end loop;
 end $do$;
 
--- 10. O e-mail de pendências passa a trazer as falhas de cobrança que alguém precisa resolver.
-CREATE OR REPLACE FUNCTION public.pendencias_admin(p_desde timestamp with time zone)
+-- 10. O e-mail de pendências passa a trazer as falhas de cobrança que alguém precisa resolver. Só para
+--     quem pede (p_cobranca): o site antigo não conhece esse tipo e deixaria de enviar o e-mail.
+drop function if exists public.pendencias_admin(timestamptz);
+CREATE OR REPLACE FUNCTION public.pendencias_admin(p_desde timestamp with time zone, p_cobranca boolean default false)
  RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
@@ -385,13 +389,21 @@ AS $function$
              when 'cancel_not_saved' then 'cancelada na operadora e não aqui'
              when 'withdraw_close_failed' then 'valor devolvido, plano não encerrado'
              when 'withdraw_refund_failed' then 'devolução em 7 dias não confirmada'
+             when 'payment_on_superseded_subscription' then 'assinatura antiga cobrada depois da troca, valor a devolver'
+             when 'replaced_subscription_cancel_failed' then 'assinatura antiga ainda ativa na operadora'
+             when 'refund_cancel_failed' then 'valor devolvido, cobrança ainda ativa na operadora'
+             when 'plan_difference_excess' then 'diferença de plano cobrada a mais, sobra a devolver'
              else 'pagamento a devolver' end), w.created_at, false
       from public.webhook_failures w
       left join public.subscriptions s on s.id::text = w.details->>'subscriptionId'
       left join public.profiles p on p.id::text = coalesce(w.details->>'userId', s.user_id::text)
-     where w.created_at > p_desde and w.reason in ('plan_difference_refunded', 'price_mismatch', 'gateway_id_not_saved', 'entitlement_update_failed',
+     where p_cobranca and w.created_at > p_desde
+       -- Na desistência a diferença também volta, e aí não há o que conferir.
+       and not (w.reason = 'plan_difference_refunded' and s.id is not null and s.status not in ('active', 'past_due'))
+       and w.reason in ('plan_difference_refunded', 'price_mismatch', 'gateway_id_not_saved', 'entitlement_update_failed',
        'plan_difference_unconfirmed', 'plan_difference_not_marked', 'plan_price_update_failed', 'cancel_not_saved', 'withdraw_close_failed', 'withdraw_refund_failed',
-       'blocked_purchase_to_refund', 'cancelled_purchase_to_refund')
+       'blocked_purchase_to_refund', 'cancelled_purchase_to_refund', 'payment_on_superseded_subscription', 'replaced_subscription_cancel_failed',
+       'refund_cancel_failed', 'plan_difference_excess')
   )
   select jsonb_build_object(
     'agora', now(),
@@ -401,6 +413,35 @@ AS $function$
     'pendentes', coalesce((select jsonb_object_agg(t.tipo, t.n) from (select tipo, count(*) n from itens where pendente group by tipo) t), '{}'::jsonb)
   );
 $function$;
+revoke all on function public.pendencias_admin(timestamptz, boolean) from public, anon, authenticated;
+grant execute on function public.pendencias_admin(timestamptz, boolean) to service_role;
+CREATE OR REPLACE FUNCTION public.avisar_admin()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_ate timestamptz;
+  v_p   jsonb;
+  v_seg text;
+begin
+  select ate into v_ate from public.avisos_admin for update;
+  v_p := public.pendencias_admin(v_ate, true);
+  if (v_p->>'total_novos')::int = 0
+     and (v_p->'pendentes' = '{}'::jsonb or v_ate > now() - interval '24 hours') then
+    return;
+  end if;
+  select decrypted_secret into v_seg from vault.decrypted_secrets where name = 'cron_secret' limit 1;
+  if coalesce(v_seg, '') = '' then
+    raise exception 'aviso ao admin: grave o segredo cron_secret no Vault';
+  end if;
+  perform net.http_get(
+    url := 'https://tauze-class.onrender.com/api/internal/notify-admin',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || v_seg),
+    timeout_milliseconds := 120000);
+  update public.avisos_admin set chamada_em = now();
+end $function$;
 
 -- 11. Leilão antigo (tabelas auctions e auction_bids), que o site não usa mais: só leitura.
 --     Os leilões do site ficam em auction_events, auction_lots e auction_lot_bids.
@@ -418,6 +459,84 @@ begin
   end loop;
 end $do$;
 comment on column public.ads.expires_at is 'Anúncio do site não vence: fica nulo. Só os antigos têm data, e expire_ads() tira do ar os vencidos.';
+
+-- 13. Recuperação de senha: cada sessão só marca a si mesma. Antes, uma conta gravava linhas sem fim.
+drop policy if exists "Marca so a propria sessao" on public.pending_password_recovery;
+create policy "Marca so a propria sessao" on public.pending_password_recovery as restrictive for insert to anon, authenticated
+  with check (session_id::text = ((select auth.jwt()) ->> 'session_id'));
+drop policy if exists "Nao troca a sessao marcada" on public.pending_password_recovery;
+create policy "Nao troca a sessao marcada" on public.pending_password_recovery as restrictive for update to anon, authenticated
+  using (session_id::text = ((select auth.jwt()) ->> 'session_id'));
+
+-- 14. Armazenamento: teto total por conta (o de envios por hora continua), com folga sobre o que o plano usa.
+create or replace function public.conta_no_teto_de_arquivos(p_user uuid, p_bucket text)
+returns boolean language sql stable security definer set search_path to '' as $function$
+  with plano as (
+    select max(p.max_ads) as anuncios, max(p.max_photos) as fotos
+      from public.user_secrets us join public.plans p on p.id::text = us.plan_id::text where us.id = p_user)
+  select (select count(*) from storage.objects o
+           where o.bucket_id = p_bucket and (o.owner = p_user or p_user::text = any (storage.foldername(o.name))))
+         >= (select case p_bucket
+                      -- Cada foto são dois arquivos; anúncios vendidos guardam as fotos por 180 dias.
+                      when 'ad-images' then least(12000, greatest(600, coalesce(anuncios * fotos, 0) * 6))
+                      when 'ad-videos' then coalesce(anuncios, 0) * 2 + 10
+                      else 60 end from plano);
+$function$;
+revoke all on function public.conta_no_teto_de_arquivos(uuid, text) from public, anon, authenticated;
+grant execute on function public.conta_no_teto_de_arquivos(uuid, text) to service_role;
+create or replace function public.envio_dentro_do_limite(p_bucket text)
+returns boolean language sql stable security definer set search_path to '' as $function$
+  select (select count(*) < case p_bucket when 'ad-images' then 200 else 20 end
+            from storage.objects o
+           where o.bucket_id = p_bucket and o.owner = auth.uid() and o.created_at > now() - interval '1 hour')
+     and not public.conta_no_teto_de_arquivos(auth.uid(), p_bucket);
+$function$;
+-- O banner do perfil é do plano Premium: sem ele, o arquivo também não entra.
+drop policy if exists "Banner so com plano" on storage.objects;
+create policy "Banner so com plano" on storage.objects as restrictive for insert to authenticated
+  with check (bucket_id <> 'profile-banners' or public.is_admin() or exists (
+    select 1 from public.user_secrets us join public.plans p on p.id::text = us.plan_id::text where us.id = auth.uid() and p.has_banner));
+
+-- 15. Arquivos que nenhuma tela usa mais, para a rotina diária apagar. Só os enviados de 2027 em diante e
+--     parados há 60 dias (um anúncio começado pode ser retomado). Olha todas as tabelas do site.
+create or replace function public.arquivos_sem_uso(p_limite integer default 200)
+returns table (balde text, nome text) language plpgsql security definer set search_path to '' as $function$
+declare t record;
+begin
+  create temp table if not exists em_uso_tmp (caminho text primary key) on commit drop;
+  truncate pg_temp.em_uso_tmp;
+  for t in select c.oid::regclass as tabela from pg_catalog.pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') loop
+    execute format($q$insert into pg_temp.em_uso_tmp
+      select distinct m[1] from %s x, lateral regexp_matches(x::text, '(?:ad-images|ad-videos|avatars|profile-banners)/([A-Za-z0-9_./-]+)', 'g') m
+      on conflict do nothing$q$, t.tabela);
+  end loop;
+  return query
+    select o.bucket_id::text, o.name::text from storage.objects o
+     where o.bucket_id in ('ad-images', 'ad-videos', 'avatars', 'profile-banners')
+       and o.created_at >= '2027-01-01T03:00:00Z' and o.created_at < now() - interval '60 days'
+       -- Só pasta de usuário: capas e banners do administrador ficam.
+       and o.name ~ '(^|/)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/'
+       and not exists (select 1 from pg_temp.em_uso_tmp u
+                        where u.caminho in (o.name, replace(o.name, '.thumb.webp', '.webp'), replace(o.name, '.thumb.webp', '')))
+     order by o.created_at limit least(p_limite, 500);
+end $function$;
+revoke all on function public.arquivos_sem_uso(integer) from public, anon, authenticated;
+grant execute on function public.arquivos_sem_uso(integer) to service_role;
+
+-- 16. Dois cliques ao mesmo tempo criavam dois pedidos iguais.
+create unique index if not exists reports_uma_em_analise on public.reports (ad_id, reporter_id) where status = 'pending' and reporter_id is not null;
+create unique index if not exists verificacao_uma_em_analise on public.verification_requests (user_id) where status = 'pending';
+
+-- 17. Nome muito longo gerava um endereço acima do permitido e a conta não era criada.
+create or replace function public.set_profiles_slug()
+returns trigger language plpgsql set search_path to 'public' as $function$
+begin
+  if new.slug is null then
+    new.slug := left(public.slugify(coalesce(nullif(trim(new.display_name), ''), nullif(trim(new.name), ''), 'vendedor')), 150)
+      || '-' || substr(new.id::text, 1, 8);
+  end if;
+  return new;
+end $function$;
 
 notify pgrst, 'reload schema';
 commit;

@@ -130,6 +130,14 @@ async function receber(request: NextRequest, userId: string, ehAdmin: () => Prom
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  // Teto total de arquivos da conta. O administrador não tem.
+  const admin = createAdminClient();
+  const { data: cheia, error: tetoErr } = await admin.rpc('conta_no_teto_de_arquivos', { p_user: userId, p_bucket: 'ad-images' });
+  if (tetoErr) console.error('[upload-ad-image] teto de arquivos não conferido:', tetoErr.message);
+  if (cheia === true && !(await ehAdmin())) {
+    return NextResponse.json({ error: 'Storage full' }, { status: 409 });
+  }
+
   let compressed: Buffer;
   let miniatura: Buffer | null;
   try {
@@ -153,7 +161,7 @@ async function receber(request: NextRequest, userId: string, ehAdmin: () => Prom
 
   // Só o servidor grava em ad-images: se o vendedor pudesse enviar direto, trocaria a foto depois
   // de aprovada ou mandaria uma miniatura (a que aparece nos cards) diferente da foto conferida.
-  const fotos = createAdminClient().storage.from('ad-images');
+  const fotos = admin.storage.from('ad-images');
   const base = `${userId}/${folder}/${Date.now()}_${Math.random().toString(36).substring(2)}`;
   const opcoes = { cacheControl: '31536000', upsert: false, contentType: 'image/webp' };
 

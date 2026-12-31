@@ -314,10 +314,10 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
             {/* Discreet actions */}
             <div className="discreet-actions-row" style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem 1.5rem', marginTop: '0.5rem', borderTop: 'none', borderBottom: 'none' }}>
               <button onClick={share} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>
-                <Share2 className="w-4 h-4" /> {copied ? tr.copied : tr.share}
+                <Share2 className="w-4 h-4" /> <RotuloFixo atual={copied ? tr.copied : tr.share} outro={copied ? tr.share : tr.copied} />
               </button>
               <button onClick={toggleFav} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: isFav ? '#dc2626' : 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>
-                <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} /> {isFav ? tr.saved : tr.save}
+                <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} /> <RotuloFixo atual={isFav ? tr.saved : tr.save} outro={isFav ? tr.save : tr.saved} />
               </button>
               <button onClick={() => setReportOpen(true)} style={{ background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--clr-text-muted)', cursor: 'pointer', fontSize: '0.9rem' }}>
                 <AlertTriangle className="w-4 h-4" /> {tr.report}
@@ -349,4 +349,14 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
       </div>
     </div>
   );
+}
+
+/** Reserva a largura do texto maior: ao trocar "Salvar" por "Salvo", o segundo clique caía em "Denunciar". */
+function RotuloFixo({ atual, outro }: { atual: string; outro: string }) {
+  return (
+    <span style={{ display: 'inline-grid', justifyItems: 'start' }}>
+      <span style={{ gridArea: '1 / 1' }}>{atual}</span>
+      <span aria-hidden="true" style={{ gridArea: '1 / 1', visibility: 'hidden' }}>{outro}</span>
+    </span>
+  )
 }

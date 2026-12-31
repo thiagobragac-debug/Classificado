@@ -325,12 +325,12 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: '6px',
                 background: 'var(--clr-primary-pale)', color: 'var(--clr-primary-mid)',
-                padding: '4px 12px', borderRadius: 'var(--r-full)',
+                padding: '4px 12px', borderRadius: 'var(--r-full)', maxWidth: '100%',
                 fontSize: 'var(--fs-xs)', fontWeight: 600,
                 border: '1px solid var(--clr-primary-soft)'
               }}
             >
-              {f.label}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{f.label}</span>
               <button
                 aria-label={T.removeFilter(f.label)}
                 onClick={f.action}

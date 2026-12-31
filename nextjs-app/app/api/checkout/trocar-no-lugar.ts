@@ -241,6 +241,11 @@ export async function trocarNoLugar({
       updated_at: new Date().toISOString(),
     }).eq('id', phantomSub.id))
     if (marcaErr) await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_not_marked', { subscriptionId: existingActiveSub.id })
+    // Uma tentativa antiga pode ter cobrado mais do que falta hoje (o ciclo andou): a sobra é do cliente.
+    const sobra = Math.round((aproveitadas.reduce((t, p) => t + p.valor, 0) - diferenca) * 100) / 100
+    if (diferenca > 0 && sobra >= MINIMO_DA_DIFERENCA) {
+      await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_excess', { subscriptionId: existingActiveSub.id, valor: sobra })
+    }
     // As cobranças de tentativas anteriores também ficam usadas: não descontam de novo na próxima subida.
     const outras = aproveitadas.filter(p => p.chave !== checkoutId)
     if (outras.length) {

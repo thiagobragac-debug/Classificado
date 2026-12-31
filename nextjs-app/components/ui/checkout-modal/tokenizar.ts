@@ -21,7 +21,7 @@ export async function tokenizarAsaas({ accessToken, cartao, endereco, doc, phone
     body: JSON.stringify({
       creditCard: {
         holderName: cardHolderName,
-        number: cardNumber.replace(/\s/g, ''),
+        number: cardNumber.replace(/\D/g, ''),
         expMonth: cardExpMonth,
         expYear: String(anoDoCartao(cardExpYear)),
         cvv: cardCvv,
@@ -47,7 +47,7 @@ export async function tokenizarPagarme(publicKey: string, cartao: Cartao, erro: 
     body: JSON.stringify({
       type: 'card',
       card: {
-        number: cardNumber.replace(/\s/g, ''),
+        number: cardNumber.replace(/\D/g, ''),
         holder_name: cardHolderName,
         exp_month: parseInt(cardExpMonth, 10),
         exp_year: anoDoCartao(cardExpYear),

@@ -75,7 +75,7 @@ export const adsSearchParamsSchema = z.object({
   categoria: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val[0] : val).optional(),
   subcategoria: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val[0] : val).optional(),
   finalidade: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val[0] : val).optional(),
-  seller_id: z.string().optional(),
+  seller_id: z.string().regex(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).optional().catch(undefined),
   // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
   // diferente de `ordem`/`page` (que já têm `.catch()`), preco_min/max sem
   // fallback fazia um valor não-numérico na URL (ex.: ?preco_min=abc,
@@ -93,8 +93,8 @@ export const adsSearchParamsSchema = z.object({
     .optional(),
   // Padrão: destaque pago primeiro (decisão do dono, 30/12/2026) -- é o que os planos prometem.
   ordem: z.enum(['recent', 'price_asc', 'price_desc', 'featured']).catch('featured'),
-  destaque: z.enum(['true', 'false']).optional(),
-  negociavel: z.enum(['true', 'false']).optional(),
+  destaque: z.enum(['true', 'false']).optional().catch(undefined),
+  negociavel: z.enum(['true', 'false']).optional().catch(undefined),
 });
 
 export type AdsSearchParams = z.infer<typeof adsSearchParamsSchema>;

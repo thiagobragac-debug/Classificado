@@ -292,6 +292,14 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         const cobrando = sub.gateway === gateway
           ? [...new Set([sub.gateway_subscription_id, event.gatewaySubscriptionId].filter(Boolean))] as string[]
           : []
+        // O gateway manda mais de um aviso do mesmo pagamento, e pode repetir um que já valeu antes da
+        // troca: a equipe só é chamada na primeira vez. A assinatura antiga é cancelada sempre.
+        let jaTratado = false
+        if (event.paymentId) {
+          const { error } = await supabase.from('webhook_events')
+            .insert({ id: `${gateway}:pay:${event.paymentId}`, gateway, event_type: 'payment_superseded' })
+          jaTratado = error?.code === '23505'
+        }
         for (const id of cobrando) {
           let motivo = 'payment_on_superseded_subscription'
           try {
@@ -300,6 +308,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
             motivo = 'replaced_subscription_cancel_failed'
             console.error(`[Webhook:${gateway}] Falha ao cancelar a assinatura substituída ${sub.id}:`, (err as Error | undefined)?.message || err)
           }
+          if (jaTratado && motivo === 'payment_on_superseded_subscription') continue
           await logWebhookFailure(supabase, gateway, event.type, motivo, { subscriptionId: sub.id, gatewaySubscriptionId: id, paymentId: event.paymentId })
         }
         return NextResponse.json({ received: true, handled: true, ignored: 'superseded_subscription', eventType: event.type })

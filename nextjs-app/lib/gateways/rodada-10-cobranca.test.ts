@@ -176,3 +176,50 @@ it('conferência diária: preço diferente entre a operadora e o banco vira avis
   preco(14900); expect(await conferirPrecos(createAdminClient(), h.settings)).toBe(1)
   expect(falhas()).toEqual(['price_mismatch'])
 })
+
+// Revisão nº 11 (31/12/2026)
+it('subida: tentativa antiga cobrada a mais avisa a equipe da sobra', async () => {
+  assinante('pagarme', 'pro'); rede(); naOperadora = [{ ...paga('velha'), charges: [{ id: 'ch_v', status: 'paid', amount: 6000 }] }]
+  const r = await comprar({ planId: 'm', diferenca: 35, checkoutId: 'c1' })
+  expect([r.status, acesso(), pedidos.length, falhas()]).toEqual([200, 'premium', 0, ['plan_difference_excess']])
+  const { valor } = h.db.webhook_failures[0].details
+  expect(valor).toBeGreaterThan(20); expect(valor).toBeLessThan(30)
+})
+describe('cupom de 100% com o banco falhando na ativação', () => {
+  let devolvidos: string[]
+  const comCupom = async (quando: (t: string, d: any) => boolean, apagar = true) => {
+    assinante('pagarme', 'pro'); h.db.subscriptions = []; h.db.user_secrets[0].plan = 'free'; rede()
+    h.db.coupons = [{ id: 'cp', code: 'TUDO', discount_type: 'percentage', discount_value: 100, is_active: true, usage_count: 0, max_uses: null, expires_at: null }]
+    devolvidos = []
+    const cliente = await import('@/lib/supabase-admin')
+    const original = cliente.createAdminClient
+    const espiao = vi.spyOn(cliente, 'createAdminClient').mockImplementation((() => {
+      const b: any = original()
+      return { ...b, rpc: async (n: string, a: any) => { if (n === 'revert_coupon_usage') devolvidos.push(a.p_coupon_id); return b.rpc(n, a) },
+        from: (t: string) => { const q = b.from(t); if (t === 'subscriptions' && !apagar) q.delete = () => { const r: any = { eq: () => r, select: () => r, then: (ok: any) => Promise.resolve({ data: null, error: { message: 'fora' } }).then(ok) }; return r }; return q } }
+    }) as any)
+    falhar(quando)
+    const r = await comprar({ planId: 'p', couponCode: 'TUDO' })
+    espiao.mockRestore()
+    return r
+  }
+  it('desfaz a assinatura e só então devolve o cupom', async () => {
+    const r = await comCupom(t => t === 'user_secrets')
+    expect([r.status, h.db.subscriptions.length, devolvidos, falhas()]).toEqual([500, 0, ['cp'], []])
+  })
+  it('sem conseguir desfazer, o cupom continua usado e a equipe é avisada', async () => {
+    const r = await comCupom(t => t === 'user_secrets', false)
+    expect([r.status, h.db.subscriptions[0].status, devolvidos, falhas()]).toEqual([500, 'active', [], ['entitlement_update_failed']])
+  })
+})
+it('assinatura já trocada e cobrada de novo: a equipe é avisada uma vez por pagamento', async () => {
+  assinante('pagarme', 'pro', { status: 'cancelled', cancel_at_period_end: false })
+  const pagar = (eventId: string, paymentId: string) => evento('pagarme', { type: 'subscription.renewed', eventId, paymentId })
+  await pagar('a', 'p1'); await pagar('b', 'p1')
+  expect(falhas()).toEqual(['payment_on_superseded_subscription'])
+  h.db.webhook_failures = []; await pagar('c', 'p2')
+  expect(falhas()).toEqual(['payment_on_superseded_subscription'])
+  // Pagamento que já tinha valido antes da troca, avisado outra vez: nada a devolver.
+  h.db.webhook_failures = []; h.db.webhook_events.push({ id: 'pagarme:pay:p0' }); await pagar('d', 'p0')
+  expect([falhas(), sub().status]).toEqual([[], 'cancelled'])
+})

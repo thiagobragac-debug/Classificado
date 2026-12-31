@@ -196,7 +196,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
           <span 
             key={b.key} 
             style={{ 
-              display: 'inline-flex', alignItems: 'center', gap: '6px', 
+              display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%', minWidth: 0,
               background: b.isGeo ? 'var(--clr-accent-pale)' : 'var(--clr-primary-pale)', 
               color: b.isGeo ? 'var(--clr-accent-dark)' : 'var(--clr-primary-mid)', 
               padding: '4px 12px', borderRadius: 'var(--r-full)', 
@@ -207,7 +207,7 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
             {b.isGeo && (
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
             )}
-            {b.label}
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{b.label}</span>
             <button
               aria-label={T.removeFilter(b.label)}
               onClick={b.action}

@@ -48,5 +48,26 @@ export async function GET(req: Request) {
       console.error('[ArchiveOldAds] Falha ao apagar vídeos:', erroVideos.message)
     }
   }
-  return NextResponse.json({ arquivados: linhas.length, fotos: caminhos.length, videos: videos.length, falhas })
+
+  // Arquivos enviados que nenhuma tela usa há 60 dias (foto tirada do anúncio, anúncio nunca terminado).
+  // Quem decide é arquivos_sem_uso(), no banco; os enviados antes de 2027 não entram.
+  const { data: soltos, error: soltosErr } = await supabase.rpc('arquivos_sem_uso', { p_limite: 200 })
+  if (soltosErr) {
+    falhas++
+    console.error('[ArchiveOldAds] Falha ao listar arquivos sem uso:', soltosErr.message)
+  }
+  const porBalde = new Map<string, string[]>()
+  for (const { balde, nome } of (soltos ?? []) as { balde: string; nome: string }[]) porBalde.set(balde, [...(porBalde.get(balde) ?? []), nome])
+  let semUso = 0
+  for (const [balde, nomes] of porBalde) {
+    for (let i = 0; i < nomes.length; i += 100) {
+      const lote = nomes.slice(i, i + 100)
+      const { error: erroSoltos } = await supabase.storage.from(balde).remove(lote)
+      if (erroSoltos) {
+        falhas++
+        console.error('[ArchiveOldAds] Falha ao apagar arquivos sem uso:', erroSoltos.message)
+      } else semUso += lote.length
+    }
+  }
+  return NextResponse.json({ arquivados: linhas.length, fotos: caminhos.length, videos: videos.length, semUso, falhas })
 }

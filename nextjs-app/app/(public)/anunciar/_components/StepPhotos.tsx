@@ -5,6 +5,7 @@ import { useFormContext } from 'react-hook-form'
 import { ImagePlus, X, Loader2, Video, Lock } from 'lucide-react'
 import styles from '../page.module.css'
 import { AnuncioFormValues } from './schema'
+import type { useEnvioDeMidia } from './useEnvioDeMidia'
 import { uploadAdImage, uploadAdVideo, getSupabase, getSession } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
@@ -12,6 +13,7 @@ import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
 
 interface StepPhotosProps {
+  envio: ReturnType<typeof useEnvioDeMidia>;
   /** Editando um anúncio que está publicado: salvar tira ele do ar até a revisão. */
   jaNoAr?: boolean
   onPrev: () => void;
@@ -59,6 +61,7 @@ const TRANSLATIONS = {
     photoSizeError: (name: string) => `A imagem ${name} deve ter no máximo 10 MB.`,
     loginRequiredForMedia: 'Você precisa estar logado para enviar fotos ou vídeo. Faça login e continue de onde parou.',
     photoUnreadable: (name: string) => `Não conseguimos abrir ${name}. O arquivo não é uma foto ou está com defeito. Escolha outra.`,
+    storageFull: 'Sua conta chegou ao limite de fotos guardadas. Exclua anúncios antigos para enviar novas.',
     photoUploadError: (name: string) => `Erro ao fazer upload da imagem ${name}. Tente novamente.`,
     videoUploadError: 'Erro ao fazer upload do vídeo. Tente novamente.',
     planLimitsWarning: 'Não foi possível confirmar os limites do seu plano agora. Os valores exibidos podem estar incorretos — recarregue a página.',
@@ -101,6 +104,7 @@ const TRANSLATIONS = {
     photoSizeError: (name: string) => `La imagen ${name} debe tener un máximo de 10 MB.`,
     loginRequiredForMedia: 'Necesitas iniciar sesión para subir fotos o video. Inicia sesión y continúa donde lo dejaste.',
     photoUnreadable: (name: string) => `No pudimos abrir ${name}. El archivo no es una foto o está dañado. Elige otra.`,
+    storageFull: 'Tu cuenta llegó al límite de fotos guardadas. Elimina anuncios antiguos para enviar nuevas.',
     photoUploadError: (name: string) => `Error al subir la imagen ${name}. Inténtalo de nuevo.`,
     videoUploadError: 'Error al subir el video. Inténtalo de nuevo.',
     planLimitsWarning: 'No fue posible confirmar los límites de tu plan ahora. Los valores mostrados pueden ser incorrectos — recarga la página.',
@@ -166,7 +170,7 @@ function usePlanMediaLimits(lang: Lang) {
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024 // 10 MB, antes da compressão
 
-export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
+export function StepPhotos({ onPrev, isSubmitting, jaNoAr, envio }: StepPhotosProps) {
   const { setValue, watch, getValues, formState: { errors } } = useFormContext<AnuncioFormValues>()
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
@@ -177,9 +181,7 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
 
   const fotos = watch('fotos') || []
   const video = watch('video')
-  const [uploadingCount, setUploadingCount] = useState(0)
-  const [porcento, setPorcento] = useState(0)
-  const [uploadingVideo, setUploadingVideo] = useState(false)
+  const { uploadingCount, setUploadingCount, porcento, setPorcento, uploadingVideo, setUploadingVideo } = envio
   const [isDragging, setIsDragging] = useState(false)
   const { maxPhotos, hasVideo } = usePlanMediaLimits(lang)
 
@@ -290,6 +292,11 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
           // o texto técnico.
           if ((err as Error)?.message === 'Not authenticated') {
             showToast(tr.loginRequiredForMedia, 'error')
+            setUploadingCount(0)
+            break
+          }
+          if ((err as Error)?.message === 'Storage full') {
+            showToast(tr.storageFull, 'error')
             setUploadingCount(0)
             break
           }

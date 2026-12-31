@@ -39,6 +39,7 @@ const TRANSLATIONS = {
 // O link do e-mail vale uma vez só; sem isto, o efeito repetido gastaria o código e a
 // segunda tentativa diria que o link venceu. Outro link recarrega a página.
 let linkConferido = false
+const CHAVE_TROCA_IDIOMA = 'tc_cadastro_idioma'
 
 export function AuthContainer() {
   const searchParams = useSearchParams()
@@ -55,6 +56,24 @@ export function AuthContainer() {
   const [knownEmail, setKnownEmail] = useState('')
   // Alternar entre Entrar e Criar Conta apagava o que já estava digitado. Só na memória da página.
   const [rascunho, setRascunho] = useState<RascunhoCadastro>({})
+  // Trocar o idioma recarrega a página: o que foi digitado atravessa só essa recarga e é apagado em seguida.
+  useEffect(() => {
+    const guardado = sessionStorage.getItem(CHAVE_TROCA_IDIOMA)
+    if (!guardado) return
+    sessionStorage.removeItem(CHAVE_TROCA_IDIOMA)
+    try {
+      setRascunho(JSON.parse(guardado))
+      setMode('register')
+    } catch { /* conteúdo estranho: começa do zero */ }
+  }, [])
+  useEffect(() => {
+    if (mode !== 'register') return
+    const aoClicar = (e: MouseEvent) => {
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey && (e.target as Element | null)?.closest?.('a[data-lang]')) sessionStorage.setItem(CHAVE_TROCA_IDIOMA, JSON.stringify(rascunho))
+    }
+    document.addEventListener('click', aoClicar, true)
+    return () => document.removeEventListener('click', aoClicar, true)
+  }, [mode, rascunho])
   // Em tela pequena o aviso ficava acima da área visível.
   const avisoRef = useRef<HTMLDivElement>(null)
   useEffect(() => { if (alertInfo) avisoRef.current?.scrollIntoView({ block: 'center' }) }, [alertInfo])
