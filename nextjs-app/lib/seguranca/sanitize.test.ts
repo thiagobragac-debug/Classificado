@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizeHtml } from './sanitize';
+import { sanitizeHtml, sanitizeInstitutionalHtml } from './sanitize';
 
 describe('sanitizeHtml', () => {
   it('preserva formatação básica permitida', () => {
@@ -72,3 +72,13 @@ describe('sanitizeHtml', () => {
     expect(out).not.toContain('rel=');
   });
 });
+
+describe('sanitizeInstitutionalHtml', () => {
+  it('mantém as cores e caixas das páginas e continua tirando o que é perigoso', () => {
+    const caixa = '<div style="background:rgba(239,68,68,.07);color:var(--clr-text,#111)"><p>oi</p></div>'
+    expect(sanitizeInstitutionalHtml(caixa)).toBe(caixa)
+    const out = sanitizeInstitutionalHtml('<p style="color:red" onclick="x()">a</p><script>x()</script><a href="javascript:x()">b</a>')
+    expect(out).toContain('style="color:red"')
+    expect(out).not.toMatch(/onclick|script/)
+  })
+})

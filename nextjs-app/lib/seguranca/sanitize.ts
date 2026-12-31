@@ -83,7 +83,9 @@ export function sanitizeInstitutionalHtml(dirty: string | null | undefined): str
   return sanitizeHtmlLib(dirty, {
     allowedTags: INSTITUTIONAL_ALLOWED_TAGS,
     allowedAttributes: Object.fromEntries(INSTITUTIONAL_ALLOWED_TAGS.map((tag) => [tag, INSTITUTIONAL_ALLOWED_ATTR])),
-    allowedStyles: { '*': { '.*': [/.*/] } },
+    // Mantém o style= como veio. allowedStyles compara o NOME exato da propriedade: a chave '.*' que
+    // estava aqui não casava com nenhuma e apagava todas as cores e caixas das páginas.
+    parseStyleAttributes: false,
     transformTags: { a: transformAnchor },
   });
 }

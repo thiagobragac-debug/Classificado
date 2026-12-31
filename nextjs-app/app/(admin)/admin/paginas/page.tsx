@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import RichTextEditor from '@/components/RichTextEditor'
+import EditorDePagina from '@/components/EditorDePagina'
 import { sanitizeInstitutionalHtml } from '@/lib/seguranca/sanitize'
 import Paginacao from '../_components/Paginacao'
 
@@ -154,10 +154,13 @@ export default function AdminInstitutionalPages() {
     // — e por não importar lib/seguranca/sanitize.ts, o hook global anti-tabnabbing não era garantido
     // registrado neste bundle antes de sanitizar. Unificado para usar a função compartilhada.
     const supabase = getSupabase()
+    // O texto em que ninguém mexeu volta exatamente como estava.
+    const original = pages.find(p => p.id === form.id)
+    const limpo = (campo: 'content' | 'content_es') => form[campo] === (original?.[campo] ?? '') ? form[campo] : sanitizeInstitutionalHtml(form[campo])
     const payload = {
       ...form,
-      content: sanitizeInstitutionalHtml(form.content),
-      content_es: sanitizeInstitutionalHtml(form.content_es),
+      content: limpo('content'),
+      content_es: limpo('content_es'),
       updated_at: new Date().toISOString()
     }
 
@@ -367,10 +370,10 @@ export default function AdminInstitutionalPages() {
                 <div className="adm-field" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '300px' }}>
                   <label>Conteúdo da Página (HTML)</label>
                   <div style={{ flex: 1, border: '1px solid var(--adm-border)', borderRadius: '8px', overflow: 'hidden' }}>
-                    <RichTextEditor
+                    <EditorDePagina
+                      rotulo="Conteúdo da página"
                       value={form.content}
-                      onChange={value => setForm({...form, content: value})}
-                      placeholder="Escreva o conteúdo da página aqui..."
+                      onChange={value => setForm(f => ({...f, content: value}))}
                     />
                   </div>
                 </div>
@@ -378,10 +381,10 @@ export default function AdminInstitutionalPages() {
                 <div className="adm-field" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '300px' }}>
                   <label>Conteúdo da Página em Espanhol (Opcional)</label>
                   <div style={{ flex: 1, border: '1px solid var(--adm-border)', borderRadius: '8px', overflow: 'hidden' }}>
-                    <RichTextEditor
+                    <EditorDePagina
+                      rotulo="Conteúdo da página em espanhol"
                       value={form.content_es}
-                      onChange={value => setForm({...form, content_es: value})}
-                      placeholder="Escreva la traducción al español aquí (opcional)..."
+                      onChange={value => setForm(f => ({...f, content_es: value}))}
                     />
                   </div>
                 </div>
