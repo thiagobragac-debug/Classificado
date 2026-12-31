@@ -23,6 +23,9 @@ type Assinatura = {
   profiles: { name: string | null; email?: string | null } | null
 }
 
+// Situações menos comuns: sem isto a tela mostrava a palavra do banco ("expired").
+const ROTULO_DA_SITUACAO: Record<string, string> = { pending: 'Pagamento pendente', expired: 'Expirada', switch_applied: 'Trocada por outro plano' }
+
 // O limite de 30 pedidos por minuto responde em texto, sem o motivo.
 const motivoDaFalha = (res: Response, corpo: { error?: string } | null) =>
   res.status === 429 ? 'muitas requisições, aguarde um minuto' : (corpo?.error || `resposta ${res.status}`)
@@ -267,7 +270,7 @@ export default function AdminAssinaturas() {
                     {sub.status === 'active' && <span className="adm-badge adm-badge--green">Ativa</span>}
                     {sub.status === 'past_due' && <span className="adm-badge adm-badge--amber">Atrasada</span>}
                     {sub.status === 'cancelled' && <span className="adm-badge adm-badge--red">Cancelada</span>}
-                    {!['active', 'past_due', 'cancelled'].includes(sub.status) && <span className="adm-badge">{sub.status}</span>}
+                    {!['active', 'past_due', 'cancelled'].includes(sub.status) && <span className="adm-badge">{ROTULO_DA_SITUACAO[sub.status] ?? sub.status}</span>}
                   </td>
                   {/* next_billing_at nunca é escrito por nenhum caminho de código — coluna morta,
                       "-" garantido sempre. current_period_end é a coluna real, atualizada tanto na
