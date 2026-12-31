@@ -219,14 +219,11 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
   const user = initialUser;
   const planLabel = lang === 'es' && planLabelEs ? planLabelEs : initialPlanMeta?.label;
 
-  // BUG CORRIGIDO (achado de usabilidade): adStats vinha só do SSR
-  // (initialStats) e nunca revalidava no cliente — pausar, excluir ou
-  // reativar um anúncio em MyAdsTab (que tem seu próprio SWR, com outra
-  // chave) não refletia na cota mostrada aqui na sidebar até um F5.
-  // Usa a mesma RPC get_user_ad_stats já chamada no servidor (page.tsx),
-  // agora sob uma chave SWR compartilhada ('adStats', <userId>) que
-  // MyAdsTab também invalida via mutate() global após qualquer ação que
-  // mude o status de um anúncio.
+  // adStats vinha só do SSR (initialStats) e nunca revalidava no cliente — pausar, excluir ou reativar
+  // um anúncio em MyAdsTab (que tem seu próprio SWR, com outra chave) não refletia na cota mostrada
+  // aqui na sidebar até um F5. Usa a mesma RPC get_user_ad_stats já chamada no servidor (page.tsx),
+  // agora sob uma chave SWR compartilhada ('adStats', <userId>) que MyAdsTab também invalida via
+  // mutate() global após qualquer ação que mude o status de um anúncio.
   const { data: liveAdStats } = useSWR(
     user?.id ? ['adStats', user.id] : null,
     async () => {
@@ -398,17 +395,13 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
           </nav>
         </aside>
 
-        {/* ARIA tabpanels — um por aba, sempre montados.
-            BUG CORRIGIDO (varredura cruzada de cenários): antes, um único
-            <div> trocava de conteúdo via `{activeTab === 'x' && <XTab/>}`,
-            desmontando a aba anterior por completo — qualquer estado local
-            não salvo (ex.: um rascunho de mensagem digitado em
-            MessagesTab, um filtro em MyAdsTab) se perdia ao trocar de aba.
-            Agora as 5 abas ficam sempre montadas, alternando visibilidade
-            via `hidden` — decisão explícita do usuário, ciente de que isso
-            significa todas buscando dados (e a subscription de Realtime de
-            MessagesTab ficando sempre aberta) desde a abertura do painel,
-            não só quando a aba é selecionada. */}
+        {/* ARIA tabpanels — um por aba, sempre montados. Antes, um único <div> trocava de conteúdo
+            via `{activeTab === 'x' && <XTab/>}`, desmontando a aba anterior por completo — qualquer
+            estado local não salvo (ex.: um rascunho de mensagem digitado em MessagesTab, um filtro
+            em MyAdsTab) se perdia ao trocar de aba. Agora as 5 abas ficam sempre montadas,
+            alternando visibilidade via `hidden` — decisão explícita do usuário, ciente de que isso
+            significa todas buscando dados (e a subscription de Realtime de MessagesTab ficando
+            sempre aberta) desde a abertura do painel, não só quando a aba é selecionada. */}
         {sidebarBtns.map(btn => (
           <div
             key={btn.id}

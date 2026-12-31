@@ -8,12 +8,13 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
-// BUG CORRIGIDO (achado de usabilidade): o seletor de permissões era um
-// <select multiple> nativo — exige Ctrl/Cmd+clique para marcar mais de uma
-// opção (pouco descoberto no desktop) e é inviável em touch/tablet (não há
-// como fazer "ctrl+clique" num toque). Vira uma lista de checkboxes, uma por
-// permissão, mantendo o mesmo array `form.permissions`.
+// O seletor de permissões era um <select multiple> nativo — exige Ctrl/Cmd+clique para marcar mais de
+// uma opção (pouco descoberto no desktop) e é inviável em touch/tablet (não há como fazer
+// "ctrl+clique" num toque). Vira uma lista de checkboxes, uma por permissão, mantendo o mesmo array
+// `form.permissions`.
 const PERMISSIONS = [
   { value: 'read_ads', label: 'Leitura de Anúncios' },
   { value: 'write_ads', label: 'Escrita de Anúncios' },
@@ -41,41 +42,35 @@ export default function AdminApiKeys() {
 
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 chaves de uma vez e paginava
-  // em memória. Agora a paginação roda de verdade no servidor via .range(),
-  // e os KPIs vêm de contagens globais separadas, não do array já paginado.
+  // A tela carregava até 1.500 chaves de uma vez e paginava em memória. Agora a paginação roda de
+  // verdade no servidor via .range(), e os KPIs vêm de contagens globais separadas, não do array já
+  // paginado.
   const [totalKeys, setTotalKeys] = useState(0)
   const [counts, setCounts] = useState({ ativos: 0, revogadas: 0, hoje: 0 })
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
   const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
-  // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): o formulário nunca
-  // enviava expires_at, então toda chave nascia com expiração nula — perpétua
-  // na prática, mesmo a coluna e a checagem de expiração já existindo
-  // (lib/seguranca/api-auth.ts) e havendo uma Edge Function dedicada a avisar sobre
-  // chaves expirando. Padrão de 12 meses; o admin pode limpar o campo pra
-  // criar uma chave sem expiração, mas isso deixa de ser o padrão silencioso.
-  // Valida uma data "AAAA-MM-DD" (de <input type="date"> ou de window.prompt)
-  // e devolve o ISO string persistível (23:59:59 local) ou null (sem
-  // expiração) — compartilhada entre handleSave e handleRenew.
+  // O formulário nunca enviava expires_at, então toda chave nascia com expiração nula — perpétua na
+  // prática, mesmo a coluna e a checagem de expiração já existindo (lib/seguranca/api-auth.ts) e
+  // havendo uma Edge Function dedicada a avisar sobre chaves expirando. Padrão de 12 meses; o admin
+  // pode limpar o campo pra criar uma chave sem expiração, mas isso deixa de ser o padrão silencioso.
+  // Valida uma data "AAAA-MM-DD" (de <input type="date"> ou de window.prompt) e devolve o ISO string
+  // persistível (23:59:59 local) ou null (sem expiração) — compartilhada entre handleSave e
+  // handleRenew.
   //
-  // BUG CORRIGIDO (re-auditoria, 2026-08-30): a validação original de
-  // handleRenew comparava Date.parse() sobre o texto CRU do prompt, mas o
-  // valor de fato persistido é `${data}T23:59:59` — o parser "legado" do V8
-  // aceita formatos (com espaço, por extenso, sem zero à esquerda) que a
-  // string combinada não aceita, então uma entrada "válida" na checagem
-  // virava `Invalid time value` no `.toISOString()` seguinte (exceção não
-  // tratada, tela travava sem nenhum toast). Regex estrita primeiro, e a
-  // validação roda sobre o MESMO valor que será gravado.
+  // A validação original de handleRenew comparava Date.parse() sobre o texto CRU do prompt, mas o
+  // valor de fato persistido é `${data}T23:59:59` — o parser "legado" do V8 aceita formatos (com
+  // espaço, por extenso, sem zero à esquerda) que a string combinada não aceita, então uma entrada
+  // "válida" na checagem virava `Invalid time value` no `.toISOString()` seguinte (exceção não
+  // tratada, tela travava sem nenhum toast). Regex estrita primeiro, e a validação roda sobre o MESMO
+  // valor que será gravado.
   //
-  // BUG CORRIGIDO (re-auditoria, 2026-08-30): comparar de volta com
-  // `toISOString().slice(0,10)` (UTC) rejeitaria datas locais válidas em
-  // qualquer fuso atrás de UTC (Brasil incluso — 30/08 23:59:59 local vira
-  // 31/08 de madrugada em UTC). Usa getters locais (getFullYear/getMonth/
-  // getDate), que também pegam data de calendário inexistente (ex:
-  // 2026-02-30 rola silenciosamente pra 03/03 — a comparação de volta
-  // detecta isso sem precisar de lib de datas).
+  // Comparar de volta com `toISOString().slice(0,10)` (UTC) rejeitaria datas locais válidas em
+  // qualquer fuso atrás de UTC (Brasil incluso — 30/08 23:59:59 local vira 31/08 de madrugada em UTC).
+  // Usa getters locais (getFullYear/getMonth/getDate), que também pegam data de calendário inexistente
+  // (ex: 2026-02-30 rola silenciosamente pra 03/03 — a comparação de volta detecta isso sem precisar
+  // de lib de datas).
   //
   // `handleSave` não tinha essa blindagem (só o <input type="date"> nativo
   // impedia valor malformado na prática) — extraído aqui pra cobrir os dois
@@ -128,11 +123,9 @@ export default function AdminApiKeys() {
     const supabase = getSupabase()
     const from = (currentPage - 1) * pageSize
     const to = from + pageSize - 1
-    // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): select('*') incluía
-    // secret_hash na resposta pro navegador do admin — não reversível (SHA-256
-    // de 256 bits), mas exposição desnecessária de um dado sensível a
-    // qualquer coisa que intercepte o tráfego do painel (extensão, proxy de
-    // debug). Lista explícita de colunas em vez de '*'.
+    // select('*') incluía secret_hash na resposta pro navegador do admin — não reversível (SHA-256 de
+    // 256 bits), mas exposição desnecessária de um dado sensível a qualquer coisa que intercepte o
+    // tráfego do painel (extensão, proxy de debug). Lista explícita de colunas em vez de '*'.
     const { data, count, error } = await supabase
       .from('api_keys')
       .select('id, partner_name, email, permissions, environment, rate_limit, is_active, expires_at, created_at, last_used_at', { count: 'exact' })
@@ -142,8 +135,8 @@ export default function AdminApiKeys() {
       setKeys(data)
       if (count !== null) setTotalKeys(count)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma chave gerada"
-      // sem nenhum aviso — indistinguível de base vazia.
+      // Falha aqui deixava a tela em "Nenhuma chave gerada" sem nenhum aviso — indistinguível de base
+      // vazia.
       showToast('Erro ao carregar chaves: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -176,9 +169,8 @@ export default function AdminApiKeys() {
   }
 
   const handleRenew = async (id: string, partnerName: string) => {
-    // Ação simples de renovação (auditoria de segurança, 2026-08-30) — não há
-    // tela de edição pra chaves existentes, então pede só a nova data em vez
-    // de reabrir o modal inteiro de criação.
+    // Ação simples de renovação — não há tela de edição pra chaves existentes, então pede só a nova
+    // data em vez de reabrir o modal inteiro de criação.
     const novaData = window.prompt(
       `Nova data de expiração para "${partnerName}" (formato AAAA-MM-DD). Deixe em branco para remover a expiração.`,
       defaultExpiresAt()
@@ -192,10 +184,9 @@ export default function AdminApiKeys() {
     }
 
     const supabase = getSupabase()
-    // BUG CORRIGIDO (re-auditoria, 2026-08-30): sem .select(), o PostgREST
-    // devolve sucesso mesmo com 0 linhas afetadas (RLS bloqueou, ou o
-    // registro já não existe) — mesma classe de bug já corrigida em
-    // handleToggleStatus/handleDelete, que faltava aqui.
+    // Sem .select(), o PostgREST devolve sucesso mesmo com 0 linhas afetadas (RLS bloqueou, ou o
+    // registro já não existe) — mesma classe de bug já corrigida em handleToggleStatus/handleDelete,
+    // que faltava aqui.
     const { data, error } = await supabase.from('api_keys').update({ expires_at: novoValor }).eq('id', id).select()
     if (error) {
       showToast('Erro ao renovar: ' + erroDoBanco(error), 'error')
@@ -210,8 +201,7 @@ export default function AdminApiKeys() {
   }
 
   const handleDelete = async (id: string) => {
-    // BUG CORRIGIDO (achado de usabilidade): o confirm() era genérico e
-    // idêntico pra qualquer linha — sem o nome do parceiro, o admin não
+    // O confirm() era genérico e idêntico pra qualquer linha — sem o nome do parceiro, o admin não
     // tinha como confirmar visualmente que ia excluir a chave certa.
     const chave = keys.find(k => k.id === id)
     const nomeParceiro = chave?.partner_name || 'esta chave'
@@ -250,11 +240,9 @@ export default function AdminApiKeys() {
   const handleSave = async () => {
     if (!form.partner_name || !form.email) return showToast('Preencha nome do parceiro e e-mail', 'error')
 
-    // BUG CORRIGIDO (re-auditoria, 2026-08-30): handleSave não tinha a mesma
-    // blindagem de data de handleRenew — na prática o <input type="date">
-    // nativo já impede valor malformado, mas por consistência (e por não
-    // depender só do browser se algum dia o campo mudar de tipo) usa a
-    // mesma validação compartilhada.
+    // handleSave não tinha a mesma blindagem de data de handleRenew — na prática o <input type="date">
+    // nativo já impede valor malformado, mas por consistência (e por não depender só do browser se
+    // algum dia o campo mudar de tipo) usa a mesma validação compartilhada.
     const { valor: expiresAt, erro: erroData } = parseExpiresAtInput(form.expires_at)
     if (erroData) return showToast(erroData, 'error')
 
@@ -289,7 +277,6 @@ export default function AdminApiKeys() {
   const { ativos, revogadas, hoje } = counts
   const total = totalKeys
 
-  const totalPages = Math.ceil(totalKeys / pageSize)
 
   return (
     <>
@@ -346,7 +333,7 @@ export default function AdminApiKeys() {
               {loading ? (
                 <tr><td colSpan={7} style={{ textAlign: 'center', padding: '20px' }}>Carregando chaves...</td></tr>
               ) : keys.length === 0 ? (
-                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '20px' }}>Nenhuma chave gerada ainda.</td></tr>
+                <LinhaVazia colunas={7} texto="Nenhuma chave gerada ainda." />
               ) : keys.map(k => (
                 <tr key={k.id}>
                   <td>
@@ -388,49 +375,7 @@ export default function AdminApiKeys() {
             </tbody>
           </table>
         </div>
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalKeys === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalKeys)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalKeys}</strong> itens
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: totalPages }).map((_, i) => {
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalKeys} onMudar={setCurrentPage} />
       </div>
 
       {isModalOpen && (

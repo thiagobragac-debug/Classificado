@@ -1,4 +1,5 @@
-const BR_STATES: Record<string, string> = {
+/** Sigla e nome de cada estado, nos dois sentidos. */
+export const BR_STATES: Record<string, string> = {
   'Acre': 'AC', 'AC': 'Acre',
   'Alagoas': 'AL', 'AL': 'Alagoas',
   'Amapá': 'AP', 'AP': 'Amapá',
@@ -38,11 +39,9 @@ export function siglaDoEstado(nome: string): string {
   return nome.length > 2 ? BR_STATES[nome] || nome : nome
 }
 
-// GAP CORRIGIDO (achado de usabilidade #1): "Estado" era texto livre no
-// wizard, mas o filtro público (AdsSidebar.tsx) é um <select> alimentado
-// pelos valores já gravados no banco — grafias que não batessem
-// exatamente (acentuação, abreviação, digitação livre) deixavam o
-// anúncio invisível pra quem filtra por estado. Listas fixas por país
+// "Estado" era texto livre no wizard, mas o filtro público (AdsSidebar.tsx) é um <select> alimentado
+// pelos valores já gravados no banco — grafias que não batessem exatamente (acentuação, abreviação,
+// digitação livre) deixavam o anúncio invisível pra quem filtra por estado. Listas fixas por país
 // garantem que todo anúncio novo grava um valor normalizado e consistente.
 const AR_PROVINCES = [
   'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut',

@@ -79,29 +79,21 @@ export async function generateMetadata({
   const title = `${termo ? T.searchTitle(termo) : baseTitle}${location}`;
   const description = T.description(baseTitle);
 
-  // BUG CORRIGIDO (auditoria de SEO + achado da verificação adversarial
-  // desta rodada): a 1ª versão deste fix só considerava ?categoria= —
-  // mas pais/estado/cidade (linhas 58-60 acima) TAMBÉM mudam o title (ex.:
-  // "Anúncios em São Paulo"), e continuavam gerando um canonical apontando
-  // pra /listagem genérico, reproduzindo o mesmo tipo de divergência
-  // título/canonical que esta correção existe pra resolver. Inclui na
-  // querystring canônica TODOS os parâmetros explícitos da URL que afetam
-  // title/description (categoria + geo) — nunca o valor de geoContext
-  // (que pode vir do cookie de geolocalização automática do visitante,
-  // sem sinal nenhum na URL; um crawler sem esse cookie nunca vê essa
-  // variação, então ela não pertence ao canonical). Os demais parâmetros
-  // (busca/ordem/página/etc.) não geram title/description distintos e por
-  // isso continuam fora daqui, caindo no canonical mais genérico aplicável.
-  // BUG CORRIGIDO (teste de estresse final, 2026-09-02): quando o único
-  // filtro que afeta title/description é `categoria` (sem geo junto),
-  // /listagem?categoria=X e /categoria/X mostram o mesmo conjunto de
-  // anúncios com título quase idêntico, cada um se autodeclarando seu
-  // próprio canonical — conteúdo duplicado real pro Google (confirmado ao
-  // vivo). /categoria/[slug] é a landing pública pensada pra ser indexada
-  // (breadcrumb, JSON-LD dedicado); /listagem é a busca/filtro genérica.
-  // categories.id já É o slug usado em /categoria/[slug] (mesmo valor, sem
-  // tradução necessária), então só nesse caso simples (categoria sozinha,
-  // sem pais/estado/cidade) o canonical aponta pra lá em vez de si mesmo.
+  // A 1ª versão deste fix só considerava ?categoria= — mas pais/estado/cidade (linhas 58-60 acima)
+  // TAMBÉM mudam o title (ex.: "Anúncios em São Paulo"), e continuavam gerando um canonical apontando
+  // pra /listagem genérico, reproduzindo o mesmo tipo de divergência título/canonical que esta
+  // correção existe pra resolver. Inclui na querystring canônica TODOS os parâmetros explícitos da URL
+  // que afetam title/description (categoria + geo) — nunca o valor de geoContext (que pode vir do
+  // cookie de geolocalização automática do visitante, sem sinal nenhum na URL; um crawler sem esse
+  // cookie nunca vê essa variação, então ela não pertence ao canonical). Os demais parâmetros
+  // (busca/ordem/página/etc.) não geram title/description distintos e por isso continuam fora daqui,
+  // caindo no canonical mais genérico aplicável. Quando o único filtro que afeta title/description é
+  // `categoria` (sem geo junto), /listagem?categoria=X e /categoria/X mostram o mesmo conjunto de
+  // anúncios com título quase idêntico, cada um se autodeclarando seu próprio canonical — conteúdo
+  // duplicado real pro Google. /categoria/[slug] é a landing pública pensada pra ser indexada
+  // (breadcrumb, JSON-LD dedicado); /listagem é a busca/filtro genérica. categories.id já É o slug
+  // usado em /categoria/[slug] (mesmo valor, sem tradução necessária), então só nesse caso simples
+  // (categoria sozinha, sem pais/estado/cidade) o canonical aponta pra lá em vez de si mesmo.
   const soCategoriaSemGeo = !!parsedParams.categoria && !parsedParams.pais && !parsedParams.estado && !parsedParams.cidade;
   const canonicalParams = new URLSearchParams();
   if (!soCategoriaSemGeo) {
@@ -123,13 +115,11 @@ export async function generateMetadata({
       canonical: canonicalUrl,
       languages: buildHreflangAlternates(SITE_URL, path),
     },
-    // BUG CORRIGIDO (auditoria de SEO): página sem openGraph/twitter nenhum
-    // — link compartilhado no WhatsApp/Facebook/Twitter caía no fallback
-    // genérico do Next (ou nada), diferente de outras páginas de listagem
-    // do site (leiloes/page.tsx, eventos/page.tsx). Reaproveita o mesmo
-    // title/description já calculados acima; imagem usa o fallback
-    // genérico do site (ver FALLBACK_IMG_ABSOLUTE) já que a listagem não
-    // tem uma foto única representativa como uma página de anúncio.
+    // Página sem openGraph/twitter nenhum — link compartilhado no WhatsApp/Facebook/Twitter caía no
+    // fallback genérico do Next (ou nada), diferente de outras páginas de listagem do site
+    // (leiloes/page.tsx, eventos/page.tsx). Reaproveita o mesmo title/description já calculados acima;
+    // imagem usa o fallback genérico do site (ver FALLBACK_IMG_ABSOLUTE) já que a listagem não tem uma
+    // foto única representativa como uma página de anúncio.
     openGraph: {
       title,
       description,
@@ -150,9 +140,7 @@ export async function generateMetadata({
 
 import { Suspense } from 'react';
 
-// BUG CORRIGIDO (auditoria de cobertura de i18n em todas as páginas de
-// cliente, retomada da validação "sem exceção"): aria-label do skeleton
-// (fallback do Suspense) nunca lia o idioma - mesmo padrao ja usado em
+// aria-label do skeleton (fallback do Suspense) nunca lia o idioma - mesmo padrao ja usado em
 // generateMetadata() acima (leitura de cookies()).
 function ListagemSkeleton({ lang }: { lang: 'pt' | 'es' }) {
   return (
@@ -169,15 +157,12 @@ function ListagemSkeleton({ lang }: { lang: 'pt' | 'es' }) {
   );
 }
 
-// BUG CORRIGIDO (auditoria de SEO): a página não tinha JSON-LD nenhum —
-// diferente de leiloes/page.tsx e anuncio/[id]/page.tsx, que já expõem seus
-// itens/produto como dado estruturado. Monta um ItemList com os anúncios da
-// PÁGINA ATUAL (a mesma leva de `ads` já buscada acima pro grid — não refaz
-// a busca nem muda paginação/filtro nenhum). Mesmo padrão de
-// escapeJsonLd()/<script type="application/ld+json"> já usado nas outras
-// páginas do projeto (agora centralizado em lib/seguranca/json-ld.ts, como em
-// eventos/page.tsx) para manter a mesma sanitização contra fechamento
-// prematuro da tag <script>.
+// A página não tinha JSON-LD nenhum — diferente de leiloes/page.tsx e anuncio/[id]/page.tsx, que já
+// expõem seus itens/produto como dado estruturado. Monta um ItemList com os anúncios da PÁGINA ATUAL
+// (a mesma leva de `ads` já buscada acima pro grid — não refaz a busca nem muda paginação/filtro
+// nenhum). Mesmo padrão de escapeJsonLd()/<script type="application/ld+json"> já usado nas outras
+// páginas do projeto (agora centralizado em lib/seguranca/json-ld.ts, como em eventos/page.tsx) para
+// manter a mesma sanitização contra fechamento prematuro da tag <script>.
 interface AnuncioJsonLd {
   slug: string;
   title_pt: string;

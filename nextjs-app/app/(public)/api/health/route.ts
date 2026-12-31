@@ -4,13 +4,10 @@
  * Render Free Tier acordado — não toca banco nem faz nada custoso, só
  * confirma que o processo Node está de pé.
  *
- * Campo `memory` adicionado (achado ao vivo, 26-27/set/2026: 3 crashes de
- * OOM em ~36h) pro monitor externo (scripts/monitor-render-supabase.mjs)
- * conseguir amostrar o uso de memória REAL do processo em produção — o
- * Render bloqueia o gráfico oficial de memória/CPU atrás de um plano pago
- * (confirmado ao vivo no dashboard), então esta é a forma gratuita de ter
- * histórico real. process.memoryUsage() é síncrono e não custoso — não
- * muda o caráter "leve" deste endpoint.
+ * Campo `memory` adicionado pro monitor externo (scripts/monitor-render-supabase.mjs) conseguir
+ * amostrar o uso de memória REAL do processo em produção — o Render bloqueia o gráfico oficial de
+ * memória/CPU atrás de um plano pago, então esta é a forma gratuita de ter histórico real.
+ * process.memoryUsage() é síncrono e não custoso — não muda o caráter "leve" deste endpoint.
  *
  * Campo `upstashConfigured` (mesma leva de indicadores extras, 27/set/2026):
  * só checa a PRESENÇA das env vars (nunca o valor) -- achado ao vivo nos
@@ -21,15 +18,12 @@
 import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 
-// HEALTH_TOKEN (opcional): memória, uptime e o estado do rate limit dizem a
-// um atacante quanto falta para o processo cair por falta de memória. Com a
-// variável definida, esses campos só saem para quem manda o mesmo valor no
-// cabeçalho `x-health-token` (o monitor externo); o keep-alive e o health
-// check do Render continuam recebendo `{ status: 'ok' }`. Sem a variável, o
-// comportamento é o de antes — nada quebra até ela ser configurada.
+// Memória e uptime dizem a um atacante quanto falta para o processo cair. Só saem para
+// quem manda HEALTH_TOKEN (ou, sem ele, CRON_SECRET) no cabeçalho `x-health-token`: o
+// monitor externo. Render e keep-alive recebem `{ status: 'ok' }`.
 function podeVerDetalhes(request: Request): boolean {
-  const esperado = process.env.HEALTH_TOKEN;
-  if (!esperado) return true;
+  const esperado = process.env.HEALTH_TOKEN || process.env.CRON_SECRET;
+  if (!esperado) return process.env.NODE_ENV !== 'production';
   const recebido = request.headers.get('x-health-token') ?? '';
   const a = Buffer.from(recebido);
   const b = Buffer.from(esperado);

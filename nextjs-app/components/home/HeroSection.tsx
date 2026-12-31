@@ -149,12 +149,9 @@ export async function HeroSection({ stats }: { stats: EstatisticasHome }) {
                   src="/assets/hero_farm.webp"
                   alt={t('hero_img_alt')}
                   fill
-                  // BUG CORRIGIDO (achado ao vivo: consumo de Image
-                  // Optimization do Vercel bateu no limite do plano) — sem
-                  // `sizes`, fill pede a maior variante "por segurança" mesmo
-                  // em telas onde .hero-right vira display:none (globals.css,
-                  // <=992px) e essa imagem nunca aparece. .hero-right é 1fr de
-                  // um grid 1fr/1fr (.hero-grid) dentro do .container
+                  // Sem `sizes`, fill pede a maior variante "por segurança" mesmo em telas onde
+                  // .hero-right vira display:none (globals.css, <=992px) e essa imagem nunca aparece.
+                  // .hero-right é 1fr de um grid 1fr/1fr (.hero-grid) dentro do .container
                   // (max-width:1280px) — ~50% do container quando visível.
                   sizes="(max-width: 992px) 0px, (max-width: 1280px) 50vw, 620px"
                   priority

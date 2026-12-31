@@ -155,9 +155,9 @@ describe('tentarReajustarPrimeiroCiclo', () => {
   });
 });
 
-// F13/F04 (auditoria 12/out/2026) + F18: o valor enviado ao gateway agora é
-// ASSERIDO (antes o teste só checava toHaveBeenCalled) e o reajuste só é
-// confirmado no banco se o valor VIGENTE lido no gateway bater com o cheio.
+// F13/F04 + F18: o valor enviado ao gateway agora é ASSERIDO (antes o teste só checava
+// toHaveBeenCalled) e o reajuste só é confirmado no banco se o valor VIGENTE lido no gateway bater com
+// o cheio.
 describe('tentarReajustarPrimeiroCiclo — valor enviado e conferência no gateway', () => {
   function gatewayFake(precoLidoDepoisDoPut: number) {
     const puts: any[] = [];

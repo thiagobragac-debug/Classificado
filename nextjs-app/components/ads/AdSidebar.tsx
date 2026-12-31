@@ -130,26 +130,22 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
   const [msgOpen, setMsgOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 
-  // BUG CORRIGIDO (varredura de usabilidade): CTA fixo mobile sem WhatsApp
-  // não tinha alternativa — virava botão morto mesmo com "Enviar Mensagem
-  // Interna" disponível aqui no sidebar. O CTA (em
-  // app/(public)/anuncio/[id]/page.tsx, fora da árvore deste componente)
-  // dispara este evento pra abrir o formulário e então rolar/focar até ele.
-  // Mesmo padrão de comunicação entre componentes já usado em
-  // Header.tsx/PainelClient.tsx (evento "painel:switchtab").
+  // CTA fixo mobile sem WhatsApp não tinha alternativa — virava botão morto mesmo com "Enviar Mensagem
+  // Interna" disponível aqui no sidebar. O CTA (em app/(public)/anuncio/[id]/page.tsx, fora da árvore
+  // deste componente) dispara este evento pra abrir o formulário e então rolar/focar até ele. Mesmo
+  // padrão de comunicação entre componentes já usado em Header.tsx/PainelClient.tsx (evento
+  // "painel:switchtab").
   useEffect(() => {
     const openMessageForm = () => setMsgOpen(true);
     window.addEventListener('ad:openmessageform', openMessageForm);
     return () => window.removeEventListener('ad:openmessageform', openMessageForm);
   }, []);
 
-  // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): este componente tinha
-  // sua própria implementação de "favoritar" que só gravava no localStorage
-  // — nunca chamava a RPC toggle_favorite_atomic. O favorito parecia salvar
-  // (botão virava "Salvo"), mas nunca aparecia em /painel > Favoritos e
-  // sumia ao trocar de dispositivo. useFavorites() é o hook correto, já
-  // usado pelos cards de listagem/home (RecentAdsSection, FeaturedAdsSection,
-  // AdsGrid) — persiste no backend quando logado.
+  // Este componente tinha sua própria implementação de "favoritar" que só gravava no localStorage —
+  // nunca chamava a RPC toggle_favorite_atomic. O favorito parecia salvar (botão virava "Salvo"), mas
+  // nunca aparecia em /painel > Favoritos e sumia ao trocar de dispositivo. useFavorites() é o hook
+  // correto, já usado pelos cards de listagem/home (RecentAdsSection, FeaturedAdsSection, AdsGrid) —
+  // persiste no backend quando logado.
   const { favs, toggleFav: toggleFavHook } = useFavorites();
   const isFav = !!favs[ad.id];
   const toggleFav = () => toggleFavHook(ad.id);
@@ -189,13 +185,11 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
             </span>
           </div>
 
-          {/* BUG CORRIGIDO (opinião dada ao vivo, usuário pediu ajuste): no
-              mobile este título/preço/local só aparecia depois da descrição
-              inteira. Agora tem uma cópia compacta logo após a galeria
-              (app/(public)/anuncio/[slug]/page.tsx, .ad-mobile-summary) —
-              esta aqui vira exclusiva do desktop via
-              .sidebar-title-price-location (globals.css), pra nunca
-              duplicar as duas ao mesmo tempo. */}
+          {/* No mobile este título/preço/local só aparecia depois da descrição inteira. Agora tem
+              uma cópia compacta logo após a galeria (app/(public)/anuncio/[slug]/page.tsx,
+              .ad-mobile-summary) — esta aqui vira exclusiva do desktop via
+              .sidebar-title-price-location (globals.css), pra nunca duplicar as duas ao mesmo
+              tempo. */}
           <div className="sidebar-title-price-location">
             <h1 data-traduzir className="product-title" style={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.2 }}>
               {adTitle}
@@ -206,18 +200,16 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
               {ad.price !== null ? (
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--clr-primary, #16A34A)' }}>
-                    {/* BUG CORRIGIDO (validação do zero, rodada 6): símbolo de
-                        moeda via Intl.NumberFormat variava com o locale de
-                        exibição — es-AR não tem símbolo de BRL no CLDR,
-                        mostrava "BRL" cru em vez de "R$" (ver lib/currency.ts). */}
+                    {/* Símbolo de moeda via Intl.NumberFormat variava com o locale de exibição —
+                        es-AR não tem símbolo de BRL no CLDR, mostrava "BRL" cru em vez de "R$" (ver
+                        lib/currency.ts). */}
                     {formatPrecoAnuncio(ad.price, ad.currency, lang as 'pt' | 'es')}
                   </span>
                   {priceUnit && <span className="product-price-unit" style={{ color: 'var(--clr-text-muted)', fontWeight: 500 }}>/ {priceUnit}</span>}
                 </div>
               ) : (
-                // BUG CORRIGIDO (teste completo do site, 2026-08-24): texto
-                // diferente de AdCard.tsx/SimilarAdsCarousel.tsx pro mesmo
-                // estado (preço nulo) — unificado em "Sob consulta".
+                // Texto diferente de AdCard.tsx/SimilarAdsCarousel.tsx pro mesmo estado (preço nulo) —
+                // unificado em "Sob consulta".
                 <span style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--clr-text-muted)' }}>{tr.priceOnRequest}</span>
               )}
               {ad.negotiable && <span className="tag-negotiable" style={{ display: 'inline-block', marginTop: '0.5rem', background: '#dcfce7', color: '#166534', padding: '0.25rem 0.5rem', borderRadius: '0.5rem', fontSize: '0.75rem', fontWeight: 600 }}>{tr.negotiable}</span>}
@@ -232,10 +224,9 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
           </div>
 
           {/* Seller card */}
-          {/* BUG CORRIGIDO (varredura cruzada de cenários): ad.user_id é
-              tipado nullable (conta de vendedor excluída?) mas o Link nunca
-              tratava esse caso, montando href="/vendedor/null". Sem link
-              nenhum quando não há usuário associado. */}
+          {/* ad.user_id é tipado nullable (conta de vendedor excluída?) mas o Link nunca tratava
+              esse caso, montando href="/vendedor/null". Sem link nenhum quando não há usuário
+              associado. */}
           {(() => {
             const sellerCardContent = (
               <>
@@ -334,16 +325,13 @@ export function AdSidebar({ ad, adTitle, catName, hasWhatsapp }: AdSidebarProps)
         </div>
       </div>
 
-      {/* BUG CORRIGIDO (achado ao vivo pelo usuário, layout desktop): o
-          banner "Anuncie Aqui" (position="anuncio_sidebar" — o próprio nome
-          já indicava a intenção original) tinha sido extraído pra uma linha
-          própria full-width no fim da página, abaixo de "Anúncios
-          Similares". O usuário pediu de volta "na mesma linha" (ao lado,
-          sem quebrar pra linha nova abaixo) — a classe .sidebar-banner-fixed
-          (sticky, já pronta em globals.css) existia sem nenhum elemento
-          usando, confirmando que o design original era o banner morar aqui
-          dentro do sidebar, acompanhando o scroll enquanto o usuário rola
-          pela descrição/Anúncios Similares na coluna esquerda. */}
+      {/* O banner "Anuncie Aqui" (position="anuncio_sidebar" — o próprio nome já indicava a
+          intenção original) tinha sido extraído pra uma linha própria full-width no fim da página,
+          abaixo de "Anúncios Similares". O usuário pediu de volta "na mesma linha" (ao lado, sem
+          quebrar pra linha nova abaixo) — a classe .sidebar-banner-fixed (sticky, já pronta em
+          globals.css) existia sem nenhum elemento usando, confirmando que o design original era o
+          banner morar aqui dentro do sidebar, acompanhando o scroll enquanto o usuário rola pela
+          descrição/Anúncios Similares na coluna esquerda. */}
       <div className="sidebar-banner-fixed">
         <AdBanner position="anuncio_sidebar" />
       </div>

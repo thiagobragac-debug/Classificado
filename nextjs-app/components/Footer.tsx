@@ -79,13 +79,10 @@ export default function Footer({ empresa = null }: { empresa?: string | null }) 
     });
   }, []);
 
-  // BUG CORRIGIDO (achado por auditoria, 2026-09-02 — mesma classe do bug já
-  // corrigido em components/Header.tsx): usePathname() devolve o path CRU
-  // visto pelo navegador (com prefixo /es quando presente), não o path
-  // reescrito internamente — as duas comparações abaixo usavam `pathname`
-  // direto contra rotas sem prefixo, então nunca reconheciam /es/login,
-  // /es/admin nem nenhuma das rotas do footer simplificado quando o idioma
-  // era espanhol. Normaliza com o mesmo stripLocale() já usado no Header.
+  // usePathname() devolve o path CRU visto pelo navegador (com prefixo /es quando presente), não o
+  // path reescrito internamente — as duas comparações abaixo usavam `pathname` direto contra rotas sem
+  // prefixo, então nunca reconheciam /es/login, /es/admin nem nenhuma das rotas do footer simplificado
+  // quando o idioma era espanhol. Normaliza com o mesmo stripLocale() já usado no Header.
   const effectivePathname = pathname ? stripLocale(pathname) : pathname;
 
   if (effectivePathname?.startsWith('/login') || effectivePathname?.startsWith('/cadastro') || effectivePathname?.startsWith('/admin')) return null;
@@ -128,12 +125,10 @@ export default function Footer({ empresa = null }: { empresa?: string | null }) 
               </div>
             </div>
             <p className="footer-desc">{t('footer_desc')}</p>
-            {/* GAP CORRIGIDO (achado ao vivo pelo usuário): os três ícones
-                sociais usavam href="#" antes — removidos até existir link
-                real (ver histórico deste arquivo). Reintroduzidos agora,
-                cada um só aparece quando a respectiva URL está configurada
-                em /admin/configuracoes → Redes Sociais — nunca mais um link
-                morto. */}
+            {/* Os três ícones sociais usavam href="#" antes — removidos até existir link real (ver
+                histórico deste arquivo). Reintroduzidos agora, cada um só aparece quando a
+                respectiva URL está configurada em /admin/configuracoes → Redes Sociais — nunca mais
+                um link morto. */}
             {(social.instagram || social.facebook || social.whatsapp) && (
               <div className="footer-social">
                 {social.instagram && (

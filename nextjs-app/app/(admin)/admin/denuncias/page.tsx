@@ -8,8 +8,12 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
-import { buscarTudo, emLotes, intervaloPagina } from '../_lib/listagem'
+import { buscarTudo, emLotes } from '../_lib/listagem'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
+import { emLista, mudouDesdeADenuncia, type RetratoDoAnuncio } from '../_lib/retrato-denuncia'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
+import RetratoDaDenunciaModal from '../_components/RetratoDaDenunciaModal'
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
@@ -20,7 +24,9 @@ type Denuncia = {
   severity: string
   reason: string
   created_at: string
-  ads: { title_pt: string | null; slug: string } | null
+  ads: (RetratoDoAnuncio & { slug: string }) | null
+  /** Não existe nas denúncias antigas. */
+  ad_snapshot?: RetratoDoAnuncio | null
   profiles: { name: string | null } | null
 }
 
@@ -30,17 +36,15 @@ export default function AdminDenuncias() {
   const [loading, setLoading] = useState(true)
 
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 denúncias de uma vez e
-  // filtrava/paginava em memória — acima disso, denúncias mais antigas
-  // (inclusive pendentes de alta gravidade) somem da lista em silêncio.
-  // Agora busca/filtro/paginação rodam de verdade no servidor via .range().
+  // A tela carregava até 1.500 denúncias de uma vez e filtrava/paginava em memória — acima disso,
+  // denúncias mais antigas (inclusive pendentes de alta gravidade) somem da lista em silêncio. Agora
+  // busca/filtro/paginação rodam de verdade no servidor via .range().
   const [totalFiltered, setTotalFiltered] = useState(0)
 
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // handleBanAd não tinha guard de re-submit — um duplo clique disparava
-  // dois updates concorrentes em ads/reports. Mesmo padrão já usado em
-  // admin/assinaturas/page.tsx (processingId).
+  const [retratoAberto, setRetratoAberto] = useState<Denuncia | null>(null)
+  // handleBanAd não tinha guard de re-submit — um duplo clique disparava dois updates concorrentes em
+  // ads/reports. Mesmo padrão já usado em admin/assinaturas/page.tsx (processingId).
   const [processingId, setProcessingId] = useState<string | null>(null)
 
   // Filters
@@ -88,7 +92,7 @@ export default function AdminDenuncias() {
     const from = (currentPage - 1) * pageSize
     const to = from + pageSize - 1
 
-    let q = supabase.from('reports').select('*, ads(title_pt, slug), profiles!reporter_id(name)', { count: 'exact' })
+    let q = supabase.from('reports').select('*, ads(title_pt, slug, description, price, currency, images, video_url, city, state, updated_at), profiles!reporter_id(name)', { count: 'exact' })
     if (severityFilter) q = q.eq('severity', severityFilter)
     if (statusFilter) q = q.eq('status', statusFilter)
 
@@ -123,8 +127,8 @@ export default function AdminDenuncias() {
       setReports(data)
       if (count !== null) setTotalFiltered(count)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma denúncia
-      // encontrada" sem nenhum aviso — indistinguível de fila realmente vazia.
+      // Falha aqui deixava a tela em "Nenhuma denúncia encontrada" sem nenhum aviso — indistinguível
+      // de fila realmente vazia.
       showToast('Erro ao carregar denúncias: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -150,9 +154,8 @@ export default function AdminDenuncias() {
     if (!error && data && data.length > 0) {
       logAdminAction(supabase, 'report_dismiss', 'report', id)
       showToast('Denúncia dispensada como falso positivo. O anúncio não foi alterado.', 'success')
-      // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
-      // local deixava a denúncia visível mesmo depois de deixar de bater
-      // com o filtro de status atual. Recarrega de verdade.
+      // Com filtro/paginação real de servidor, um patch só local deixava a denúncia visível mesmo
+      // depois de deixar de bater com o filtro de status atual. Recarrega de verdade.
       loadReports()
       loadCounts()
     } else if (!error) {
@@ -250,16 +253,13 @@ export default function AdminDenuncias() {
   const handleResolveAll = async () => {
     const supabase = getSupabase()
 
-    // BUG CORRIGIDO (achado de usabilidade, 2026-08-29): o confirm() usava
-    // texto genérico ("TODAS as denúncias pendentes") porque a contagem real
-    // (idsToResolve.length) só era calculada DEPOIS da confirmação — o admin
-    // aprovava uma ação em massa sem saber se eram 3 ou 300 denúncias.
-    // Agora os IDs são buscados ANTES do confirm() pra poder interpolar a
-    // contagem real na própria pergunta.
+    // O confirm() usava texto genérico ("TODAS as denúncias pendentes") porque a contagem real
+    // (idsToResolve.length) só era calculada DEPOIS da confirmação — o admin aprovava uma ação em
+    // massa sem saber se eram 3 ou 300 denúncias. Agora os IDs são buscados ANTES do confirm() pra
+    // poder interpolar a contagem real na própria pergunta.
     //
-    // BUG CORRIGIDO (mantido): com paginação real, `reports` só tem a página
-    // atual — "resolver todas as filtradas" precisa buscar os IDs no
-    // servidor, não só os que já estão carregados na tela.
+    // Com paginação real, `reports` só tem a página atual — "resolver todas as filtradas" precisa
+    // buscar os IDs no servidor, não só os que já estão carregados na tela.
     let filtroBusca = ''
     if (debouncedSearch) {
       const term = `%${debouncedSearch}%`
@@ -343,8 +343,6 @@ export default function AdminDenuncias() {
     await encerrarEAvisar(pendentes.map(r => r.id), acao === 'encerrar' ? 'resolved' : 'dismissed')
   }
 
-  const totalPages = Math.ceil(totalFiltered / pageSize)
-  const intervalo = intervaloPagina(currentPage, pageSize, totalFiltered)
 
   // KPIs: globais, vindos de loadCounts() — não dependem do filtro/busca atual
   const { total, pendentes, altaGravidade, resolvidas } = counts
@@ -465,6 +463,13 @@ export default function AdminDenuncias() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={8} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
+              ) : reports.length === 0 ? (
+                <LinhaVazia
+                  colunas={8}
+                  texto="Nenhuma denúncia recebida."
+                  filtrado={!!(search || severityFilter || statusFilter)}
+                  onLimpar={() => { setSearch(''); setSeverityFilter(''); setStatusFilter('') }}
+                />
               ) : reports.map(rep => (
                 <tr key={rep.id} style={{ background: selectedIds.includes(rep.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
                   <td>
@@ -480,6 +485,16 @@ export default function AdminDenuncias() {
                       </Link>
                     ) : (
                       'Anúncio Excluído'
+                    )}
+                    {rep.ad_snapshot && (
+                      <div style={{ marginTop: '4px', fontSize: '12px', fontWeight: 400, whiteSpace: 'normal' }}>
+                        {mudouDesdeADenuncia(rep.ad_snapshot, rep.ads).length > 0 && (
+                          <div style={{ color: 'var(--adm-amber)', fontWeight: 600 }}>Mudou depois da denúncia: {emLista(mudouDesdeADenuncia(rep.ad_snapshot, rep.ads))}</div>
+                        )}
+                        <button type="button" onClick={() => setRetratoAberto(rep)} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--adm-accent)', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' }}>
+                          Como estava quando foi denunciado
+                        </button>
+                      </div>
                     )}
                   </td>
                   <td>{rep.profiles?.name || 'Desconhecido'}</td>
@@ -520,50 +535,12 @@ export default function AdminDenuncias() {
             </tbody>
           </table>
         </div>
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{intervalo.de}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{intervalo.ate}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: totalPages }).map((_, i) => {
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalFiltered} onMudar={setCurrentPage} />
       </div>
+
+      {retratoAberto?.ad_snapshot && (
+        <RetratoDaDenunciaModal retrato={retratoAberto.ad_snapshot} atual={retratoAberto.ads} motivo={retratoAberto.reason} denunciadoEm={retratoAberto.created_at} onFechar={() => setRetratoAberto(null)} />
+      )}
 
       {selectedIds.length > 0 && (
         <div className="adm-bulk-bar" role="region" aria-label="Ações para os selecionados">

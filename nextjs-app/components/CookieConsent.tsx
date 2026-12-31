@@ -4,19 +4,20 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import { useLang } from '@/lib/idioma/lang-context';
-import { aoAbrirPreferencias, gravarConsentimento, type Consentimento } from '@/lib/seguranca/cookie-consent';
+import { ajustarRegiaoAoConsentimento } from '@/lib/hooks/useGeoLocation';
+import { aoAbrirPreferencias, aoMudarConsentimento, gravarConsentimento, type Consentimento } from '@/lib/seguranca/cookie-consent';
 
 const TEXTOS = {
   pt: {
     titulo: 'Aviso de cookies',
-    texto: 'Usamos cookies necessários e, se você permitir, cookies do Google para medir visitas e exibir anúncios.',
+    texto: 'Usamos cookies necessários e, se você permitir, cookies do Google para medir visitas e exibir anúncios, além de guardar sua região para a próxima visita.',
     politica: 'Política de Cookies',
     recusar: 'Só os necessários',
     aceitar: 'Aceitar todos',
   },
   es: {
     titulo: 'Aviso de cookies',
-    texto: 'Usamos cookies necesarias y, si lo permites, cookies de Google para medir visitas y mostrar anuncios.',
+    texto: 'Usamos cookies necesarias y, si lo permites, cookies de Google para medir visitas y mostrar anuncios, además de guardar tu región para la próxima visita.',
     politica: 'Política de Cookies',
     recusar: 'Solo las necesarias',
     aceitar: 'Aceptar todas',
@@ -39,6 +40,10 @@ export function CookieConsent({ adsenseClientId, gaId, nonce, escolhaInicial = n
   const [aberto, setAberto] = useState(!escolhaInicial);
 
   useEffect(() => aoAbrirPreferencias(() => setAberto(true)), []);
+  useEffect(() => {
+    ajustarRegiaoAoConsentimento();
+    return aoMudarConsentimento(ajustarRegiaoAoConsentimento);
+  }, []);
 
   // No celular o aviso cobria o botão "Filtros" e a barra "Enviar Mensagem".
   // Informa a altura ocupada para que esses botões fixos subam (globals.css).

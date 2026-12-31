@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { LoginForm } from './LoginForm'
 import { RegisterForm, type RascunhoCadastro } from './RegisterForm'
+import { ConfiraSeuEmail } from './ConfiraSeuEmail'
 import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
 import { useLang } from '@/lib/idioma/lang-context'
@@ -14,7 +15,7 @@ import { useVoltarFecha } from '@/lib/telas/voltar-fecha'
 import { sessaoDoJwt } from '@/lib/seguranca/jwt-payload'
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 
-type AuthMode = 'login' | 'register' | 'forgot_password' | 'reset_password'
+type AuthMode = 'login' | 'register' | 'email_enviado' | 'forgot_password' | 'reset_password'
 
 // Mensagens exclusivas deste componente (sem equivalente no dicionário
 // global I18N) — padrão local de TRANSLATIONS, igual components/ads/AdsSidebar.tsx.
@@ -50,10 +51,9 @@ export function AuthContainer() {
   const [mode, setMode] = useState<AuthMode>('login')
   const [alertInfo, setAlertInfo] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
   const [forgotEmail, setForgotEmail] = useState('')
-  // BUG CORRIGIDO (auditoria de usabilidade): ao concluir o cadastro ou
-  // voltar de "esqueci senha", o e-mail já digitado se perdia e o usuário
-  // tinha que redigitá-lo na tela de login. Guarda o último e-mail conhecido
-  // para repassar como initialEmail à LoginForm nesses dois retornos.
+  // Ao concluir o cadastro ou voltar de "esqueci senha", o e-mail já digitado se perdia e o usuário
+  // tinha que redigitá-lo na tela de login. Guarda o último e-mail conhecido para repassar como
+  // initialEmail à LoginForm nesses dois retornos.
   const [knownEmail, setKnownEmail] = useState('')
   // Alternar entre Entrar e Criar Conta apagava o que já estava digitado. Só na memória da página.
   const [rascunho, setRascunho] = useState<RascunhoCadastro>({})
@@ -137,12 +137,10 @@ export function AuthContainer() {
       getSupabase().auth.signOut();
     }
 
-    // BUG CORRIGIDO (validação adversarial final, achado crítico): proxy.ts
-    // agora barra e derruba sessões de recuperação de senha que tentam
-    // acessar /painel ou /admin, mandando de volta pra cá com este
-    // parâmetro — sem essa mensagem, o usuário só via a tela de login
-    // normal sem entender por que foi "deslogado" ao tentar acessar a conta
-    // direto pelo link do e-mail.
+    // proxy.ts agora barra e derruba sessões de recuperação de senha que tentam acessar /painel ou
+    // /admin, mandando de volta pra cá com este parâmetro — sem essa mensagem, o usuário só via a tela
+    // de login normal sem entender por que foi "deslogado" ao tentar acessar a conta direto pelo link
+    // do e-mail.
     if (searchParams.get('error') === 'recovery_session') {
       setAlertInfo({ msg: tr.recoverySessionBlocked, type: 'error' })
     }
@@ -165,34 +163,25 @@ export function AuthContainer() {
     return () => { desmontou = true }
   }, [searchParams])
 
-  // BUG CORRIGIDO (feature aprovada pelo usuário): `?mode=reset` só
-  // acionava uma mensagem de sucesso fixa admitindo que a UI pra trocar a
-  // senha não existia ("implementação pendente na UI para token") — o link
-  // do e-mail de recuperação levava a usuária de volta pro login normal,
-  // sem nenhum jeito de realmente definir a senha nova. O evento
-  // PASSWORD_RECOVERY do Supabase (disparado quando ele detecta e troca o
-  // código de recuperação da URL por uma sessão temporária) é o sinal
-  // confiável — a query string por si só não garante que o link era
-  // válido/não expirou.
+  // `?mode=reset` só acionava uma mensagem de sucesso fixa admitindo que a UI pra trocar a senha não
+  // existia ("implementação pendente na UI para token") — o link do e-mail de recuperação levava a
+  // usuária de volta pro login normal, sem nenhum jeito de realmente definir a senha nova. O evento
+  // PASSWORD_RECOVERY do Supabase (disparado quando ele detecta e troca o código de recuperação da URL
+  // por uma sessão temporária) é o sinal confiável — a query string por si só não garante que o link
+  // era válido/não expirou.
   async function abrirRecuperacao(session: Session | null) {
-    // BUG CORRIGIDO (validação adversarial final, achado crítico): o
-    // Supabase não marca uma sessão de recuperação de forma distinguível
-    // no JWT (testado ao vivo: amr vem como [{"method":"otp"}], igual
-    // qualquer outro fluxo de OTP) — sem isso, essa sessão dá acesso
-    // total à conta via /painel, sem nunca precisar trocar a senha.
-    // Marca explicitamente esta sessão (pelo session_id do próprio JWT)
-    // em pending_password_recovery; proxy.ts bloqueia /painel e /admin
-    // enquanto essa marcação existir. ResetPasswordForm.tsx apaga a
-    // linha ao trocar a senha com sucesso.
+    // O Supabase não marca uma sessão de recuperação de forma distinguível no JWT (testado ao vivo:
+    // amr vem como [{"method":"otp"}], igual qualquer outro fluxo de OTP) — sem isso, essa sessão dá
+    // acesso total à conta via /painel, sem nunca precisar trocar a senha. Marca explicitamente esta
+    // sessão (pelo session_id do próprio JWT) em pending_password_recovery; proxy.ts bloqueia /painel
+    // e /admin enquanto essa marcação existir. ResetPasswordForm.tsx apaga a linha ao trocar a senha
+    // com sucesso.
     //
-    // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): o insert era
-    // fire-and-forget (`.then(() => {})`, sem checar `error`) — a ÚNICA
-    // barreira deste controle inteiro. Qualquer falha (rede, corrida
-    // entre o evento disparar e o client atualizar a sessão, RLS) fazia
-    // a marcação nunca existir e liberava a sessão de recuperação como
-    // se fosse um login normal, em silêncio. Agora é aguardado e
-    // verificado antes de avançar para a tela de troca de senha — se
-    // falhar, a sessão é encerrada por segurança em vez de prosseguir.
+    // O insert era fire-and-forget (`.then(() => {})`, sem checar `error`) — a ÚNICA barreira deste
+    // controle inteiro. Qualquer falha (rede, corrida entre o evento disparar e o client atualizar a
+    // sessão, RLS) fazia a marcação nunca existir e liberava a sessão de recuperação como se fosse um
+    // login normal, em silêncio. Agora é aguardado e verificado antes de avançar para a tela de troca
+    // de senha — se falhar, a sessão é encerrada por segurança em vez de prosseguir.
     try {
       const sessionId = sessaoDoJwt(session?.access_token)
       if (!sessionId || !session?.user?.id) {
@@ -247,7 +236,7 @@ export function AuthContainer() {
 
   return (
     <div style={{ maxWidth: 400, width: '100%', margin: '0 auto' }}>
-      {mode !== 'forgot_password' && mode !== 'reset_password' && (
+      {(mode === 'login' || mode === 'register') && (
         <div className="auth-toggle">
           <button className={`toggle-btn ${mode === 'login' ? 'active' : ''}`} onClick={() => { setMode('login'); setAlertInfo(null); }}>
             {t('nav_login')}
@@ -296,7 +285,17 @@ export function AuthContainer() {
               onSetAlert={handleSetAlert}
               rascunho={rascunho}
               aoDigitar={setRascunho}
-              onSuccess={(email) => { if (email) setKnownEmail(email); setRascunho({}); setMode('login') }}
+              onSuccess={(email) => { setKnownEmail(email); setMode('email_enviado') }}
+            />
+          </m.div>
+        )}
+
+        {mode === 'email_enviado' && (
+          <m.div key="email" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <ConfiraSeuEmail
+              email={knownEmail}
+              aoEntrar={() => { setRascunho({}); setMode('login') }}
+              aoVoltar={() => setMode('register')}
             />
           </m.div>
         )}
@@ -319,20 +318,16 @@ export function AuthContainer() {
               onSetAlert={handleSetAlert}
               onSuccess={() => setMode('login')}
               onBack={async () => {
-                // BUG CORRIGIDO (validação adversarial final): sair desta
-                // tela sem completar a troca de senha deveria encerrar a
-                // sessão de recuperação (mesma postura de segurança do
-                // bloqueio em proxy.ts) — não deixar uma sessão de
-                // recuperação sem uso pendurada só porque a pessoa desistiu
-                // do formulário em vez de fechar a aba.
+                // Sair desta tela sem completar a troca de senha deveria encerrar a sessão de
+                // recuperação (mesma postura de segurança do bloqueio em proxy.ts) — não deixar uma
+                // sessão de recuperação sem uso pendurada só porque a pessoa desistiu do formulário em
+                // vez de fechar a aba.
                 //
-                // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): isto só
-                // chamava signOut() — a sessão parava de valer, mas a linha
-                // em pending_password_recovery nunca era apagada (só o
-                // caminho de sucesso, em ResetPasswordForm.tsx, apagava).
-                // Sem job de limpeza para essa tabela, a linha ficava órfã
-                // indefinidamente. Apaga explicitamente antes de encerrar a
-                // sessão, já que aqui ainda temos o session_id em mãos.
+                // Isto só chamava signOut() — a sessão parava de valer, mas a linha em
+                // pending_password_recovery nunca era apagada (só o caminho de sucesso, em
+                // ResetPasswordForm.tsx, apagava). Sem job de limpeza para essa tabela, a linha ficava
+                // órfã indefinidamente. Apaga explicitamente antes de encerrar a sessão, já que aqui
+                // ainda temos o session_id em mãos.
                 try {
                   const { data: { session } } = await getSupabase().auth.getSession()
                   const sessionId = sessaoDoJwt(session?.access_token)

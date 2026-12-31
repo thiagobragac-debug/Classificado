@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
@@ -10,25 +9,10 @@ import { logAdminAction } from '@/lib/seguranca/admin-audit'
 // SEM automação nenhuma tocando esta rota -- ativar tira o site do ar de
 // propósito pra usuários reais, só um clique humano decide isso.
 
-async function requireAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: NextResponse.json({ error: 'Não autenticado' }, { status: 401 }) }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) return { error: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }) }
-  return { supabase }
-}
-
 export async function GET(request: Request) {
   if (isForbiddenOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  const guard = await requireAdmin()
-  if (guard.error) return guard.error
+  const { erro } = await exigirAdmin()
+  if (erro) return erro
 
   const apiKey = process.env.RENDER_API_KEY
   const serviceId = process.env.RENDER_SERVICE_ID
@@ -48,8 +32,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (isForbiddenOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  const guard = await requireAdmin()
-  if (guard.error) return guard.error
+  const { erro, supabase } = await exigirAdmin()
+  if (erro) return erro
 
   let body: { enabled?: unknown }
   try {
@@ -73,7 +57,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({ serviceDetails: { maintenanceMode: { enabled: body.enabled, uri: '' } } }),
   })
 
-  await logAdminAction(guard.supabase, body.enabled ? 'enable_maintenance_mode' : 'disable_maintenance_mode', 'render_service', serviceId, {
+  await logAdminAction(supabase, body.enabled ? 'enable_maintenance_mode' : 'disable_maintenance_mode', 'render_service', serviceId, {
     renderResponseStatus: res.status,
   })
 

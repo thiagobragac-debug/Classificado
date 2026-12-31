@@ -79,15 +79,11 @@ export default function AdsSidebar() {
   const subcategoryLabels = getSubcategoryLabels(categoria);
   const selectedSubcategorias = subcategoria ? subcategoria.split(',') : [];
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): o campo de busca chamava
-  // handleSearch (-> applyFilters -> router.push) a CADA tecla digitada, sem
-  // nenhum debounce real — o hook importa useDebounce só pra derivar
-  // `debouncedBusca` (usado internamente pra decidir hasFilters), nunca pra
-  // decidir QUANDO navegar. Resultado: cada caractere disparava uma
-  // navegação/query completa contra o Supabase (confirmado ao vivo:
-  // digitar 5 letras gerou 5 requisições distintas, todas completando).
-  // Estado local dá feedback visual instantâneo; a navegação de verdade só
-  // dispara 350ms depois de parar de digitar.
+  // O campo de busca chamava handleSearch (-> applyFilters -> router.push) a CADA tecla digitada, sem
+  // nenhum debounce real — o hook importa useDebounce só pra derivar `debouncedBusca` (usado
+  // internamente pra decidir hasFilters), nunca pra decidir QUANDO navegar. Resultado: cada caractere
+  // disparava uma navegação/query completa contra o Supabase. Estado local dá feedback visual
+  // instantâneo; a navegação de verdade só dispara 350ms depois de parar de digitar.
   const [buscaInput, setBuscaInput] = useState(busca);
   useEffect(() => { setBuscaInput(busca); }, [busca]);
   const debouncedSearch = useDebouncedCallback((v: string) => handleSearch(v), 350);
@@ -174,28 +170,23 @@ export default function AdsSidebar() {
         </div>
       </div>
 
-      {/* BUG CORRIGIDO (usuário pediu ao vivo, print da listagem): escolher
-          uma categoria deixava a lista inteira de categorias aberta, o
-          usuário precisava rolar pra descobrir a seção de subcategoria (que
-          já abre sozinha logo abaixo, ver key={`sub-${categoria}`}). key
-          muda a cada categoria escolhida — remonta o grupo já fechado
-          (defaultOpen segue a mesma regra: só fica aberto quando nada foi
-          escolhido ainda, "Todas as Categorias"). */}
+      {/* Escolher uma categoria deixava a lista inteira de categorias aberta, o usuário precisava
+          rolar pra descobrir a seção de subcategoria (que já abre sozinha logo abaixo, ver
+          key={`sub-${categoria}`}). key muda a cada categoria escolhida — remonta o grupo já
+          fechado (defaultOpen segue a mesma regra: só fica aberto quando nada foi escolhido ainda,
+          "Todas as Categorias"). */}
       <FilterGroup key={`cat-group-${categoria}`} title={t.category} defaultOpen={categoria === ''}>
         <label className="filter-option category-option">
           <input type="radio" name="category" value="" checked={categoria === ''} onChange={() => { applyFilters({ categoria: '', subcategoria: '', finalidade: '' }); }} />
           <span className="cat-icon-wrap" style={{ color: 'var(--clr-text-muted)', fontSize: '14px' }}>🗂️</span>
           <span>{t.allCats}</span>
         </label>
-        {/* BUG CORRIGIDO (auditoria de SEO, 2026-09-08): cada opção de
-            categoria era só um <input type="radio"> com onChange — sem
-            nenhum <a href> por trás, um crawler que não simula clique não
-            descobre essas URLs sozinho (diferente de /categoria/[slug], que
-            já é linkado no rodapé e no sitemap, mas cobre só categoria
-            isolada). Envolve com um <Link> real (display:contents não afeta
-            o layout do label/input por dentro) — clique continua 100% via
-            JS (preventDefault + mesma lógica de sempre), mas agora existe um
-            href de verdade pro Google seguir. */}
+        {/* Cada opção de categoria era só um <input type="radio"> com onChange — sem nenhum <a
+            href> por trás, um crawler que não simula clique não descobre essas URLs sozinho
+            (diferente de /categoria/[slug], que já é linkado no rodapé e no sitemap, mas cobre só
+            categoria isolada). Envolve com um <Link> real (display:contents não afeta o layout do
+            label/input por dentro) — clique continua 100% via JS (preventDefault + mesma lógica de
+            sempre), mas agora existe um href de verdade pro Google seguir. */}
         {categories.map(cat => (
           <Link
             key={cat.id}
@@ -205,10 +196,9 @@ export default function AdsSidebar() {
           >
             <label className="filter-option category-option">
               <input type="radio" name="category" value={cat.id} checked={categoria === cat.id} onChange={() => { applyFilters({ categoria: cat.id, subcategoria: '', finalidade: '' }); }} />
-              {/* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): cat.icon é
-                  um emoji de texto (admin limita a 2 caracteres) — nunca precisou
-                  de dangerouslySetInnerHTML. Um admin comprometido gravando HTML
-                  arbitrário nesse campo afetaria todo visitante da listagem. */}
+              {/* cat.icon é um emoji de texto (admin limita a 2 caracteres) — nunca precisou de
+                  dangerouslySetInnerHTML. Um admin comprometido gravando HTML arbitrário nesse
+                  campo afetaria todo visitante da listagem. */}
               <span className="cat-icon-wrap" style={{ color: cat.color || 'var(--clr-text-muted)' }}>{cat.icon || '🗂️'}</span>
               <span>{lang === 'es' ? cat.name_es : cat.name_pt}</span>
             </label>
@@ -250,14 +240,11 @@ export default function AdsSidebar() {
         </FilterGroup>
       )}
 
-      {/* BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-          "Localização" começava sempre fechada (defaultOpen padrão = false
-          em FilterGroup) — a mensagem de fallback geográfico adicionada
-          logo abaixo (buildGeoFallbackMessage) ficava tecnicamente presente
-          no DOM, mas invisível até o usuário clicar pra abrir a seção, o
-          que ia direto contra o motivo de existir: avisar que a busca
-          ampliou sozinha. Auto-abre quando há geoFallback pra a explicação
-          aparecer sem esforço extra do usuário. */}
+      {/* "Localização" começava sempre fechada (defaultOpen padrão = false em FilterGroup) — a
+          mensagem de fallback geográfico adicionada logo abaixo (buildGeoFallbackMessage) ficava
+          tecnicamente presente no DOM, mas invisível até o usuário clicar pra abrir a seção, o que
+          ia direto contra o motivo de existir: avisar que a busca ampliou sozinha. Auto-abre quando
+          há geoFallback pra a explicação aparecer sem esforço extra do usuário. */}
       <FilterGroup key={`loc-group-${geoFallback?.level || 'none'}`} title={t.location} defaultOpen={!!geoFallback}>
         <div className="location-group">
           <div className="location-select-wrapper">
@@ -268,8 +255,7 @@ export default function AdsSidebar() {
                 // router.push; o applyFilters abaixo leva tudo de uma vez
                 // (antes eram 4 navegações por troca de país).
                 if (val) {
-                  // BUG CORRIGIDO (plano cascata+raio): escolher manualmente
-                  // desliga o modo raio — lat/lng/raio só fazem sentido junto da
+                  // Escolher manualmente desliga o modo raio — lat/lng/raio só fazem sentido junto da
                   // localização auto-detectada que os originou.
                   applyFilters({ pais: val, estado: '', cidade: '', lat: '', lng: '', raio: '' });
                 } else {
@@ -303,30 +289,24 @@ export default function AdsSidebar() {
           </div>
         </div>
 
-        {/* GAP CORRIGIDO (achado ao vivo pelo usuário, plano cascata+raio):
-            a busca por raio em KM já funcionava por baixo dos panos (ver
-            lib/services/ads.service.ts), mas sem controle nenhum pro
-            usuário ajustar — só aparece quando há coordenada (lat/lng),
-            ou seja, só faz sentido junto do modo "Perto de você"
-            auto-detectado; escolher um país/estado/cidade manualmente
-            já limpa lat/lng (ver onChange dos selects acima) e some com
-            este bloco junto, sem ficar um controle "morto" na tela. */}
+        {/* A busca por raio em KM já funcionava por baixo dos panos (ver
+            lib/services/ads.service.ts), mas sem controle nenhum pro usuário ajustar — só aparece
+            quando há coordenada (lat/lng), ou seja, só faz sentido junto do modo "Perto de você"
+            auto-detectado; escolher um país/estado/cidade manualmente já limpa lat/lng (ver
+            onChange dos selects acima) e some com este bloco junto, sem ficar um controle "morto"
+            na tela. */}
         {lat && lng && (
           <div className="radius-shortcuts" role="group" aria-label={t.radiusAria} style={{ marginTop: '12px' }}>
             <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--clr-text-muted, #6b7280)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{t.radiusLabel}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               {['50', '100', '200', '300'].map(km => {
-                // BUG CORRIGIDO (usuário achou ao vivo, print da listagem):
-                // sem escolha explícita, este botão sempre destacava 100km
-                // (degrau inicial da escada) mesmo quando a busca de
-                // verdade já tinha superado QUALQUER raio (caiu pra
+                // Sem escolha explícita, este botão sempre destacava 100km (degrau inicial da escada)
+                // mesmo quando a busca de verdade já tinha superado QUALQUER raio (caiu pra
                 // estado/país/tudo — ver geoFallback, calculado em
-                // getAdsListagemComFallbackGeografico) — dava a entender
-                // que os resultados ainda estavam restritos a 100km de
-                // Belo Horizonte, quando na prática vinham do Brasil
-                // inteiro. Agora usa o nível que REALMENTE funcionou:
-                // radius_wide destaca 300km, estado/país/tudo não destaca
-                // nenhum (raio deixou de valer).
+                // getAdsListagemComFallbackGeografico) — dava a entender que os resultados ainda
+                // estavam restritos a 100km de Belo Horizonte, quando na prática vinham do Brasil
+                // inteiro. Agora usa o nível que REALMENTE funcionou: radius_wide destaca 300km,
+                // estado/país/tudo não destaca nenhum (raio deixou de valer).
                 const nivelAlcancado = geoFallback?.level;
                 const raioQueFuncionou = nivelAlcancado === 'radius_wide' ? String(RADIUS_WIDE_KM)
                   : (!nivelAlcancado || nivelAlcancado === 'radius_close') ? String(RADIUS_CLOSE_KM)
@@ -348,14 +328,11 @@ export default function AdsSidebar() {
             </div>
           </div>
         )}
-        {/* BUG CORRIGIDO (achado na varredura completa de filtros pedida pelo
-            usuário): o aviso de fallback geográfico só aparecia aqui na
-            sidebar quando havia lat/lng (fallback por raio) — o caminho MAIS
-            COMUM de fallback (cidade→estado→país escolhidos manualmente
-            pelos próprios selects acima, sem nenhuma coordenada) deixava a
-            sidebar muda, mesmo o topo/banner central avisando. Movido pra
-            fora do bloco `lat && lng`, então aparece em QUALQUER fallback
-            (com ou sem coordenada), não só o de raio. */}
+        {/* O aviso de fallback geográfico só aparecia aqui na sidebar quando havia lat/lng
+            (fallback por raio) — o caminho MAIS COMUM de fallback (cidade→estado→país escolhidos
+            manualmente pelos próprios selects acima, sem nenhuma coordenada) deixava a sidebar
+            muda, mesmo o topo/banner central avisando. Movido pra fora do bloco `lat && lng`, então
+            aparece em QUALQUER fallback (com ou sem coordenada), não só o de raio. */}
         {geoFallback && geoFallback.level !== 'radius_close' && geoFallback.level !== 'radius_wide' && (
           <p style={{ fontSize: '0.78rem', color: 'var(--clr-text-muted)', marginTop: '12px', lineHeight: 1.4 }}>
             {buildGeoFallbackMessage(geoFallback, lang as 'pt' | 'es')}
@@ -394,12 +371,10 @@ export default function AdsSidebar() {
         </label>
       </FilterGroup>
 
-      {/* GAP CORRIGIDO (auditoria de usabilidade): o botão "Aplicar Filtros"
-          era um placebo — todo setter acima (radios, checkboxes, selects)
-          já chama applyFilters()/router.push() internamente assim que o
-          usuário interage, e os campos de texto/preço têm seu próprio
-          debounce (ver buscaInput/precoMinInput acima). Clicar no botão
-          nunca fazia nada que o comportamento já não tivesse feito sozinho;
+      {/* O botão "Aplicar Filtros" era um placebo — todo setter acima (radios, checkboxes, selects)
+          já chama applyFilters()/router.push() internamente assim que o usuário interage, e os
+          campos de texto/preço têm seu próprio debounce (ver buscaInput/precoMinInput acima).
+          Clicar no botão nunca fazia nada que o comportamento já não tivesse feito sozinho;
           removido para não sugerir uma etapa manual que não existe. */}
 
       {/* Ad Banner dinâmico da Sidebar */}
@@ -443,7 +418,7 @@ export default function AdsSidebar() {
         id="ads-sidebar-drawer"
         className={`ads-sidebar-drawer${mobileOpen ? ' ads-sidebar-drawer--open' : ''}`}
         role="dialog"
-        aria-modal="true"
+        aria-modal={mobileOpen || undefined}
         aria-label={t.filters}
       >
         <div className="ads-sidebar-drawer-header">

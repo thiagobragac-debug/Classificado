@@ -2,7 +2,7 @@
 
 import { depoisDeFechar, useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { getSupabase } from '@/lib/supabase';
@@ -27,6 +27,14 @@ const TRANSLATIONS = {
     starLabel: (val: number) => `${val} estrela${val > 1 ? 's' : ''}`,
     sending: 'Enviando...',
     sendReview: 'Enviar Avaliação',
+    editTitle: 'Sua Avaliação',
+    editSubtitle: 'Você já avaliou este vendedor. Pode mudar a nota ou apagar a avaliação.',
+    update: 'Atualizar',
+    updated: 'Avaliação atualizada.',
+    remove: 'Apagar avaliação',
+    removeConfirm: 'Toque de novo para apagar',
+    removed: 'Avaliação apagada.',
+    changeError: 'Não foi possível salvar a mudança. Tente de novo.',
   },
   es: {
     selectStar: 'Selecciona al menos 1 estrella.',
@@ -44,6 +52,14 @@ const TRANSLATIONS = {
     starLabel: (val: number) => `${val} estrella${val > 1 ? 's' : ''}`,
     sending: 'Enviando...',
     sendReview: 'Enviar Valoración',
+    editTitle: 'Tu Valoración',
+    editSubtitle: 'Ya valoraste a este vendedor. Puedes cambiar la nota o eliminar la valoración.',
+    update: 'Actualizar',
+    updated: 'Valoración actualizada.',
+    remove: 'Eliminar valoración',
+    removeConfirm: 'Toca de nuevo para eliminar',
+    removed: 'Valoración eliminada.',
+    changeError: 'No fue posible guardar el cambio. Inténtalo de nuevo.',
   },
 };
 
@@ -53,9 +69,20 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
   const [selectedRating, setSelectedRating] = useState(0);
   // Visitante fica sabendo ao abrir, e não depois de preencher.
   const [visitante, setVisitante] = useState(false);
-  useEffect(() => {
-    getSupabase().auth.getSession().then(({ data }: { data: { session: unknown } }) => setVisitante(!data.session)).catch(() => {});
-  }, []);
+  // Avaliação que a pessoa já fez deste vendedor: a janela abre preenchida, para mudar ou apagar.
+  const [minha, setMinha] = useState<{ id: string; rating: number } | null>(null);
+  const [confirmarApagar, setConfirmarApagar] = useState(false);
+  const carregarMinha = useCallback(async () => {
+    const sb = getSupabase();
+    const { data: { session } } = await sb.auth.getSession();
+    setVisitante(!session);
+    if (!session) return;
+    const { data } = await sb.from('seller_reviews').select('id, rating').eq('seller_id', sellerId).eq('reviewer_id', session.user.id).maybeSingle();
+    if (!data) return;
+    setMinha(data);
+    setSelectedRating(atual => atual || data.rating);
+  }, [sellerId]);
+  useEffect(() => { carregarMinha().catch(() => {}); }, [carregarMinha]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const isSubmitting = useRef(false);
@@ -69,13 +96,15 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
     const el = containerRef.current;
     if (!el) return;
 
-    const focusable = el.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
+    // Relido a cada Tab: o botão de apagar aparece depois que a avaliação carrega.
+    const pontas = () => {
+      const focusable = el.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      return [focusable[0], focusable[focusable.length - 1]];
+    };
 
-    first?.focus();
+    pontas()[0]?.focus();
 
     const trap = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -83,6 +112,7 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
         return;
       }
       if (e.key !== 'Tab') return;
+      const [first, last] = pontas();
       if (e.shiftKey) {
         if (document.activeElement === first) { e.preventDefault(); last?.focus(); }
       } else {
@@ -93,6 +123,31 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
     document.addEventListener('keydown', trap);
     return () => document.removeEventListener('keydown', trap);
   }, [onClose]);
+
+  const concluir = (texto: string) => {
+    showToast(texto, 'success');
+    onClose();
+    depoisDeFechar(() => router.refresh());
+  };
+
+  const apagar = async () => {
+    if (!minha || isSubmitting.current) return;
+    if (!confirmarApagar) { setConfirmarApagar(true); return; }
+    isSubmitting.current = true;
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const { data, error } = await getSupabase().from('seller_reviews').delete().eq('id', minha.id).select('id');
+      if (error && semConexao(error)) throw error;
+      if (error || !data?.length) throw new Error(tr.changeError);
+      concluir(tr.removed);
+    } catch (e: unknown) {
+      setErrorMsg(semConexao(e) ? TEXTO_SEM_CONEXAO[lang] : tr.changeError);
+    } finally {
+      setLoading(false);
+      isSubmitting.current = false;
+    }
+  };
 
   const submitReview = async () => {
     if (isSubmitting.current) return;
@@ -111,6 +166,15 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
       if (authError && semConexao(authError)) throw authError;
       if (authError || !user) throw new Error(tr.mustBeLoggedIn);
 
+      if (minha) {
+        // Sem permissão o banco não dá erro, só não altera nada: por isso confere a linha devolvida.
+        const { data, error } = await sb.from('seller_reviews').update({ rating: selectedRating }).eq('id', minha.id).select('id');
+        if (error && semConexao(error)) throw error;
+        if (error || !data?.length) throw new Error(tr.changeError);
+        concluir(tr.updated);
+        return;
+      }
+
       const { error } = await sb.from('seller_reviews').insert({
         seller_id: sellerId,
         reviewer_id: user.id,
@@ -118,6 +182,7 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
       });
 
       if (error) {
+        if (error.message.includes('duplicate')) await carregarMinha().catch(() => {});
         // 23505 = unique_violation (par seller_id/reviewer_id repetido).
         // seller_reviews_nao_autoavaliar = CHECK que impede autoavaliação.
         // Ambos em supabase/migrations/20260823090000_guard_seller_reviews.sql
@@ -128,10 +193,7 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
         throw error;
       }
 
-      showToast(tr.reviewSent, 'success');
-      onClose();
-      depoisDeFechar(() => router.refresh());
-
+      concluir(tr.reviewSent);
     } catch (e: unknown) {
       const msg = semConexao(e) ? TEXTO_SEM_CONEXAO[lang] : e instanceof Error ? e.message : tr.genericError;
       setErrorMsg(msg);
@@ -141,14 +203,12 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
     }
   };
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): a página de vendedor
-  // envolve o conteúdo num wrapper com marginTop:-40px;position:relative;
-  // zIndex:10 — isso cria um stacking context próprio, e um position:fixed
-  // renderizado de DENTRO dele tem seu z-index:9999 comparado só contra
-  // esse contexto (nível 10), não contra o documento inteiro. No mobile,
-  // o .ads-sidebar-fab (z-index:400, fora desse wrapper) desenhava por
-  // cima do modal inteiro. Mesmo padrão já usado em AdGallery.tsx: portal
-  // pra document.body escapa desse aninhamento por completo.
+  // A página de vendedor envolve o conteúdo num wrapper com marginTop:-40px;position:relative;
+  // zIndex:10 — isso cria um stacking context próprio, e um position:fixed renderizado de DENTRO dele
+  // tem seu z-index:9999 comparado só contra esse contexto (nível 10), não contra o documento inteiro.
+  // No mobile, o .ads-sidebar-fab (z-index:400, fora desse wrapper) desenhava por cima do modal
+  // inteiro. Mesmo padrão já usado em AdGallery.tsx: portal pra document.body escapa desse aninhamento
+  // por completo.
   if (typeof document === 'undefined') return null;
 
   return createPortal(
@@ -170,8 +230,8 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
         >
           &times;
         </button>
-        <h3 id="review-modal-title" style={{ marginTop: 0, color: 'var(--clr-text)', fontSize: '1.5rem' }}>{tr.title}</h3>
-        <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '1.5rem' }}>{visitante ? tr.mustBeLoggedIn : tr.subtitle}</p>
+        <h3 id="review-modal-title" style={{ marginTop: 0, color: 'var(--clr-text)', fontSize: '1.5rem' }}>{minha ? tr.editTitle : tr.title}</h3>
+        <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '1.5rem' }}>{visitante ? tr.mustBeLoggedIn : minha ? tr.editSubtitle : tr.subtitle}</p>
 
         {visitante ? (
           <Link href={`/login?redirectTo=${encodeURIComponent(window.location.pathname)}`} className="btn btn--primary" style={{ width: '100%', justifyContent: 'center' }}>{tr.entrar}</Link>
@@ -212,8 +272,13 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
           disabled={loading}
           style={{ width: '100%', background: '#15803d', border: 'none', color: 'white', fontSize: '1.1rem', fontWeight: 800, padding: '1rem', borderRadius: '.75rem', cursor: loading ? 'not-allowed' : 'pointer', boxShadow: '0 8px 20px rgba(22,163,74,0.4)', opacity: loading ? 0.7 : 1 }}
         >
-          {loading ? tr.sending : tr.sendReview}
+          {loading ? tr.sending : minha ? tr.update : tr.sendReview}
         </button>
+        {minha && (
+          <button type="button" onClick={apagar} disabled={loading} style={{ width: '100%', minHeight: 44, marginTop: '0.5rem', background: 'none', border: 'none', color: '#b91c1c', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer' }}>
+            {confirmarApagar ? tr.removeConfirm : tr.remove}
+          </button>
+        )}
         </>}
       </div>
     </div>,

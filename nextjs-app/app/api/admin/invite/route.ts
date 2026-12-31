@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { linkDeAcesso, montarEmailAcesso } from '@/lib/emails/acesso-emails'
@@ -18,27 +17,13 @@ import { logAdminAction } from '@/lib/seguranca/admin-audit'
 // Agora exige sessão válida + is_admin, checado no servidor.
 
 export async function POST(request: Request) {
-  // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts.
+  // Ver comentário em lib/seguranca/csrf-origin.ts.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
+  const { erro, supabase } = await exigirAdmin()
+  if (erro) return erro
 
   let body: { email?: unknown }
   try {
@@ -74,8 +59,7 @@ export async function POST(request: Request) {
     }, { status: 502 })
   }
 
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
+  // Ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
   await logAdminAction(supabase, 'invite_user', 'user', data.user?.id ?? null, { email })
 
   return NextResponse.json({ success: true, user: data.user })

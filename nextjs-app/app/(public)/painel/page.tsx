@@ -8,11 +8,9 @@ import { PLAN_META } from '@/lib/supabase';
 import PainelClient from './PainelClient';
 import type { Metadata } from 'next';
 
-// BUG CORRIGIDO (auditoria de SEO, 2026-09-08): sem title próprio, a aba
-// caía no default herdado do layout raiz ("Tauze Class" — igual a todo
-// mundo). Sem efeito em ranking (já é noindex), só ajuda quem tem várias
-// abas abertas a achar a certa. generateMetadata (não um objeto estático)
-// pra usar o mesmo idioma do corpo da página.
+// Sem title próprio, a aba caía no default herdado do layout raiz ("Tauze Class" — igual a todo
+// mundo). Sem efeito em ranking (já é noindex), só ajuda quem tem várias abas abertas a achar a certa.
+// generateMetadata (não um objeto estático) pra usar o mesmo idioma do corpo da página.
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
   return {
@@ -22,10 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PainelPage() {
-  // BUG CORRIGIDO (revalidação do zero da auditoria de i18n): fallback do
-  // Suspense abaixo hardcoded em PT, sem nenhuma lógica de idioma — esse
-  // fallback é alcançável de verdade via navegação client-side pro /painel
-  // (Header.tsx e CtaSection.tsx usam next/link).
+  // Fallback do Suspense abaixo hardcoded em PT, sem nenhuma lógica de idioma — esse fallback é
+  // alcançável de verdade via navegação client-side pro /painel (Header.tsx e CtaSection.tsx usam
+  // next/link).
   const lang = await getLocale();
   const loadingText = lang === 'es' ? 'Cargando panel...' : 'Carregando painel...';
 
@@ -35,15 +32,13 @@ export default async function PainelPage() {
   const supabase = await createClient();
   const adminSupabase = createAdminClient();
 
-  // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): o painel fazia 4 ondas de rede
-  // em fila antes de mostrar qualquer coisa — getUser() → RPC de expiração →
-  // perfil+secrets → stats+planos — cada uma cruzando Render(Virginia) ↔
-  // Supabase(São Paulo). getClaims() valida o JWT localmente (assinatura +
-  // expiração, sem rede — mesmo mecanismo do proxy.ts e do layout público) e
-  // já dá o id do usuário, então tudo que só depende do id (getUser,
-  // expiração de plano, contagem de anúncios, tabela de planos) parte junto.
-  // Ficam 2 ondas: essa e a de perfil+secrets, que PRECISA vir depois da
-  // checagem de expiração (ela pode rebaixar o plano que o perfil exibe).
+  // LENTIDÃO O painel fazia 4 ondas de rede em fila antes de mostrar qualquer coisa — getUser() → RPC
+  // de expiração → perfil+secrets → stats+planos — cada uma cruzando Render(Virginia) ↔ Supabase(São
+  // Paulo). getClaims() valida o JWT localmente (assinatura + expiração, sem rede — mesmo mecanismo do
+  // proxy.ts e do layout público) e já dá o id do usuário, então tudo que só depende do id (getUser,
+  // expiração de plano, contagem de anúncios, tabela de planos) parte junto. Ficam 2 ondas: essa e a
+  // de perfil+secrets, que PRECISA vir depois da checagem de expiração (ela pode rebaixar o plano que
+  // o perfil exibe).
   const { data: claimsData } = await supabase.auth.getClaims();
   const claimedId = typeof claimsData?.claims?.sub === 'string' ? claimsData.claims.sub : null;
 
@@ -54,14 +49,11 @@ export default async function PainelPage() {
     supabase.auth.getUser(),
     claimedId ? runExpirationCheck(claimedId) : null,
     claimedId ? runStats(claimedId) : null,
-    // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): o painel usava
-    // PLAN_META, um objeto hardcoded em lib/supabase.ts desconectado da
-    // tabela `plans` — se o admin mudasse max_ads/highlight_count em
-    // /admin/planos, o contador do painel continuava com o valor antigo.
-    // Busca a mesma tabela que o trigger enforce_ad_quota usa como fonte de
-    // verdade, resolvendo a linha pelo mesmo critério já usado alhures no
-    // código (webhook de pagamento usa nome pra pro/premium; o trigger usa
-    // price=0 como fallback do plano grátis).
+    // O painel usava PLAN_META, um objeto hardcoded em lib/supabase.ts desconectado da tabela `plans`
+    // — se o admin mudasse max_ads/highlight_count em /admin/planos, o contador do painel continuava
+    // com o valor antigo. Busca a mesma tabela que o trigger enforce_ad_quota usa como fonte de
+    // verdade, resolvendo a linha pelo mesmo critério já usado alhures no código (webhook de pagamento
+    // usa nome pra pro/premium; o trigger usa price=0 como fallback do plano grátis).
     supabase.from('plans').select('name, description, max_ads, highlight_count').eq('is_active', true),
   ]);
   const user = userResult.data.user;
@@ -81,23 +73,18 @@ export default async function PainelPage() {
   // This prevents infinite access if gateways fail to send a cancellation webhook
   // or if the user cancelled but their plan was set to remain active until period end.
   //
-  // BUG CORRIGIDO (achado ao vivo, validação completa do Stripe, 2026-09-01):
-  // dois bugs empilhados faziam essa checagem nunca ter efeito real.
-  // (1) A função SQL tinha uma regressão (migration 20260901110000, corrigida
-  // em 20260901140000) que quebrava com erro 42703 em 100% das chamadas.
-  // (2) MESMO corrigido o SQL, chamar via `supabase` (cliente da SESSÃO do
-  // usuário, papel 'authenticated') faz o UPDATE em profiles.plan_id/
-  // subscription_status/plan_expires_at ser silenciosamente REVERTIDO pelo
-  // trigger tr_protect_sensitive_profile_fields — por design (ver migration
-  // 20260828130000): esses campos só podem mesmo ser gravados por
-  // service_role, exatamente pra impedir um usuário comum de se auto-conceder
-  // plano pago. enforce_plan_expiration é SECURITY DEFINER, mas isso não
-  // ajuda aqui — o trigger deliberadamente lê auth.role() (o papel de quem
-  // fez a chamada de verdade), não o dono da função. Corrigido usando o
-  // client admin (service_role) só para esta chamada — confirmado ao vivo
-  // que só assim os 3 campos de profiles realmente mudam. `p_user_id` segue
-  // vindo do server (user.id já resolvido acima via getUser()), nunca de
-  // entrada do cliente, então não abre brecha nenhuma.
+  // Dois bugs empilhados faziam essa checagem nunca ter efeito real. (1) A função SQL tinha uma
+  // regressão (migration 20260901110000, corrigida em 20260901140000) que quebrava com erro 42703 em
+  // 100% das chamadas. (2) MESMO corrigido o SQL, chamar via `supabase` (cliente da SESSÃO do usuário,
+  // papel 'authenticated') faz o UPDATE em profiles.plan_id/subscription_status/plan_expires_at ser
+  // silenciosamente REVERTIDO pelo trigger tr_protect_sensitive_profile_fields — por design (ver
+  // migration 20260828130000): esses campos só podem mesmo ser gravados por service_role, exatamente
+  // pra impedir um usuário comum de se auto-conceder plano pago. enforce_plan_expiration é SECURITY
+  // DEFINER, mas isso não ajuda aqui — o trigger deliberadamente lê auth.role() (o papel de quem fez a
+  // chamada de verdade), não o dono da função. Corrigido usando o client admin (service_role) só para
+  // esta chamada — confirmado ao vivo que só assim os 3 campos de profiles realmente mudam.
+  // `p_user_id` segue vindo do server (user.id já resolvido acima via getUser()), nunca de entrada do
+  // cliente, então não abre brecha nenhuma.
   const expirationResult = idsBatem && earlyExpiration ? earlyExpiration : await runExpirationCheck(user.id);
   const expirationCheckError = expirationResult.error;
   if (expirationCheckError) {
@@ -108,26 +95,22 @@ export default async function PainelPage() {
   const [{ data: profileData }, { data: secretsData }, { data: kycStatus, error: kycError }] = await Promise.all([
     supabase
       .from('profiles')
-      // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltavam
-      // email_verified e phone_verified — ProfileTab usa esses campos pros
-      // badges de verificação, que por isso sempre mostravam "Não Enviado"/
-      // "Pendente" mesmo com o status real já atualizado no banco.
+      // Faltavam email_verified e phone_verified — ProfileTab usa esses campos pros badges de
+      // verificação, que por isso sempre mostravam "Não Enviado"/ "Pendente" mesmo com o status real
+      // já atualizado no banco.
       .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, email_verified, phone_verified')
       .eq('id', user.id)
       .single(),
     supabase
       .from('user_secrets')
-      // BUG CORRIGIDO (validação do zero, 3ª rodada): só buscava 'plan' —
-      // CPF/CNPJ e endereço moraram para user_secrets desde a migration
-      // 20260824210000, mas nunca voltaram a ser lidos aqui. ProfileTab.tsx
-      // sempre resetava esses campos pra string vazia (achava que o usuário
-      // nunca tinha preenchido nada) e, pior, "Salvar Perfil" reenviava
-      // esses valores vazios pro updateProfile() — apagando CPF/endereço
-      // reais em QUALQUER salvamento, mesmo editando só a bio. is_admin
-      // continua propositalmente fora da lista — lógica de admin é server-only.
-      // phone_whatsapp mudou de profiles pra cá (fechamento pré-produção,
-      // vazamento de telefone pra qualquer usuário autenticado via RLS
-      // pública de profiles).
+      // Só buscava 'plan' — CPF/CNPJ e endereço moraram para user_secrets desde a migration
+      // 20260824210000, mas nunca voltaram a ser lidos aqui. ProfileTab.tsx sempre resetava esses
+      // campos pra string vazia (achava que o usuário nunca tinha preenchido nada) e, pior, "Salvar
+      // Perfil" reenviava esses valores vazios pro updateProfile() — apagando CPF/endereço reais em
+      // QUALQUER salvamento, mesmo editando só a bio. is_admin continua propositalmente fora da lista
+      // — lógica de admin é server-only. phone_whatsapp mudou de profiles pra cá (fechamento
+      // pré-produção, vazamento de telefone pra qualquer usuário autenticado via RLS pública de
+      // profiles).
       .select('plan, document_number, zip_code, street, number, complement, neighborhood, phone_whatsapp')
       .eq('id', user.id)
       .maybeSingle(),
@@ -159,10 +142,9 @@ export default async function PainelPage() {
         name: user.user_metadata?.name || user.email?.split('@')[0] || 'Usuário',
         display_name: user.user_metadata?.display_name || user.email?.split('@')[0] || 'Usuário'
       })
-      // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltavam
-      // email_verified e phone_verified — ProfileTab usa esses campos pros
-      // badges de verificação, que por isso sempre mostravam "Não Enviado"/
-      // "Pendente" mesmo com o status real já atualizado no banco.
+      // Faltavam email_verified e phone_verified — ProfileTab usa esses campos pros badges de
+      // verificação, que por isso sempre mostravam "Não Enviado"/ "Pendente" mesmo com o status real
+      // já atualizado no banco.
       .select('id, name, display_name, avatar_url, banner_url, bio, city, state, country, email_verified, phone_verified')
       .single();
 
@@ -191,10 +173,9 @@ export default async function PainelPage() {
   const fullUser = {
     id: user.id,
     email: user.email,
-    // BUG CORRIGIDO (teste completo do site, 2026-08-24): faltava — o badge
-    // de e-mail em ProfileTab.tsx lê user.email_confirmed_at, mas fullUser
-    // nunca repassava esse campo, então sempre mostrava "Pendente" mesmo
-    // para conta com e-mail já confirmado.
+    // Faltava — o badge de e-mail em ProfileTab.tsx lê user.email_confirmed_at, mas fullUser nunca
+    // repassava esse campo, então sempre mostrava "Pendente" mesmo para conta com e-mail já
+    // confirmado.
     email_confirmed_at: user.email_confirmed_at,
     created_at: user.created_at,
     profile,

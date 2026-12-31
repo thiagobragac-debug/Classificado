@@ -90,21 +90,16 @@ export class GoogleSignInCancelled extends Error {
   }
 }
 
-// BUG CORRIGIDO (achado ao vivo testando em produção, 2026-09-02): o
-// seletor de conta (FedCM) depende do navegador saber "com qual conta
-// Google você está" — isso é o login DO PRÓPRIO CHROME (chrome://settings/
-// people), não a mesma coisa que estar logado no Gmail numa aba. Testado
-// ao vivo em 3 cenários: aba anônima ("Provider's accounts list is
-// empty" — Chrome desliga FedCM de propósito em modo anônimo, por
-// privacidade) e aba normal SEM login no Chrome ("Not signed in with the
-// identity provider") — os dois casos são reais e não vão sumir só
-// porque o código está certo; uma parte real dos usuários (Chrome
-// corporativo/gerenciado, quem nunca fez login no navegador, outros
-// navegadores) nunca vai ter FedCM disponível. Distingue esse caso
-// (isNotDisplayed — o seletor nem chegou a abrir) de um cancelamento de
-// verdade (isSkippedMoment/isDismissedMoment — o seletor abriu e o
-// usuário fechou) pra quem chama poder cair de volta no fluxo de
-// redirect nesse caso específico, em vez de simplesmente falhar.
+// O seletor de conta (FedCM) depende do navegador saber "com qual conta Google você está" — isso é o
+// login DO PRÓPRIO CHROME (chrome://settings/people), não a mesma coisa que estar logado no Gmail numa
+// aba. Testado ao vivo em 3 cenários: aba anônima ("Provider's accounts list is empty" — Chrome
+// desliga FedCM de propósito em modo anônimo, por privacidade) e aba normal SEM login no Chrome ("Not
+// signed in with the identity provider") — os dois casos são reais e não vão sumir só porque o código
+// está certo; uma parte real dos usuários (Chrome corporativo/gerenciado, quem nunca fez login no
+// navegador, outros navegadores) nunca vai ter FedCM disponível. Distingue esse caso (isNotDisplayed —
+// o seletor nem chegou a abrir) de um cancelamento de verdade (isSkippedMoment/isDismissedMoment — o
+// seletor abriu e o usuário fechou) pra quem chama poder cair de volta no fluxo de redirect nesse caso
+// específico, em vez de simplesmente falhar.
 export class GoogleIdentityUnavailable extends Error {
   constructor(reason?: string) {
     super(`Google Identity Services indisponível neste navegador${reason ? ` (${reason})` : ''}.`);
@@ -142,16 +137,13 @@ export async function signInWithGooglePrompt(): Promise<{ idToken: string; nonce
 
     let settled = false;
 
-    // BUG CORRIGIDO (achado ao vivo, 2026-09-03): nem initialize() nem
-    // prompt() têm timeout embutido — se a notificação de momento da Google
-    // nunca chegar (script lento, silencioso, ou algum caso extremo entre o
-    // script carregar e o FedCM mediar), a Promise nunca resolve nem
-    // rejeita, `settled` nunca vira true, e o botão fica girando pra
-    // sempre, sem erro visível e sem cair no fallback de redirect que já
-    // existe pra este exato cenário (GoogleIdentityUnavailable). Generoso o
-    // bastante pra não interromper um fluxo real do FedCM em andamento
-    // (a confirmação normal do usuário de retorno é quase instantânea),
-    // curto o bastante pra nunca deixar o usuário girando indefinidamente.
+    // Nem initialize() nem prompt() têm timeout embutido — se a notificação de momento da Google nunca
+    // chegar (script lento, silencioso, ou algum caso extremo entre o script carregar e o FedCM
+    // mediar), a Promise nunca resolve nem rejeita, `settled` nunca vira true, e o botão fica girando
+    // pra sempre, sem erro visível e sem cair no fallback de redirect que já existe pra este exato
+    // cenário (GoogleIdentityUnavailable). Generoso o bastante pra não interromper um fluxo real do
+    // FedCM em andamento (a confirmação normal do usuário de retorno é quase instantânea), curto o
+    // bastante pra nunca deixar o usuário girando indefinidamente.
     const timeoutId = setTimeout(() => {
       if (settled) return;
       settled = true;
@@ -170,17 +162,11 @@ export async function signInWithGooglePrompt(): Promise<{ idToken: string; nonce
       use_fedcm_for_prompt: true,
     });
 
-    // BUG CORRIGIDO (achado ao vivo, 2ª rodada — o ambiente de teste
-    // automatizado e o navegador real do usuário classificaram o MESMO
-    // tipo de indisponibilidade de formas diferentes: um caiu em
-    // isNotDisplayed, o outro em isSkippedMoment com motivo genérico).
-    // Só os motivos que a própria Google documenta como decisão CONSCIENTE
-    // do usuário ('user_cancel' — fechou de propósito, 'tap_outside' —
-    // clicou fora) contam como cancelamento de verdade. Qualquer outro
-    // motivo (reason ausente, 'unknown_reason', 'issuing_failed', conta
-    // indisponível, etc.) é tratado como "este navegador não consegue
-    // completar esse fluxo agora" — cai pro fallback de redirect em vez de
-    // simplesmente devolver o botão ao normal sem explicação.
+    // BUG CORRIGIDO. Só os motivos que a própria Google documenta como decisão CONSCIENTE do usuário
+    // ('user_cancel' — fechou de propósito, 'tap_outside' — clicou fora) contam como cancelamento de
+    // verdade. Qualquer outro motivo (reason ausente, 'unknown_reason', 'issuing_failed', conta
+    // indisponível, etc.) é tratado como "este navegador não consegue completar esse fluxo agora" —
+    // cai pro fallback de redirect em vez de simplesmente devolver o botão ao normal sem explicação.
     const MOTIVOS_CANCELAMENTO_DELIBERADO = new Set(['user_cancel', 'tap_outside']);
     google.accounts.id.prompt((notification) => {
       if (settled) return;

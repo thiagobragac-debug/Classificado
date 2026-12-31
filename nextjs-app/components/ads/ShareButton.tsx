@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 
-// BUG CORRIGIDO (validação do zero, rodada 6): componente inteiro (aria-label,
-// "Compartilhar", "Copiado!") ficava fixo em português mesmo com ES
-// selecionado — nunca recebia o idioma ativo. Mesmo padrão local já usado em
-// outros componentes de anúncio.
+// Componente inteiro (aria-label, "Compartilhar", "Copiado!") ficava fixo em português mesmo com ES
+// selecionado — nunca recebia o idioma ativo. Mesmo padrão local já usado em outros componentes de
+// anúncio.
 const TRANSLATIONS = {
   pt: { share: 'Compartilhar anúncio', shareLabel: 'Compartilhar', copied: 'Copiado!' },
   es: { share: 'Compartir anuncio', shareLabel: 'Compartir', copied: '¡Copiado!' },

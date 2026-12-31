@@ -12,11 +12,10 @@ import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
-// BUG CORRIGIDO (validação do zero, rodada 6): componente inteiro (título da
-// seção, aria-labels de navegação, "Sem título", "Sob consulta", badge de
-// destaque, price_unit) ficava fixo em português mesmo com ES selecionado —
-// nunca importava useLang(). Mesmo padrão local já usado em outros
-// componentes de anúncio (ex.: components/ads/AdCard.tsx).
+// Componente inteiro (título da seção, aria-labels de navegação, "Sem título", "Sob consulta", badge
+// de destaque, price_unit) ficava fixo em português mesmo com ES selecionado — nunca importava
+// useLang(). Mesmo padrão local já usado em outros componentes de anúncio (ex.:
+// components/ads/AdCard.tsx).
 const TRANSLATIONS = {
   pt: {
     similarAds: 'Anúncios Similares',

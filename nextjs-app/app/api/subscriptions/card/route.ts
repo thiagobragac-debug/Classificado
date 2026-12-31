@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { fimDoCicloPago, somarCiclo } from '@/lib/datas/somar-meses'
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import type { BillingAddress, GatewayName } from '@/lib/gateways'
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
     const body = await lerJsonLimitado(req)
     const { data: linhas, error } = await supabase
       .from('subscriptions')
-      .select('id, user_id, gateway, gateway_subscription_id, status, cancel_at_period_end, current_period_end')
+      .select('id, user_id, gateway, gateway_subscription_id, status, cancel_at_period_end, billing_cycle, current_period_start, current_period_end, credit_until, created_at')
       .eq('user_id', user.id)
       .in('status', ['active', 'past_due', 'expired', 'pending'])
       .order('created_at', { ascending: false })
@@ -98,7 +99,12 @@ export async function POST(req: Request) {
         if (!r.ok) throw new Error(`Stripe setup_intents: ${await r.text()}`)
         clientSecret = (await r.json()).client_secret
       }
-      return NextResponse.json({ gateway, publicKey, clientSecret, atraso: atraso && { valor: atraso.valor, moeda: atraso.moeda } })
+      return NextResponse.json({ gateway, publicKey, clientSecret, atraso: atraso && {
+          valor: atraso.valor, moeda: atraso.moeda,
+          // Vencida recomeça hoje; em atraso, o pagamento é do ciclo que já começou (aplicar-evento.ts).
+          // Vencida: na Pagar.me o ciclo recomeça hoje; na Stripe continua do fim anterior.
+          valeAte: (sub.status === 'expired' && gateway !== 'stripe' ? somarCiclo(new Date(), sub.billing_cycle) : fimDoCicloPago(sub)).toISOString(),
+        } })
     }
 
     const token = body?.token

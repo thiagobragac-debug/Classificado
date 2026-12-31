@@ -28,14 +28,12 @@ const HOME_METADATA_I18N = {
   },
 } as const;
 
-// BUG CORRIGIDO (auditoria de SEO, 2026-09-08): a description usava headers()
-// de geolocalização (x-vercel-ip-*) pra inserir "veja anúncios perto de você
-// em {cidade}" — o Googlebot rastreia de data centers próprios (fora do
-// Mercosul), então o snippet indexado no Google mostrava uma cidade sem
-// nenhuma relação com o site. Description agora é fixa por idioma; a
-// personalização por geo continua existindo no CONTEÚDO da página (seções
-// de anúncios/vendedores/eventos próximos em Home(), abaixo), que é onde
-// isso faz sentido — não no meta usado pra indexação.
+// A description usava headers() de geolocalização (x-vercel-ip-*) pra inserir "veja anúncios perto de
+// você em {cidade}" — o Googlebot rastreia de data centers próprios (fora do Mercosul), então o
+// snippet indexado no Google mostrava uma cidade sem nenhuma relação com o site. Description agora é
+// fixa por idioma; a personalização por geo continua existindo no CONTEÚDO da página (seções de
+// anúncios/vendedores/eventos próximos em Home(), abaixo), que é onde isso faz sentido — não no meta
+// usado pra indexação.
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
   return { description: HOME_METADATA_I18N[lang].description };
@@ -119,15 +117,12 @@ function HeroSkeleton({ lang }: { lang: 'pt' | 'es' }) {
 // SectionSkeleton foi movido para o topo do arquivo
 
 export default async function Home() {
-  // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24):
-  // x-vercel-ip-* só existe na infra da Vercel — o site está no Render desde
-  // a migração, e esses headers nunca chegam aqui (sempre undefined). Além
-  // de não personalizar mais nada, a chamada headers() em si força
-  // renderização dinâmica. Sem host atual expondo um equivalente confiável
-  // (Render usa Cloudflare como infra própria, não a do projeto — sem
-  // acesso a Cloudflare Geolocation), city/state/country ficam fixos em
-  // undefined; os wrappers abaixo já tratam isso como "sem prioridade
-  // geográfica" (RPCs de ranking nunca excluem, só reordenam).
+  // x-vercel-ip-* só existe na infra da Vercel — o site está no Render desde a migração, e esses
+  // headers nunca chegam aqui (sempre undefined). Além de não personalizar mais nada, a chamada
+  // headers() em si força renderização dinâmica. Sem host atual expondo um equivalente confiável
+  // (Render usa Cloudflare como infra própria, não a do projeto — sem acesso a Cloudflare
+  // Geolocation), city/state/country ficam fixos em undefined; os wrappers abaixo já tratam isso como
+  // "sem prioridade geográfica" (RPCs de ranking nunca excluem, só reordenam).
   const city: string | undefined = undefined;
   const state: string | undefined = undefined;
   const country: string | undefined = undefined;
@@ -170,15 +165,12 @@ export default async function Home() {
           "query-input": "required name=search_term_string"
         }
       },
-      // BUG CORRIGIDO (auditoria de SEO, 2ª rodada — cobertura de dados
-      // estruturados): a home já tinha WebSite/ItemList, mas nenhum
-      // Organization — o Google usa esse tipo pra entender QUEM opera o
-      // site (aparece no painel de conhecimento, ajuda a desambiguar a
-      // marca em buscas pelo nome). Sem `logo` e `sameAs` de propósito:
-      // não existe arquivo de logo em public/ nem link social real (o
-      // rodapé usa href="#" pros ícones de Instagram/Facebook/WhatsApp —
-      // ver Footer.tsx) — inventar esses valores seria dado estruturado
-      // falso. Adicionar os dois assim que existirem de verdade.
+      // A home já tinha WebSite/ItemList, mas nenhum Organization — o Google usa esse tipo pra
+      // entender QUEM opera o site (aparece no painel de conhecimento, ajuda a desambiguar a marca em
+      // buscas pelo nome). Sem `logo` e `sameAs` de propósito: não existe arquivo de logo em
+      // public/nem link social real (o rodapé usa href="#" pros ícones de Instagram/Facebook/WhatsApp
+      // — ver Footer.tsx) — inventar esses valores seria dado estruturado falso. Adicionar os dois
+      // assim que existirem de verdade.
       {
         "@type": "Organization",
         "name": "Tauze Class",

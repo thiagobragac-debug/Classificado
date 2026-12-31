@@ -111,7 +111,7 @@ describe('Pagar.me', () => {
   })
   it('iniciar mostra só a chave pública e o valor em atraso', async () => {
     op.faturas = [recusada()]
-    expect((await chamar({ acao: 'iniciar' })).corpo).toEqual({ gateway: 'pagarme', publicKey: 'pk_p', clientSecret: '', atraso: { valor: 79, moeda: 'BRL' } })
+    expect((await chamar({ acao: 'iniciar' })).corpo).toEqual({ gateway: 'pagarme', publicKey: 'pk_p', clientSecret: '', atraso: { valor: 79, moeda: 'BRL', valeAte: expect.stringMatching(/^\d{4}-/) } })
     expect(pedidos).toEqual([])
   })
   it('em atraso: troca, cobra no cartão novo e libera o plano pela fatura', async () => {
@@ -172,6 +172,15 @@ describe('Stripe', () => {
     expect((await trocar({ token: 'pm_123', valorAtraso: 15 })).status).toBe(200)
     expect(pedidos.at(-1)).toEqual({ url: 'invoices/in_9/pay', corpo: { payment_method: 'pm_123' }, chave: 'stripe_pay_in_9_pm_123' })
     expect(e.aplicados).toMatchObject([{ type: 'subscription.renewed', paymentId: 'in_9' }])
+  })
+  it('vencida há 6 dias: na Stripe a data continua do fim anterior; na Pagar.me recomeça hoje', async () => {
+    const fim = new Date(Date.now() - 6 * DIA), de = { status: 'expired', billing_cycle: 'monthly', current_period_end: fim.toISOString() }
+    const diasAte = async () => Math.round((new Date((await chamar({ acao: 'iniciar' })).corpo.atraso.valeAte).getTime() - Date.now()) / DIA)
+    op.invoiceStripe = { id: 'in_9', status: 'open', amount_remaining: 1500, currency: 'usd' }; op.faturas = [recusada()]
+    e.linhas = [linha({ gateway: 'stripe', ...de })]
+    expect(await diasAte()).toBeLessThanOrEqual(25)
+    e.linhas = [linha(de)]
+    expect(await diasAte()).toBeGreaterThanOrEqual(28)
   })
   it('recusas: do cartão (não anexa) e da fatura', async () => {
     op.invoiceStripe = { id: 'in_9', status: 'open', amount_remaining: 1500, currency: 'usd' }

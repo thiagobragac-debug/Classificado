@@ -72,16 +72,13 @@ export function verificacaoPendente(token: string | undefined, lang: 'pt' | 'es'
 // bots/abuso automatizado nesses endpoints. CSP liberado em proxy.ts
 // (TURNSTILE: script-src/frame-src/connect-src).
 //
-// BUG CORRIGIDO (achado ao vivo em produção, 2026-09-25): uma implementação
-// própria (render/remove manual via window.turnstile, useId + useRef) tinha
-// uma race condition real ao trocar de aba Entrar/Criar Conta sem reload de
-// página (AnimatePresence do AuthContainer) — o widget "renderizava"
-// estruturalmente (container com altura correta, id de widget válido
-// devolvido) mas o iframe de verificação em si nunca era injetado, deixando
-// o CAPTCHA em branco pro usuário na 2ª navegação em diante. Trocado pela
-// lib mantida @marsidev/react-turnstile, que já resolve especificamente
-// esses casos de remount/cleanup do React — mesmo padrão já usado no resto
-// do projeto (preferir lib madura a reimplementar o ciclo de vida na mão).
+// Uma implementação própria (render/remove manual via window.turnstile, useId + useRef) tinha uma race
+// condition real ao trocar de aba Entrar/Criar Conta sem reload de página (AnimatePresence do
+// AuthContainer) — o widget "renderizava" estruturalmente (container com altura correta, id de widget
+// válido devolvido) mas o iframe de verificação em si nunca era injetado, deixando o CAPTCHA em branco
+// pro usuário na 2ª navegação em diante. Trocado pela lib mantida @marsidev/react-turnstile, que já
+// resolve especificamente esses casos de remount/cleanup do React — mesmo padrão já usado no resto do
+// projeto (preferir lib madura a reimplementar o ciclo de vida na mão).
 //
 // Sem NEXT_PUBLIC_TURNSTILE_SITE_KEY (ex.: ambiente local sem a env var
 // configurada), o componente não renderiza nada — os formulários chamam

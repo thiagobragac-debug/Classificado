@@ -2,14 +2,12 @@
 
 import { usePathname } from 'next/navigation';
 
-// BUG CORRIGIDO (auditoria de SEO, 2026-09-08): as 19 páginas de /admin/*
-// são todas 'use client' (não podem exportar generateMetadata/metadata) e
-// herdavam o único <title> estático do layout ("Admin - Tauze Class") — com
-// várias abas abertas (ex: Usuários e Leilões) era impossível distinguir
-// qual é qual. Sem efeito em SEO (/admin já é noindex,nofollow em
-// app/(admin)/layout.tsx), só usabilidade de quem administra o site. Um
-// componente só aqui no layout (em vez de editar as 19 páginas uma a uma)
-// cobre a árvore inteira via usePathname().
+// As 19 páginas de /admin/* são todas 'use client' (não podem exportar generateMetadata/metadata) e
+// herdavam o único <title> estático do layout ("Admin - Tauze Class") — com várias abas abertas (ex:
+// Usuários e Leilões) era impossível distinguir qual é qual. Sem efeito em SEO (/admin já é
+// noindex,nofollow em app/(admin)/layout.tsx), só usabilidade de quem administra o site. Um componente
+// só aqui no layout (em vez de editar as 19 páginas uma a uma) cobre a árvore inteira via
+// usePathname().
 const SECTION_LABELS: Record<string, string> = {
   '/admin': 'Dashboard',
   '/admin/monitoramento': 'Monitoramento',
@@ -18,6 +16,8 @@ const SECTION_LABELS: Record<string, string> = {
   '/admin/eventos': 'Eventos',
   '/admin/usuarios': 'Usuários',
   '/admin/denuncias': 'Denúncias',
+  '/admin/avaliacoes': 'Avaliações',
+  '/admin/registro': 'Registro de ações',
   '/admin/mensagens-contato': 'Mensagens',
   '/admin/verificacoes': 'Verificações',
   '/admin/banners': 'Banners',

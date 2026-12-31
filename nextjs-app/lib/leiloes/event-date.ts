@@ -25,18 +25,15 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
   // achar 3+ letras, o que pode acertar o MEIO da palavra do mês em vez do
   // início).
   //
-  // BUG CORRIGIDO (teste de estresse final, 2026-09-02): intervalo "D1 a D2
-  // de Mês" (mesmo mês pros dois lados, ex. "15 a 18 de Agosto") escolhia o
-  // dia ERRADO — \D*? não atravessa dígito nenhum (a classe \D exclui
-  // dígitos), então partindo de "15" ele nunca alcança "Agosto" sem passar
-  // por "18" no meio; o regex então recua e casa a busca inteira a partir
-  // de "18" em vez de "15", produzindo o dia de FIM em vez do de INÍCIO.
-  // Tenta primeiro um padrão específico de intervalo (2 números separados
-  // por "a"/"-"/"à" antes do nome do mês), capturando o PRIMEIRO número —
-  // só cai no padrão genérico de data única quando esse não bate (ex.:
-  // "28 de Abril a 06 de Maio", que já funciona certo porque cada lado tem
-  // seu próprio mês adjacente, sem dígito no meio do caminho).
-  // A lista ("10, 11 e 12 de Março") segue a mesma regra: vale o primeiro número.
+  // Intervalo "D1 a D2 de Mês" (mesmo mês pros dois lados, ex. "15 a 18 de Agosto") escolhia o dia
+  // ERRADO — \D*? não atravessa dígito nenhum (a classe \D exclui dígitos), então partindo de "15" ele
+  // nunca alcança "Agosto" sem passar por "18" no meio; o regex então recua e casa a busca inteira a
+  // partir de "18" em vez de "15", produzindo o dia de FIM em vez do de INÍCIO. Tenta primeiro um
+  // padrão específico de intervalo (2 números separados por "a"/"-"/"à" antes do nome do mês),
+  // capturando o PRIMEIRO número — só cai no padrão genérico de data única quando esse não bate (ex.:
+  // "28 de Abril a 06 de Maio", que já funciona certo porque cada lado tem seu próprio mês adjacente,
+  // sem dígito no meio do caminho). A lista ("10, 11 e 12 de Março") segue a mesma regra: vale o
+  // primeiro número.
   const rangeMatch = texto.match(/(?:^|\D)(\d{1,2})(?!\d)(?:\s*(?:,|-|–|a|à|e|y|al)\s*\d{1,2}(?!\d))+\D*?([a-zA-Zç]{3,})/i);
   const match = rangeMatch || texto.match(/(?:^|\D)(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/i);
   if (!match) {
@@ -68,6 +65,16 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
 
 /** Data e hora de leilão ("2027-03-01T19:00:00Z"). Nada mais: new Date("01/03/2027") lê 3 de janeiro. */
 export const dataIso = (s: string): number => (/^\s*\d{4}-\d{2}-\d{2}/.test(s) ? new Date(s).getTime() : NaN);
+
+const EM_ESPANHOL: Record<string, string> = {
+  janeiro: 'enero', fevereiro: 'febrero', março: 'marzo', maio: 'mayo', junho: 'junio', julho: 'julio',
+  setembro: 'septiembre', outubro: 'octubre', novembro: 'noviembre', dezembro: 'diciembre',
+  jan: 'ene', fev: 'feb', mai: 'may', set: 'sept', out: 'oct', dez: 'dic', e: 'y',
+};
+
+/** Data de feira (texto livre em português) para mostrar: "30 ago - 7 set 2026" vira "30 ago - 7 sept 2026" em espanhol. */
+export const dataDoEvento = (texto: string, lang: string): string =>
+  lang === 'es' ? texto.replace(/[a-zà-ÿ]+/gi, p => EM_ESPANHOL[p.toLowerCase()] ?? p) : texto;
 
 /** "Março 2027", sem dia: o mês inteiro. */
 function soMesEAno(texto: string): { mes: number; ano: number } | null {

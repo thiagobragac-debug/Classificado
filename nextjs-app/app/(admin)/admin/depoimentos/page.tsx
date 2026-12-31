@@ -7,6 +7,7 @@ import { getSupabase } from '@/lib/supabase'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import Paginacao from '../_components/Paginacao'
 
 type Depoimento = {
   id: number
@@ -43,14 +44,11 @@ export default function AdminDepoimentos() {
   async function loadTestimonials() {
     setLoading(true)
     const supabase = getSupabase()
-    // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-    // sem .limit()/.range(), depende do teto default implícito do
-    // PostgREST — mesma classe de bug já corrigida em anuncios/usuarios/
-    // assinaturas/denuncias/mensagens-contato/api-keys/cupons ("itens mais
-    // antigos somem em silêncio"). Depoimentos são curados manualmente pelo
-    // próprio admin (baixo volume por natureza), então um limite explícito
-    // generoso já resolve sem precisar reescrever a paginação client-side
-    // existente pra server-side como nas telas de alto volume.
+    // Sem .limit()/.range(), depende do teto default implícito do PostgREST — mesma classe de bug já
+    // corrigida em anuncios/usuarios/assinaturas/denuncias/mensagens-contato/api-keys/cupons ("itens
+    // mais antigos somem em silêncio"). Depoimentos são curados manualmente pelo próprio admin (baixo
+    // volume por natureza), então um limite explícito generoso já resolve sem precisar reescrever a
+    // paginação client-side existente pra server-side como nas telas de alto volume.
     const { data, error } = await supabase
       .from('testimonials')
       .select('*')
@@ -60,8 +58,8 @@ export default function AdminDepoimentos() {
     if (!error && data) {
       setTestimonials(data)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum depoimento
-      // cadastrado" sem nenhum aviso — indistinguível de base vazia.
+      // Falha aqui deixava a tela em "Nenhum depoimento cadastrado" sem nenhum aviso — indistinguível
+      // de base vazia.
       showToast('Erro ao carregar depoimentos: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -92,19 +90,17 @@ export default function AdminDepoimentos() {
 
   const handleSave = async () => {
     if (!text || !author) {
-      // BUG CORRIGIDO: toast de erro de validação usava o tipo 'success'
-      // (aparecia verde, como se tivesse dado certo).
+      // Toast de erro de validação usava o tipo 'success' (aparecia verde, como se tivesse dado
+      // certo).
       showToast('Texto e Autor são obrigatórios.', 'error')
       return
     }
 
     const supabase = getSupabase()
-    // BUG CORRIGIDO (achado de usabilidade): o input tinha min=1/max=5 só de
-    // aparência (atributos HTML não bloqueiam digitação nem colagem de
-    // valores fora da faixa) e handleSave não validava — um valor como 0, 8
-    // ou -3 ia direto pro banco. Clamp aqui garante a faixa mesmo se algo
-    // escapar do onChange do campo (ex.: registro antigo carregado com
-    // rating fora de 1-5).
+    // O input tinha min=1/max=5 só de aparência (atributos HTML não bloqueiam digitação nem colagem de
+    // valores fora da faixa) e handleSave não validava — um valor como 0, 8 ou -3 ia direto pro banco.
+    // Clamp aqui garante a faixa mesmo se algo escapar do onChange do campo (ex.: registro antigo
+    // carregado com rating fora de 1-5).
     const ratingValidado = Math.min(5, Math.max(1, rating))
     const payload = {
       text,
@@ -115,10 +111,8 @@ export default function AdminDepoimentos() {
     }
 
     if (editingId) {
-      // GAP CORRIGIDO (reteste do site, 2026-08-25): update().eq() sem
-      // .select() retorna { error: null } mesmo sem alterar nenhuma linha
-      // (ex.: RLS bloqueando silenciosamente) — a UI mostrava sucesso sem
-      // ter gravado nada no banco.
+      // update().eq() sem .select() retorna { error: null } mesmo sem alterar nenhuma linha (ex.: RLS
+      // bloqueando silenciosamente) — a UI mostrava sucesso sem ter gravado nada no banco.
       const { data, error } = await supabase.from('testimonials').update(payload).eq('id', editingId).select()
       if (error) showToast('Erro ao atualizar: ' + erroDoBanco(error), 'error')
       else if (!data || data.length === 0) showToast('Nenhum depoimento foi alterado — verifique suas permissões.', 'error')
@@ -224,50 +218,7 @@ export default function AdminDepoimentos() {
               </tbody>
             </table>
             
-            {/* Paginação */}
-            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-                <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-                  Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{testimonials.length === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * itemsPerPage, testimonials.length)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{testimonials.length}</strong> itens
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  <button 
-                    className="adm-btn adm-btn--outline adm-btn--sm" 
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                  >
-                    Anterior
-                  </button>
-                  
-                  {Array.from({ length: Math.ceil(testimonials.length / itemsPerPage) || 1 }).map((_, i) => {
-                    const totalPages = Math.ceil(testimonials.length / itemsPerPage) || 1
-                    if (totalPages > 7) {
-                      if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                        if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                        return null
-                      }
-                    }
-                    
-                    return (
-                      <button 
-                        key={i} 
-                        className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                        style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                        onClick={() => setCurrentPage(i + 1)}
-                      >
-                        {i + 1}
-                      </button>
-                    )
-                  })}
-
-                  <button 
-                    className="adm-btn adm-btn--outline adm-btn--sm" 
-                    disabled={currentPage === (Math.ceil(testimonials.length / itemsPerPage) || 1)}
-                    onClick={() => setCurrentPage(prev => Math.min(Math.ceil(testimonials.length / itemsPerPage) || 1, prev + 1))}
-                  >
-                    Próxima
-                  </button>
-                </div>
-            </div>
+            <Paginacao pagina={currentPage} porPagina={itemsPerPage} total={testimonials.length} onMudar={setCurrentPage} />
           </div>
         )}
       </div>
@@ -308,9 +259,8 @@ export default function AdminDepoimentos() {
               </div>
 
               <div className="adm-form-group">
-                {/* GAP CORRIGIDO: TestimonialsSection.tsx já lê text_es (com
-                    fallback para text), mas não havia como o admin cadastrar
-                    essa tradução — o formulário não tinha o campo. */}
+                {/* TestimonialsSection.tsx já lê text_es (com fallback para text), mas não havia
+                    como o admin cadastrar essa tradução — o formulário não tinha o campo. */}
                 <label className="adm-label">Texto em Espanhol (Opcional)</label>
                 <textarea className="adm-input" rows={4} value={textEs} onChange={e => setTextEs(e.target.value)} placeholder="Traducción al español (opcional)..." />
               </div>

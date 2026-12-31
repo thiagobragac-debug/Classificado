@@ -34,12 +34,10 @@ export interface LinhaAssinatura extends AssinaturaDesistencia {
 
 // ─── FAVORITOS ─────────────────────────────────────────────────
 
-// BUG CORRIGIDO (varredura cruzada de cenários): o fallback abaixo tratava
-// QUALQUER erro da RPC (rate limit, permissão, o que for) como "a função não
-// existe", mascarando erros de negócio reais como sucesso silencioso E
-// reabrindo a race condition de check-then-act que a RPC atômica existe pra
-// evitar. Só cai no fallback quando o próprio Postgres/PostgREST sinaliza
-// que a função não foi encontrada — qualquer outro erro sobe pro chamador.
+// O fallback abaixo tratava QUALQUER erro da RPC (rate limit, permissão, o que for) como "a função não
+// existe", mascarando erros de negócio reais como sucesso silencioso E reabrindo a race condition de
+// check-then-act que a RPC atômica existe pra evitar. Só cai no fallback quando o próprio
+// Postgres/PostgREST sinaliza que a função não foi encontrada — qualquer outro erro sobe pro chamador.
 const RPC_NOT_FOUND_CODES = new Set(['PGRST202', '42883']);
 
 export async function rpcToggleFav(adId: string) {
@@ -70,11 +68,9 @@ export async function rpcToggleFav(adId: string) {
 export async function getMyFavorites() {
   const session = await getSession();
   if (!session) return { ads: [], foraDoAr: 0 };
-  // BUG CORRIGIDO (validação adversarial final): sem .limit(), buscava
-  // TODOS os favoritos do usuário com ads+profiles aninhados de uma vez —
-  // FavoritesTab fica sempre montada (ver PainelClient.tsx), então esta
-  // query roda em TODA visita a /painel, não só quando a aba é aberta.
-  // Mesmo teto de lib/supabase-panel.ts/getMyBilling.
+  // Sem .limit(), buscava TODOS os favoritos do usuário com ads+profiles aninhados de uma vez —
+  // FavoritesTab fica sempre montada (ver PainelClient.tsx), então esta query roda em TODA visita a
+  // /painel, não só quando a aba é aberta. Mesmo teto de lib/supabase-panel.ts/getMyBilling.
   const { data, error } = await getSupabase()
     .from('favorites')
     .select('*, ads(*, profiles(name))')
@@ -100,10 +96,9 @@ export async function getMyFavoriteIds(): Promise<string[]> {
 
 // ─── PAINEL ─────────────────────────────────────────────────────
 
-// BUG CORRIGIDO (fechamento pré-produção): phone_whatsapp mudou de profiles
-// pra user_secrets (RLS self-only) — vazava pra qualquer usuário autenticado
-// via profiles antes (RLS de profiles é pública, só a coluna era revogada de
-// anon). Precisa entrar aqui pra updateProfile() gravar no lugar certo.
+// phone_whatsapp mudou de profiles pra user_secrets (RLS self-only) — vazava pra qualquer usuário
+// autenticado via profiles antes (RLS de profiles é pública, só a coluna era revogada de anon).
+// Precisa entrar aqui pra updateProfile() gravar no lugar certo.
 const SECRET_KEYS = ['document_type', 'document_number', 'zip_code', 'street',
   'number', 'complement', 'neighborhood', 'kyc_doc_url', 'kyc_selfie_url', 'account_type',
   'phone_whatsapp'];
@@ -138,14 +133,11 @@ export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): P
     .from('ads')
     .select('id, slug, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, rejection_reason, pausado_pela_equipe', { count: 'exact' })
     .eq('user_id', session.user.id)
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/confiabilidade,
-    // 2026-09-24): sem este filtro, um anúncio excluído (status='deleted')
-    // aparecia na aba "Todos os Status" rotulado como "Pendente" (fallback
-    // de STATUS_LABELS) com o botão de pausar/reativar ativo — um clique
-    // acidental nele virava 'paused' e outro 'active', ressuscitando um
-    // anúncio que o usuário considerava excluído definitivamente. Mesmo
-    // filtro que lib/supabase-panel.ts já tinha (implementação irmã, não
-    // usada pela UI real) — unificado aqui, que é a função que MyAdsTab.tsx
+    // Sem este filtro, um anúncio excluído (status='deleted') aparecia na aba "Todos os Status"
+    // rotulado como "Pendente" (fallback de STATUS_LABELS) com o botão de pausar/reativar ativo — um
+    // clique acidental nele virava 'paused' e outro 'active', ressuscitando um anúncio que o usuário
+    // considerava excluído definitivamente. Mesmo filtro que lib/supabase-panel.ts já tinha
+    // (implementação irmã, não usada pela UI real) — unificado aqui, que é a função que MyAdsTab.tsx
     // de fato importa.
     .not('status', 'eq', 'deleted');
 
@@ -224,18 +216,14 @@ export async function applyAdQuotaGraceSelection(keepAdIds: string[]) {
 export async function toggleAdStatus(adId: string, currentStatus: string) {
   const session = await getSession();
   if (!session) throw new Error('Não autenticado');
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // newStatus vinha só do `currentStatus` que o CHAMADOR passa, nunca
-  // conferido contra o status real no banco. Como o único guard de
-  // moderação (trigger guard_ad_moderation) só barra transições ENTRANDO
-  // em 'active', chamar toggleAdStatus(idDeUmAnuncioJaExcluido, 'qualquer
-  // coisa que não seja "paused"') via console do navegador (mesma sessão,
-  // supabase-js já no bundle) forçava newStatus='paused' e ressuscitava um
-  // anúncio soft-deletado, contornando a garantia documentada em
-  // deleteAd() de que o registro fica permanentemente fora de circulação.
-  // `.eq('status', currentStatus)` faz o UPDATE só valer se o status real
-  // no banco bater com o que o chamador alegou — currentStatus !== o
-  // status verdadeiro (ex.: 'deleted') não afeta nenhuma linha.
+  // newStatus vinha só do `currentStatus` que o CHAMADOR passa, nunca conferido contra o status real
+  // no banco. Como o único guard de moderação (trigger guard_ad_moderation) só barra transições
+  // ENTRANDO em 'active', chamar toggleAdStatus(idDeUmAnuncioJaExcluido, 'qualquer coisa que não seja
+  // "paused"') via console do navegador (mesma sessão, supabase-js já no bundle) forçava
+  // newStatus='paused' e ressuscitava um anúncio soft-deletado, contornando a garantia documentada em
+  // deleteAd() de que o registro fica permanentemente fora de circulação. `.eq('status',
+  // currentStatus)` faz o UPDATE só valer se o status real no banco bater com o que o chamador alegou
+  // — currentStatus !== o status verdadeiro (ex.: 'deleted') não afeta nenhuma linha.
   const newStatus = currentStatus === 'paused' ? 'active' : 'paused';
   const { data, error } = await getSupabase()
     .from('ads').update({ status: newStatus, updated_at: new Date().toISOString() })
@@ -246,17 +234,13 @@ export async function toggleAdStatus(adId: string, currentStatus: string) {
   return newStatus;
 }
 
-// BUG CORRIGIDO (varredura cruzada de cenários, feature aprovada pelo
-// usuário): lia de `transactions`, uma tabela de um design de billing
-// anterior ao atual (subscriptions + gateways reais) — nenhum código hoje
-// grava linhas nela, então "Histórico de Faturas" estava sempre vazio ou
-// mostrando dados congelados/nunca atualizados pra qualquer usuário real.
-// `subscriptions` não é um livro-razão de faturas (não há uma linha por
-// cobrança/mês) — é o estado atual da assinatura, ocasionalmente com mais
-// de uma linha por usuário (ex.: assinatura antiga cancelada + nova). Por
-// isso BillingTab.tsx passou a chamar isso de "Histórico de Assinaturas",
-// não "Histórico de Faturas" — mostrar como se fosse uma fatura por mês
-// seria inventar dados que o schema não tem.
+// Lia de `transactions`, uma tabela de um design de billing anterior ao atual (subscriptions +
+// gateways reais) — nenhum código hoje grava linhas nela, então "Histórico de Faturas" estava sempre
+// vazio ou mostrando dados congelados/nunca atualizados pra qualquer usuário real. `subscriptions` não
+// é um livro-razão de faturas (não há uma linha por cobrança/mês) — é o estado atual da assinatura,
+// ocasionalmente com mais de uma linha por usuário (ex.: assinatura antiga cancelada + nova). Por isso
+// BillingTab.tsx passou a chamar isso de "Histórico de Assinaturas", não "Histórico de Faturas" —
+// mostrar como se fosse uma fatura por mês seria inventar dados que o schema não tem.
 export async function getMyBilling(): Promise<LinhaAssinatura[]> {
   const session = await getSession();
   if (!session) return [];

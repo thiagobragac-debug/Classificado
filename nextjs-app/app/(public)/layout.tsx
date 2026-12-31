@@ -61,12 +61,10 @@ const METADATA_TRANSLATIONS = {
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
   const m = METADATA_TRANSLATIONS[lang];
-  // BUG CRÍTICO CORRIGIDO (migração de SEO): canonical era SEMPRE a raiz em
-  // PT, mesmo quando a requisição era /es (a variante em ES "canonicalizava"
-  // pra si mesma incorretamente, contradizendo o próprio hreflang logo
-  // abaixo). Agora é auto-referente por locale, e alternates.languages
-  // aponta pra URL REAL de cada idioma (/ e /es) — antes disso não existia
-  // URL nenhuma em ES pra declarar, só o x-default fazia sentido.
+  // Canonical era SEMPRE a raiz em PT, mesmo quando a requisição era /es (a variante em ES
+  // "canonicalizava" pra si mesma incorretamente, contradizendo o próprio hreflang logo abaixo). Agora
+  // é auto-referente por locale, e alternates.languages aponta pra URL REAL de cada idioma (/e /es) —
+  // antes disso não existia URL nenhuma em ES pra declarar, só o x-default fazia sentido.
   const canonicalUrl = `${SITE_URL}${localizedPath('/', lang)}`;
 
   return {
@@ -104,13 +102,11 @@ export async function generateMetadata(): Promise<Metadata> {
       apple: '/icon-192.svg',
       shortcut: '/api/favicon',
     },
-    // BUG CORRIGIDO (auditoria de SEO, 2ª rodada): nenhuma verificação do
-    // Google Search Console (nem Bing) existia no código — a propriedade
-    // do site não tinha como ser comprovada via meta tag, bloqueando o
-    // envio do sitemap.xml e o acesso aos relatórios de indexação/cobertura.
-    // Lê de env var — sem valor configurado, o campo de Metadata do Next
-    // sai vazio (não gera <meta> nenhuma), então isso é um no-op até
-    // alguém colar o código real de verificação nas envs de produção.
+    // Nenhuma verificação do Google Search Console (nem Bing) existia no código — a propriedade do
+    // site não tinha como ser comprovada via meta tag, bloqueando o envio do sitemap.xml e o acesso
+    // aos relatórios de indexação/cobertura. Lê de env var — sem valor configurado, o campo de
+    // Metadata do Next sai vazio (não gera <meta> nenhuma), então isso é um no-op até alguém colar o
+    // código real de verificação nas envs de produção.
     ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION ? {
       verification: {
         ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } : {}),
@@ -142,29 +138,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   const supabase = await createClient();
 
-  // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24):
-  // getUser() sempre faz um round-trip de rede pro Supabase Auth pra
-  // revalidar o JWT — rodando em TODA página pública, pra todo visitante.
-  // O proxy.ts já validou a mesma sessão localmente via getClaims() (JWT
-  // ES256, sem ida de rede — ver proxy.ts:658-663), e este layout duplicava
-  // esse trabalho do zero. Troca pro mesmo padrão do proxy: getClaims() aqui
-  // também valida local. Junto disso, as 3 buscas independentes (sessão,
-  // categorias, config do AdSense) agora rodam em paralelo em vez de
-  // sequenciais — cada uma delas era um round-trip somado ao TTFB de toda
-  // página pública.
+  // getUser() sempre faz um round-trip de rede pro Supabase Auth pra revalidar o JWT — rodando em TODA
+  // página pública, pra todo visitante. O proxy.ts já validou a mesma sessão localmente via
+  // getClaims() (JWT ES256, sem ida de rede — ver proxy.ts:658-663), e este layout duplicava esse
+  // trabalho do zero. Troca pro mesmo padrão do proxy: getClaims() aqui também valida local. Junto
+  // disso, as 3 buscas independentes (sessão, categorias, config do AdSense) agora rodam em paralelo
+  // em vez de sequenciais — cada uma delas era um round-trip somado ao TTFB de toda página pública.
   const [claimsResult, serverCategories, adsenseClientId, empresa] = await Promise.all([
     supabase.auth.getClaims(),
     getServerCategories(),
-    // GAP FECHADO (achado ao vivo pelo usuário, conta AdSense recém-criada
-    // pedindo verificação de propriedade do site): é um passo DIFERENTE de
-    // configurar onde os anúncios aparecem (aba Publicidade em /admin/
-    // configuracoes, ver AdBanner.tsx) — o Google precisa achar este script
-    // exato dentro de <head></head>, em toda página, ANTES de aprovar a
-    // conta, independente de existir algum <ins class="adsbygoogle"> na
-    // página ou não. Mesma chave platform_settings.adsense_client_id (não é
-    // segredo — client id do AdSense é público por definição, sai no HTML
-    // de qualquer jeito) alimenta os dois usos. Cacheada (ver
-    // getServerAdsenseClientId em lib/supabase-server.ts) — não precisa
+    // É um passo DIFERENTE de configurar onde os anúncios aparecem (aba Publicidade em
+    // /admin/configuracoes, ver AdBanner.tsx) — o Google precisa achar este script exato dentro de
+    // <head></head>, em toda página, ANTES de aprovar a conta, independente de existir algum <ins
+    // class="adsbygoogle"> na página ou não. Mesma chave platform_settings.adsense_client_id (não é
+    // segredo — client id do AdSense é público por definição, sai no HTML de qualquer jeito) alimenta
+    // os dois usos. Cacheada (ver getServerAdsenseClientId em lib/supabase-server.ts) — não precisa
     // bater no banco a cada request pra um valor que quase nunca muda.
     getServerAdsenseClientId(),
     getDadosDaEmpresa(),
@@ -238,40 +226,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           strategy="afterInteractive"
           nonce={nonce}
           dangerouslySetInnerHTML={{
-            // Comentários ficam aqui, fora do texto: dentro dele iam no HTML de toda página.
-            // BUG CORRIGIDO (achado ao vivo pelo usuário em produção,
-            // 2026-09-02): depois de um deploy, uma aba que já estava
-            // aberta continua rodando o JS/HTML da versão ANTERIOR —
-            // navegação (Link, window.location.href) tentava buscar
-            // pedaços de uma build que a Vercel não serve mais,
-            // aparecendo como ERR_FAILED, obrigando o usuário a
-            // descobrir sozinho que precisava dar um hard refresh.
-            // 'controllerchange' dispara quando o Service Worker ATIVO
-            // desta aba é substituído por um novo (skipWaiting +
-            // clients.claim, já configurados em sw.js, fazem isso
-            // acontecer assim que o novo SW termina de instalar) — o
-            // sinal mais confiável de "existe uma build mais nova no
-            // ar" sem precisar de polling. 'hadController' evita
-            // recarregar na PRIMEIRA ativação de uma aba nova (toda
-            // aba nova ganha um controller pela primeira vez via
-            // clients.claim(), o que também dispara este evento —
-            // recarregar aí seria um refresh inútil pra quem acabou
-            // de abrir o site).
-            // strategy="afterInteractive" pode executar DEPOIS do evento
-            // load. Nesse caso o listener nunca dispararia e o service
-            // worker jamais era registrado — era o que acontecia aqui.
-            // BUG CORRIGIDO (achado ao vivo depurando o seletor de
-            // idioma): sw.js cacheia /_next/static/* em cache-first,
-            // assumindo nome de arquivo com hash e conteúdo imutável —
-            // premissa válida em produção (next build), mas NÃO em
-            // next dev (Turbopack pode reusar a mesma URL de chunk
-            // entre edições). Resultado: qualquer visitante que já
-            // tivesse o SW registrado de uma sessão de dev anterior
-            // continuava recebendo JS ANTIGO depois de uma correção de
-            // código, mesmo com o servidor já recompilado — mascarando
-            // o próprio fix sem erro nenhum visível. Fora de produção,
-            // desregistra qualquer SW remanescente em vez de registrar
-            // um novo.
+            // Comentários ficam aqui, fora do texto: dentro dele iam no HTML de toda página. Depois de
+            // um deploy, uma aba que já estava aberta continua rodando o JS/HTML da versão ANTERIOR —
+            // navegação (Link, window.location.href) tentava buscar pedaços de uma build que a Vercel
+            // não serve mais, aparecendo como ERR_FAILED, obrigando o usuário a descobrir sozinho que
+            // precisava dar um hard refresh. 'controllerchange' dispara quando o Service Worker ATIVO
+            // desta aba é substituído por um novo (skipWaiting + clients.claim, já configurados em
+            // sw.js, fazem isso acontecer assim que o novo SW termina de instalar) — o sinal mais
+            // confiável de "existe uma build mais nova no ar" sem precisar de polling. 'hadController'
+            // evita recarregar na PRIMEIRA ativação de uma aba nova (toda aba nova ganha um controller
+            // pela primeira vez via clients.claim(), o que também dispara este evento — recarregar aí
+            // seria um refresh inútil pra quem acabou de abrir o site). strategy="afterInteractive"
+            // pode executar DEPOIS do evento load. Nesse caso o listener nunca dispararia e o service
+            // worker jamais era registrado — era o que acontecia aqui. sw.js cacheia /_next/static/*
+            // em cache-first, assumindo nome de arquivo com hash e conteúdo imutável — premissa válida
+            // em produção (next build), mas NÃO em next dev (Turbopack pode reusar a mesma URL de
+            // chunk entre edições). Resultado: qualquer visitante que já tivesse o SW registrado de
+            // uma sessão de dev anterior continuava recebendo JS ANTIGO depois de uma correção de
+            // código, mesmo com o servidor já recompilado — mascarando o próprio fix sem erro nenhum
+            // visível. Fora de produção, desregistra qualquer SW remanescente em vez de registrar um
+            // novo.
             __html: `
               if ('serviceWorker' in navigator) {
                 if (${process.env.NODE_ENV === 'production'}) {

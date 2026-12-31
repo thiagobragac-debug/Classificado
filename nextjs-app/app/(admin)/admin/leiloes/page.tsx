@@ -13,8 +13,12 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { idsDoYoutube } from '@/lib/leiloes/youtube'
 import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
 import { siteDigitado } from '@/lib/leiloes/site-leiloeira'
-import { intervaloPagina } from '../_lib/listagem'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
+import { paraCampoDeData, precisaDeNovoTermino } from '../_lib/reabrir-leilao'
+import { avisoDeLances } from '../_lib/lances-do-leilao'
+import NovoTerminoModal from '../_components/NovoTerminoModal'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
 const STATUS_LABEL: Record<string, string> = {
   scheduled: 'Agendado', live: 'Ao Vivo', closed: 'Finalizado', cancelled: 'Cancelado', draft: 'Rascunho',
@@ -26,7 +30,7 @@ const STATUS_LABEL: Record<string, string> = {
 const EFEITO_STATUS: Record<string, string> = {
   live: 'Aparece como Ao Vivo no site e, com "Permitir lances" ligado, passa a aceitar lances na hora.',
   closed: 'Os lances param na hora e o maior lance de cada lote fica como resultado. Quem deu o maior lance recebe um e-mail.',
-  scheduled: 'Os lances param e os já registrados são mantidos. Se a data do leilão passou há menos de 48 h, ele volta ao vivo sozinho em até 5 minutos; se passou há mais de 48 h, é finalizado de novo. Para remarcar, edite a data antes.',
+  scheduled: 'Os lances param e os já registrados são mantidos. Se a data do leilão já passou, ele volta ao vivo sozinho em até 5 minutos. Para remarcar, edite a data antes.',
   cancelled: 'Os lances param na hora e o leilão aparece como Cancelado no site.',
 }
 
@@ -56,9 +60,8 @@ export default function AdminLeiloes() {
   const [loading, setLoading] = useState(true)
 
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 leilões de uma vez e
-  // filtrava/paginava em memória — acima disso, leilões mais antigos somem
-  // da lista em silêncio. Agora busca/filtro/paginação rodam de verdade no
+  // A tela carregava até 1.500 leilões de uma vez e filtrava/paginava em memória — acima disso,
+  // leilões mais antigos somem da lista em silêncio. Agora busca/filtro/paginação rodam de verdade no
   // servidor via .range().
   const [totalFiltered, setTotalFiltered] = useState(0)
   const [counts, setCounts] = useState({ total: 0, emAndamento: 0, agendados: 0, finalizados: 0, cancelados: 0 })
@@ -135,8 +138,8 @@ export default function AdminLeiloes() {
       setAuctions(auctionsWithCounts)
       if (count !== null) setTotalFiltered(count)
     } else if (auctionsError) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "0 leilões" sem
-      // nenhum aviso — indistinguível de base realmente vazia.
+      // Falha aqui deixava a tela em "0 leilões" sem nenhum aviso — indistinguível de base realmente
+      // vazia.
       showToast('Erro ao carregar leilões: ' + auctionsError.message, 'error')
     }
     setLoading(false)
@@ -156,24 +159,39 @@ export default function AdminLeiloes() {
     setCounts({ total: r1.count || 0, emAndamento: r2.count || 0, agendados: r3.count || 0, finalizados: r4.count || 0, cancelados: r5.count || 0 })
   }
 
-  const avisarVencedores = async (auctionIds: string[]) => {
+  // Finalizado: e-mail a quem deu o maior lance. Cancelado: a todos que deram lance.
+  const avisarPorEmail = async (novoStatus: string, auctionIds: string[]) => {
+    const acao = novoStatus === 'closed' ? 'avisar' : novoStatus === 'cancelled' ? 'cancelado' : null
+    if (!acao) return
     const res = await fetch('/api/admin/auction-winners', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'avisar', auctionIds }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, auctionIds }),
     }).catch(() => null)
-    if (!res?.ok) showToast('Leilão finalizado, mas o e-mail a quem deu o maior lance não saiu. O site tenta de novo uma vez por dia.', 'warning')
+    if (!res?.ok) showToast(`${acao === 'avisar' ? 'Leilão finalizado, mas o e-mail a quem deu o maior lance' : 'Leilão cancelado, mas o e-mail a quem deu lance'} não saiu. O site tenta de novo uma vez por dia.`, 'warning')
   }
+
+  // O que a confirmação diz sobre a mudança; no cancelamento, inclui quem já deu lance.
+  const efeito = async (novoStatus: string, ids: string[]) =>
+    novoStatus === 'cancelled' ? `${EFEITO_STATUS.cancelled} ${await avisoDeLances(getSupabase(), ids)}` : EFEITO_STATUS[novoStatus]
+
+  // Leilão com o prazo vencido só volta ao ar com um novo término.
+  const [semPrazo, setSemPrazo] = useState<{ leilao: Leilao; status: string } | null>(null)
 
   const handleStatusUpdate = async (id: string, newStatus: string) => {
     const leilao = auctions.find(a => a.id === id)
-    if (!(await confirm(EFEITO_STATUS[newStatus], `Mudar "${leilao?.title}" para ${STATUS_LABEL[newStatus]}?`))) return
+    if (leilao && precisaDeNovoTermino(leilao, newStatus)) return setSemPrazo({ leilao, status: newStatus })
+    if (!(await confirm(await efeito(newStatus, [id]), `Mudar "${leilao?.title}" para ${STATUS_LABEL[newStatus]}?`))) return
+    await gravarStatus(id, newStatus)
+  }
+
+  const gravarStatus = async (id: string, newStatus: string, endsAt?: string) => {
     const supabase = getSupabase()
-    const { data, error } = await supabase.from('auction_events').update({ status: newStatus }).eq('id', id).select()
+    const { data, error } = await supabase.from('auction_events').update({ status: newStatus, ...(endsAt ? { ends_at: endsAt } : {}) }).eq('id', id).select()
     if (!error && data && data.length > 0) {
+      setSemPrazo(null)
       showToast(`Status do leilão atualizado para ${STATUS_LABEL[newStatus]}!`, 'success')
-      if (newStatus === 'closed') avisarVencedores([id])
-      // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
-      // local deixava o leilão visível mesmo depois de deixar de bater com
-      // o filtro de status atual. Recarrega de verdade.
+      avisarPorEmail(newStatus, [id])
+      // Com filtro/paginação real de servidor, um patch só local deixava o leilão visível mesmo depois
+      // de deixar de bater com o filtro de status atual. Recarrega de verdade.
       loadAuctions()
       loadCounts()
     } else if (!error) {
@@ -191,26 +209,18 @@ export default function AdminLeiloes() {
     setIsModalOpen(true)
   }
 
-  // GAP CORRIGIDO: não existia UI de edição de leilão no admin — corrigir
-  // título/data/lance mínimo/comissão/capa depois de criado exigia mexer
-  // direto no banco. Mesmo padrão de openEdit já usado em auction_lots
+  // Não existia UI de edição de leilão no admin — corrigir título/data/lance mínimo/comissão/capa
+  // depois de criado exigia mexer direto no banco. Mesmo padrão de openEdit já usado em auction_lots
   // ([id]/page.tsx).
   const statusAoAbrir = useRef('')
   const openEdit = (auc: Leilao) => {
     setEditingId(auc.id)
     statusAoAbrir.current = auc.status
-    // datetime-local espera "YYYY-MM-DDTHH:mm" no horário local; auc.date
-    // vem em ISO/UTC do banco.
-    const pad = (n: number) => String(n).padStart(2, '0')
-    const paraCampo = (iso: string) => {
-      const d = new Date(iso)
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-    }
     setForm({
       title: auc.title || '',
       title_es: auc.title_es || '',
-      date: paraCampo(auc.date),
-      ends_at: auc.ends_at ? paraCampo(auc.ends_at) : '',
+      date: paraCampoDeData(auc.date),
+      ends_at: auc.ends_at ? paraCampoDeData(auc.ends_at) : '',
       status: auc.status,
       youtube: auc.youtube || '',
       cover: auc.cover || '',
@@ -275,13 +285,17 @@ export default function AdminLeiloes() {
       // passado o leilão para Ao Vivo, e salvar o voltava para Agendado.
       const { status: statusForm, ...semStatus } = payload
       const mudancas = statusForm !== statusAoAbrir.current ? payload : semStatus
+      if (statusForm !== statusAoAbrir.current) {
+        if (precisaDeNovoTermino(payload, statusForm)) return showToast('O prazo deste leilão já terminou. Para voltar ao ar, informe um término que ainda não passou.', 'error')
+        if (statusForm === 'cancelled' && !(await confirm(await efeito(statusForm, [editingId]), `Cancelar "${form.title}"?`))) return
+      }
       const { data, error } = await supabase.from('auction_events').update(mudancas).eq('id', editingId).select()
       if (!error && data && data.length > 0) {
         setIsModalOpen(false)
         setEditingId(null)
         setForm(emptyForm)
         showToast('Leilão atualizado com sucesso!', 'success')
-        if (statusForm === 'closed' && statusForm !== statusAoAbrir.current) avisarVencedores([editingId])
+        if (statusForm !== statusAoAbrir.current) avisarPorEmail(statusForm, [editingId])
         loadAuctions()
         loadCounts()
       } else if (!error) {
@@ -298,12 +312,10 @@ export default function AdminLeiloes() {
       setIsModalOpen(false)
       setForm(emptyForm)
       showToast('Leilão criado com sucesso!', 'success')
-      // BUG CORRIGIDO: a lista é ordenada por `date` (data do evento, não
-      // criação) e agora é paginada de verdade no servidor — inserir
-      // otimista no topo do array local ficava com a ordenação errada, o
-      // "Mostrando X de Y" desatualizado, e podia até duplicar/pular um
-      // item na página seguinte porque o .range() do servidor desconhecia
-      // essa linha extra. Recarrega de verdade em vez de inserir na mão.
+      // A lista é ordenada por `date` (data do evento, não criação) e agora é paginada de verdade no
+      // servidor — inserir otimista no topo do array local ficava com a ordenação errada, o "Mostrando
+      // X de Y" desatualizado, e podia até duplicar/pular um item na página seguinte porque o .range()
+      // do servidor desconhecia essa linha extra. Recarrega de verdade em vez de inserir na mão.
       loadAuctions()
       loadCounts()
     } else {
@@ -349,23 +361,28 @@ export default function AdminLeiloes() {
 
   const handleBulkStatusUpdate = async (newStatus: string) => {
     if (selectedIds.length === 0) return
+    // Cada leilão com o prazo vencido precisa do seu próprio término, pelo botão da linha.
+    const vencidos = auctions.filter(a => selectedIds.includes(a.id) && precisaDeNovoTermino(a, newStatus)).map(a => a.id)
+    const alvo = selectedIds.filter(id => !vencidos.includes(id))
+    if (alvo.length === 0) return showToast('O prazo dos leilões selecionados já terminou. Use o botão da linha de cada um para informar o novo término.', 'warning', 8000)
+    const fora = vencidos.length ? ` ${vencidos.length} ${vencidos.length === 1 ? 'fica' : 'ficam'} de fora: o prazo já terminou. Use o botão da linha para informar o novo término.` : ''
 
     // Toda mudança em massa confirma: os botões ficam a poucos pixels do que
     // só limpa a seleção. Avisa se algum selecionado está Ao Vivo.
-    const temAoVivo = newStatus !== 'live' && auctions.some(a => selectedIds.includes(a.id) && a.status === 'live')
-    const titulo = `Mudar ${selectedIds.length} ${selectedIds.length === 1 ? 'leilão' : 'leilões'} para ${STATUS_LABEL[newStatus]}?`
-    if (!(await confirm(`${temAoVivo ? 'Atenção: pelo menos um está Ao Vivo no momento. ' : ''}${EFEITO_STATUS[newStatus]}`, titulo))) return
+    const temAoVivo = newStatus !== 'live' && auctions.some(a => alvo.includes(a.id) && a.status === 'live')
+    const titulo = `Mudar ${alvo.length} ${alvo.length === 1 ? 'leilão' : 'leilões'} para ${STATUS_LABEL[newStatus]}?`
+    if (!(await confirm(`${temAoVivo ? 'Atenção: pelo menos um está Ao Vivo no momento. ' : ''}${await efeito(newStatus, alvo)}${fora}`, titulo))) return
 
     const supabase = getSupabase()
 
     const { data, error } = await supabase.from('auction_events')
       .update({ status: newStatus })
-      .in('id', selectedIds)
+      .in('id', alvo)
       .select()
 
     if (!error && data && data.length > 0) {
       showToast(`${data.length} leilões atualizados para ${STATUS_LABEL[newStatus]}!`, 'success')
-      if (newStatus === 'closed') avisarVencedores(data.map((l: { id: string }) => l.id))
+      avisarPorEmail(newStatus, data.map((l: { id: string }) => l.id))
       setSelectedIds([])
       loadAuctions()
       loadCounts()
@@ -376,8 +393,6 @@ export default function AdminLeiloes() {
     }
   }
 
-  const totalPages = Math.ceil(totalFiltered / pageSize)
-  const intervalo = intervaloPagina(currentPage, pageSize, totalFiltered)
 
   // KPIs: globais, vindos de loadCounts() — não dependem do filtro/busca atual
   const { total, emAndamento, agendados, finalizados, cancelados } = counts
@@ -456,6 +471,8 @@ export default function AdminLeiloes() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
+              ) : auctions.length === 0 ? (
+                <LinhaVazia colunas={6} filtrado={!!search || !!statusFilter} onLimpar={() => { setSearch(''); setStatusFilter('') }} />
               ) : auctions.map(auc => (
                 <tr key={auc.id} style={{ background: selectedIds.includes(auc.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
                   <td>
@@ -512,48 +529,7 @@ export default function AdminLeiloes() {
             </tbody>
           </table>
         </div>
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{intervalo.de}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{intervalo.ate}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: totalPages }).map((_, i) => {
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalFiltered} onMudar={setCurrentPage} />
       </div>
 
       {isModalOpen && (
@@ -676,6 +652,10 @@ export default function AdminLeiloes() {
             </div>
           </div>
         </div>
+      )}
+
+      {semPrazo && (
+        <NovoTerminoModal leilao={semPrazo.leilao} aoVivo={semPrazo.status === 'live'} onConfirmar={termino => gravarStatus(semPrazo.leilao.id, semPrazo.status, termino)} onFechar={() => setSemPrazo(null)} />
       )}
 
       {selectedIds.length > 0 && (

@@ -46,12 +46,10 @@ export default function AdminDashboard() {
   // null = não carregou; nunca mostrar isso como R$ 0.
   const [mrr, setMrr] = useState<Record<string, number> | null>(null)
   const [mrrLoading, setMrrLoading] = useState(true)
-  // BUG CORRIGIDO (achado de usabilidade, 2026-08-29): os KPIs nasciam
-  // zerados e só eram atualizados depois de loadRealStats() terminar, sem
-  // nenhum estado de carregamento — um admin abrindo o dashboard via
-  // conexão lenta via "0 Denúncias Abertas" / "0 Usuários" e não tinha como
-  // distinguir isso de "carregando" vs. "de fato zero". Mesmo padrão de
-  // `loading` (default true) já usado em anúncios/denúncias/mensagens.
+  // Os KPIs nasciam zerados e só eram atualizados depois de loadRealStats() terminar, sem nenhum
+  // estado de carregamento — um admin abrindo o dashboard via conexão lenta via "0 Denúncias Abertas"
+  // / "0 Usuários" e não tinha como distinguir isso de "carregando" vs. "de fato zero". Mesmo padrão
+  // de `loading` (default true) já usado em anúncios/denúncias/mensagens.
   const [loading, setLoading] = useState(true)
 
   const [usage, setUsage] = useState<ResourceUsage | null>(null)
@@ -95,21 +93,17 @@ export default function AdminDashboard() {
   async function loadRealStats() {
     const supabase = getSupabase()
 
-    // BUG CORRIGIDO: supabase.from(...).select(...) não tem método .catch()
-    // (não é uma Promise nativa, é um PostgrestBuilder — thenable, mas sem
-    // catch/finally). A chamada `.catch(() => ({count: 0}))` lançava
-    // TypeError síncrono ("...catch is not a function") ANTES mesmo de
-    // awaitar a consulta de denúncias, o que abortava loadRealStats inteira
-    // com uma promise rejeitada — como o setStats(...) só roda no final da
-    // função, NENHUM dos 5 valores (mesmo os já buscados com sucesso antes
-    // dessa linha) chegava a ser aplicado. Resultado real: o dashboard
-    // ficava travado nos zeros iniciais para sempre, não importa quantos
-    // usuários/anúncios existissem. Cada consulta agora trata seu próprio
-    // erro (tabela 'reports' pode nem existir ainda) sem derrubar as demais.
-    // select('id', ...) em vez de select('*', ...): profiles.is_admin/
-    // is_blocked deixaram de ter grant público (achado de segurança
-    // 2026-08-24) e um select com * exige acesso a toda coluna da
-    // tabela mesmo num count com head:true, que não devolve linha nenhuma.
+    // supabase.from(...).select(...) não tem método .catch() (não é uma Promise nativa, é um
+    // PostgrestBuilder — thenable, mas sem catch/finally). A chamada `.catch(() => ({count: 0}))`
+    // lançava TypeError síncrono ("...catch is not a function") ANTES mesmo de awaitar a consulta de
+    // denúncias, o que abortava loadRealStats inteira com uma promise rejeitada — como o setStats(...)
+    // só roda no final da função, NENHUM dos 5 valores (mesmo os já buscados com sucesso antes dessa
+    // linha) chegava a ser aplicado. Resultado real: o dashboard ficava travado nos zeros iniciais
+    // para sempre, não importa quantos usuários/anúncios existissem. Cada consulta agora trata seu
+    // próprio erro (tabela 'reports' pode nem existir ainda) sem derrubar as demais. select('id', ...)
+    // em vez de select('*', ...): profiles.is_admin/is_blocked deixaram de ter grant público e um
+    // select com * exige acesso a toda coluna da tabela mesmo num count com head:true, que não devolve
+    // linha nenhuma.
     try {
       const [adsRes, usersRes, pendingAdsRes, pendingKycRes, reportsRes] = await Promise.all([
         supabase.from('ads').select('*', { count: 'exact', head: true }),
@@ -117,8 +111,7 @@ export default function AdminDashboard() {
         supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
         // Mesma fila contada em /admin/verificacoes.
         supabase.from('verification_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-        // BUG CORRIGIDO (validação de 2026-08-26): 'open' não é um valor real
-        // do enum de reports.status (pending/resolved/dismissed) — o KPI
+        // 'open' não é um valor real do enum de reports.status (pending/resolved/dismissed) — o KPI
         // sempre mostrava 0, mesmo com denúncia pendente de verdade.
         supabase.from('reports').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
       ])
@@ -140,8 +133,8 @@ export default function AdminDashboard() {
         reports: reportsRes.error ? 0 : (reportsRes.count || 0),
       })
     } catch (err) {
-      // GAP CORRIGIDO: sem try/catch, uma falha de rede deixava o dashboard
-      // travado em zeros sem nenhum aviso ao admin.
+      // Sem try/catch, uma falha de rede deixava o dashboard travado em zeros sem nenhum aviso ao
+      // admin.
       showToast('Erro ao carregar estatísticas: ' + (err as Error).message, 'error')
     } finally {
       setLoading(false)
@@ -156,17 +149,15 @@ export default function AdminDashboard() {
       </div>
 
       {/* Stats */}
-      {/* BUG CORRIGIDO (achado de usabilidade, 2026-08-29): eram divs estáticas
-          sem link nenhum, diferente do banner "Revisar Agora" de /admin/denuncias
-          — cada cartão agora leva pra tela correspondente (Denúncias já filtrada
+      {/* Eram divs estáticas sem link nenhum, diferente do banner "Revisar Agora" de
+          /admin/denuncias — cada cartão agora leva pra tela correspondente (Denúncias já filtrada
           por status=pending, mesmo recorte que o botão "Revisar Agora" usa). */}
       <div className="adm-stats-grid" style={{ marginBottom: '20px' }}>
         <Link href="/admin/usuarios" className="adm-stat-card adm-stat-card--link">
           <div>
             {loading ? <div className="adm-skel-val" /> : <div className="adm-stat-val">{stats.activeUsers}</div>}
-            {/* BUG CORRIGIDO: rótulo "Ativos" mas a query conta TODO profile
-                cadastrado, inclusive bloqueados (sem filtro de is_blocked,
-                coluna que sequer existe em profiles) — renomeado pra bater
+            {/* Rótulo "Ativos" mas a query conta TODO profile cadastrado, inclusive bloqueados (sem
+                filtro de is_blocked, coluna que sequer existe em profiles) — renomeado pra bater
                 com o que de fato é medido. */}
             <div className="adm-stat-lbl">Usuários Cadastrados</div>
           </div>

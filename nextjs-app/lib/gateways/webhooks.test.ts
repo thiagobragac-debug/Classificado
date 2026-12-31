@@ -105,8 +105,7 @@ describe('stripeAdapter.validateWebhook', () => {
 
 describe('pagarmeAdapter.validateWebhook', () => {
   const adapter = pagarmeAdapter('ak_test_fake');
-  // RESOLVIDO (confirmado ao vivo no painel real da Pagar.me, 2026-09-02):
-  // não é HMAC, é Basic Auth (usuário/senha do painel de webhooks deles).
+  // RESOLVIDO: não é HMAC, é Basic Auth (usuário/senha do painel de webhooks deles).
   // pagarme_webhook_secret guarda os dois juntos como 'usuario:senha'.
   const PAGARME_SECRET = 'usuario_teste:senha_teste';
 
@@ -260,9 +259,9 @@ describe('asaasAdapter.validateWebhook', () => {
   });
 
   it('SUBSCRIPTION_DELETED -> subscription.cancelled', async () => {
-    // F54 (auditoria 12/out/2026): este caso dispara a conferência (best-effort) na
-    // API da Asaas -- sem este stub fazia 3 GETs REAIS e a suíte falhava sem rede.
-    // A conferência é fail-open: resposta 404 não muda o tipo do evento.
+    // F54: este caso dispara a conferência (best-effort) na API da Asaas -- sem este stub fazia 3 GETs
+    // REAIS e a suíte falhava sem rede. A conferência é fail-open: resposta 404 não muda o tipo do
+    // evento.
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}), text: async () => '' })));
     try {
       const body = JSON.stringify({ id: 'evt_3', event: 'SUBSCRIPTION_DELETED', subscription: { id: 'sub_1' } });

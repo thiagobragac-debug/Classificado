@@ -41,14 +41,12 @@ const METADATA_TRANSLATIONS: Record<Lang, { description: (name: string) => strin
   }
 };
 
-// BUG CORRIGIDO (achado pelo usuário ao vivo): title/description usavam só o
-// nome técnico da categoria ("Bovinos", "Equinos") — quase ninguém busca no
-// Google com esse vocabulário; as pessoas digitam do jeito que falam no dia
-// a dia ("comprar boi", "vender vaca leiteira", "cavalo pra venda"). O nome
-// da categoria em si (navegação, filtros, H1 da listagem) NÃO muda — só o
-// texto usado pra indexação (title/description), pra casar com a busca real
-// sem inventar categoria nova nenhuma. 'cat-outros' fica de fora de
-// propósito: é o catch-all genérico, sem um conjunto natural de termos.
+// title/description usavam só o nome técnico da categoria ("Bovinos", "Equinos") — quase ninguém busca
+// no Google com esse vocabulário; as pessoas digitam do jeito que falam no dia a dia ("comprar boi",
+// "vender vaca leiteira", "cavalo pra venda"). O nome da categoria em si (navegação, filtros, H1 da
+// listagem) NÃO muda — só o texto usado pra indexação (title/description), pra casar com a busca real
+// sem inventar categoria nova nenhuma. 'cat-outros' fica de fora de propósito: é o catch-all genérico,
+// sem um conjunto natural de termos.
 const CATEGORY_COLLOQUIAL_TERMS: Partial<Record<string, { pt: string[]; es: string[] }>> = {
   'cat-bovinos': { pt: ['boi', 'vaca', 'touro', 'novilha'], es: ['buey', 'vaca', 'toro', 'novilla'] },
   'cat-equinos': { pt: ['cavalo', 'égua', 'garanhão', 'potro'], es: ['caballo', 'yegua', 'semental', 'potro'] },
@@ -58,11 +56,10 @@ const CATEGORY_COLLOQUIAL_TERMS: Partial<Record<string, { pt: string[]; es: stri
   'cat-aves': { pt: ['galinha', 'frango', 'galo', 'poedeira'], es: ['gallina', 'pollo', 'gallo', 'ponedora'] },
   'cat-aquicult': { pt: ['peixe', 'tilápia', 'camarão'], es: ['pez', 'tilapia', 'camarón'] },
   'cat-insumos': { pt: ['ração', 'sementes', 'fertilizante'], es: ['ración', 'semillas', 'fertilizante'] },
-  // BUG CORRIGIDO (comprimento de title): os 4 abaixo com 3 termos (frases
-  // compostas, não palavras soltas como "boi") passavam de 80-100
-  // caracteres — o Google trunca o <title> no resultado de busca por volta
-  // de ~60-70, cortando literalmente "| Tauze Class" (ou pior, parte do
-  // termo). Reduzidos pra 2 termos cada, mantendo os mais buscados.
+  // Os 4 abaixo com 3 termos (frases compostas, não palavras soltas como "boi") passavam de 80-100
+  // caracteres — o Google trunca o <title> no resultado de busca por volta de ~60-70, cortando
+  // literalmente "| Tauze Class" (ou pior, parte do termo). Reduzidos pra 2 termos cada, mantendo os
+  // mais buscados.
   'medicamentos': { pt: ['vacina', 'antibiótico'], es: ['vacuna', 'antibiótico'] },
   'cat-genetica': { pt: ['sêmen', 'embrião'], es: ['semen', 'embrión'] },
   'cat-imoveis': { pt: ['fazenda', 'sítio'], es: ['finca', 'campo'] },
@@ -187,31 +184,25 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const ctx = await resolveCategoryContext(slug, rawParams);
   if (!ctx) notFound();
 
-  // BUG CORRIGIDO (auditoria de SEO): title/description e canonical usavam
-  // ctx.pageCategory (a categoria da ROTA) e o `slug` cru, ignorando a
-  // sobrescrita por ?categoria= — só que o CORPO da página (CategoriaContent,
-  // mais abaixo neste arquivo) sempre renderizou o conteúdo da categoria
-  // EFETIVA (ctx.effectiveCategory: a sobrescrita quando válida, senão a
-  // própria categoria da rota). Resultado: acessar /categoria/gado?categoria=
-  // suinos listava anúncios de suínos, com H1/breadcrumb de "Suínos", mas
-  // title/description/canonical continuavam descrevendo "Gado" — uma
-  // divergência real entre o que o canonical declara e o que a página
-  // efetivamente mostra. Usar ctx.effectiveCategory nos três resolve isso: se
-  // não há sobrescrita, effectiveCategory === pageCategory (comportamento
-  // idêntico ao de antes); se há, a página passa a se autodeclarar
-  // corretamente como a página de "Suínos" — que, por sinal, já é uma URL
-  // real e indexável (/categoria/suinos já existe e está no sitemap), então
+  // title/description e canonical usavam ctx.pageCategory (a categoria da ROTA) e o `slug` cru,
+  // ignorando a sobrescrita por ?categoria= — só que o CORPO da página (CategoriaContent, mais abaixo
+  // neste arquivo) sempre renderizou o conteúdo da categoria EFETIVA (ctx.effectiveCategory: a
+  // sobrescrita quando válida, senão a própria categoria da rota). Resultado: acessar
+  // /categoria/gado?categoria= suinos listava anúncios de suínos, com H1/breadcrumb de "Suínos", mas
+  // title/description/canonical continuavam descrevendo "Gado" — uma divergência real entre o que o
+  // canonical declara e o que a página efetivamente mostra. Usar ctx.effectiveCategory nos três
+  // resolve isso: se não há sobrescrita, effectiveCategory === pageCategory (comportamento idêntico ao
+  // de antes); se há, a página passa a se autodeclarar corretamente como a página de "Suínos" — que,
+  // por sinal, já é uma URL real e indexável (/categoria/suinos já existe e está no sitemap), então
   // apontar o canonical pra lá não introduz uma URL nova nem inventa conteúdo.
   const categoryName = categoryDisplayName(ctx.effectiveCategory, lang);
   const title = buildCategoryTitle(categoryName, ctx.effectiveCategoriaId, lang);
   const description = buildCategoryDescription(categoryName, ctx.effectiveCategoriaId, lang);
 
-  // BUG CRÍTICO CORRIGIDO (migração de SEO): antes esta página declarava
-  // pt-BR/es apontando pra essa MESMA URL, porque o idioma dependia só do
-  // cookie tc_lang — sem variante de URL própria. Isso mudou: /es/categoria/
-  // {slug} agora é uma URL real e distinta (rewrite em proxy.ts), então o
-  // par hreflang completo (mesmo mecanismo do resto do site) passa a ser
-  // válido de verdade, igual a /listagem.
+  // Antes esta página declarava pt-BR/es apontando pra essa MESMA URL, porque o idioma dependia só do
+  // cookie tc_lang — sem variante de URL própria. Isso mudou: /es/categoria/ {slug} agora é uma URL
+  // real e distinta (rewrite em proxy.ts), então o par hreflang completo (mesmo mecanismo do resto do
+  // site) passa a ser válido de verdade, igual a /listagem.
   const path = `/categoria/${ctx.effectiveCategoriaId}`;
   const canonicalUrl = `${SITE_URL}${localizedPath(path, lang)}`;
 
@@ -287,12 +278,10 @@ function buildItemListJsonLd(ads: AnuncioJsonLd[], lang: Lang) {
               url: adUrl,
               priceCurrency: ad.currency || 'BRL',
               price: ad.price,
-              // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de
-              // SEO, 2026-09-26): hardcoded em InStock — hoje inofensivo só
-              // porque a query upstream já filtra status='active', mas
-              // diferente de anuncio/[slug]/page.tsx, que deriva de
-              // ad.status de verdade. Deriva aqui também, por consistência
-              // e pra não depender silenciosamente do filtro da query.
+              // Hardcoded em InStock — hoje inofensivo só porque a query upstream já filtra
+              // status='active', mas diferente de anuncio/[slug]/page.tsx, que deriva de ad.status de
+              // verdade. Deriva aqui também, por consistência e pra não depender silenciosamente do
+              // filtro da query.
               availability: ad.status === 'active' ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
             },
           } : {}),
@@ -313,8 +302,7 @@ async function CategoriaContent({ parsedParams, geoContext, lang, categoryName, 
 
   const itemListJsonLd = buildItemListJsonLd(ads, lang);
 
-  // BUG CORRIGIDO (auditoria de SEO, 2ª rodada): mesmo breadcrumb visual
-  // real (<nav> abaixo, Início > Nome da Categoria) sem o BreadcrumbList
+  // Mesmo breadcrumb visual real (<nav> abaixo, Início > Nome da Categoria) sem o BreadcrumbList
   // correspondente — mesmo padrão já aplicado em anuncio/[id]/page.tsx.
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',

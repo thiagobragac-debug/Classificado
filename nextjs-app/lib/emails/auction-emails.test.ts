@@ -31,7 +31,7 @@ vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => ({
 }) }))
 vi.mock('@/lib/emails/send-email', () => ({ sendEmail: async (m: { to: string; subject: string; text: string }) => { if (h.falhar) throw new Error('smtp'); h.enviados.push(m) } }))
 
-import { avisarLanceSuperado, avisarVencedores } from './auction-emails'
+import { avisarCancelamento, avisarLanceSuperado, avisarVencedores } from './auction-emails'
 
 const lance = (id: string, user_id: string, amount: number, x: Linha = {}): Linha => ({ id, lot_id: 'L1', user_id, amount, outbid_notified_at: null, winner_notified_at: null, ...x })
 beforeEach(() => {
@@ -125,5 +125,23 @@ describe('avisarVencedores', () => {
     expect(await avisarVencedores(['E1'])).toEqual({ enviados: 0, falhas: 1 })
     h.falhar = false
     expect(await avisarVencedores(['E1'])).toEqual({ enviados: 1, falhas: 0 })
+  })
+})
+
+describe('avisarCancelamento', () => {
+  it('avisa cada pessoa uma vez, só se o leilão foi cancelado', async () => {
+    expect(await avisarCancelamento(['E1'])).toEqual({ enviados: 0, falhas: 0 })
+    h.db.auction_events[0].status = 'cancelled'
+    h.db.auction_lot_bids.push(lance('b3', 'ana', 1200))
+    expect(await avisarCancelamento(['E1'])).toEqual({ enviados: 2, falhas: 0 })
+    expect(h.enviados.map(e => [e.to, e.subject])).toEqual([['ana@teste.invalid', 'Leilão cancelado: Leilão X'], ['beto@teste.invalid', 'Remate cancelado: Remate X']])
+    expect(await avisarCancelamento(['E1'])).toEqual({ enviados: 0, falhas: 0 })
+  })
+  it('se o e-mail falha, tenta de novo na próxima; conta bloqueada não recebe', async () => {
+    h.db.auction_events[0].status = 'cancelled'; h.db.user_secrets = [{ id: 'beto', is_blocked: true }]
+    h.falhar = true
+    expect(await avisarCancelamento(['E1'])).toEqual({ enviados: 0, falhas: 1 })
+    h.falhar = false
+    expect(await avisarCancelamento(['E1'])).toEqual({ enviados: 1, falhas: 0 })
   })
 })

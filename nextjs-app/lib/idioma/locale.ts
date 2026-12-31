@@ -8,28 +8,21 @@ import type { Lang } from '../constants';
 // proxy.ts) fica em lib/idioma/locale-server.ts, que só Server Components podem
 // importar.
 
-// BUG CORRIGIDO (auditoria de SEO): cada página pública declarava sua PRÓPRIA
-// cópia de `const SITE_URL = 'https://tauzeclass.com.br'` (12 arquivos,
-// confirmado via grep) — hardcoded, divergente de app/sitemap.ts e
-// app/robots.ts, que sempre leram `process.env.NEXT_PUBLIC_SITE_URL` (com o
-// mesmo fallback). Em produção com o domínio de hoje o efeito é nulo, mas
-// qualquer ambiente com domínio diferente (preview, staging, uma futura
-// troca de domínio) faria canonical/OG apontarem pra produção enquanto
-// sitemap/robots seguiriam corretamente a env var — uma divergência interna
-// silenciosa. Centralizado aqui (mesmo módulo que já concentra a lógica de
-// URL por locale) para as páginas importarem em vez de redeclarar o literal.
-// BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-// 2026-09-26): o fallback (usado de fato em produção, NEXT_PUBLIC_SITE_URL
-// nunca foi configurada no Render) apontava pro host SEM www — mas
-// www.tauzeclass.com.br é o host real (o site sempre redireciona 301
-// sem-www -> com-www, confirmado ao vivo via curl). Resultado: canonical,
-// hreflang, Open Graph de TODA página do site, mais as ~1.283+ URLs do
-// sitemap.xml e a linha Sitemap: do robots.txt, declaravam como
-// "canônica" uma URL que o próprio site nunca serve com 200 — só
-// redireciona. Exatamente o antipadrão que o Google despriorializa
-// (nunca usar como canonical uma URL que redireciona), fragmentando
-// autoridade de ranking entre os dois hosts e desperdiçando crawl budget
-// seguindo um redirect a cada URL do sitemap.
+// Cada página pública declarava sua PRÓPRIA cópia de `const SITE_URL = 'https://tauzeclass.com.br'`
+// (12 arquivos, confirmado via grep) — hardcoded, divergente de app/sitemap.ts e app/robots.ts, que
+// sempre leram `process.env.NEXT_PUBLIC_SITE_URL` (com o mesmo fallback). Em produção com o domínio de
+// hoje o efeito é nulo, mas qualquer ambiente com domínio diferente (preview, staging, uma futura
+// troca de domínio) faria canonical/OG apontarem pra produção enquanto sitemap/robots seguiriam
+// corretamente a env var — uma divergência interna silenciosa. Centralizado aqui (mesmo módulo que já
+// concentra a lógica de URL por locale) para as páginas importarem em vez de redeclarar o literal. O
+// fallback (usado de fato em produção, NEXT_PUBLIC_SITE_URL nunca foi configurada no Render) apontava
+// pro host SEM www — mas www.tauzeclass.com.br é o host real (o site sempre redireciona 301 sem-www ->
+// com-www, confirmado ao vivo via curl). Resultado: canonical, hreflang, Open Graph de TODA página do
+// site, mais as ~1.283+ URLs do sitemap.xml e a linha Sitemap: do robots.txt, declaravam como
+// "canônica" uma URL que o próprio site nunca serve com 200 — só redireciona. Exatamente o antipadrão
+// que o Google despriorializa (nunca usar como canonical uma URL que redireciona), fragmentando
+// autoridade de ranking entre os dois hosts e desperdiçando crawl budget seguindo um redirect a cada
+// URL do sitemap.
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.tauzeclass.com.br';
 
 const LOCALE_PREFIX = '/es';
@@ -59,17 +52,14 @@ export function switchLocalePath(currentPath: string, targetLocale: Lang): strin
 }
 
 /**
- * Querystring a anexar no link do seletor de idioma (além do path calculado
- * por switchLocalePath). BUG CORRIGIDO (seletor PT não fazia nada quando o
- * cookie/geo já apontava pra ES): diferente de ES, que tem o prefixo /es como
- * sinal inequívoco de URL, PT não tem prefixo nenhum — uma navegação pra '/'
- * é ambígua entre "visitante novo, use o cookie/geo salvo" e "acabei de
- * clicar em PT no seletor". Sem este parâmetro, o redirect automático de
- * proxy.ts (cookie/geo apontando pra es) devolvia o visitante pra /es antes
- * do cookie sequer ter chance de virar 'pt' — o clique no seletor parecia
- * simplesmente não ter efeito. proxy.ts resolve e remove este parâmetro da
- * URL antes de qualquer outra decisão de locale, atualizando o cookie no
- * mesmo redirect.
+ * Querystring a anexar no link do seletor de idioma (além do path calculado por switchLocalePath).
+ * Diferente de ES, que tem o prefixo /es como sinal inequívoco de URL, PT não tem prefixo nenhum —
+ * uma navegação pra '/' é ambígua entre "visitante novo, use o cookie/geo salvo" e "acabei de
+ * clicar em PT no seletor". Sem este parâmetro, o redirect automático de proxy.ts (cookie/geo
+ * apontando pra es) devolvia o visitante pra /es antes do cookie sequer ter chance de virar 'pt' —
+ * o clique no seletor parecia simplesmente não ter efeito. proxy.ts resolve e remove este
+ * parâmetro da URL antes de qualquer outra decisão de locale, atualizando o cookie no mesmo
+ * redirect.
  */
 export function switchLocaleQuery(targetLocale: Lang, currentSearch: string): string {
   const params = new URLSearchParams(currentSearch);

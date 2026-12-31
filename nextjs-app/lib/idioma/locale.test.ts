@@ -7,12 +7,10 @@ import {
   buildHreflangAlternates,
 } from './locale';
 
-// lib/idioma/locale.ts nunca teve teste automatizado (achado numa revisão de
-// cobertura, 2026-09-26) apesar de ser exatamente o módulo cujo fallback de
-// SITE_URL causou o bug de SEO sitewide desta sessão (canonical/hreflang/OG/
-// sitemap inteiros apontando pro host sem www, que só redireciona). Essas
-// funções são puras e determinísticas — não tinha motivo real pra estarem
-// descobertas.
+// lib/idioma/locale.ts nunca teve teste automatizado apesar de ser exatamente o módulo cujo fallback
+// de SITE_URL causou o bug de SEO sitewide desta sessão (canonical/hreflang/OG/sitemap inteiros
+// apontando pro host sem www, que só redireciona). Essas funções são puras e determinísticas — não
+// tinha motivo real pra estarem descobertas.
 
 describe('stripLocale', () => {
   it('remove o prefixo /es sozinho, virando a raiz', () => {
@@ -117,10 +115,9 @@ describe('SITE_URL (fallback)', () => {
     else process.env.NEXT_PUBLIC_SITE_URL = ORIGINAL;
   });
 
-  // BUG CORRIGIDO (auditoria de SEO, 2026-09-26): o fallback antigo apontava
-  // pro host SEM www, que o próprio site sempre redireciona (301) — nunca
-  // serve 200. Regressão direta desse achado: o fallback tem que ser o host
-  // que efetivamente responde 200 em produção.
+  // O fallback antigo apontava pro host SEM www, que o próprio site sempre redireciona (301) — nunca
+  // serve 200. Regressão direta desse achado: o fallback tem que ser o host que efetivamente responde
+  // 200 em produção.
   it('sem NEXT_PUBLIC_SITE_URL configurada, cai no host com www (o que responde 200 em produção)', async () => {
     vi.resetModules();
     const { SITE_URL } = await import('./locale');

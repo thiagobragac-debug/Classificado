@@ -6,16 +6,14 @@ import styles from '@/app/(public)/leiloes/leiloes.module.css';
 
 interface CountdownProps {
   targetDateStr: string;
-  // BUG CORRIGIDO (achado de usabilidade, leilões): quando o contador chega a
-  // zero, quem estiver ouvindo (ex.: AuctionsBrowser) precisa saber pra
-  // buscar o status atualizado do evento (o servidor é quem decide quando
-  // status vira 'live') — sem isso, a página ficava com o badge "AGENDADO"
-  // parado até um F5 manual, mesmo com o leilão já começando.
+  // Quando o contador chega a zero, quem estiver ouvindo (ex.: AuctionsBrowser) precisa saber pra
+  // buscar o status atualizado do evento (o servidor é quem decide quando status vira 'live') — sem
+  // isso, a página ficava com o badge "AGENDADO" parado até um F5 manual, mesmo com o leilão já
+  // começando.
   onExpire?: () => void;
 }
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): labels DIAS/HORAS/MIN/SEG
-// ficavam fixos em português mesmo com ES selecionado.
+// Labels DIAS/HORAS/MIN/SEG ficavam fixos em português mesmo com ES selecionado.
 const LABELS = {
   pt: { days: 'DIAS', hours: 'HORAS', min: 'MIN', sec: 'SEG', starting: 'Iniciando…' },
   es: { days: 'DÍAS', hours: 'HORAS', min: 'MIN', sec: 'SEG', starting: 'Comenzando…' },
@@ -38,8 +36,7 @@ export default function Countdown({ targetDateStr, onExpire }: CountdownProps) {
   // (hooks não podem ser condicionais).
   const diffOrNull = timeNow ? new Date(targetDateStr).getTime() - timeNow.getTime() : null;
 
-  // BUG CORRIGIDO (achado de usabilidade, leilões): dispara onExpire uma
-  // única vez, no instante em que o diff cruza pra <=0.
+  // Dispara onExpire uma única vez, no instante em que o diff cruza pra <=0.
   useEffect(() => {
     if (diffOrNull !== null && diffOrNull <= 0 && !hasExpiredRef.current) {
       hasExpiredRef.current = true;
@@ -54,10 +51,9 @@ export default function Countdown({ targetDateStr, onExpire }: CountdownProps) {
   const diff = new Date(targetDateStr).getTime() - timeNow.getTime();
 
   if (diff <= 0) {
-    // BUG CORRIGIDO (achado de usabilidade, leilões): antes retornava null
-    // aqui — o cronômetro simplesmente sumia (área em branco) assim que o
-    // leilão começava, até um novo fetch trazer o status 'live' do servidor.
-    // Mostra "Iniciando…" nesse intervalo em vez de deixar a área vazia.
+    // Antes retornava null aqui — o cronômetro simplesmente sumia (área em branco) assim que o leilão
+    // começava, até um novo fetch trazer o status 'live' do servidor. Mostra "Iniciando…" nesse
+    // intervalo em vez de deixar a área vazia.
     return (
       <div className={styles.countdownContainer}>
         <div className={styles.countdownItem}>

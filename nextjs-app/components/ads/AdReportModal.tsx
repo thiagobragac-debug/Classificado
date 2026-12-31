@@ -50,6 +50,7 @@ const TRANSLATIONS = {
     detailLabel: 'Conte o que aconteceu',
     detailHint: 'Isso ajuda nossa equipe a entender o problema.',
     rateLimited: 'Você enviou muitas denúncias seguidas. Espere um minuto e tente de novo.',
+    limitePorHora: 'Você já enviou muitas denúncias. Tente de novo em uma hora.',
     genericError: 'Erro ao enviar denúncia. Tente novamente.',
     already: 'Você já denunciou este anúncio. Nossa equipe está analisando.',
     cancel: 'Cancelar',
@@ -72,6 +73,7 @@ const TRANSLATIONS = {
     detailLabel: 'Cuéntanos qué pasó',
     detailHint: 'Esto ayuda a nuestro equipo a entender el problema.',
     rateLimited: 'Enviaste muchas denuncias seguidas. Espera un minuto e inténtalo de nuevo.',
+    limitePorHora: 'Ya enviaste muchas denuncias. Inténtalo de nuevo en una hora.',
     genericError: 'Error al enviar la denuncia. Inténtalo de nuevo.',
     already: 'Ya denunciaste este anuncio. Nuestro equipo lo está analizando.',
     cancel: 'Cancelar',
@@ -147,26 +149,18 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
     const sb = getSupabase();
     const { data: { session } } = await sb.auth.getSession();
 
-    // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): zero rate
-    // limit aqui — um usuário (ou visitante anônimo) podia disparar
-    // denúncias falsas em loop contra o mesmo anúncio. Sem sessão (denúncia
-    // anônima, ainda permitida por design), não tem como saber quem é de
-    // verdade — limita por anúncio em vez de por usuário, pra pelo menos
-    // travar flood contra um alvo só.
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance,
-    // 2026-09-24): chamava check_rate_limit(p_bucket livre) direto, mas o
-    // EXECUTE dessa função foi revogado de anon/authenticated em
-    // 20260830200000 (fecha bypass de bucket livre) — a chamada sempre
-    // retornava erro de permissão, nunca tratado, então este guard nunca
-    // disparava de verdade. rpc_check_report_rate_limit(p_ad_id) (RPC
-    // nova — constrói o bucket internamente a partir de auth.uid() quando
-    // logado, ou do próprio p_ad_id quando anônimo, nunca de um bucket
-    // livre) restaura o pré-check sem reabrir o bypass original. Nome com
-    // prefixo rpc_ pra evitar confusão com check_report_rate_limit() (a
-    // função de TRIGGER homônima já existente, 0 parâmetros, returns
-    // trigger — não colidia de fato por assinatura diferente, mas o
-    // prefixo deixa a distinção clara depois do susto com
-    // check_message_rate_limit() na mesma migration).
+    // Zero rate limit aqui — um usuário (ou visitante anônimo) podia disparar denúncias falsas em loop
+    // contra o mesmo anúncio. Sem sessão (denúncia anônima, ainda permitida por design), não tem como
+    // saber quem é de verdade — limita por anúncio em vez de por usuário, pra pelo menos travar flood
+    // contra um alvo só. Chamava check_rate_limit(p_bucket livre) direto, mas o EXECUTE dessa função
+    // foi revogado de anon/authenticated em 20260830200000 (fecha bypass de bucket livre) — a chamada
+    // sempre retornava erro de permissão, nunca tratado, então este guard nunca disparava de verdade.
+    // rpc_check_report_rate_limit(p_ad_id) (RPC nova — constrói o bucket internamente a partir de
+    // auth.uid() quando logado, ou do próprio p_ad_id quando anônimo, nunca de um bucket livre)
+    // restaura o pré-check sem reabrir o bypass original. Nome com prefixo rpc_pra evitar confusão com
+    // check_report_rate_limit() (a função de TRIGGER homônima já existente, 0 parâmetros, returns
+    // trigger — não colidia de fato por assinatura diferente, mas o prefixo deixa a distinção clara
+    // depois do susto com check_message_rate_limit() na mesma migration).
     const { data: dentroDoLimite, error: rateLimitError } = await sb.rpc('rpc_check_report_rate_limit', { p_ad_id: adId })
     if (rateLimitError) {
       console.warn('[AdReportModal] rpc_check_report_rate_limit falhou, seguindo sem pré-check client-side (trigger no banco continua protegendo):', rateLimitError.message);
@@ -186,7 +180,7 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
 
     if (error) {
       // 23505: esta pessoa já tem uma denúncia deste anúncio em análise.
-      setErrorMsg(error.code === '23505' ? tr.already : tr.genericError);
+      setErrorMsg(error.code === '23505' ? tr.already : /rate limit/i.test(error.message) ? tr.limitePorHora : tr.genericError);
       setIsSending(false);
       return;
     }

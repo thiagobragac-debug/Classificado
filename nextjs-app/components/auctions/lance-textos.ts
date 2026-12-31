@@ -3,11 +3,9 @@
 import { formatPrice } from '@/lib/currency'
 import { rotuloLote } from '@/lib/leiloes/rotulo-lote'
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): componente inteiro
-// (toasts, avisos, labels, aria-labels) ficava fixo em português mesmo com
-// ES selecionado — nunca importava useLang(). Strings novas que não existem
-// no dicionário global (lib/constants.ts) seguem o mesmo padrão local já
-// usado em components/ads/AdsSidebar.tsx.
+// Componente inteiro (toasts, avisos, labels, aria-labels) ficava fixo em português mesmo com ES
+// selecionado — nunca importava useLang(). Strings novas que não existem no dicionário global
+// (lib/constants.ts) seguem o mesmo padrão local já usado em components/ads/AdsSidebar.tsx.
 export const TEXTO_LANCE = {
   pt: {
     closeModal: 'Fechar modal',
@@ -98,12 +96,10 @@ export const TEXTO_LANCE = {
   },
 } as const;
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): as mensagens de erro do
-// RPC place_lot_bid_atomic (e do guard-clause equivalente em
-// lib/supabase.ts:placeLotBid) vêm cruas em português direto do Postgres —
-// não dá pra mudar a migration/RPC de leilão fora de coordenação com outras
-// frentes, então mapeamos as strings conhecidas pra uma versão em espanhol
-// aqui na UI antes de exibir no toast. Fallback: mostra a string crua se
+// As mensagens de erro do RPC place_lot_bid_atomic (e do guard-clause equivalente em
+// lib/supabase.ts:placeLotBid) vêm cruas em português direto do Postgres — não dá pra mudar a
+// migration/RPC de leilão fora de coordenação com outras frentes, então mapeamos as strings conhecidas
+// pra uma versão em espanhol aqui na UI antes de exibir no toast. Fallback: mostra a string crua se
 // não reconhecer (nunca esconde o erro real do usuário).
 const KNOWN_BID_ERRORS_ES: Record<string, string> = {
   'Não autenticado': 'No autenticado',

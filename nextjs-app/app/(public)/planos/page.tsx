@@ -6,20 +6,15 @@ import { getLocale } from '@/lib/idioma/locale-server'
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale'
 
 
-// BUG CORRIGIDO (auditoria completa de i18n, 2026-08-26/27): metadata era um
-// objeto estático sempre em português — visitantes com tc_lang=es viam
-// title/description em PT na aba do navegador e nos resultados de busca.
-// Convertido para generateMetadata(), mesmo padrão já usado em
-// app/(public)/eventos/[id]/page.tsx.
-// BUG CORRIGIDO (auditoria de SEO — marca duplicada/incorreta no title):
-// o title levava um sufixo manual "| Classificado Agro" (nome que não é o
-// da marca) e ainda ficava com o sufixo "| Tauze Class" duplicado por cima,
-// aplicado pelo title.template do layout raiz (app/(public)/layout.tsx:
-// `template: '%s | Tauze Class'`) — resultado na aba do navegador era
-// "Planos e Preços | Classificado Agro | Tauze Class". Basta o title puro
-// aqui; o layout raiz já aplica " | Tauze Class" sozinho via template
-// (mesmo padrão de app/(public)/eventos/page.tsx: title: 'Agenda de
-// Eventos', sem sufixo nenhum).
+// Metadata era um objeto estático sempre em português — visitantes com tc_lang=es viam
+// title/description em PT na aba do navegador e nos resultados de busca. Convertido para
+// generateMetadata(), mesmo padrão já usado em app/(public)/eventos/[id]/page.tsx. O title levava um
+// sufixo manual "| Classificado Agro" (nome que não é o da marca) e ainda ficava com o sufixo "| Tauze
+// Class" duplicado por cima, aplicado pelo title.template do layout raiz (app/(public)/layout.tsx:
+// `template: '%s | Tauze Class'`) — resultado na aba do navegador era "Planos e Preços | Classificado
+// Agro | Tauze Class". Basta o title puro aqui; o layout raiz já aplica " | Tauze Class" sozinho via
+// template (mesmo padrão de app/(public)/eventos/page.tsx: title: 'Agenda de Eventos', sem sufixo
+// nenhum).
 const METADATA_I18N = {
   pt: {
     title: 'Planos e Preços',
@@ -41,15 +36,13 @@ const LOADING_I18N = {
 } as const
 
 
-// BUG CORRIGIDO (auditoria de SEO): esta página não declarava `alternates`
-// nem `openGraph`/`twitter` — o Next.js mescla esses campos ausentes com os
-// do layout pai (app/(public)/layout.tsx), que descrevem a HOME. Resultado
-// confirmado ao vivo (HTML bruto via fetch direto, sem hidratação): o
-// canonical de /planos apontava para a home, e og:title/og:image eram os da
-// home — a página comercial de assinatura corria risco de nunca ser
-// indexada como entidade própria, e um link de plano compartilhado mostrava
-// o card errado. Mesmo padrão de canonical + openGraph real (com URL
-// própria por idioma via /es) já usado em institucional/page.tsx.
+// Esta página não declarava `alternates` nem `openGraph`/`twitter` — o Next.js mescla esses campos
+// ausentes com os do layout pai (app/(public)/layout.tsx), que descrevem a HOME. Resultado confirmado
+// ao vivo (HTML bruto via fetch direto, sem hidratação): o canonical de /planos apontava para a home,
+// e og:title/og:image eram os da home — a página comercial de assinatura corria risco de nunca ser
+// indexada como entidade própria, e um link de plano compartilhado mostrava o card errado. Mesmo
+// padrão de canonical + openGraph real (com URL própria por idioma via /es) já usado em
+// institucional/page.tsx.
 type PlanoBruto = Omit<Plan, 'featuresList' | 'featuresListEs' | 'tier'> & {
   features?: string | string[] | null;
   features_es?: string | string[] | null;
@@ -86,45 +79,35 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-// BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-// 2026-09-26): revalidate=3600 (ISR) + getLocale() (cookies()/headers())
-// é a MESMA combinação já identificada e corrigida em
-// leiloes/[slug]/page.tsx e eventos/[id]/page.tsx — o Next cacheia o HTML
-// gerado e serve o MESMO idioma pra todo mundo dentro da janela de 1h,
-// independente do cookie tc_lang de quem está pedindo a página (o Google
-// pode ver /es/planos com conteúdo em PT, ou vice-versa, dependendo de
-// qual requisição disparou a última regeneração). Diferente de
-// institucional/page.tsx e eventos/page.tsx, que leem searchParams (força
-// dinâmico por requisição de graça), /planos não lê searchParams no
-// servidor — PricingClientUI só usa useSearchParams no client — por isso
-// ficava exposta. force-dynamic troca o ganho de ISR por corretude de
-// i18n, mesmo trade-off já aceito nos outros dois arquivos.
+// revalidate=3600 (ISR) + getLocale() (cookies()/headers()) é a MESMA combinação já identificada e
+// corrigida em leiloes/[slug]/page.tsx e eventos/[id]/page.tsx — o Next cacheia o HTML gerado e serve
+// o MESMO idioma pra todo mundo dentro da janela de 1h, independente do cookie tc_lang de quem está
+// pedindo a página (o Google pode ver /es/planos com conteúdo em PT, ou vice-versa, dependendo de qual
+// requisição disparou a última regeneração). Diferente de institucional/page.tsx e eventos/page.tsx,
+// que leem searchParams (força dinâmico por requisição de graça), /planos não lê searchParams no
+// servidor — PricingClientUI só usa useSearchParams no client — por isso ficava exposta. force-dynamic
+// troca o ganho de ISR por corretude de i18n, mesmo trade-off já aceito nos outros dois arquivos.
 export const dynamic = 'force-dynamic';
 
 export default async function PlanosPage() {
   // SSR / ISR: Fetch plans on the server directly via REST API
   // This avoids client-side Supabase setup issues in Server Components and is blazing fast for SEO
   let plans: Plan[] = []
-  // BUG CORRIGIDO (varredura cruzada de cenários): sem esta flag, uma
-  // falha real de rede/RLS produzia o mesmo `plans=[]` de "tabela
-  // genuinamente vazia" — PricingClientUI não tinha como distinguir os
-  // dois casos e renderizava o grid/tabela em branco sem explicação.
+  // Sem esta flag, uma falha real de rede/RLS produzia o mesmo `plans=[]` de "tabela genuinamente
+  // vazia" — PricingClientUI não tinha como distinguir os dois casos e renderizava o grid/tabela em
+  // branco sem explicação.
   let plansError = false
   const lang = await getLocale()
 
-  // Promoção "50% OFF no primeiro ciclo" (achado ao vivo, 27/set/2026):
-  // platform_settings tem RLS de leitura pública para qualquer chave que
-  // não seja secreta (ver is_secret_setting_key no Postgres) -- mesmo fetch
-  // REST direto. Falha de rede aqui é tratada como "promoção desativada"
-  // (fail-closed do lado do desconto, nunca mostra um preço que o checkout
-  // depois não honraria).
+  // Promoção "50% OFF no primeiro ciclo": platform_settings tem RLS de leitura pública para qualquer
+  // chave que não seja secreta (ver is_secret_setting_key no Postgres) -- mesmo fetch REST direto.
+  // Falha de rede aqui é tratada como "promoção desativada" (fail-closed do lado do desconto, nunca
+  // mostra um preço que o checkout depois não honraria).
   //
-  // BUG CORRIGIDO (achado ao vivo, 03/out/2026): este fetch usava o Data
-  // Cache (revalidate 3600), mas o checkout lê o toggle sem cache -- depois
-  // de o admin ligar/desligar a promoção, a vitrine ficava até 1h anunciando
-  // o estado antigo (ex.: "50% OFF / R$39,50" com a promoção já desligada e
-  // o checkout cobrando R$79). A flag é uma linha minúscula e a página já é
-  // force-dynamic, então lê sempre fresco; só `plans` continua em cache.
+  // Este fetch usava o Data Cache (revalidate 3600), mas o checkout lê o toggle sem cache -- depois de
+  // o admin ligar/desligar a promoção, a vitrine ficava até 1h anunciando o estado antigo (ex.: "50%
+  // OFF /R$39,50" com a promoção já desligada e o checkout cobrando R$79). A flag é uma linha
+  // minúscula e a página já é force-dynamic, então lê sempre fresco; só `plans` continua em cache.
   let promoPrimeiroCicloAtivo = false
   try {
     const promoRes = await fetch(
@@ -167,10 +150,9 @@ export default async function PlanosPage() {
           featuresList = []
         }
 
-        // GAP CORRIGIDO (auditoria completa de i18n, 2026-08-26/27):
-        // plans.features_es (jsonb, já populada pra migration + script) nunca
-        // era lida — mesmo tratamento defensivo do features_pt acima, pro
-        // caso a coluna venha como string em vez de array já parseado.
+        // plans.features_es (jsonb, já populada pra migration + script) nunca era lida — mesmo
+        // tratamento defensivo do features_pt acima, pro caso a coluna venha como string em vez de
+        // array já parseado.
         let featuresListEs: string[] = []
         try {
           featuresListEs = typeof p.features_es === 'string' ? JSON.parse(p.features_es) : (p.features_es || [])

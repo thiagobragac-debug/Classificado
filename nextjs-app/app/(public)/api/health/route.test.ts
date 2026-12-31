@@ -1,12 +1,21 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { GET } from './route';
 
 const pedir = (headers: Record<string, string> = {}) => GET(new Request('http://x/api/health', { headers }));
 
 describe('/api/health', () => {
-  afterEach(() => { delete process.env.HEALTH_TOKEN; });
+  afterEach(() => { delete process.env.HEALTH_TOKEN; vi.unstubAllEnvs(); });
 
-  it('sem HEALTH_TOKEN configurado, responde como antes (com memória)', async () => {
+  it('em produção sem HEALTH_TOKEN: visitante só vê ok; o monitor usa o CRON_SECRET', async () => {
+    vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('CRON_SECRET', '');
+    expect(await (await pedir()).json()).toEqual({ status: 'ok' });
+    vi.stubEnv('CRON_SECRET', 'da-rotina');
+    expect(await (await pedir()).json()).toEqual({ status: 'ok' });
+    expect((await (await pedir({ 'x-health-token': 'da-rotina' })).json()).memory.rss).toBeGreaterThan(0);
+  });
+
+  it('na máquina do desenvolvedor, sem segredo nenhum, mostra a memória', async () => {
+    vi.stubEnv('CRON_SECRET', '');
     const corpo = await (await pedir()).json();
     expect(corpo.status).toBe('ok');
     expect(corpo.memory.rss).toBeGreaterThan(0);

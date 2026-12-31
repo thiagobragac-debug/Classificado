@@ -57,8 +57,7 @@ export function ResetPasswordForm({ origem, destino, onSetAlert, onSuccess, onBa
   const [codigo, setCodigo] = useState('')
 
   const resetSchema = useMemo(() => z.object({
-    // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-    // mesma correção de RegisterForm.tsx — exige pelo menos 1 letra e 1 número.
+    // Mesma correção de RegisterForm.tsx — exige pelo menos 1 letra e 1 número.
     password: z.string().min(8, t('err_pass_min')).regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, t('err_pass_weak')),
     confirmPassword: z.string().min(8, t('err_pass_min')),
   }).refine(data => data.password === data.confirmPassword, {
@@ -102,11 +101,9 @@ export function ResetPasswordForm({ origem, destino, onSetAlert, onSuccess, onBa
       }
       if (error) throw error
 
-      // BUG CORRIGIDO (validação adversarial final, achado crítico): apaga a
-      // marcação de pending_password_recovery (ver AuthContainer.tsx e
-      // proxy.ts) assim que a senha é trocada com sucesso — sem isso, a
-      // linha só some quando a tabela for limpa manualmente, embora o
-      // signOut() logo abaixo já invalide a sessão de qualquer forma.
+      // Apaga a marcação de pending_password_recovery (ver AuthContainer.tsx e proxy.ts) assim que a
+      // senha é trocada com sucesso — sem isso, a linha só some quando a tabela for limpa manualmente,
+      // embora o signOut() logo abaixo já invalide a sessão de qualquer forma.
       let liberada = false
       try {
         const { data: { session } } = await getSupabase().auth.getSession()
@@ -125,22 +122,18 @@ export function ResetPasswordForm({ origem, destino, onSetAlert, onSuccess, onBa
         return
       }
 
-      // BUG CORRIGIDO (feature aprovada pelo usuário): a sessão de
-      // recuperação usada pra trocar a senha é temporária e escopada só
-      // pra essa ação — desloga explicitamente e manda de volta pro login
-      // normal, tanto por segurança (um link de recuperação encaminhado/
-      // compartilhado não deixa a conta logada) quanto pra confirmar que a
+      // A sessão de recuperação usada pra trocar a senha é temporária e escopada só pra essa ação —
+      // desloga explicitamente e manda de volta pro login normal, tanto por segurança (um link de
+      // recuperação encaminhado/compartilhado não deixa a conta logada) quanto pra confirmar que a
       // senha nova realmente funciona.
       await getSupabase().auth.signOut()
       onSetAlert(t('auth_reset_success'), 'success')
       onSuccess()
     } catch (err) {
-      // BUG CORRIGIDO (validação adversarial final): antes qualquer erro
-      // (inclusive "nova senha igual à antiga", que não tem nada a ver com
-      // link expirado) mostrava a mesma mensagem genérica de link expirado,
-      // e não havia nenhum jeito de voltar pro login — só recarregando a
-      // página manualmente, com a sessão de recuperação ainda válida e sem
-      // uso nesse meio tempo.
+      // Antes qualquer erro (inclusive "nova senha igual à antiga", que não tem nada a ver com link
+      // expirado) mostrava a mesma mensagem genérica de link expirado, e não havia nenhum jeito de
+      // voltar pro login — só recarregando a página manualmente, com a sessão de recuperação ainda
+      // válida e sem uso nesse meio tempo.
       console.error('[ResetPassword] Erro ao redefinir senha:', (err as Error).message)
       const msg = semConexao(err) ? TEXTO_SEM_CONEXAO[lang]
         : (err as Error)?.message?.toLowerCase?.().includes('different from the old password')
@@ -221,10 +214,8 @@ export function ResetPasswordForm({ origem, destino, onSetAlert, onSuccess, onBa
         {loading ? t('auth_reset_ing') : origem === 'cadastro' ? tr.signupBtn : t('auth_reset_btn')}
       </button>
 
-      {/* BUG CORRIGIDO (validação adversarial final): sem isso, um erro
-          diferente de "link expirado" deixava o usuário travado nesta tela
-          sem nenhum jeito de voltar ao login a não ser recarregar a
-          página manualmente. */}
+      {/* Sem isso, um erro diferente de "link expirado" deixava o usuário travado nesta tela sem
+          nenhum jeito de voltar ao login a não ser recarregar a página manualmente. */}
       <div style={{ textAlign: 'center' }}>
         <button
           type="button"

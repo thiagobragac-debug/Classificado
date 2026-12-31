@@ -14,10 +14,9 @@ import { getLocale } from '@/lib/idioma/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): metadata era um objeto
-// estático sempre em português — o <title>/description da aba nunca mudava
-// com o idioma selecionado. generateMetadata lendo o cookie tc_lang segue o
-// mesmo padrão já usado em app/(public)/layout.tsx e app/(public)/eventos/page.tsx.
+// Metadata era um objeto estático sempre em português — o <title>/description da aba nunca mudava com
+// o idioma selecionado. generateMetadata lendo o cookie tc_lang segue o mesmo padrão já usado em
+// app/(public)/layout.tsx e app/(public)/eventos/page.tsx.
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
 
@@ -31,15 +30,12 @@ export async function generateMetadata(): Promise<Metadata> {
     : 'Acompanhe os próximos leilões virtuais de animais, máquinas e imóveis rurais no Mercosul.';
   const ogAlt = lang === 'es' ? 'Remates Agro | Tauze Class' : 'Leilões Agro | Tauze Class';
 
-  // Canonical fixo intencional (por locale): a página aceita filtros via
-  // searchParams (status, q, month — ver fetchAuctions logo abaixo) que
-  // mudam os resultados listados, mas o title/description gerados aqui não
-  // variam por filtro. Não há conteúdo distinto por parâmetro que
-  // justifique um canonical dinâmico; pelo contrário, apontar toda
-  // variação de filtro para a URL base do locale ativo evita fragmentar o
-  // SEO da página entre inúmeras combinações de query (duplicate content /
-  // index bloat). BUG CRÍTICO CORRIGIDO (migração de SEO): antes o
-  // canonical/OG url era sempre a URL em PT mesmo quando lang === 'es' —
+  // Canonical fixo intencional (por locale): a página aceita filtros via searchParams (status, q,
+  // month — ver fetchAuctions logo abaixo) que mudam os resultados listados, mas o title/description
+  // gerados aqui não variam por filtro. Não há conteúdo distinto por parâmetro que justifique um
+  // canonical dinâmico; pelo contrário, apontar toda variação de filtro para a URL base do locale
+  // ativo evita fragmentar o SEO da página entre inúmeras combinações de query (duplicate content
+  // /index bloat). Antes o canonical/OG url era sempre a URL em PT mesmo quando lang === 'es' —
   // /es/leiloes agora é uma URL real e distinta (rewrite em proxy.ts).
   const path = '/leiloes';
   const canonicalUrl = `${SITE_URL}${localizedPath(path, lang)}`;
@@ -58,10 +54,9 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       locale: lang === 'es' ? 'es_AR' : 'pt_BR',
       alternateLocale: lang === 'es' ? 'pt_BR' : 'es_AR',
-      // BUG CORRIGIDO (auditoria de SEO): og-home.jpg nunca existiu em
-      // public/assets/ — og:image quebrado (404) em toda a página de
-      // leilões. Mesmo fallback comprovadamente existente já usado em
-      // listagem/page.tsx e anuncio/[slug]/page.tsx.
+      // og-home.jpg nunca existiu em public/assets/ — og:image quebrado (404) em toda a página de
+      // leilões. Mesmo fallback comprovadamente existente já usado em listagem/page.tsx e
+      // anuncio/[slug]/page.tsx.
       images: [{ url: `${SITE_URL}/assets/hero_farm.webp`, width: 1200, height: 630, alt: ogAlt }],
     },
     twitter: {
@@ -75,10 +70,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const revalidate = 60; // ISR 1 minuto
 
-// BUG CORRIGIDO (varredura cruzada de cenários): factoriza os filtros
-// compartilhados (status/mês/ordenação) pra poderem ser reaplicados em
-// queries independentes — necessário pra buscar por title E title_es sem
-// duplicar a lógica de status/mês em cada uma.
+// Factoriza os filtros compartilhados (status/mês/ordenação) pra poderem ser reaplicados em queries
+// independentes — necessário pra buscar por title E title_es sem duplicar a lógica de status/mês em
+// cada uma.
 type TabelaLeiloes = ReturnType<ReturnType<typeof createAnonClient>['from']>;
 type SelecaoLeiloes = (tabela: TabelaLeiloes) => ReturnType<typeof tabela.select<'*'>>;
 type ConsultaLeiloes = ReturnType<SelecaoLeiloes>;
@@ -94,12 +88,9 @@ interface LinhaLeilao extends AuctionEvent {
 }
 
 function applySharedFilters(query: ConsultaLeiloes, status: string, month: string | undefined) {
-  // BUG CORRIGIDO (achado desde a 1ª rodada do teste completo, 2026-08-24,
-  // só agora corrigido): o valor real de status para leilão encerrado é
-  // 'closed' (confirmado contra admin/leiloes/page.tsx e o resto do
-  // sistema) — 'finished' nunca existiu em nenhum auction_event real, então
-  // "Encerrados"/"Todos os status" nunca retornavam os leilões encerrados
-  // de verdade.
+  // O valor real de status para leilão encerrado é 'closed' (confirmado contra admin/leiloes/page.tsx
+  // e o resto do sistema) — 'finished' nunca existiu em nenhum auction_event real, então
+  // "Encerrados"/"Todos os status" nunca retornavam os leilões encerrados de verdade.
   if (status === 'active') {
     query = query.in('status', ['live', 'scheduled']);
   } else if (status === 'closed') {
@@ -133,12 +124,10 @@ async function fetchAuctions(searchParams: Promise<Record<string, string | strin
   // (title_es: auditoria de i18n — coluna nova, com fallback pra title)
   const fields = 'id, slug, title, title_es, date, ends_at, cover, status, youtube, catalog, accepts_bids, organizer, organizer_contact, organizer_site';
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): a busca só comparava
-  // contra `title`, nunca `title_es` — um usuário em espanhol buscando por
-  // um termo que só existe no título traduzido (ex.: "Remate" em vez de
-  // "Leilão") nunca encontrava o leilão, mesmo o card exibindo esse texto
-  // na tela. Mesmo padrão já corrigido em eventos/page.tsx: duas queries
-  // separadas (title e title_es), mescladas e deduplicadas por id.
+  // A busca só comparava contra `title`, nunca `title_es` — um usuário em espanhol buscando por um
+  // termo que só existe no título traduzido (ex.: "Remate" em vez de "Leilão") nunca encontrava o
+  // leilão, mesmo o card exibindo esse texto na tela. Mesmo padrão já corrigido em eventos/page.tsx:
+  // duas queries separadas (title e title_es), mescladas e deduplicadas por id.
   let data: LinhaLeilao[] | null = null;
   let error: { message: string } | null = null;
 
@@ -163,8 +152,7 @@ async function fetchAuctions(searchParams: Promise<Record<string, string | strin
     error = res.error;
   }
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): um erro real do Supabase
-  // (rede, RLS) era engolido em silêncio e tratado como "zero resultados",
+  // Um erro real do Supabase (rede, RLS) era engolido em silêncio e tratado como "zero resultados",
   // indistinguível pro usuário de uma busca legítima sem leilões.
   if (error) {
     console.error('[leiloes] Failed to fetch auctions:', error?.message || error);
@@ -196,11 +184,9 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
         eventAttendanceMode: isOnline
           ? 'https://schema.org/OnlineEventAttendanceMode'
           : 'https://schema.org/OfflineEventAttendanceMode',
-        // GAP CORRIGIDO (reteste do site, 2026-08-25): leilão 'closed'
-        // (encerrado normalmente) mapeava pra EventCancelled — schema.org
-        // não tem um status "concluído", mas cancelado é semanticamente
-        // errado pra um evento que só terminou. Só o status real
-        // 'cancelled' (agora suportado) deve virar EventCancelled.
+        // Leilão 'closed' (encerrado normalmente) mapeava pra EventCancelled — schema.org não tem um
+        // status "concluído", mas cancelado é semanticamente errado pra um evento que só terminou. Só
+        // o status real 'cancelled' (agora suportado) deve virar EventCancelled.
         eventStatus:
           ev.status === 'cancelled'
             ? 'https://schema.org/EventCancelled'

@@ -9,13 +9,11 @@ import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
 import { getCurrencySymbol as sharedGetCurrencySymbol, formatCurrencyAmount } from '@/lib/currency'
 import dynamic from 'next/dynamic'
-// BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24): import
-// estático antes trazia @stripe/stripe-js + @mercadopago/sdk-react pro
-// bundle inicial de /planos mesmo pra quem só compara planos sem clicar em
-// assinar — {selectedPlan && <CheckoutModal/>} só ESCONDE, não faz
-// code-splitting. dynamic(..., {ssr:false}) baixa o módulo (e os 2 SDKs de
-// pagamento) só quando o modal realmente abre, mesmo padrão já usado em
-// components/RichTextEditor.tsx pro react-quill-new.
+// Import estático antes trazia @stripe/stripe-js + @mercadopago/sdk-react pro bundle inicial de
+// /planos mesmo pra quem só compara planos sem clicar em assinar — {selectedPlan && <CheckoutModal/>}
+// só ESCONDE, não faz code-splitting. dynamic(..., {ssr:false}) baixa o módulo (e os 2 SDKs de
+// pagamento) só quando o modal realmente abre, mesmo padrão já usado em components/RichTextEditor.tsx
+// pro react-quill-new.
 const carregarCheckout = () => import('@/components/ui/CheckoutModal')
 const CheckoutModal = dynamic(carregarCheckout, { ssr: false })
 import { useConfirm } from '@/components/ui/ConfirmProvider'
@@ -34,11 +32,9 @@ export interface Plan {
   description_es?: string
   price: number
   promotional_price?: number | null
-  // GAP CORRIGIDO (RESOLVER PROBLEMA GEO-LOCALIZAÇÃO): já vinham do banco via
-  // `...p` (app/(public)/planos/page.tsx faz um select sem `select=`
-  // explícito, então toda coluna de plans volta, incluindo estas), só não
-  // estavam tipadas nem usadas aqui — a página sempre mostrava R$,
-  // independente de onde o visitante está.
+  // Já vinham do banco via `...p` (app/(public)/planos/page.tsx faz um select sem `select=` explícito,
+  // então toda coluna de plans volta, incluindo estas), só não estavam tipadas nem usadas aqui — a
+  // página sempre mostrava R$, independente de onde o visitante está.
   price_usd?: number | null
   promotional_price_usd?: number | null
   currency: string
@@ -54,11 +50,10 @@ export interface Plan {
 }
 
 
-// BUG CORRIGIDO (validação do zero, rodada 6): variar o símbolo de moeda por
-// locale via Intl.NumberFormat mostrava "BRL 160,00" em vez de "R$ 160,00"
-// pra usuários em espanhol (es-AR não tem símbolo de BRL no CLDR) — ver
-// lib/currency.ts para a explicação completa. Símbolo agora vem de mapa
-// fixo; só o NÚMERO (separador decimal/milhar) varia por idioma.
+// Variar o símbolo de moeda por locale via Intl.NumberFormat mostrava "BRL 160,00" em vez de "R$
+// 160,00" pra usuários em espanhol (es-AR não tem símbolo de BRL no CLDR) — ver lib/currency.ts para a
+// explicação completa. Símbolo agora vem de mapa fixo; só o NÚMERO (separador decimal/milhar) varia
+// por idioma.
 function getCurrencySymbol(currency: string) {
   return sharedGetCurrencySymbol(currency)
 }
@@ -96,10 +91,9 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   const { lang } = useLang()
   const t = TRANSLATIONS[lang]
 
-  // F28 (auditoria 12/out/2026): a promoção é de aquisição (uma vez por usuário).
-  // A vitrine é pública e igual para todos, mas quem já teve assinatura paga (ou já
-  // é assinante) não a recebe no checkout -- anunciar "50% OFF" a essa pessoa era
-  // promessa que o servidor não cumpre. Visitante anônimo continua vendo a promo.
+  // F28: a promoção é de aquisição (uma vez por usuário). A vitrine é pública e igual para todos, mas
+  // quem já teve assinatura paga (ou já é assinante) não a recebe no checkout -- anunciar "50% OFF" a
+  // essa pessoa era promessa que o servidor não cumpre. Visitante anônimo continua vendo a promo.
   // Falha na consulta = mantém como estava (o checkout é a autoridade final).
   const [promoElegivel, setPromoElegivel] = useState(true)
   useEffect(() => {
@@ -113,12 +107,10 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   }, [session?.access_token])
   const promoVisivel = promoPrimeiroCicloAtivo && promoElegivel
 
-  // BUG CORRIGIDO (auditoria de SEO, 2ª rodada — cobertura de dados
-  // estruturados): esta página já tem 4 perguntas/respostas reais e
-  // traduzidas (a seção FAQ mais abaixo), candidata óbvia a FAQPage —
-  // nenhuma página do site tinha esse schema. Rich result de FAQ no
-  // Google (quando elegível) ocupa mais espaço visual no resultado de
-  // busca, aumentando CTR justo na página que fecha a assinatura.
+  // Esta página já tem 4 perguntas/respostas reais e traduzidas (a seção FAQ mais abaixo), candidata
+  // óbvia a FAQPage — nenhuma página do site tinha esse schema. Rich result de FAQ no Google (quando
+  // elegível) ocupa mais espaço visual no resultado de busca, aumentando CTR justo na página que fecha
+  // a assinatura.
   const faqJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -133,20 +125,17 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   const [userPlanId, setUserPlanId] = useState<string | null>(null)
   // Assinatura que ainda renova (ativa ou em atraso). Sem ela, quem tem plano pago
   // cancelou e está usando os dias que restam: pode assinar de novo.
-  const [assinaturaViva, setAssinaturaViva] = useState<{ ciclo: 'monthly' | 'annual'; emAtraso: boolean; plano: string } | null>(null)
+  const [assinaturaViva, setAssinaturaViva] = useState<{ ciclo: 'monthly' | 'annual'; emAtraso: boolean; plano: string; gratis: boolean } | null>(null)
   const [assinaturaLida, setAssinaturaLida] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null)
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly')
 
-  // GAP CORRIGIDO (RESOLVER PROBLEMA GEO-LOCALIZAÇÃO): a página é SSR/ISR
-  // (page.tsx: `revalidate = 3600`) — o HTML é o MESMO pra todo visitante
-  // dentro da janela de cache, então a moeda não pode ser decidida no
-  // servidor sem desligar o cache. Detecção client-side, só por IP (sem
-  // pedir permissão de GPS — preço não precisa de precisão de metros,
-  // /api/geoip já é o mesmo provedor usado em outros pontos do app via
-  // lib/hooks/useGeoLocation.ts). Default BRL: mesma regra seria usada mesmo que
-  // o geoip falhasse (ver isNational em app/api/checkout/route.ts, que
-  // também assume nacional quando o país não é conhecido) — visitante
+  // A página é SSR/ISR (page.tsx: `revalidate = 3600`) — o HTML é o MESMO pra todo visitante dentro da
+  // janela de cache, então a moeda não pode ser decidida no servidor sem desligar o cache. Detecção
+  // client-side, só por IP (sem pedir permissão de GPS — preço não precisa de precisão de metros,
+  // /api/geoip já é o mesmo provedor usado em outros pontos do app via lib/hooks/useGeoLocation.ts).
+  // Default BRL: mesma regra seria usada mesmo que o geoip falhasse (ver isNational em
+  // app/api/checkout/route.ts, que também assume nacional quando o país não é conhecido) — visitante
   // brasileiro (a maioria) nunca vê flash de preço.
   const [displayCurrency, setDisplayCurrency] = useState<'BRL' | 'USD'>('BRL')
 
@@ -184,21 +173,19 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
       if (session) {
         const sb = getSupabase()
         try {
-          // BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): o
-          // badge "Plano Atual" nunca aparecia pra nenhum assinante real
-          // porque lia profiles.plan_id — coluna que nenhum fluxo real de
-          // ativação toca. O único lugar que grava plan_id de verdade
-          // (app/api/webhooks/payments/route.ts, evento subscription.
-          // activated/renewed) escreve em user_secrets.plan_id.
+          // O badge "Plano Atual" nunca aparecia pra nenhum assinante real porque lia profiles.plan_id
+          // — coluna que nenhum fluxo real de ativação toca. O único lugar que grava plan_id de
+          // verdade (app/api/webhooks/payments/route.ts, evento subscription. activated/renewed)
+          // escreve em user_secrets.plan_id.
           const [{ data: secrets }, { data: viva, error: vivaErr }] = await Promise.all([
             sb.from('user_secrets').select('plan_id').eq('id', session.user.id).single(),
-            sb.from('subscriptions').select('status, billing_cycle, plan').eq('user_id', session.user.id)
+            sb.from('subscriptions').select('status, billing_cycle, plan, price, gateway_subscription_id').eq('user_id', session.user.id)
               .in('status', ['active', 'past_due']).order('created_at', { ascending: false }).limit(1).maybeSingle(),
           ])
           if (secrets?.plan_id) {
             setUserPlanId(secrets.plan_id)
           }
-          setAssinaturaViva(viva ? { ciclo: viva.billing_cycle === 'annual' ? 'annual' : 'monthly', emAtraso: viva.status === 'past_due', plano: viva.plan } : null)
+          setAssinaturaViva(viva ? { ciclo: viva.billing_cycle === 'annual' ? 'annual' : 'monthly', emAtraso: viva.status === 'past_due', plano: viva.plan, gratis: !viva.gateway_subscription_id && Number(viva.price ?? 1) <= 0 } : null)
           setAssinaturaLida(!vivaErr)
         } catch (err) {
           console.error('Erro ao buscar plano do usuário:', err)
@@ -238,28 +225,22 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   const handlePlanClick = async (plan: Plan) => {
     if (!navigator.onLine) { showToast(t.semInternet, 'error'); return }
     if (!session) {
-      // BUG CORRIGIDO (varredura cruzada de cenários): LoginForm.tsx só lê
-      // (e propaga de volta) o parâmetro redirect/next/redirectTo em si —
-      // um plan_id como parâmetro IRMÃO (?redirect=/planos&plan_id=X) era
-      // descartado no round-trip do login, então o efeito que reabre o
-      // CheckoutModal automaticamente (searchParams.get('plan_id') acima)
-      // nunca disparava: usuário deslogado clicava em "Assinar", logava, e
-      // caía numa /planos pelada, precisando escolher o plano de novo.
-      // Embutindo plan_id DENTRO do próprio valor de redirect (que
-      // sobrevive ao round-trip) resolve sem precisar mudar LoginForm.tsx.
+      // LoginForm.tsx só lê (e propaga de volta) o parâmetro redirect/next/redirectTo em si — um
+      // plan_id como parâmetro IRMÃO (?redirect=/planos&plan_id=X) era descartado no round-trip do
+      // login, então o efeito que reabre o CheckoutModal automaticamente (searchParams.get('plan_id')
+      // acima) nunca disparava: usuário deslogado clicava em "Assinar", logava, e caía numa /planos
+      // pelada, precisando escolher o plano de novo. Embutindo plan_id DENTRO do próprio valor de
+      // redirect (que sobrevive ao round-trip) resolve sem precisar mudar LoginForm.tsx.
       router.push(`/login?redirect=${encodeURIComponent(`/planos?plan_id=${plan.id}${billingCycle === 'annual' ? '&ciclo=annual' : ''}`)}`)
       return
     }
 
     if (plan.price <= 0) {
-      // BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25): este botão
-      // era um alert() dizendo "simulação" — nenhuma chamada de API, nada
-      // persistido. "Fazer Downgrade" só aparece quando o usuário já tem
-      // plan_id (assinatura paga real), e downgrade pro Grátis é
-      // exatamente a mesma regra que já vale pra cancelar: acesso ao plano
-      // pago continua até o fim do período já pago (cancel_at_period_end),
-      // não perde na hora. Reaproveita a MESMA rota de cancelamento já
-      // validada, em vez de duplicar a lógica.
+      // Este botão era um alert() dizendo "simulação" — nenhuma chamada de API, nada persistido.
+      // "Fazer Downgrade" só aparece quando o usuário já tem plan_id (assinatura paga real), e
+      // downgrade pro Grátis é exatamente a mesma regra que já vale pra cancelar: acesso ao plano pago
+      // continua até o fim do período já pago (cancel_at_period_end), não perde na hora. Reaproveita a
+      // MESMA rota de cancelamento já validada, em vez de duplicar a lógica.
       if (!(await confirm(t.confirmDowngradeMsg, t.confirmTitle))) return
       setDowngrading(true)
       try {
@@ -289,11 +270,10 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     }
   }
 
-  // GAP CORRIGIDO (auditoria completa de i18n, 2026-08-26/27): nome/descrição/
-  // features vinham só da coluna _pt, mesmo com lang="es" — plans.name_es/
-  // description_es/features_es já foram traduzidas e populadas pros 3 planos
-  // reais (migration + script). Mesmo padrão de fallback já usado em `ads`
-  // (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt).
+  // nome/descrição/features vinham só da coluna _pt, mesmo com lang="es" —
+  // plans.name_es/description_es/features_es já foram traduzidas e populadas pros 3 planos reais
+  // (migration + script). Mesmo padrão de fallback já usado em `ads` (lang === 'es' && ad.title_es ?
+  // ad.title_es : ad.title_pt).
   const planName = (p: Plan) => (lang === 'es' && p.name_es) ? p.name_es : (p.name_pt || p.name)
   const planFeatures = (p: Plan) => (lang === 'es' && p.featuresListEs && p.featuresListEs.length > 0) ? p.featuresListEs : p.featuresList
 
@@ -301,12 +281,10 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     const feats = planFeatures(p)
     if (!feats) return t.supportEmail
     const sup = feats.find(feat => feat.toLowerCase().includes('suporte') || feat.toLowerCase().includes('soporte'))
-    // BUG CORRIGIDO (teste ao vivo em ES, auditoria completa de i18n): a
-    // frase em espanhol popularizada por migration é "Soporte prioritario
-    // POR WhatsApp" (com "por"), diferente do PT "Suporte prioritário
-    // WhatsApp" (sem "por") — removendo só "Soporte prioritario" sobrava
-    // "por WhatsApp" na coluna PRO da tabela. Padrões mais específicos
-    // (com "por") precisam vir antes dos mais genéricos na cadeia.
+    // A frase em espanhol popularizada por migration é "Soporte prioritario POR WhatsApp" (com "por"),
+    // diferente do PT "Suporte prioritário WhatsApp" (sem "por") — removendo só "Soporte prioritario"
+    // sobrava "por WhatsApp" na coluna PRO da tabela. Padrões mais específicos (com "por") precisam
+    // vir antes dos mais genéricos na cadeia.
     return sup ? sup
       .replace('Suporte prioritário por', '').replace('Suporte prioritário', '').replace('Suporte por', '').replace('Suporte', '')
       .replace('Soporte prioritario por', '').replace('Soporte prioritario', '').replace('Soporte por', '').replace('Soporte', '')
@@ -350,12 +328,15 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
     const descidaMarcada = !!userPlanId && !!assinaturaViva && !assinaturaViva.emAtraso && initialPlans.some(p => p.name === assinaturaViva.plano && p.id !== userPlanId)
     const proximo = descidaMarcada && plan.name === assinaturaViva!.plano && assinaturaViva!.ciclo === billingCycle
     const desfazerDescida = descidaMarcada && isCurrent && !isFree
-    const travado = gratisAgendado || proximo || (isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso && !desfazerDescida)
+    // Mês grátis do cupom: dá para contratar antes de acabar, sem perder os dias que faltam.
+    const seguirPagando = isCurrent && !isFree && !!assinaturaViva?.gratis
+    const travado = gratisAgendado || proximo || (isCurrent && !cancelado && !mudarParaAnual && !pagarAtraso && !desfazerDescida && !seguirPagando)
     const texto = gratisAgendado || proximo ? t.freeAtEndBtn
       : desfazerDescida && !mudarParaAnual ? t.keepPlanBtn
       : travado ? (!isFree && assinaturaViva?.ciclo === 'annual' && !anual ? t.currentAnnualBtn : t.currentPlanBtn)
       : (cancelado || pagarAtraso) ? t.resubscribeBtn
       : mudarParaAnual ? t.toAnnualBtn
+      : seguirPagando ? t.afterFreeBtn
       : isFree ? (userPlanId ? (downgrading ? t.processing : t.downgradeBtn) : t.startFreeBtn)
       : t.subscribeBtn
     return { cancelado, travado, texto }
@@ -371,7 +352,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
   const linhas: { nome: string; explica?: string; valor: (p: Plan) => React.ReactNode }[] = [
     ...(anual ? [{ nome: temPromo ? t.rowFirstYearTotal : t.rowYearTotal, valor: (p: Plan) => p.price > 0 ? <span className={styles.dinheiro}>{precoDe(p).totalAno}</span> : zero(p) }] : []),
     ...(temPromo ? [{ nome: t.rowAfter, valor: (p: Plan) => p.price > 0 ? <><span className={styles.dinheiro}>{precoDe(p).depois}</span><span className={styles.unidade}>{anual ? t.perYear : t.perMonth}</span></> : zero(p) }] : []),
-    { nome: t.rowActiveAds, explica: t.rowActiveAdsDesc, valor: p => p.max_ads >= 9999 ? t.unlimited : p.max_ads },
+    { nome: t.rowActiveAds, explica: t.rowActiveAdsDesc, valor: p => p.max_ads >= 999 ? t.unlimited : p.max_ads },
     { nome: t.rowPhotos, valor: p => p.max_photos },
     { nome: t.rowHighlights, explica: t.rowHighlightsDesc, valor: p => p.highlight_count > 0 ? p.highlight_count : nao },
     { nome: t.rowVideo, valor: p => p.has_video ? sim : nao },

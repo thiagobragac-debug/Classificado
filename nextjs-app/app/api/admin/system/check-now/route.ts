@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 
@@ -21,21 +20,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
+  const { erro } = await exigirAdmin()
+  if (erro) return erro
 
   const admin = createAdminClient()
   const { data: metrics, error: metricsErr } = await admin.rpc('get_system_health_metrics').single()

@@ -14,9 +14,7 @@ export default function ListagemError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  // BUG CORRIGIDO (auditoria de cobertura de i18n em todas as páginas de
-  // cliente, retomada da validação "sem exceção"): error boundary da rota
-  // /listagem nunca lia lang - titulo, descricao e os 2 botoes ficavam
+  // Error boundary da rota /listagem nunca lia lang - titulo, descricao e os 2 botoes ficavam
   // hardcoded em portugues mesmo com tc_lang=es.
   const { t } = useLang();
 

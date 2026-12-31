@@ -195,7 +195,6 @@
 /* Com o aviso de cookies aberto, os botões fixos do rodapé da tela sobem
    (--cookie-h vem de components/CookieConsent.tsx; ver também anuncio.css). Antes ficavam cobertos. */
 @media (max-width: 768px) {
-  .mobile-filter-btn { bottom: calc(var(--sp-6) + var(--cookie-h, 0px)); }
   .footer-col ul li a { padding-block: 11px; }
   .footer-col ul { gap: 0; }
 }

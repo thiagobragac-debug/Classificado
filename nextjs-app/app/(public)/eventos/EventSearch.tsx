@@ -32,10 +32,8 @@ export default function EventSearch({ lang = 'pt' }: { lang?: Lang }) {
 
   const handleGetLocation = async () => {
     setIsLocating(true)
-    // BUG CORRIGIDO (varredura cruzada de cenários): detectLocation() sem
-    // `lang` sempre usava o default 'pt' internamente (afeta a chave de
-    // cache e qualquer texto localizado retornado), ignorando o idioma
-    // ativo do visitante.
+    // detectLocation() sem `lang` sempre usava o default 'pt' internamente (afeta a chave de cache e
+    // qualquer texto localizado retornado), ignorando o idioma ativo do visitante.
     const loc = await detectLocation(lang)
     setIsLocating(false)
     
@@ -76,12 +74,10 @@ export default function EventSearch({ lang = 'pt' }: { lang?: Lang }) {
           onChange={(e) => setSearchQuery(e.target.value)}
           disabled={isLocating}
         />
-        {/* BUG CORRIGIDO (achado de usabilidade): o único jeito de limpar a
-            busca era o link "Limpar busca e ver todos", que só aparecia
-            quando a busca dava ZERO resultados (ver page.tsx) — com
-            resultados, não havia atalho nenhum pra limpar. Este botão "x"
-            aparece sempre que houver texto no campo, independente de haver
-            resultados. */}
+        {/* O único jeito de limpar a busca era o link "Limpar busca e ver todos", que só aparecia
+            quando a busca dava ZERO resultados (ver page.tsx) — com resultados, não havia atalho
+            nenhum pra limpar. Este botão "x" aparece sempre que houver texto no campo, independente
+            de haver resultados. */}
         {searchQuery && (
           <button
             type="button"

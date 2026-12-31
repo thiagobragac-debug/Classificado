@@ -8,8 +8,8 @@ import { enviarSemBloquear, idiomaPorPais, montarEmailDiasExtras } from '@/lib/e
 //
 // O plano novo vale na hora, usa primeiro os dias que o cliente já pagou, e a
 // primeira cobrança só acontece quando eles acabam. A conversão é por VALOR:
-// 20 dias do PRO não podem virar 20 dias do Premium. No mesmo plano e ciclo
-// é um para um.
+// 20 dias do PRO não podem virar 20 dias do Premium. Sem subir de nível é um para
+// um, mesmo mudando de mensal para anual: a pessoa já tem o plano até aquela data.
 //
 // A cobrança é adiada na CRIAÇÃO da assinatura (trial_end na Stripe, start_at na
 // Pagar.me). Adiar depois de cobrar não serve: a Pagar.me recusa mudar a data de
@@ -54,8 +54,10 @@ export interface PlanoAlvo {
   moeda: string
   /** Preço vigente do ciclo, sem cupom: um cupom não pode multiplicar os dias. */
   preco: number
-  /** Menor que o plano em uso: a pessoa segue no atual até o fim, então um dia vale um dia. */
-  menor?: boolean
+  /** Igual ou menor que o plano em uso: os dias já são dela, então um dia vale um dia. */
+  semSubir?: boolean
+  /** Continuar pago o plano que hoje é de graça (cupom de 100%): os dias grátis que faltam ficam. */
+  continuaGratis?: boolean
 }
 
 /** A assinatura ainda está usando os dias trazidos de outra (nada foi cobrado nela)? */
@@ -63,6 +65,10 @@ export function emCredito(s: { current_period_end?: string | null; credit_until?
   return !!s?.credit_until && !!s.current_period_end &&
     new Date(s.current_period_end).getTime() <= new Date(s.credit_until).getTime()
 }
+
+/** Mês grátis do cupom de 100%, ainda valendo: a operadora não conhece essa assinatura e nada foi pago. */
+export const gratisPorCupom = (s: { status?: string | null; plan: string; price?: number | string | null; gateway_subscription_id?: string | null } | null | undefined, planoNovo: string) =>
+  !!s && s.status === 'active' && s.plan === planoNovo && !s.gateway_subscription_id && Number(s.price ?? 1) <= 0
 
 /** Quanto vale, em dinheiro, o tempo que falta de uma assinatura. */
 function valorRestante(s: AssinaturaOrigem, agora: number): number {
@@ -84,9 +90,11 @@ export function calcularCredito(s: AssinaturaOrigem, alvo: PlanoAlvo, agora = Da
   if (!s.current_period_end || !(alvo.preco > 0)) return null
   if ((s.currency || 'BRL') !== alvo.moeda) return null // sem câmbio: não há conversão justa
   const valor = valorRestante(s, agora)
-  if (!(valor > 0)) return null
-  const mesmoPlano = s.plan === alvo.nome && ciclo(s.billing_cycle) === alvo.ciclo
-  const dias = mesmoPlano || alvo.menor
+  const mesmoPlano = s.plan === alvo.nome
+  // Dias grátis já trazidos para uma assinatura paga (crédito sem valor) seguem valendo no mesmo plano.
+  const diasGratis = alvo.continuaGratis || (emCredito(s) && Number(s.credit_value || 0) === 0)
+  if (!(valor > 0) && !(mesmoPlano && diasGratis)) return null
+  const dias = mesmoPlano || alvo.semSubir
     ? (new Date(s.current_period_end).getTime() - agora) / DIA
     : (valor * DIAS_DO_CICLO[alvo.ciclo]) / alvo.preco
   if (dias < 1) return null

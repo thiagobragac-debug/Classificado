@@ -28,11 +28,9 @@ type LogDeChave = { api_key_id: string; created_at: string; api_keys: { partner_
 function BarChart({ data, color = '#16a34a' }: { data: { label: string; value: number }[]; color?: string }) {
   const max = Math.max(...data.map(d => d.value), 1)
   const W = 700, H = 160, barW = Math.floor((W - 40) / (data.length || 1)) - 3
-  // BUG CORRIGIDO (achado de usabilidade): rótulo do eixo X só aparecia
-  // com <=14 barras — no período de 30 dias, TODOS os rótulos somiam,
-  // deixando o gráfico ilegível (nenhuma referência de qual dia é qual
-  // barra). Agora mostra 1 rótulo a cada N barras (N calculado pra caber
-  // no máximo ~10 rótulos), em vez de esconder todos.
+  // Rótulo do eixo X só aparecia com <=14 barras — no período de 30 dias, TODOS os rótulos somiam,
+  // deixando o gráfico ilegível (nenhuma referência de qual dia é qual barra). Agora mostra 1 rótulo a
+  // cada N barras (N calculado pra caber no máximo ~10 rótulos), em vez de esconder todos.
   const labelStep = Math.max(1, Math.ceil(data.length / 10))
   return (
     <svg viewBox={`0 0 ${W} ${H + 30}`} style={{ width: '100%', display: 'block' }}>
@@ -78,17 +76,14 @@ export default function AdminApiUsage() {
 
     const since = new Date(Date.now() - period * 24 * 60 * 60 * 1000).toISOString()
 
-    // BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): o builder
-    // devolvido por supabase.rpc(...).throwOnError() é "thenable" mas não é
-    // uma Promise nativa — não tem .catch() (mesma classe de bug já corrigida
-    // em admin/page.tsx nesta sessão). Chamar .catch() aqui lançava um
-    // TypeError SÍNCRONO antes mesmo de awaitar a chamada, o que nunca
-    // chegava no fallback manual abaixo (que já existia, mas nunca era
-    // alcançado) nem no setLoading(false) do fim da função — a tela ficava
-    // travada em "Carregando dados..." para sempre. A função get_api_daily_stats
-    // também não existe no banco (PGRST202); desestruturar error normalmente
-    // (sem throwOnError) deixa `daily` null nesse caso, que já é exatamente a
-    // condição que o fallback manual abaixo espera.
+    // O builder devolvido por supabase.rpc(...).throwOnError() é "thenable" mas não é uma Promise
+    // nativa — não tem .catch() (mesma classe de bug já corrigida em admin/page.tsx nesta sessão).
+    // Chamar .catch() aqui lançava um TypeError SÍNCRONO antes mesmo de awaitar a chamada, o que nunca
+    // chegava no fallback manual abaixo (que já existia, mas nunca era alcançado) nem no
+    // setLoading(false) do fim da função — a tela ficava travada em "Carregando dados..." para sempre.
+    // A função get_api_daily_stats também não existe no banco (PGRST202); desestruturar error
+    // normalmente (sem throwOnError) deixa `daily` null nesse caso, que já é exatamente a condição que
+    // o fallback manual abaixo espera.
     const { data: daily } = await supabase.rpc('get_api_daily_stats', { since_date: since })
 
     // Fallback: manual query if RPC doesn't exist yet

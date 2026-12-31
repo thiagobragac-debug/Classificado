@@ -59,15 +59,11 @@ async function paginaDeErro(tipo: 'limite' | 'limiteDia' | 'fora' | 'semContato'
 }
 
 export async function GET(request: NextRequest) {
-  // ─── Verificação de Origin (CSRF protection) ─────────────────
-  // BUG CORRIGIDO (achado ao vivo em produção, 2026-09-25, mesma causa do
-  // app/api/contact/route.ts): a allowlist própria desta rota (agora
-  // removida) esquecia 'https://www.tauzeclass.com.br' — só tinha o domínio
-  // sem www. Na prática o risco era baixo aqui (rota é aberta via <a
-  // target="_blank">, navegação de topo normalmente não manda header Origin
-  // — diferente do POST via fetch() de app/api/contact), mas ainda assim
-  // divergia da allowlist certa. Trocado pelo utilitário compartilhado
-  // lib/seguranca/csrf-origin.ts.
+  // ─── Verificação de Origin (CSRF protection) ───────────────── A allowlist própria desta rota
+  // (agora removida) esquecia 'https://www.tauzeclass.com.br' — só tinha o domínio sem www. Na prática
+  // o risco era baixo aqui (rota é aberta via <a target="_blank">, navegação de topo normalmente não
+  // manda header Origin — diferente do POST via fetch() de app/api/contact), mas ainda assim divergia
+  // da allowlist certa. Trocado pelo utilitário compartilhado lib/seguranca/csrf-origin.ts.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
@@ -75,20 +71,15 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const adId = searchParams.get('adId');
 
-  // ─── Autenticação ───────────────────────────────────────────────
-  // O número de WhatsApp é dado pessoal — só usuários autenticados podem
-  // acessar. Dois caminhos:
-  // (a) Bearer token (`Authorization: Bearer <jwt>`) — apps nativos, que não
-  //     têm cookie de sessão de browser. Resposta é JSON, não redirect,
-  //     porque um cliente HTTP nativo trata redirect de forma diferente de
-  //     um <a target="_blank"> de browser.
-  // (b) Cookie de sessão — comportamento original do site, inalterado.
-  // GAP CORRIGIDO (reteste do site, 2026-08-25): esta rota é aberta direto
-  // pelo navegador (<a target="_blank">), não chamada via fetch/XHR — um
-  // visitante deslogado clicando "Falar com Vendedor" no mobile abria uma
-  // aba nova mostrando o JSON crú {"error":"Unauthorized",...} em vez de
-  // uma tela reconhecível. Agora redireciona pro login com `next` de volta
-  // pro anúncio, igual ao padrão já usado no resto do site.
+  // ─── Autenticação ─────────────────────────────────────────────── O número de WhatsApp é dado
+  // pessoal — só usuários autenticados podem acessar. Dois caminhos: (a) Bearer token (`Authorization:
+  // Bearer <jwt>`) — apps nativos, que não têm cookie de sessão de browser. Resposta é JSON, não
+  // redirect, porque um cliente HTTP nativo trata redirect de forma diferente de um <a
+  // target="_blank"> de browser. (b) Cookie de sessão — comportamento original do site, inalterado.
+  // Esta rota é aberta direto pelo navegador (<a target="_blank">), não chamada via fetch/XHR — um
+  // visitante deslogado clicando "Falar com Vendedor" no mobile abria uma aba nova mostrando o JSON
+  // crú {"error":"Unauthorized",...} em vez de uma tela reconhecível. Agora redireciona pro login com
+  // `next` de volta pro anúncio, igual ao padrão já usado no resto do site.
   const authHeader = request.headers.get('Authorization');
   const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
   const isNativeBearer = bearerToken !== null;
@@ -128,16 +119,13 @@ export async function GET(request: NextRequest) {
     user = cookieUser;
   }
 
-  // ─── E-mail verificado obrigatório (auditoria de segurança) ────
-  // GAP CORRIGIDO: até aqui, qualquer conta recém-criada (mesmo sem nunca
-  // confirmar o e-mail) já conseguia pedir o WhatsApp de vendedores — a
-  // única barreira era o rate limit de 10/min por conta. Como o cadastro é
-  // self-service e não tem CAPTCHA, isso permitia colher contato de vários
-  // vendedores criando contas descartáveis em série (cada uma dentro do
-  // próprio limite). Exigir e-mail confirmado encarece esse abuso sem
-  // afetar usuários reais: contas via Google OAuth já chegam com
-  // email_confirmed_at preenchido pelo provedor; é o mesmo campo já usado
-  // em app/(public)/painel/_components/ProfileTab.tsx pro badge
+  // ─── E-mail verificado obrigatório (auditoria de segurança) ──── Até aqui, qualquer conta
+  // recém-criada (mesmo sem nunca confirmar o e-mail) já conseguia pedir o WhatsApp de vendedores — a
+  // única barreira era o rate limit de 10/min por conta. Como o cadastro é self-service e não tem
+  // CAPTCHA, isso permitia colher contato de vários vendedores criando contas descartáveis em série
+  // (cada uma dentro do próprio limite). Exigir e-mail confirmado encarece esse abuso sem afetar
+  // usuários reais: contas via Google OAuth já chegam com email_confirmed_at preenchido pelo provedor;
+  // é o mesmo campo já usado em app/(public)/painel/_components/ProfileTab.tsx pro badge
   // Verificado/Pendente, não uma checagem nova inventada aqui.
   if (!user.email_confirmed_at) {
     if (isNativeBearer) {
@@ -164,11 +152,10 @@ export async function GET(request: NextRequest) {
       );
     }
   } else {
-    // BUG CORRIGIDO (varredura de segurança): sem Upstash configurado, esta
-    // rota ficava sem NENHUM limite (diferente de app/api/contact/route.ts
-    // e do próprio proxy.ts, que sempre têm um fallback via Postgres) —
-    // um único usuário autenticado podia colher telefone de vendedor sem
-    // teto algum. Mesma RPC check_rate_limit já usada em proxy.ts.
+    // Sem Upstash configurado, esta rota ficava sem NENHUM limite (diferente de
+    // app/api/contact/route.ts e do próprio proxy.ts, que sempre têm um fallback via Postgres) — um
+    // único usuário autenticado podia colher telefone de vendedor sem teto algum. Mesma RPC
+    // check_rate_limit já usada em proxy.ts.
     const permitido = await dentroDoLimiteFallback({
       bucket: `contact_user_${user.id}`,
       limit: 10,
@@ -193,15 +180,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid adId format' }, { status: 400 });
   }
 
-  // ─── Busca do anúncio ──────────────────────────────────────────
-  // BUG CORRIGIDO (fechamento pré-produção): phone_whatsapp mudou de
-  // profiles pra user_secrets (migration 20260829130000) — RLS de
-  // user_secrets é self-only, então nem o cliente da sessão (comprador)
-  // consegue mais ler o telefone do VENDEDOR via embed direto (isso é
-  // intencional: é o mesmo modelo de RLS que protege email/documento/etc.).
-  // A leitura cruzada legítima (comprador -> telefone do vendedor de um
-  // anúncio ativo) agora passa pela RPC get_seller_phone, que faz sua
-  // própria checagem de autorização (SECURITY DEFINER).
+  // ─── Busca do anúncio ────────────────────────────────────────── phone_whatsapp mudou de profiles
+  // pra user_secrets (migration 20260829130000) — RLS de user_secrets é self-only, então nem o cliente
+  // da sessão (comprador) consegue mais ler o telefone do VENDEDOR via embed direto (isso é
+  // intencional: é o mesmo modelo de RLS que protege email/documento/etc.). A leitura cruzada legítima
+  // (comprador -> telefone do vendedor de um anúncio ativo) agora passa pela RPC get_seller_phone, que
+  // faz sua própria checagem de autorização (SECURITY DEFINER).
   try {
     const { data: ad, error } = await supabase
       .from('ads')

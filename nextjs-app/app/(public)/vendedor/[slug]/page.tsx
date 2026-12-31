@@ -39,9 +39,8 @@ const resolveProfileBySlug = cache(async (slugParam: string, lang: Lang) => {
 });
 
 async function buscarPerfil(sb: ReturnType<typeof createAnonClient>, slugParam: string, lang: Lang) {
-  // BUG CORRIGIDO (reteste do site, 2026-08-25): faltava avatar_url/
-  // banner_url — o header do vendedor sempre mostrava a inicial genérica
-  // e o banner padrão, mesmo quando o vendedor tinha foto real cadastrada.
+  // Faltava avatar_url/banner_url — o header do vendedor sempre mostrava a inicial genérica e o banner
+  // padrão, mesmo quando o vendedor tinha foto real cadastrada.
   const { data: bySlug, error } = await sb.from('profiles').select(PROFILE_COLS).eq('slug', slugParam).maybeSingle();
   exigirLeitura('profiles', error);
   if (bySlug) return bySlug;
@@ -55,21 +54,17 @@ async function buscarPerfil(sb: ReturnType<typeof createAnonClient>, slugParam: 
   return null;
 }
 
-// BUG CORRIGIDO (auditoria de SEO): og-home.jpg nunca existiu em
-// public/assets/ — og:image quebrado (404) para todo vendedor sem
-// avatar/banner cadastrado. Mesmo fallback comprovadamente existente já
-// usado em listagem/page.tsx e anuncio/[id]/page.tsx.
+// og-home.jpg nunca existiu em public/assets/ — og:image quebrado (404) para todo vendedor sem
+// avatar/banner cadastrado. Mesmo fallback comprovadamente existente já usado em listagem/page.tsx e
+// anuncio/[id]/page.tsx.
 const FALLBACK_OG_IMAGE = `${SITE_URL}/assets/hero_farm.webp`;
 
-// BUG CORRIGIDO (auditoria de SEO): og:image usava incondicionalmente a
-// imagem genérica do site, ignorando avatar_url/banner_url reais do
-// vendedor (já buscados por resolveProfileBySlug() desde o fix de
-// 2026-08-25 — ver comentário ali). Prioriza avatar sobre banner (mais
-// parecido com o "profile picture" que redes sociais esperam pra
-// og:type=profile). Garante URL absoluta mesmo que a coluna um dia guarde
-// caminho relativo — hoje avatar_url/banner_url já saem como URL completa
-// (ver uso direto como <img src> em SellerProfileHeader.tsx / AdSidebar.tsx,
-// sem prefixo de storage bucket, diferente de ads.images).
+// og:image usava incondicionalmente a imagem genérica do site, ignorando avatar_url/banner_url reais
+// do vendedor (já buscados por resolveProfileBySlug() desde o fix de 2026-08-25 — ver comentário ali).
+// Prioriza avatar sobre banner (mais parecido com o "profile picture" que redes sociais esperam pra
+// og:type=profile). Garante URL absoluta mesmo que a coluna um dia guarde caminho relativo — hoje
+// avatar_url/banner_url já saem como URL completa (ver uso direto como <img src> em
+// SellerProfileHeader.tsx /AdSidebar.tsx, sem prefixo de storage bucket, diferente de ads.images).
 function toAbsoluteImageUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
@@ -87,8 +82,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const sellerName = profile.display_name || profile.name || 'Vendedor';
   const ogImage = toAbsoluteImageUrl(profile.avatar_url) || toAbsoluteImageUrl(profile.banner_url) || FALLBACK_OG_IMAGE;
 
-  // BUG CRÍTICO CORRIGIDO (migração de SEO): ?lang= dependia da MESMA URL
-  // servir dois conteúdos — /es/vendedor/{slug} agora é uma URL real e
+  // ?lang= dependia da MESMA URL servir dois conteúdos — /es/vendedor/{slug} agora é uma URL real e
   // distinta (rewrite em proxy.ts), igual ao resto do site.
   const path = `/vendedor/${profile.slug}`;
   const canonicalUrl = `${SITE_URL}${localizedPath(path, lang)}`;
@@ -114,8 +108,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       images: [{ url: ogImage, width: 1200, height: 630, alt: `${sellerName} | Tauze Class` }],
     },
     twitter: {
-      // BUG CORRIGIDO (auditoria de SEO): card 'summary' sem imagem
-      // destoava do resto do site (anuncio/[slug]/page.tsx, home) que usa
+      // Card 'summary' sem imagem destoava do resto do site (anuncio/[slug]/page.tsx, home) que usa
       // 'summary_large_image' — padronizado, reaproveitando ogImage.
       card: 'summary_large_image',
       title: `${sellerName} — Tauze Class`,
@@ -148,16 +141,13 @@ export default async function VendedorPage(props: Props) {
   const sp = { ...searchParams, seller_id: sellerId };
   const parsedParams = adsSearchParamsSchema.parse(sp);
 
-  // BUG CRÍTICO CORRIGIDO (reteste do site, 2026-08-25): getGeoParams() cai
-  // pro cookie de geolocalização automática (IP do visitante) sempre que
-  // pais/estado/cidade não vêm explícitos na URL — correto para /listagem
-  // (uma busca "perto de você"), mas errado aqui: a página de um vendedor
-  // específico não deveria esconder os anúncios dele só porque o VISITANTE
-  // está em outra cidade. Confirmado ao vivo: um vendedor com 9 anúncios
-  // ativos espalhados pelo Mercosul mostrava "Nenhum anúncio encontrado"
-  // pra qualquer visitante fora da cidade autodetectada. Construído aqui
-  // sem o fallback de cookie — só filtra por localização se o VISITANTE
-  // escolher manualmente um filtro na própria tela do vendedor.
+  // getGeoParams() cai pro cookie de geolocalização automática (IP do visitante) sempre que
+  // pais/estado/cidade não vêm explícitos na URL — correto para /listagem (uma busca "perto de você"),
+  // mas errado aqui: a página de um vendedor específico não deveria esconder os anúncios dele só
+  // porque o VISITANTE está em outra cidade. Confirmado ao vivo: um vendedor com 9 anúncios ativos
+  // espalhados pelo Mercosul mostrava "Nenhum anúncio encontrado" pra qualquer visitante fora da
+  // cidade autodetectada. Construído aqui sem o fallback de cookie — só filtra por localização se o
+  // VISITANTE escolher manualmente um filtro na própria tela do vendedor.
   const geoContext = {
     pais: parsedParams.pais || null,
     estado: parsedParams.estado || null,
@@ -174,7 +164,7 @@ export default async function VendedorPage(props: Props) {
         <div className="container">
           <div className="list-hero-inner">
             <div>
-              {/* BUG CORRIGIDO (i18n): aria-label estava fixo em inglês */}
+              {/* aria-label estava fixo em inglês */}
               <nav aria-label={lang === 'es' ? 'Navegación' : 'Navegação'} className="breadcrumb">
                 <Link href={localizedPath('/', lang)}>{t('nav_home')}</Link>
                 <span aria-hidden="true">›</span>
@@ -234,13 +224,10 @@ async function SellerContent({ sellerId, sellerName, parsedParams, geoContext, p
     '@type': 'ProfilePage',
     dateCreated: profile?.created_at ?? new Date().toISOString(),
     mainEntity: {
-      // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-      // 2026-09-26): '@type' fixo em 'Organization' pra todo vendedor,
-      // mesmo sendo majoritariamente pessoas físicas (produtores rurais)
-      // neste marketplace — o próprio fallback do nome (sellerName acima)
-      // já é pessoal ("Vendedor Anônimo"/"Vendedor Anónimo"), nunca
-      // corporativo. As diretrizes do Google para ProfilePage recomendam
-      // Person para esse caso; não há hoje nenhum campo no profile que
+      // '@type' fixo em 'Organization' pra todo vendedor, mesmo sendo majoritariamente pessoas físicas
+      // (produtores rurais) neste marketplace — o próprio fallback do nome (sellerName acima) já é
+      // pessoal ("Vendedor Anônimo"/"Vendedor Anónimo"), nunca corporativo. As diretrizes do Google
+      // para ProfilePage recomendam Person para esse caso; não há hoje nenhum campo no profile que
       // distinga pessoa física de empresa pra decidir dinamicamente.
       '@type': 'Person',
       name: sellerName,
@@ -252,17 +239,15 @@ async function SellerContent({ sellerId, sellerName, parsedParams, geoContext, p
     }
   };
 
-  // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): reimplementava o
-  // mesmo escape localmente em vez de reusar lib/seguranca/json-ld.ts, como as outras
-  // 9 páginas que injetam JSON-LD já fazem — mesma classe de risco que
-  // lib/seguranca/sanitize.ts documenta (lógica duplicada diverge silenciosamente
-  // quando um dos dois pontos é atualizado e o outro é esquecido).
+  // Reimplementava o mesmo escape localmente em vez de reusar lib/seguranca/json-ld.ts, como as outras
+  // 9 páginas que injetam JSON-LD já fazem — mesma classe de risco que lib/seguranca/sanitize.ts
+  // documenta (lógica duplicada diverge silenciosamente quando um dos dois pontos é atualizado e o
+  // outro é esquecido).
   const safeJsonLd = escapeJsonLd(jsonLd);
 
-  // BUG CORRIGIDO (auditoria de SEO): breadcrumb visual real já existe
-  // (Início > Vendedores, ver <nav className="breadcrumb"> em VendedorPage
-  // acima) mas nunca tinha o schema.org BreadcrumbList correspondente —
-  // mesmo padrão já usado em anuncio/[slug]/page.tsx e categoria/[slug]/page.tsx.
+  // Breadcrumb visual real já existe (Início > Vendedores, ver <nav className="breadcrumb"> em
+  // VendedorPage acima) mas nunca tinha o schema.org BreadcrumbList correspondente — mesmo padrão já
+  // usado em anuncio/[slug]/page.tsx e categoria/[slug]/page.tsx.
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',

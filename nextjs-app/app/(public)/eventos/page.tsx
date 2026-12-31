@@ -3,6 +3,7 @@ import React from 'react'
 import type { Metadata } from 'next'
 import { createAnonClient } from '@/lib/supabase-server'
 import { t as _t } from '@/lib/constants'
+import { siglaDoPais } from '@/lib/local/pais-do-local'
 import { compararAgenda, periodoIso, eventoEncerrado } from '@/lib/leiloes/event-date'
 import { escapeJsonLd } from '@/lib/seguranca/json-ld'
 import { organizadorJsonLd } from '@/lib/leiloes/organizador-json-ld'
@@ -13,20 +14,17 @@ import { getLocale } from '@/lib/idioma/locale-server'
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale'
 
 
-// Achado do teste completo do site (2026-08-24) sobre "loading.tsx duplicado
-// no DOM" foi investigado e descartado: é o marcador de streaming SSR do
-// React (<!--$?--> + <template id="B:0">) aparecendo normalmente no HTML
-// cru (curl, sem JS) — o navegador real resolve e remove o fallback na
-// hidratação (confirmado ao vivo: exatamente 2 <main>, sem skeleton, depois
-// de navegar de verdade). O agente de teste capturou isso numa aba que não
-// estava sendo composta visualmente (document.hidden=true), mesma classe de
-// falso alarme já documentada nesta sessão para outras leituras de DOM.
+// Achado do teste completo do site (2026-08-24) sobre "loading.tsx duplicado no DOM" foi investigado e
+// descartado: é o marcador de streaming SSR do React (<!--$?--> + <template id="B:0">) aparecendo
+// normalmente no HTML cru (curl, sem JS) — o navegador real resolve e remove o fallback na hidratação.
+// O agente de teste capturou isso numa aba que não estava sendo composta visualmente
+// (document.hidden=true), mesma classe de falso alarme já documentada nesta sessão para outras
+// leituras de DOM.
 export const revalidate = 3600; // ISR — página de eventos raramente muda
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-27): metadata estática nunca lia
-// tc_lang — título da aba e meta description/OG/Twitter ficavam sempre em
-// português mesmo com ES selecionado. Mesmo padrão de generateMetadata já
-// usado em app/(public)/eventos/[id]/page.tsx.
+// Metadata estática nunca lia tc_lang — título da aba e meta description/OG/Twitter ficavam sempre em
+// português mesmo com ES selecionado. Mesmo padrão de generateMetadata já usado em
+// app/(public)/eventos/[id]/page.tsx.
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLocale();
 
@@ -69,10 +67,9 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       locale: lang === 'es' ? 'es_AR' : 'pt_BR',
       alternateLocale: lang === 'es' ? 'pt_BR' : 'es_AR',
-      // BUG CORRIGIDO (auditoria de SEO): og-home.jpg nunca existiu em
-      // public/assets/ — og:image quebrado (404) em toda a página de
-      // eventos. Mesmo fallback comprovadamente existente já usado em
-      // listagem/page.tsx e anuncio/[slug]/page.tsx.
+      // og-home.jpg nunca existiu em public/assets/ — og:image quebrado (404) em toda a página de
+      // eventos. Mesmo fallback comprovadamente existente já usado em listagem/page.tsx e
+      // anuncio/[slug]/page.tsx.
       images: [{ url: `${SITE_URL}/assets/hero_farm.webp`, width: 1200, height: 630, alt: META.ogAlt }],
     },
     twitter: {
@@ -116,9 +113,8 @@ export default async function EventosPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  // BUG CORRIGIDO (teste completo do site, 2026-08-24): página inteira
-  // ficava fixa em português mesmo com ES selecionado no header — o
-  // componente nunca lia o cookie de idioma nem chamava t().
+  // Página inteira ficava fixa em português mesmo com ES selecionado no header — o componente nunca
+  // lia o cookie de idioma nem chamava t().
   const lang = await getLocale()
   const t = (key: string) => _t(key, lang)
 
@@ -135,20 +131,17 @@ export default async function EventosPage({
   // Usado tanto na ordenação (dentro do try) quanto no JSON-LD (fora dele) —
   // hoisted pra fora do try/catch pra ficar acessível nos dois lugares.
   const now = Date.now();
-  // BUG CORRIGIDO (varredura cruzada de cenários): o catch abaixo só fazia
-  // console.error e deixava `events` vazio — uma falha real de fetch
-  // (rede, RLS) renderizava a MESMA UI de "nenhum evento encontrado",
-  // indistinguível de genuinamente não ter eventos cadastrados.
+  // O catch abaixo só fazia console.error e deixava `events` vazio — uma falha real de fetch (rede,
+  // RLS) renderizava a MESMA UI de "nenhum evento encontrado", indistinguível de genuinamente não ter
+  // eventos cadastrados.
   let loadError = false;
   // Sem ordem, o corte tirava itens ao acaso. Corta os mais antigos.
   const TETO_AGENDA = 300;
 
   try {
-    // Selecionar as colunas necessárias para renderização correta
-    // BUG CORRIGIDO (varredura cruzada de cenários): não selecionava
-    // title_es — ao contrário de `eventos` (já corrigido antes), o título
-    // de um leilão continuava sempre em português na listagem mesmo com
-    // ES selecionado.
+    // Selecionar as colunas necessárias para renderização correta Não selecionava title_es — ao
+    // contrário de `eventos` (já corrigido antes), o título de um leilão continuava sempre em
+    // português na listagem mesmo com ES selecionado.
     let qAuctions = sb.from('auction_events')
       .select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact, organizer_site')
       .neq('status', 'draft')
@@ -168,28 +161,20 @@ export default async function EventosPage({
       ? sb.from('auction_events').select('id, slug, title, title_es, date, cover, status, organizer, organizer_contact, organizer_site').neq('status', 'draft').ilike('title_es', `%${searchQuery}%`).order('date', { ascending: false }).limit(TETO_AGENDA)
       : null
 
-    // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
-    // primeira tentativa desta correção usava .or() com o termo sanitizado
-    // (vírgulas/parênteses trocados por espaço) pra não quebrar a sintaxe do
-    // filtro — mas isso quebrou o próprio caso que motivou a correção: o
-    // botão de GPS gera "Cidade, UF" (com vírgula), e sanitizar o termo
-    // fazia ele nunca mais bater como substring contra location_str, que no
-    // banco SEMPRE tem a vírgula (ex.: "Cascavel, PR"). Buscar por GPS numa
-    // cidade com eventos reais lá voltava "Nenhum evento encontrado" —
-    // reproduzido ao vivo. Corrigido: duas queries SEPARADAS (título e
-    // location_str), cada uma com o termo ORIGINAL sem nenhuma sanitização
-    // (o valor vai como parâmetro do PostgREST, não embutido numa string de
-    // filtro — não precisa escapar vírgula/parênteses), mescladas e
-    // deduplicadas por id em memória. Leilões (auction_events) não têm
-    // coluna de localização, continuam só por título.
-    // BUG CORRIGIDO (retomada da verificação independente, 2ª rodada de
-    // revisão adversarial): esta busca nunca olhava pra title_es/
-    // location_str_es — um visitante em espanhol via título em português na
-    // listagem (a página de detalhe já localizava corretamente) e buscar
-    // pelo termo traduzido pro espanhol voltava "Nenhum evento encontrado"
-    // mesmo com o evento existindo. Mesma técnica já usada acima pra
-    // title/location_str: uma query .ilike() separada por coluna, sem
-    // sanitizar o termo, mescladas e deduplicadas por id.
+    // A primeira tentativa desta correção usava .or() com o termo sanitizado (vírgulas/parênteses
+    // trocados por espaço) pra não quebrar a sintaxe do filtro — mas isso quebrou o próprio caso que
+    // motivou a correção: o botão de GPS gera "Cidade, UF" (com vírgula), e sanitizar o termo fazia
+    // ele nunca mais bater como substring contra location_str, que no banco SEMPRE tem a vírgula (ex.:
+    // "Cascavel, PR"). Buscar por GPS numa cidade com eventos reais lá voltava "Nenhum evento
+    // encontrado" — reproduzido ao vivo. Corrigido: duas queries SEPARADAS (título e location_str),
+    // cada uma com o termo ORIGINAL sem nenhuma sanitização (o valor vai como parâmetro do PostgREST,
+    // não embutido numa string de filtro — não precisa escapar vírgula/parênteses), mescladas e
+    // deduplicadas por id em memória. Leilões (auction_events) não têm coluna de localização,
+    // continuam só por título. Esta busca nunca olhava pra title_es/location_str_es — um visitante em
+    // espanhol via título em português na listagem (a página de detalhe já localizava corretamente) e
+    // buscar pelo termo traduzido pro espanhol voltava "Nenhum evento encontrado" mesmo com o evento
+    // existindo. Mesma técnica já usada acima pra title/location_str: uma query .ilike() separada por
+    // coluna, sem sanitizar o termo, mescladas e deduplicadas por id.
     const qEventosPorTitulo = searchQuery
       ? sb.from('eventos').select(eventosFields).ilike('title', `%${searchQuery}%`).order('created_at', { ascending: false }).limit(TETO_AGENDA)
       : sb.from('eventos').select(eventosFields).order('created_at', { ascending: false }).limit(TETO_AGENDA)
@@ -271,26 +256,20 @@ export default async function EventosPage({
 
     events = [...normalizedAuctions, ...normalizedEventos];
 
-    // BUG CORRIGIDO (teste completo do site, 2026-08-24): ordenação puramente
-    // ascendente por data colocava um leilão encerrado com data já passada
-    // (ex: fechado há 2 semanas) na FRENTE de eventos futuros reais em
-    // "Grandes Destaques Nacionais", só porque uma data passada é
-    // numericamente "menor" que uma futura. Eventos já ocorridos (data válida
-    // e no passado) agora vão para o final da lista, sem deixar de aparecer.
+    // Ordenação puramente ascendente por data colocava um leilão encerrado com data já passada (ex:
+    // fechado há 2 semanas) na FRENTE de eventos futuros reais em "Grandes Destaques Nacionais", só
+    // porque uma data passada é numericamente "menor" que uma futura. Eventos já ocorridos (data
+    // válida e no passado) agora vão para o final da lista, sem deixar de aparecer.
 
-    // BUG CORRIGIDO (reteste do site, 2026-08-25): a correção acima só
-    // funcionava pra auction_events (data ISO) — o byDate/isPast originais
-    // caíam direto no fallback "now+1dia" pra qualquer data da tabela
-    // `eventos`, porque é texto livre em português (ex: "28 de Abril a 06
-    // de Maio", "2 - 6 fev 2026") que `new Date(...)` não consegue
-    // parsear. Resultado: toda "feira" ficava sempre no bucket "upcoming"
-    // com o mesmo valor de fallback, mantendo a ordem de inserção em vez
-    // da ordem real por data — feiras já passadas continuavam aparecendo
-    // antes de eventos futuros de verdade. parseEventDate tenta ISO
-    // primeiro; se falhar, extrai o primeiro dia+mês do texto livre (mesmo
-    // padrão de regex já usado em EventCard.tsx pra exibição) e assume o
-    // ano corrente, com heurística de virada de ano pra meses "passados"
-    // que na verdade são do ano seguinte.
+    // A correção acima só funcionava pra auction_events (data ISO) — o byDate/isPast originais caíam
+    // direto no fallback "now+1dia" pra qualquer data da tabela `eventos`, porque é texto livre em
+    // português (ex: "28 de Abril a 06 de Maio", "2 - 6 fev 2026") que `new Date(...)` não consegue
+    // parsear. Resultado: toda "feira" ficava sempre no bucket "upcoming" com o mesmo valor de
+    // fallback, mantendo a ordem de inserção em vez da ordem real por data — feiras já passadas
+    // continuavam aparecendo antes de eventos futuros de verdade. parseEventDate tenta ISO primeiro;
+    // se falhar, extrai o primeiro dia+mês do texto livre (mesmo padrão de regex já usado em
+    // EventCard.tsx pra exibição) e assume o ano corrente, com heurística de virada de ano pra meses
+    // "passados" que na verdade são do ano seguinte.
     const byDate = (a: AuctionEvent, b: AuctionEvent) => compararAgenda(a, b, now);
     const isPast = (ev: AuctionEvent) => eventoEncerrado(ev.date, now, ev.status);
     const upcoming = events.filter(e => !isPast(e)).sort(byDate);
@@ -317,9 +296,8 @@ export default async function EventosPage({
       const periodo = periodoIso(ev.date, now);
 
       const isOnline = !ev.location || ev.location.toLowerCase().includes('online');
-      // MIGRAÇÃO UUID→SLUG (auditoria de SEO, 2026-09-26): mesmo branch por
-      // kind já usado no <Link> de EventCard.tsx — leilão sempre aponta pra
-      // /leiloes/{slug} (URL canônica de verdade), nunca pra /eventos/{id}.
+      // MIGRAÇÃO UUID→SLUG: mesmo branch por kind já usado no <Link> de EventCard.tsx — leilão sempre
+      // aponta pra /leiloes/{slug} (URL canônica de verdade), nunca pra /eventos/{id}.
       const evUrl = `${SITE_URL}${localizedPath(ev.kind === 'auction' ? `/leiloes/${ev.slug}` : `/eventos/${ev.slug}`, lang)}`;
       return {
         '@type': 'Event',
@@ -337,8 +315,8 @@ export default async function EventosPage({
               name: ev.location || (lang === 'es' ? 'Ubicación del Evento' : 'Local do Evento'),
               address: {
                 '@type': 'PostalAddress',
-                addressLocality: ev.location || 'Brasil',
-                addressCountry: 'BR',
+                addressLocality: ev.location,
+                addressCountry: siglaDoPais(ev.location),
               },
             },
         description: ev.description || ev.title,

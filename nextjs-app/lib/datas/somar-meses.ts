@@ -30,3 +30,18 @@ export function somarMeses(data: Date, meses: number, ancora?: Date | string | n
 export function somarCiclo(data: Date, ciclo: string | null | undefined, vezes = 1, ancora?: Date | string | null): Date {
   return somarMeses(data, (ciclo === 'annual' ? 12 : 1) * vezes, ancora)
 }
+
+interface CicloEmCurso {
+  billing_cycle?: string | null
+  current_period_end?: string | null
+  current_period_start?: string | null
+  credit_until?: string | null
+  created_at?: string | null
+}
+/** Até quando vale o plano se a cobrança do próximo ciclo for paga agora. */
+export function fimDoCicloPago(s: CicloEmCurso, agora = new Date()): Date {
+  const ancora = s.credit_until || s.current_period_start || s.created_at
+  const fim = somarCiclo(s.current_period_end ? new Date(s.current_period_end) : agora, s.billing_cycle, 1, ancora)
+  // Pagou depois de um ciclo inteiro de atraso: o plano vale a partir de hoje.
+  return fim.getTime() <= agora.getTime() ? somarCiclo(agora, s.billing_cycle, 1, ancora) : fim
+}

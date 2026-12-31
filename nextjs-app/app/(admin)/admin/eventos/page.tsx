@@ -10,7 +10,8 @@ import { isSafeExternalUrl } from '@/lib/seguranca/safe-url'
 import { parseEventDate, ultimoDiaDoEvento } from '@/lib/leiloes/event-date'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { intervaloPagina } from '../_lib/listagem'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
 const FORM_VAZIO = {
   title: '', title_es: '', date: '', location_str: '', location_str_es: '', lat: '', lng: '',
@@ -200,8 +201,6 @@ export default function AdminEventos() {
     else loadEventos()
   }
 
-  const totalPages = Math.ceil(total / pageSize)
-  const intervalo = intervaloPagina(currentPage, pageSize, total)
 
   const campoTexto = (campo: Exclude<keyof FormEvento, 'featured'>, rotulo: string, placeholder = '') => (
     <div className="adm-field">
@@ -243,7 +242,7 @@ export default function AdminEventos() {
               {loading ? (
                 <tr><td colSpan={5} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
               ) : eventos.length === 0 ? (
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: '20px' }}>Nenhum evento encontrado.</td></tr>
+                <LinhaVazia colunas={5} texto="Nenhum evento cadastrado." filtrado={!!search} onLimpar={() => { setSearch(''); setCurrentPage(1) }} />
               ) : eventos.map(ev => (
                 <tr key={ev.id}>
                   <td>
@@ -270,13 +269,7 @@ export default function AdminEventos() {
           </table>
         </div>
 
-        <div className="adm-pagination">
-          <div className="adm-pag-info">Mostrando de <strong>{intervalo.de}</strong> até <strong>{intervalo.ate}</strong> de <strong>{total}</strong> eventos</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            <button className="adm-btn adm-btn--outline adm-btn--sm" disabled={currentPage === 1} onClick={() => setCurrentPage(prev => prev - 1)}>Anterior</button>
-            <button className="adm-btn adm-btn--outline adm-btn--sm" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(prev => prev + 1)}>Próxima</button>
-          </div>
-        </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={total} onMudar={setCurrentPage} nome="eventos" />
       </div>
 
       {isModalOpen && (

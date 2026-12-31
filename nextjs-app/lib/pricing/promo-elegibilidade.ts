@@ -1,13 +1,11 @@
 import { createHmac } from 'crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-// Elegibilidade da promoção "50% OFF no primeiro ciclo" -- achado F01 da
-// auditoria de 12/out/2026 (confirmado ao vivo em Pagar.me e Stripe): a
-// promoção é de AQUISIÇÃO e deve valer UMA vez por usuário, mas nada guardava
-// memória disso -- o cancelamento limpa promo_first_cycle_pending/
-// promo_full_price de propósito (senão o cron de reajuste cobraria o preço
-// cheio de uma assinatura já cancelada), então cancelar e reassinar devolvia
-// os 50% indefinidamente (PRO mensal: R$474/ano a menos por usuário).
+// Elegibilidade da promoção "50% OFF no primeiro ciclo" -- achado F01 da auditoria de 12/out/2026: a
+// promoção é de AQUISIÇÃO e deve valer UMA vez por usuário, mas nada guardava memória disso -- o
+// cancelamento limpa promo_first_cycle_pending/promo_full_price de propósito (senão o cron de reajuste
+// cobraria o preço cheio de uma assinatura já cancelada), então cancelar e reassinar devolvia os 50%
+// indefinidamente (PRO mensal: R$474/ano a menos por usuário).
 //
 // Regra: o usuário JÁ CONSUMIU a promoção se tem (ou teve) qualquer assinatura
 // paga de verdade -- preço > 0, com período de acesso concedido (current_period_

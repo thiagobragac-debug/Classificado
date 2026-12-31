@@ -93,18 +93,14 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
 
   const hasFilters = !!(categoria || subcategoria || finalidade || pais || estado || cidade || precoMin || precoMax || destaque || negociavel || debouncedBusca);
 
-  // BUG CORRIGIDO (teste completo do site, 2026-08-24): getPageUrl usava
-  // `filters` (derivado do useSearchParams() do React — uma snapshot do
-  // ÚLTIMO RENDER) como base. Mudar dois filtros em sequência rápida — antes
-  // do router.push do primeiro COMMITAR um re-render com searchParams
-  // atualizado — fazia a segunda chamada mesclar overrides sobre uma
-  // snapshot desatualizada, descartando a primeira mudança em silêncio.
-  // Tentativa de ler window.location.search fresco NÃO resolveu: o
-  // router.push dentro de startTransition não atualiza a URL do navegador
-  // de forma síncrona, então mesmo lendo "ao vivo" a segunda chamada ainda
-  // via a URL antiga. A solução real é uma ref mutável, atualizada
-  // SINCRONAMENTE a cada chamada — não depende de re-render do React nem de
-  // quando o navegador de fato terminar de navegar.
+  // getPageUrl usava `filters` (derivado do useSearchParams() do React — uma snapshot do ÚLTIMO
+  // RENDER) como base. Mudar dois filtros em sequência rápida — antes do router.push do primeiro
+  // COMMITAR um re-render com searchParams atualizado — fazia a segunda chamada mesclar overrides
+  // sobre uma snapshot desatualizada, descartando a primeira mudança em silêncio. Tentativa de ler
+  // window.location.search fresco NÃO resolveu: o router.push dentro de startTransition não atualiza a
+  // URL do navegador de forma síncrona, então mesmo lendo "ao vivo" a segunda chamada ainda via a URL
+  // antiga. A solução real é uma ref mutável, atualizada SINCRONAMENTE a cada chamada — não depende de
+  // re-render do React nem de quando o navegador de fato terminar de navegar.
   const latestFiltersRef = useRef<AdsFilters>(filters);
   useEffect(() => { latestFiltersRef.current = filters; }, [filters]);
 
@@ -130,16 +126,13 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
     if (f.ordem && f.ordem !== 'featured') params.set('ordem', f.ordem);
     if (p > 1) params.set('page', p.toString());
 
-    // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-    // em /categoria/[slug] (e /es/categoria/[slug]), "Todas as Categorias"
-    // chamava setCategoria('') que só limpava o QUERY PARAM `categoria` —
-    // mas a categoria dessa rota vem do SLUG na URL, não de um query param,
-    // e resolveCategoryContext (app/(public)/categoria/[slug]/page.tsx) cai
-    // de volta pro slug sempre que o override (`?categoria=`) vem vazio.
-    // Resultado: "Todas as Categorias" não fazia nada, ficava preso na
-    // mesma categoria. Trocar para OUTRA categoria específica já funciona
-    // (o override bate um id válido), só limpar pra vazio precisa sair da
-    // rota /categoria/[slug] de vez — vai pra /listagem (preservando /es).
+    // Em /categoria/[slug] (e /es/categoria/[slug]), "Todas as Categorias" chamava setCategoria('')
+    // que só limpava o QUERY PARAM `categoria` — mas a categoria dessa rota vem do SLUG na URL, não de
+    // um query param, e resolveCategoryContext (app/(public)/categoria/[slug]/page.tsx) cai de volta
+    // pro slug sempre que o override (`?categoria=`) vem vazio. Resultado: "Todas as Categorias" não
+    // fazia nada, ficava preso na mesma categoria. Trocar para OUTRA categoria específica já funciona
+    // (o override bate um id válido), só limpar pra vazio precisa sair da rota /categoria/[slug] de
+    // vez — vai pra /listagem (preservando /es).
     //
     // ATENÇÃO: checa se `categoria` foi passado EXPLICITAMENTE vazio em
     // `overrides` (a intenção real de "limpar categoria" agora, nesta

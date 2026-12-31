@@ -9,11 +9,9 @@ type ConfirmContextType = {
 
 const ConfirmContext = createContext<ConfirmContextType | undefined>(undefined)
 
-// BUG CORRIGIDO (auditoria de cobertura de i18n em todas as páginas de
-// cliente, retomada da validação "sem exceção"): título/botões padrão
-// hardcoded em português — o componente não tinha nenhuma noção de idioma,
-// então qualquer chamador que não passasse um título traduzido (a maioria)
-// mostrava "Confirmação" mesmo com tc_lang=es.
+// título/botões padrão hardcoded em português — o componente não tinha nenhuma noção de idioma, então
+// qualquer chamador que não passasse um título traduzido (a maioria) mostrava "Confirmação" mesmo com
+// tc_lang=es.
 const DEFAULT_TITLE = { pt: 'Confirmação', es: 'Confirmación' } as const
 const BUTTON_LABELS = { pt: { cancel: 'Cancelar', confirm: 'Confirmar' }, es: { cancel: 'Cancelar', confirm: 'Confirmar' } } as const
 
@@ -29,12 +27,10 @@ type PendingConfirm = { message: string; title: string; resolve: (value: boolean
 
 export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
   const { lang } = useLang()
-  // BUG CORRIGIDO (varredura cruzada de cenários): um único slot de
-  // `resolver` era sobrescrito por uma segunda chamada de confirm() antes da
-  // primeira ser respondida — o `await confirm(...)` da PRIMEIRA chamada
-  // ficava pendurado pra sempre (nunca resolve), já que seu resolver foi
-  // perdido. Agora as chamadas entram numa fila e são exibidas uma de cada
-  // vez, na ordem em que chegaram.
+  // Um único slot de `resolver` era sobrescrito por uma segunda chamada de confirm() antes da primeira
+  // ser respondida — o `await confirm(...)` da PRIMEIRA chamada ficava pendurado pra sempre (nunca
+  // resolve), já que seu resolver foi perdido. Agora as chamadas entram numa fila e são exibidas uma
+  // de cada vez, na ordem em que chegaram.
   const [queue, setQueue] = useState<PendingConfirm[]>([])
   const current = queue[0] ?? null
   const abertasRef = useRef(new Set<string>())

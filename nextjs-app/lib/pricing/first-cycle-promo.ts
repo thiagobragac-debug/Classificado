@@ -5,8 +5,9 @@
 // alertando que o modal mostra um valor e o /api/checkout cobra outro se as
 // duas contas divergirem).
 //
-// Regra central: cupom manual e promoção automática NUNCA se somam -- usa
-// sempre o MAIOR desconto entre os dois (Math.min dos preços resultantes).
+// Regra central: cupom manual e promoção automática NUNCA se somam. Vale o que
+// sai mais barato em 12 meses: a promoção é só do 1º mês (ou 1º ano, no anual), e
+// o cupom vale em todas as cobranças. Quem prefere a promoção remove o cupom.
 // Empate exato: a promoção vence, de propósito -- ela é reversível por
 // design (promo_first_cycle_pending faz o preço voltar ao cheio depois do
 // 1o ciclo), enquanto nada aqui nunca reajusta o preço de um cupom, então
@@ -23,18 +24,14 @@ export interface FirstCyclePromoInput {
   /** Preço base já com plans.promotional_price (desconto manual permanente, se configurado) e o ajuste anual (×0.8×12) aplicados -- a mesma variável `basePrice` de checkout/route.ts. Cupom continua sendo aplicado sobre ESTE valor (comportamento preservado, pré-existente a esta feature). */
   basePrice: number
   /**
-   * BUG CRÍTICO CORRIGIDO (achado por revisão adversarial, 27/set/2026):
-   * a promoção automática de 50% estava sendo calculada sobre `basePrice`
-   * (que já podia estar reduzido por plans.promotional_price) em vez do
-   * preço CHEIO do plano -- um plano com price=79 e promotional_price=59
-   * virava 59*0.5=29.50 no checkout real, enquanto a página /planos
-   * calculava corretamente Math.min(59, 79*0.5)=39.50 (os dois descontos
-   * NUNCA deveriam se compor). `fullPrice` é o preço cheio do plano, com o
-   * ajuste anual (×0.8×12) aplicado mas SEM promotional_price -- usado
-   * exclusivamente para calcular os 50% da promoção automática, que
-   * compete com o resultado de (promotional_price + cupom) via Math.min,
-   * nunca soma. Também é este o valor correto a gravar em
-   * subscriptions.promo_full_price (o preço a restaurar depois do 1o
+   * A promoção automática de 50% estava sendo calculada sobre `basePrice` (que já podia estar
+   * reduzido por plans.promotional_price) em vez do preço CHEIO do plano -- um plano com price=79
+   * e promotional_price=59 virava 59*0.5=29.50 no checkout real, enquanto a página /planos
+   * calculava corretamente Math.min(59, 79*0.5)=39.50 (os dois descontos NUNCA deveriam se
+   * compor). `fullPrice` é o preço cheio do plano, com o ajuste anual (×0.8×12) aplicado mas SEM
+   * promotional_price -- usado exclusivamente para calcular os 50% da promoção automática, que
+   * compete com o resultado de (promotional_price + cupom) via Math.min, nunca soma. Também é este
+   * o valor correto a gravar em subscriptions.promo_full_price (o preço a restaurar depois do 1o
    * ciclo é o preço CHEIO do plano, não o promotional_price).
    */
   fullPrice: number
@@ -44,6 +41,8 @@ export interface FirstCyclePromoInput {
   planElegivel: boolean
   coupon?: CouponInput | null
   useUsd: boolean
+  /** No anual, 12 meses são uma cobrança só. */
+  anual?: boolean
 }
 
 export interface FirstCyclePromoResult {
@@ -85,7 +84,10 @@ export function calcularPrecoComMaiorDesconto(input: FirstCyclePromoInput): Firs
   // caminho antigo (basePrice, com ou sem cupom).
   const precoComPromo = promoAplicavel ? input.fullPrice * 0.5 : input.basePrice
 
-  const promoVenceu = promoAplicavel && precoComPromo <= precoComCupom
+  const cobrancasSeguintes = input.anual ? 0 : 11
+  const totalComPromo = precoComPromo + cobrancasSeguintes * input.fullPrice
+  const totalComCupom = (1 + cobrancasSeguintes) * precoComCupom
+  const promoVenceu = promoAplicavel && (!cupomTemEfeito ? precoComPromo <= precoComCupom : totalComPromo <= totalComCupom)
   const finalPrice = promoVenceu ? precoComPromo : precoComCupom
 
   // Mesmo arredondamento final de checkout/route.ts:349 (resíduo de ponto
@@ -93,19 +95,15 @@ export function calcularPrecoComMaiorDesconto(input: FirstCyclePromoInput): Firs
   return { finalPrice: Math.round(finalPrice * 100) / 100, promoVenceu, cupomTemEfeito }
 }
 
-// BUG CORRIGIDO (achado por revisão adversarial, 27/set/2026): .includes()
-// puro casava qualquer plano cujo nome contivesse "pro" ou "premium" como
-// substring (ex.: um futuro "Perfil Profissional" ou "Produtor Aprovado").
-// Word-boundary sozinho não bastaria: um plano futuro chamado "Premium
-// Antigo" tem "Premium" como palavra REAL isolada, não uma substring
-// acidental -- ainda assim não deveria herdar esta promoção. A promoção
-// foi pedida especificamente para "Produtor PRO" e "Premium" (os únicos 2
-// planos pagos hoje) -- allowlist por nome EXATO (normalizado por
-// case/espaços) é mais previsível e seguro do que qualquer heurística de
-// substring: só esses 2 nomes ativam a promoção, nunca uma correspondência
-// parcial. Se um admin renomear um desses planos no futuro, a promoção
-// para de se aplicar a ele (efeito visível na hora, não um bug silencioso
-// ativando em plano errado).
+// .includes() puro casava qualquer plano cujo nome contivesse "pro" ou "premium" como substring (ex.:
+// um futuro "Perfil Profissional" ou "Produtor Aprovado"). Word-boundary sozinho não bastaria: um
+// plano futuro chamado "Premium Antigo" tem "Premium" como palavra REAL isolada, não uma substring
+// acidental -- ainda assim não deveria herdar esta promoção. A promoção foi pedida especificamente
+// para "Produtor PRO" e "Premium" (os únicos 2 planos pagos hoje) -- allowlist por nome EXATO
+// (normalizado por case/espaços) é mais previsível e seguro do que qualquer heurística de substring:
+// só esses 2 nomes ativam a promoção, nunca uma correspondência parcial. Se um admin renomear um
+// desses planos no futuro, a promoção para de se aplicar a ele (efeito visível na hora, não um bug
+// silencioso ativando em plano errado).
 const NOMES_PLANOS_ELEGIVEIS_PROMO = ['produtor pro', 'premium']
 
 export function planElegivelParaPromo(planName: string): boolean {

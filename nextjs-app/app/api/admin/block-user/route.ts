@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
@@ -33,29 +32,15 @@ async function comLanceAoVivo(admin: ReturnType<typeof createAdminClient>, userI
 }
 
 export async function POST(request: Request) {
-  // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts — rota admin mais
-  // privilegiada, sem checagem de Origin antes desta correção.
+  // Ver comentário em lib/seguranca/csrf-origin.ts — rota admin mais privilegiada, sem checagem de
+  // Origin antes desta correção.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
   // ─── Quem está chamando é admin? ────────────────────────────────
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
+  const { erro, supabase, user } = await exigirAdmin()
+  if (erro) return erro
 
   // ─── Payload ────────────────────────────────────────────────────
   let body: { userIds?: unknown; blocked?: unknown }
@@ -80,14 +65,11 @@ export async function POST(request: Request) {
   // ─── Escrita + revogação ────────────────────────────────────────
   const admin = createAdminClient()
 
-  // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): is_admin em
-  // user_secrets é um booleano plano — não existe hierarquia entre admins
-  // (nenhum "super_admin"). Sem esta checagem, uma única conta admin
-  // comprometida (sessão roubada, XSS) conseguia banir instantaneamente
-  // (ban_duration de ~100 anos) todos os outros admins da plataforma,
-  // incluindo o dono da conta, sem segunda aprovação. Bloquear outro admin
-  // continua possível diretamente no banco, se o negócio precisar disso —
-  // só deixa de ser um botão de um clique na API.
+  // is_admin em user_secrets é um booleano plano — não existe hierarquia entre admins (nenhum
+  // "super_admin"). Sem esta checagem, uma única conta admin comprometida (sessão roubada, XSS)
+  // conseguia banir instantaneamente (ban_duration de ~100 anos) todos os outros admins da plataforma,
+  // incluindo o dono da conta, sem segunda aprovação. Bloquear outro admin continua possível
+  // diretamente no banco, se o negócio precisar disso — só deixa de ser um botão de um clique na API.
   if (blocked) {
     const { data: targetsAdmin } = await admin
       .from('user_secrets')
@@ -154,8 +136,7 @@ export async function POST(request: Request) {
     )
   }
 
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
+  // Ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
   await logAdminAction(supabase, blocked ? 'block_user' : 'unblock_user', 'user', userIds.join(','), { userIds, ...(blocked ? { cobranca } : {}) })
 
   const lancesAoVivo = blocked ? await comLanceAoVivo(admin, userIds) : []

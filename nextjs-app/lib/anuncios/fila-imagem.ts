@@ -54,6 +54,16 @@ export async function naFilaDeImagem<T>(tarefa: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * JPEG, PNG, WebP ou GIF pelos primeiros bytes, sem abrir. O tipo que o navegador declara não vale:
+ * um SVG com filtros, chamado de PNG, ocupava o servidor por segundos com poucas centenas de bytes.
+ */
+export function ehFotoDeVerdade(b: Buffer): boolean {
+  const inicio = b.toString('latin1', 0, 12)
+  return inicio.startsWith('\xff\xd8\xff') || inicio.startsWith('\x89PNG\r\n\x1a\n') || /^GIF8[79]a/.test(inicio)
+    || (inicio.startsWith('RIFF') && inicio.endsWith('WEBP'))
+}
+
 /** Lê só o cabeçalho. */
 export async function cabeNaMemoria(bytes: Buffer): Promise<boolean> {
   const { width = 0, height = 0, channels = 4, depth } = await sharp(bytes).metadata()

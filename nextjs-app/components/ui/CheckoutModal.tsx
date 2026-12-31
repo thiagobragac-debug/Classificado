@@ -23,13 +23,10 @@ import CampoCupom from './checkout-modal/CampoCupom'
 import DadosDeCobranca from './checkout-modal/DadosDeCobranca'
 import FormularioCartao from './checkout-modal/FormularioCartao'
 
-// BUG CORRIGIDO (validação de 2026-08-26): o tipo tinha 'pix'/'boleto',
-// e existia um METHOD_LABELS (⚡ PIX / 🧾 Boleto) nunca renderizado em
-// lugar nenhum — nenhum dos 4 gateways aceita esses métodos
-// (TOKENIZED_GATEWAYS abaixo só cobre cartão), e não há setter pra
-// paymentMethod mudar de 'card'. Código morto de uma seleção de método
-// que nunca chegou a existir na UI — removido, junto do FAQ que prometia
-// Pix/boleto em /planos.
+// O tipo tinha 'pix'/'boleto', e existia um METHOD_LABELS (⚡ PIX / 🧾 Boleto) nunca renderizado em
+// lugar nenhum — nenhum dos 4 gateways aceita esses métodos (TOKENIZED_GATEWAYS abaixo só cobre
+// cartão), e não há setter pra paymentMethod mudar de 'card'. Código morto de uma seleção de método
+// que nunca chegou a existir na UI — removido, junto do FAQ que prometia Pix/boleto em /planos.
 type PaymentMethod = 'card'
 
 // Gateways que tokenizam o cartão no browser, com o próprio SDK do provedor
@@ -62,15 +59,12 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const [error, setError] = useState('')
   const [gatewayConfig, setGatewayConfig] = useState<ConfigDoGateway | null>(null)
   const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null)
-  // BUG CORRIGIDO (feature aprovada pelo usuário): trocar entre dois planos
-  // PAGOS (ex. Pro→Premium) mandava o usuário preencher endereço/dados de
-  // cobrança e às vezes até cartão de novo — dados que o caminho nativo de
-  // troca (updateSubscriptionPlan, que opera na assinatura já existente no
-  // gateway) simplesmente descarta, nunca usa. `/api/checkout/init` agora
-  // prevê isso ANTES do formulário aparecer (mesma condição exata que
-  // /api/checkout aplica de verdade — ver isNativePlanSwitchEligible em
-  // lib/gateways/index.ts), então o check acontece no mount do modal, não
-  // no submit do Step 1.
+  // Trocar entre dois planos PAGOS (ex. Pro→Premium) mandava o usuário preencher endereço/dados de
+  // cobrança e às vezes até cartão de novo — dados que o caminho nativo de troca
+  // (updateSubscriptionPlan, que opera na assinatura já existente no gateway) simplesmente descarta,
+  // nunca usa. `/api/checkout/init` agora prevê isso ANTES do formulário aparecer (mesma condição
+  // exata que /api/checkout aplica de verdade — ver isNativePlanSwitchEligible em
+  // lib/gateways/index.ts), então o check acontece no mount do modal, não no submit do Step 1.
   const [initializing, setInitializing] = useState(true)
   const [isNativePlanSwitch, setIsNativePlanSwitch] = useState(false)
   const [trocandoCartao, setTrocandoCartao] = useState(false)
@@ -116,25 +110,19 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const resumo = montarResumo({ plan, planName, billingCycle, gatewayConfig, coupon, isNativePlanSwitch, lang, t })
   const { finalPrice, promoVenceu, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, credito, diferenca } = resumo
 
-  // --- Idempotency nonce ---
-  // BUG CORRIGIDO (validação do zero, 3ª rodada): antes era gerado dentro
-  // do efeito que reage a `gatewayConfig`, que muda de referência sempre
-  // que handleBillingSubmit roda de novo — inclusive num "← Voltar" +
-  // reenviar dentro da MESMA sessão de checkout. Isso trocava o nonce de
-  // idempotência no meio de um retry genuíno (ex.: resposta do servidor
-  // perdida por timeout após já ter tido sucesso), abrindo uma janela
-  // estreita pra aplicar a mesma troca de plano/proração duas vezes. Um
-  // checkoutId por ABERTURA do modal (gerado uma vez, na montagem) é o
-  // nonce certo — mesmo valor em qualquer retry dentro da mesma tentativa,
-  // valor novo só quando o modal reabre de verdade.
+  // --- Idempotency nonce --- Antes era gerado dentro do efeito que reage a `gatewayConfig`, que muda
+  // de referência sempre que handleBillingSubmit roda de novo — inclusive num "← Voltar" + reenviar
+  // dentro da MESMA sessão de checkout. Isso trocava o nonce de idempotência no meio de um retry
+  // genuíno (ex.: resposta do servidor perdida por timeout após já ter tido sucesso), abrindo uma
+  // janela estreita pra aplicar a mesma troca de plano/proração duas vezes. Um checkoutId por ABERTURA
+  // do modal (gerado uma vez, na montagem) é o nonce certo — mesmo valor em qualquer retry dentro da
+  // mesma tentativa, valor novo só quando o modal reabre de verdade.
   //
-  // EXCEÇÃO (achado ao vivo no Pagar.me/Stripe, 03/out/2026): o servidor usa
-  // este id como chave de idempotência do gateway (e da trava do checkout).
-  // Depois de uma RECUSA DEFINITIVA (HTTP 402 — cartão recusado), repetir o
-  // mesmo id devolve a mesma resposta em cache/lock e o usuário nunca
-  // conseguiria tentar outro cartão sem fechar e reabrir o modal. Por isso o
-  // 402 (e só ele) rotaciona o id; erros ambíguos (timeout/502) mantêm o
-  // mesmo id de propósito, pra o retry ser deduplicado.
+  // EXCEÇÃO: o servidor usa este id como chave de idempotência do gateway (e da trava do checkout).
+  // Depois de uma RECUSA DEFINITIVA (HTTP 402 — cartão recusado), repetir o mesmo id devolve a mesma
+  // resposta em cache/lock e o usuário nunca conseguiria tentar outro cartão sem fechar e reabrir o
+  // modal. Por isso o 402 (e só ele) rotaciona o id; erros ambíguos (timeout/502) mantêm o mesmo id de
+  // propósito, pra o retry ser deduplicado.
   const [checkoutId, setCheckoutId] = useState(() => crypto.randomUUID())
 
   // --- Checa de saída se esta troca vai cair no caminho nativo (sem
@@ -216,22 +204,18 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     if (gatewayName === 'stripe' && gatewayPublicKey) {
       setStripePromise(loadStripe(gatewayPublicKey))
     } else if (gatewayName === 'mercadopago' && gatewayPublicKey) {
-      // GAP CORRIGIDO (auditoria completa de i18n, 2026-08-26/27): locale do
-      // Brick do Mercado Pago vinha fixo em 'pt-BR' mesmo com tc_lang=es. O
-      // SDK (@mercadopago/sdk-react) só aceita um conjunto fechado de
-      // variantes regionais — es-AR é a mais comum pro público platino
-      // (Argentina/Uruguai/Paraguai), mesma convenção já usada em
+      // Locale do Brick do Mercado Pago vinha fixo em 'pt-BR' mesmo com tc_lang=es. O SDK
+      // (@mercadopago/sdk-react) só aceita um conjunto fechado de variantes regionais — es-AR é a mais
+      // comum pro público platino (Argentina/Uruguai/Paraguai), mesma convenção já usada em
       // components/ads/AdCard.tsx pra Intl.NumberFormat/toLocaleDateString.
       initMercadoPago(gatewayPublicKey, { locale: lang === 'es' ? 'es-AR' : 'pt-BR' })
     }
   }, [gatewayName, gatewayPublicKey, lang])
 
-  // --- Coupon ---
-  // BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25): lia a tabela
-  // `coupons` direto com a anon key — parou de ser possível quando a RLS
-  // virou admin-only (a policy antiga permitia qualquer autenticado
-  // listar/criar cupom, inclusive de 100% off). O preview agora passa por
-  // uma rota de servidor que faz a mesma checagem sem expor a tabela.
+  // --- Coupon --- Lia a tabela `coupons` direto com a anon key — parou de ser possível quando a RLS
+  // virou admin-only (a policy antiga permitia qualquer autenticado listar/criar cupom, inclusive de
+  // 100% off). O preview agora passa por uma rota de servidor que faz a mesma checagem sem expor a
+  // tabela.
   const handleApplyCoupon = async () => {
     if (!couponCode) return
     setLoadingCoupon(true)
@@ -264,11 +248,9 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     return true
   }
 
-  // --- Step 1: billing data ---
-  // BUG CORRIGIDO (feature aprovada pelo usuário): chamava /api/checkout/init
-  // aqui, no submit — agora essa chamada acontece no mount do modal (ver
-  // useEffect acima), porque a decisão de MOSTRAR este formulário ou não já
-  // depende do resultado dela (isNativePlanSwitch). Aqui só valida e avança.
+  // --- Step 1: billing data --- Chamava /api/checkout/init aqui, no submit — agora essa chamada
+  // acontece no mount do modal (ver useEffect acima), porque a decisão de MOSTRAR este formulário ou
+  // não já depende do resultado dela (isNativePlanSwitch). Aqui só valida e avança.
   const handleBillingSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!gatewayConfig) {
@@ -315,13 +297,11 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     setLoading(true)
     setError('')
     try {
-      // BUG CORRIGIDO (feature aprovada pelo usuário): doc/phone/endereço
-      // nunca são preenchidos na troca nativa entre planos pagos (o
-      // formulário de cobrança é pulado de propósito — ver isNativePlanSwitch
-      // acima) — validar como se fossem obrigatórios aqui travava a única
-      // ação disponível nessa tela com "CPF ou CNPJ inválido" sempre.
-      // /api/checkout já trata billingData/billingAddress como opcionais
-      // (só usados pra criar uma assinatura NOVA, não pro caminho nativo).
+      // doc/phone/endereço nunca são preenchidos na troca nativa entre planos pagos (o formulário de
+      // cobrança é pulado de propósito — ver isNativePlanSwitch acima) — validar como se fossem
+      // obrigatórios aqui travava a única ação disponível nessa tela com "CPF ou CNPJ inválido"
+      // sempre. /api/checkout já trata billingData/billingAddress como opcionais (só usados pra criar
+      // uma assinatura NOVA, não pro caminho nativo).
       let docClean = ''
       let phoneClean = ''
       let billingAddress: Record<string, string> | undefined
@@ -466,18 +446,14 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     }
   }
 
-  // BUG CORRIGIDO (validação do zero, 3ª rodada): o Brick de cartão do
-  // Mercado Pago (CardPayment) recebia `initialization`/`onSubmit` como
-  // literais inline — recriados em TODA re-renderização do modal. O SDK
-  // (@mercadopago/sdk-react) usa esses props como dependência de efeito
-  // por IDENTIDADE: uma re-renderização enquanto o Brick ainda está
-  // inicializando (initBrick é assíncrono) podia disparar duas chamadas a
-  // create() pro mesmo container, produzindo "Bricks.create: initialization
-  // failed" de forma repetida — reproduzido de forma independente por 2
-  // rodadas de validação. handleServerCheckout muda de identidade a cada
-  // render (fecha sobre vários estados do formulário), então o callback do
-  // Brick usa uma ref pra sempre chamar a versão mais recente sem forçar
-  // o Brick a remontar.
+  // O Brick de cartão do Mercado Pago (CardPayment) recebia `initialization`/`onSubmit` como literais
+  // inline — recriados em TODA re-renderização do modal. O SDK (@mercadopago/sdk-react) usa esses
+  // props como dependência de efeito por IDENTIDADE: uma re-renderização enquanto o Brick ainda está
+  // inicializando (initBrick é assíncrono) podia disparar duas chamadas a create() pro mesmo
+  // container, produzindo "Bricks.create: initialization failed" de forma repetida — reproduzido de
+  // forma independente por 2 rodadas de validação. handleServerCheckout muda de identidade a cada
+  // render (fecha sobre vários estados do formulário), então o callback do Brick usa uma ref pra
+  // sempre chamar a versão mais recente sem forçar o Brick a remontar.
   const handleServerCheckoutRef = useRef(handleServerCheckout)
   useEffect(() => { handleServerCheckoutRef.current = handleServerCheckout })
 
@@ -637,13 +613,11 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
 
               {paymentMethod === 'card' && gatewayConfig?.gateway === 'stripe' && stripePromise && gatewayConfig.clientSecret && (
                 <div style={{ marginBottom: '1.5rem' }}>
-                  {/* GAP CORRIGIDO (auditoria completa de i18n, 2026-08-26/27):
-                      o SDK do Stripe (@stripe/stripe-js) aceita `locale` nas
-                      options do Elements — sem ele, o PaymentElement usava
-                      auto-detect do navegador, inconsistente com o idioma
-                      escolhido no site (tc_lang). 'es-419' é a variante de
-                      espanhol latino-americano do Stripe — mais adequada pro
-                      público do Mercosul do que o 'es' genérico (Espanha). */}
+                  {/* O SDK do Stripe (@stripe/stripe-js) aceita `locale` nas options do Elements —
+                      sem ele, o PaymentElement usava auto-detect do navegador, inconsistente com o
+                      idioma escolhido no site (tc_lang). 'es-419' é a variante de espanhol
+                      latino-americano do Stripe — mais adequada pro público do Mercosul do que o
+                      'es' genérico (Espanha). */}
                   <Elements key={gatewayConfig.clientSecret} stripe={stripePromise} options={{ clientSecret: gatewayConfig.clientSecret, locale: lang === 'es' ? 'es-419' : 'pt-BR' }}>
                     <StripeCartaoForm
                       lang={lang}

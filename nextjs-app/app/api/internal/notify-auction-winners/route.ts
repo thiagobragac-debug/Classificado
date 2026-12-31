@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
-import { avisarVencedores } from '@/lib/emails/auction-emails'
+import { avisarCancelamento, avisarVencedores } from '@/lib/emails/auction-emails'
 
-// Avisa quem deu o maior lance nos leilões que o banco encerrou sozinho (48 h
-// depois da data) e repete os avisos que falharam. Chamada por
-// .github/workflows/daily-cron.yml.
+// Avisa quem deu o maior lance nos leilões encerrados e quem deu lance nos cancelados,
+// e repete os avisos que falharam. O banco chama quando um leilão termina e uma vez por dia.
 export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret) {
@@ -15,11 +14,13 @@ export async function GET(req: Request) {
   if (!assinaturaConfere(`Bearer ${cronSecret}`, req.headers.get('authorization'))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  const { data, error } = await createAdminClient().from('auction_events').select('id').eq('status', 'closed')
-    .order('date', { ascending: false }).limit(50)
+  const { data, error } = await createAdminClient().from('auction_events').select('id, status').in('status', ['closed', 'cancelled'])
+    .order('date', { ascending: false }).limit(100)
   if (error) {
     console.error('[NotifyAuctionWinners]', error.message)
     return NextResponse.json({ error: 'Falha ao ler os leilões.' }, { status: 500 })
   }
-  return NextResponse.json(await avisarVencedores((data ?? []).map(l => l.id)))
+  const ids = (status: string) => (data ?? []).filter(l => l.status === status).map(l => l.id)
+  const a = await avisarVencedores(ids('closed')), b = await avisarCancelamento(ids('cancelled'))
+  return NextResponse.json({ enviados: a.enviados + b.enviados, falhas: a.falhas + b.falhas })
 }

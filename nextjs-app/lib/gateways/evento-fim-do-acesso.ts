@@ -14,17 +14,13 @@ export async function encerrarAcesso({ supabase, gateway, event, sub, effectiveT
   sub: AssinaturaRow
   effectiveType: WebhookEvent['type']
 }): Promise<void> {
-  // BUG CORRIGIDO (validação adversarial final): sub é encontrado pelo
-  // gateway_subscription_id do evento — no cancelamento real de uma
-  // assinatura ANTIGA durante uma troca entre gateways diferentes
-  // (fallback "cancela e cria nova" logo acima em checkout/route.ts),
-  // esse ID nunca muda de linha, mas o usuário já pode ter uma
-  // assinatura NOVA e ativa por cima. Se este webhook de cancelamento
-  // chegar atrasado (comum: o gateway confirma o cancelamento de forma
-  // assíncrona), o downgrade abaixo sobrescreveria o entitlement da
-  // assinatura nova com 'free', mesmo o cliente pagando em dia. Descarta
-  // se já existe uma assinatura mais recente pra este usuário.
-  // Tentativa abandonada não conta; a pendente conta, porque pode estar sendo
+  // Sub é encontrado pelo gateway_subscription_id do evento — no cancelamento real de uma assinatura
+  // ANTIGA durante uma troca entre gateways diferentes (fallback "cancela e cria nova" logo acima em
+  // checkout/route.ts), esse ID nunca muda de linha, mas o usuário já pode ter uma assinatura NOVA e
+  // ativa por cima. Se este webhook de cancelamento chegar atrasado (comum: o gateway confirma o
+  // cancelamento de forma assíncrona), o downgrade abaixo sobrescreveria o entitlement da assinatura
+  // nova com 'free', mesmo o cliente pagando em dia. Descarta se já existe uma assinatura mais recente
+  // pra este usuário. Tentativa abandonada não conta; a pendente conta, porque pode estar sendo
   // ativada neste instante e o rebaixamento passaria por cima dela.
   const { data: maisRecentes, error: maisRecentesErr } = await comNovaTentativa(() => supabase
     .from('subscriptions')
@@ -65,6 +61,9 @@ export async function encerrarAcesso({ supabase, gateway, event, sub, effectiveT
     }
   }
 
+  // Falha antiga que chegou depois de a pessoa cancelar: o perfil segue como cancelado.
+  if (effectiveType === 'payment.failed' && sub.status === 'cancelled') return
+
   const statusToSet = effectiveType === 'subscription.cancelled' ? 'cancelled' : 'past_due'
 
   const profileUpdate: { subscription_status: string; plan_expires_at?: null } = { subscription_status: statusToSet }
@@ -85,11 +84,9 @@ export async function encerrarAcesso({ supabase, gateway, event, sub, effectiveT
       console.error(`[Webhook:${gateway}] Plano vencido NÃO rebaixado (sub ${sub.id}):`, secErr3.message)
       await logWebhookFailure(supabase, gateway, event.type, 'entitlement_update_failed', { subscriptionId: sub.id })
     }
-    // BUG CORRIGIDO (achado ao vivo, 03/out/2026): este rebaixamento
-    // nunca agendava o prazo de graça dos anúncios excedentes (só
-    // enforce_plan_expiration agenda, e ele exige plan<>'free' e
-    // plan_expires_at preenchido -- justamente o que acabou de ser
-    // zerado aqui). Resultado: 5 anúncios ativos num plano Grátis de 3,
+    // Este rebaixamento nunca agendava o prazo de graça dos anúncios excedentes (só
+    // enforce_plan_expiration agenda, e ele exige plan<>'free' e plan_expires_at preenchido --
+    // justamente o que acabou de ser zerado aqui). Resultado: 5 anúncios ativos num plano Grátis de 3,
     // para sempre.
     await reavaliarCotaAnuncios(supabase, sub.user_id, 'GRATIS')
   }

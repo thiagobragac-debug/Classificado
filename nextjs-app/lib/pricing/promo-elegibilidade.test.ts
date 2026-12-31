@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo, STATUS_QUE_PROVAM_PAGAMENTO } from './promo-elegibilidade';
 
-// F01 (auditoria 12/out/2026): a promoção vale uma vez por usuário. Estes testes
-// usam um Supabase falso que APLICA os filtros de verdade (o fake de
-// promo-reajuste.test.ts ignora todos), então remover um filtro da regra quebra
+// F01: a promoção vale uma vez por usuário. Estes testes usam um Supabase falso que APLICA os filtros
+// de verdade (o fake de promo-reajuste.test.ts ignora todos), então remover um filtro da regra quebra
 // o teste.
 type Linha = { id: string; user_id: string; price: number; status: string; current_period_end: string | null; payer_doc_hash?: string | null };
 

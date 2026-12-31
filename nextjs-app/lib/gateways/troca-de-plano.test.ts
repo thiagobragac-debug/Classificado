@@ -107,6 +107,15 @@ it('cobra a partir do que foi pago: promoção paga mais, descida desfeita não 
   expect((await comprar({ planId: 'm' })).status).toBe(200)
   expect([pedidos.length, sub().plan, sub().price, acesso()]).toEqual([0, 'Premium', 149, 'premium'])
 })
+it.each(['pagarme', 'stripe'])('%s: comprou na promoção, marcou a descida e desistiu dela: não paga nada para voltar', async g => {
+  assinante(g, 'premium', { plan: 'Produtor PRO', price: 79, paid_price: 74.5 }); rede()
+  const corpos: string[] = []; const f = fetch
+  vi.stubGlobal('fetch', (u: string, o: any = {}) => { if ((o.method || 'GET') !== 'GET') corpos.push(String(o.body)); return f(u, o) })
+  expect(await previsao('m')).toMatchObject({ isNativePlanSwitch: true, planoMenor: false, descidaEm: null, cobrancaHoje: null, diferenca: { pagoNoCiclo: 0, fracao: 0 } })
+  expect((await comprar({ planId: 'm', finalPrice: 149, displayCurrency: 'BRL' })).status).toBe(200)
+  expect([pedidos.length, sub().plan, sub().price, sub().paid_price, acesso()]).toEqual([0, 'Premium', 149, 74.5, 'premium'])
+  expect(corpos.join()).not.toContain('always_invoice')
+})
 it('não cobra valor que a tela não mostrou', async () => {
   assinante('pagarme', 'pro'); rede()
   for (const diferenca of [undefined, 20]) expect((await comprar({ planId: 'm', diferenca })).status).toBe(409)
@@ -177,4 +186,24 @@ it('Stripe: antes de confirmar, a janela recebe quanto sai hoje do cartão', asy
   expect((await previsao('m')).cobrancaHoje).toMatchObject({ valor: null })
   assinante('stripe', 'premium')
   expect((await previsao('p')).cobrancaHoje).toBeNull()
+})
+
+const mesGratis = { price: 0, paid_price: null, gateway_subscription_id: null, created_at: dias(-10), current_period_end: dias(20) }
+const pagar = (billingCycle: string, finalPrice: number, primeiraCobranca?: string) => comprar({ planId: 'm', billingCycle, finalPrice, displayCurrency: 'BRL', primeiraCobranca,
+  gatewayToken: 't', billingData: { doc: '52998224725' }, billingAddress: { cep: '01310100', street: 'r', number: '1', neighborhood: 'b', city: 'c', state: 'SP' } })
+it.each([['pagarme', 'monthly', 149], ['pagarme', 'annual', 1430.4], ['stripe', 'monthly', 149], ['stripe', 'annual', 1430.4]])('mês grátis do cupom, %s %s: a tela e a compra dão os mesmos dias', async (operadora, ciclo, preco) => {
+  assinante(operadora, 'premium', mesGratis); rede()
+  const p = await previsao('m', ciclo)
+  expect(p.credito.dias).toBeGreaterThanOrEqual(20)
+  expect((await pagar(ciclo, preco, p.credito.primeiraCobranca)).status).toBe(200)
+  const nova = h.db.subscriptions.find((s: any) => s.status === 'active')
+  expect(nova).toMatchObject({ billing_cycle: ciclo, credit_days: p.credito.dias })
+  // Já pagando, mas ainda nos dias grátis: ir para o anual, ou cancelar e voltar, mantém a mesma data.
+  Object.assign(nova, { status: 'cancelled', cancel_at_period_end: true })
+  expect((await previsao('m', ciclo)).credito).toMatchObject({ primeiraCobranca: p.credito.primeiraCobranca })
+})
+it('mês grátis em operadora que cobra na hora: recusa em vez de tirar os dias', async () => {
+  assinante('mercadopago', 'premium', mesGratis); h.settings.mp_access_token = 'k'; h.settings.mp_webhook_secret = 'w'; rede()
+  expect((await pagar('monthly', 149)).status).toBe(409)
+  expect(h.db.subscriptions.map((s: any) => s.status)).toEqual(['active'])
 })

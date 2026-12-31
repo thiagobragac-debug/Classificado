@@ -1,39 +1,17 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 
-// BUG CORRIGIDO (achado ao vivo tentando verificar a remoção de "Suporte VIP
-// 24/7" do plano Premium): admin/planos/page.tsx salva direto via
-// supabase.from('plans').update(...) no cliente — não existe nenhum
-// revalidatePath/revalidateTag no repo inteiro. A pagina publica /planos usa
-// `next: { revalidate: 3600 }` (ISR por tempo), entao qualquer edicao de
-// plano no admin ficava ate 1h sem aparecer pro publico, sem nenhum aviso.
-async function exigirAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { erro: NextResponse.json({ error: 'Não autenticado' }, { status: 401 }) }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }) }
-  }
-  return { erro: null }
-}
-
+// admin/planos/page.tsx salva direto via supabase.from('plans').update(...) no cliente — não existe
+// nenhum revalidatePath/revalidateTag no repo inteiro. A pagina publica /planos usa `next: {
+// revalidate: 3600 }` (ISR por tempo), entao qualquer edicao de plano no admin ficava ate 1h sem
+// aparecer pro publico, sem nenhum aviso.
 export async function POST(request: Request) {
-  // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts. Não afeta o caminho
-  // do CRON_SECRET abaixo — um caller interno (curl/script) não manda
-  // header Origin, e a checagem só bloqueia quando o header EXISTE e não
-  // bate com a allowlist.
+  // Ver comentário em lib/seguranca/csrf-origin.ts. Não afeta o caminho do CRON_SECRET abaixo — um
+  // caller interno (curl/script) não manda header Origin, e a checagem só bloqueia quando o header
+  // EXISTE e não bate com a allowlist.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

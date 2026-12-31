@@ -7,6 +7,7 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
+import Paginacao from '../_components/Paginacao'
 
 type Categoria = {
   id: string
@@ -25,9 +26,8 @@ export default function AdminCategorias() {
 
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 categorias de uma vez e
-  // paginava em memória. Agora a paginação roda de verdade no servidor via
-  // .range(), e os KPIs (total/ativas/inativas) vêm de contagens globais
+  // A tela carregava até 1.500 categorias de uma vez e paginava em memória. Agora a paginação roda de
+  // verdade no servidor via .range(), e os KPIs (total/ativas/inativas) vêm de contagens globais
   // separadas, não do array já paginado.
   const [totalCategories, setTotalCategories] = useState(0)
   const [counts, setCounts] = useState({ ativas: 0, inativas: 0 })
@@ -59,8 +59,8 @@ export default function AdminCategorias() {
       setCategories(data)
       if (count !== null) setTotalCategories(count)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma categoria"
-      // sem nenhum aviso — indistinguível de base vazia.
+      // Falha aqui deixava a tela em "Nenhuma categoria" sem nenhum aviso — indistinguível de base
+      // vazia.
       showToast('Erro ao carregar categorias: ' + erroDoBanco(error), 'error')
     }
 
@@ -85,10 +85,8 @@ export default function AdminCategorias() {
     
     const supabase = getSupabase()
     
-    // Auto-generate ID if it's new
-    // BUG CORRIGIDO (reteste do site, 2026-08-25): substituir CADA caractere
-    // não-alfanumérico por um hífen (em vez de uma SEQUÊNCIA deles por um
-    // hífen só) produzia ids com hífen duplo/solto pra nomes com pontuação
+    // Auto-generate ID if it's new Substituir CADA caractere não-alfanumérico por um hífen (em vez de
+    // uma SEQUÊNCIA deles por um hífen só) produzia ids com hífen duplo/solto pra nomes com pontuação
     // consecutiva (ex.: "[TESTE E2E] Categoria" -> "-teste-e2e--categoria").
     const finalId = form.id || form.name_pt
       // Sem isto, letra acentuada virava hífen: "Suínos" -> "su-nos".
@@ -107,10 +105,9 @@ export default function AdminCategorias() {
         active: form.active
       }).eq('id', editingId).select()
 
-      // GAP CORRIGIDO (reteste do site, 2026-08-25): update().eq() sem
-      // .select() retorna { error: null } mesmo quando o filtro não bate
-      // com nenhuma linha (ex.: RLS bloqueando silenciosamente) — a UI
-      // mostrava "Categoria atualizada!" sem ter mudado nada no banco.
+      // update().eq() sem .select() retorna { error: null } mesmo quando o filtro não bate com nenhuma
+      // linha (ex.: RLS bloqueando silenciosamente) — a UI mostrava "Categoria atualizada!" sem ter
+      // mudado nada no banco.
       if (!error && data && data.length > 0) {
         setCategories(categories.map(c => c.id === editingId ? { ...c, ...form } : c))
         setIsModalOpen(false)
@@ -121,10 +118,8 @@ export default function AdminCategorias() {
         showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     } else {
-      // Insert
-      // BUG CORRIGIDO: `categories.length` agora é só o tamanho da PÁGINA
-      // atual (paginação real), não o total — usava isso pra calcular o
-      // próximo sort_order, o que sempre desalinhava a ordem real acima da
+      // Insert `categories.length` agora é só o tamanho da PÁGINA atual (paginação real), não o total
+      // — usava isso pra calcular o próximo sort_order, o que sempre desalinhava a ordem real acima da
       // primeira página.
       const newCat = { ...form, id: finalId, sort_order: totalCategories + 1 }
       const { error } = await supabase.from('categories').insert(newCat)
@@ -147,9 +142,8 @@ export default function AdminCategorias() {
   const handleToggleActive = async (id: string, currentActive: boolean) => {
     const supabase = getSupabase()
 
-    // GAP CORRIGIDO: desativar uma categoria não avisava quantos anúncios
-    // ativos ainda a referenciam — o admin não tinha ideia do impacto real
-    // da ação antes de confirmar.
+    // Desativar uma categoria não avisava quantos anúncios ativos ainda a referenciam — o admin não
+    // tinha ideia do impacto real da ação antes de confirmar.
     if (currentActive) {
       const { count } = await supabase.from('ads').select('*', { count: 'exact', head: true }).eq('category_id', id).eq('status', 'active')
       if (count && count > 0) {
@@ -169,11 +163,9 @@ export default function AdminCategorias() {
     }
   }
 
-  // GAP CORRIGIDO (auditoria completa, 2026-08-25): não havia forma de
-  // excluir uma categoria pela UI (só editar/ativar-desativar), diferente
-  // de Banners e Páginas Institucionais, que já tinham "Excluir" na
-  // listagem. A FK de ads.category_id é ON DELETE NO ACTION (confirmado no
-  // banco), então o Postgres já protege sozinho contra excluir uma
+  // Não havia forma de excluir uma categoria pela UI (só editar/ativar-desativar), diferente de
+  // Banners e Páginas Institucionais, que já tinham "Excluir" na listagem. A FK de ads.category_id é
+  // ON DELETE NO ACTION (confirmado no banco), então o Postgres já protege sozinho contra excluir uma
   // categoria com anúncios associados — só precisa tratar esse erro (código
   // 23503) com uma mensagem amigável em vez de deixar a exceção crua.
   const handleDelete = async (c: Categoria) => {
@@ -219,7 +211,6 @@ export default function AdminCategorias() {
   const { ativas, inativas } = counts
   const total = totalCategories
 
-  const totalPages = Math.ceil(totalCategories / pageSize)
 
   return (
     <>
@@ -279,49 +270,7 @@ export default function AdminCategorias() {
           </div>
         ))}
       </div>
-      {/* PAGINATION FOOTER */}
-      <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-          <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-            Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalCategories === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalCategories)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalCategories}</strong> itens
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            <button 
-              className="adm-btn adm-btn--outline adm-btn--sm" 
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-            >
-              Anterior
-            </button>
-            
-            {Array.from({ length: totalPages }).map((_, i) => {
-              if (totalPages > 7) {
-                if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                  if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                  return null
-                }
-              }
-              
-              return (
-                <button 
-                  key={i} 
-                  className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                  style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                  onClick={() => setCurrentPage(i + 1)}
-                >
-                  {i + 1}
-                </button>
-              )
-            })}
-
-            <button 
-              className="adm-btn adm-btn--outline adm-btn--sm" 
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-            >
-              Próxima
-            </button>
-          </div>
-        </div>
+      <Paginacao pagina={currentPage} porPagina={pageSize} total={totalCategories} onMudar={setCurrentPage} />
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={(e) => e.target === e.currentTarget && setIsModalOpen(false)}>

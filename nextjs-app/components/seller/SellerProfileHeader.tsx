@@ -11,10 +11,9 @@ const nota = (n: number) => n.toFixed(1).replace('.', ',');
 
 const TRANSLATIONS = {
   pt: {
-    stars: 'Estrelas', reviews: 'Avaliações', yearsSelling: 'Anos vendendo', novo: 'Novo', noSite: 'no site',
+    stars: 'Estrelas', reviews: 'Avaliações', review: 'Avaliação', yearsSelling: 'Anos vendendo', novo: 'Novo', noSite: 'no site',
     noReviewsYet: '(Nenhuma avaliação ainda)',
-    // BUG CORRIGIDO (validação do zero, rodada 6): 'avaliação' + 'ões' vira
-    // "avaliaçãoões" — precisa trocar o SUFIXO (ção/ções), não concatenar,
+    // 'avaliação' + 'ões' vira "avaliaçãoões" — precisa trocar o SUFIXO (ção/ções), não concatenar,
     // igual ao padrão já certo na versão em espanhol logo abaixo.
     ratingSummary: (total: number, avg: number) => `(${total} avalia${total > 1 ? 'ções' : 'ção'}) • Média ${nota(avg)}`,
     share: 'Compartilhar', shareProfile: 'Compartilhar perfil', evaluate: 'Avaliar',
@@ -25,7 +24,7 @@ const TRANSLATIONS = {
     avatarOf: (name: string) => `Avatar de ${name}`,
   },
   es: {
-    stars: 'Estrellas', reviews: 'Valoraciones', yearsSelling: 'Años vendiendo', novo: 'Nuevo', noSite: 'en el sitio',
+    stars: 'Estrellas', reviews: 'Valoraciones', review: 'Valoración', yearsSelling: 'Años vendiendo', novo: 'Nuevo', noSite: 'en el sitio',
     noReviewsYet: '(Aún sin valoraciones)',
     ratingSummary: (total: number, avg: number) => `(${total} valoraci${total > 1 ? 'ones' : 'ón'}) • Promedio ${nota(avg)}`,
     share: 'Compartir', shareProfile: 'Compartir perfil', evaluate: 'Valorar',
@@ -71,9 +70,8 @@ export default function SellerProfileHeader({
           url: window.location.href,
         });
       } else {
-        // BUG CORRIGIDO (varredura de usabilidade): fallback usava alert()
-        // nativo, diferente do padrão de troca de texto/ícone inline já
-        // usado em components/ads/AdSidebar.tsx (botão Compartilhar).
+        // Fallback usava alert() nativo, diferente do padrão de troca de texto/ícone inline já usado
+        // em components/ads/AdSidebar.tsx (botão Compartilhar).
         await navigator.clipboard.writeText(window.location.href);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
@@ -98,10 +96,9 @@ export default function SellerProfileHeader({
     <>
       <div className="container">
         <div className={styles.sellerHeaderCard}>
-          {/* BUG CORRIGIDO (reteste do site, 2026-08-25): avatar_url/banner_url
-              do vendedor eram lidos em outras partes do site (cards de anúncio,
-              mensagens) mas nunca chegavam aqui — o header sempre mostrava a
-              inicial genérica e o banner padrão, mesmo com foto real cadastrada. */}
+          {/* avatar_url/banner_url do vendedor eram lidos em outras partes do site (cards de
+              anúncio, mensagens) mas nunca chegavam aqui — o header sempre mostrava a inicial
+              genérica e o banner padrão, mesmo com foto real cadastrada. */}
           <div
             className={styles.sellerBanner}
             style={bannerUrl ? { backgroundImage: `url(${bannerUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
@@ -146,7 +143,7 @@ export default function SellerProfileHeader({
                     </div>
                     <div className={styles.statItem}>
                       <span className={styles.statValue}>{total}</span>
-                      <span className={styles.statLabel}>{tr.reviews}</span>
+                      <span className={styles.statLabel}>{total === 1 ? tr.review : tr.reviews}</span>
                     </div>
                   </>
                 )}

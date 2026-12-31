@@ -46,7 +46,7 @@ describe('consultaDeBusca', () => {
 describe('corrigirBusca', () => {
   it.each([
     ['tratro', 'trator'], ['tratro massey', 'trator massey'], ['neloer', 'nelore'], ['novilah', 'novilha'], ['cavlao', 'cavalo'],
-    ['colheitadiera', 'colheitadeira'], ['fazneda', 'fazenda'],
+    ['colheitadiera', 'colheitadeira'], ['fazneda', 'fazenda'], ['vaka', 'vaca'], ['vakas', 'vaca'],
   ])('%s vira %s', (errado, certo) => expect(corrigirBusca(errado)).toBe(certo))
-  it.each(['trator', 'tratores', 'nelore', 'yeguas', 'égua', 'boi', 'xyzwk', 'mf290', "a' | !b:*"])('%s fica como está', t => expect(corrigirBusca(t)).toBeNull())
+  it.each(['trator', 'tratores', 'nelore', 'yeguas', 'égua', 'boi', 'bois', 'vacas', 'mula', 'xyzwk', 'mf290', "a' | !b:*"])('%s fica como está', t => expect(corrigirBusca(t)).toBeNull())
 })

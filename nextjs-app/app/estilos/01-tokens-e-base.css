@@ -120,7 +120,7 @@ body {
 main {
   flex: 1;
 }
-body > main, body > .painel-wrap, body > .container, body > .login-split {
+body > main, body > .container, body > .login-split {
   flex: 1;
 }
 img, video { display: block; max-width: 100%; }

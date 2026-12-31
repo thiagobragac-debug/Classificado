@@ -34,6 +34,13 @@ const msg = (id: string, de: string, read_at: string | null) => ({ id, ad_id: 'a
 beforeEach(() => { e.marcadas.length = 0; e.msgs = [msg('1', 'ana', null), msg('2', 'ana', null), msg('3', 'bia', null), msg('4', 'caio', '2026-01-01')]; });
 afterEach(cleanup);
 
+it('mostra o nome público, e não o nome completo', async () => {
+  e.msgs = [{ ...msg('1', 'ana', null), sender: { name: 'Ana Maria da Silva', display_name: 'Haras Ana' } }];
+  render(tela());
+  expect(await screen.findByText('Haras Ana')).toBeInTheDocument();
+  expect(screen.queryByText('Ana Maria da Silva')).toBeNull();
+});
+
 describe('mensagens não lidas', () => {
   it('mostra por conversa; abrir uma zera só ela e atualiza o contador do topo', async () => {
     render(tela());

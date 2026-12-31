@@ -4,12 +4,11 @@ export const TRANSLATIONS = {
     paymentPending: 'Seu pagamento está sendo processado. Você receberá uma confirmação por e-mail.',
     plan: 'Plano', current: 'ATUAL',
     cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Assinatura', changeCard: 'Trocar cartão',
-    upgrade: 'Fazer Upgrade',
+    upgrade: 'Fazer Upgrade', trocarPlano: 'Ver ou Trocar Plano',
     confirmTitle: 'Confirmação',
-    // BUG CORRIGIDO (feature aprovada pelo usuário): renomeado de "Histórico
-    // de Faturas" — subscriptions não é um livro-razão de faturas (uma linha
-    // por cobrança/mês), é o estado da(s) assinatura(s) do usuário. Chamar
-    // de "fatura" seria inventar uma granularidade que o schema não tem.
+    // Renomeado de "Histórico de Faturas" — subscriptions não é um livro-razão de faturas (uma linha
+    // por cobrança/mês), é o estado da(s) assinatura(s) do usuário. Chamar de "fatura" seria inventar
+    // uma granularidade que o schema não tem.
     invoiceHistory: 'Histórico de Assinaturas',
     filterStatus: 'Filtrar por situação',
     allInvoices: 'Todas', approved: 'Ativas', pending: 'Pendentes',
@@ -22,8 +21,8 @@ export const TRANSLATIONS = {
     downgradeNote: 'Troca marcada: você continua com o plano anterior até {data}. Depois começa este, por {valor}.',
     creditOneDay: '1 dia', creditDays: '{n} dias',
     nextBilling: 'Próxima cobrança', periodEnd: 'Válida até',
-    // F31 (auditoria 12/out/2026): o valor da linha muda de 39,50 para 79,00 no dia
-    // seguinte à compra (o reajuste do cron) sem nenhuma explicação.
+    // F31: o valor da linha muda de 39,50 para 79,00 no dia seguinte à compra (o reajuste do cron) sem
+    // nenhuma explicação.
     promoNote: 'Promoção do 1º ciclo (50% OFF): neste primeiro ciclo você pagou {pago}. Próximas cobranças: {cheio} {por}.',
     promoNotePending: 'Promoção do 1º ciclo (50% OFF): o primeiro ciclo custa {pago}. Próximas cobranças: {cheio} {por}.',
     promoPerMonth: '/mês', promoPerYear: '/ano',
@@ -48,7 +47,7 @@ export const TRANSLATIONS = {
     paymentPending: 'Tu pago se está procesando. Recibirás una confirmación por correo electrónico.',
     plan: 'Plan', current: 'ACTUAL',
     cancelling: 'Cancelando...', cancelSubscription: 'Cancelar Suscripción', changeCard: 'Cambiar tarjeta',
-    upgrade: 'Hacer Upgrade',
+    upgrade: 'Hacer Upgrade', trocarPlano: 'Ver o Cambiar Plan',
     confirmTitle: 'Confirmación',
     invoiceHistory: 'Historial de Suscripciones',
     filterStatus: 'Filtrar por estado',

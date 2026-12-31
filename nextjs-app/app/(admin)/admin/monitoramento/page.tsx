@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { showToast } from '@/lib/toast'
+import LinhaVazia from '../_components/LinhaVazia'
 
 interface HealthSample {
   created_at: string
@@ -58,12 +59,10 @@ function metricConfig(
   }
 }
 
-// Rótulo + cor legíveis pra cada tipo de evento do Render -- antes disso a
-// coluna "Tipo" só mostrava o enum cru (deploy_ended, server_available),
-// inconsistente com o badge "OOM" já traduzido (achado ao vivo pelo
-// usuário, screenshot anotado). deploy_ended também passa a distinguir
-// sucesso de falha via details.deployStatus, em vez de assumir sucesso
-// sempre.
+// Rótulo + cor legíveis pra cada tipo de evento do Render -- antes disso a coluna "Tipo" só mostrava o
+// enum cru (deploy_ended, server_available), inconsistente com o badge "OOM" já traduzido.
+// deploy_ended também passa a distinguir sucesso de falha via details.deployStatus, em vez de assumir
+// sucesso sempre.
 function eventLabel(e: RenderEvent): { text: string; color: string; bg: string } {
   const isOom = e.event_type === 'server_failed' && !!e.details?.reason?.oomKilled
   const isEvicted = e.event_type === 'server_failed' && !!e.details?.reason?.evicted
@@ -175,10 +174,8 @@ export default function AdminMonitoramento() {
   const [maintenanceLoading, setMaintenanceLoading] = useState(false)
   const { confirm } = useConfirm()
 
-  // Drill-down: clique num card de KPI troca a métrica do gráfico principal,
-  // filtra a tabela de eventos, ou revela a tabela de falhas de webhook
-  // (achado ao vivo pelo usuário -- "consigo ver as informações que
-  // compoem?" -- os 8 cards eram só números estáticos até aqui).
+  // Drill-down: clique num card de KPI troca a métrica do gráfico principal, filtra a tabela de
+  // eventos, ou revela a tabela de falhas de webhook.
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>('memory')
   const [eventFilter, setEventFilter] = useState<'all' | 'oom'>('all')
   const [webhookFailures, setWebhookFailures] = useState<WebhookFailure[]>([])
@@ -595,7 +592,7 @@ export default function AdminMonitoramento() {
                 </thead>
                 <tbody>
                   {filteredEvents.length === 0 ? (
-                    <tr><td colSpan={3} style={{ textAlign: 'center', padding: '20px', color: 'var(--adm-text-muted)' }}>Nenhum evento {eventFilter === 'oom' ? 'de OOM' : ''} no período</td></tr>
+                    <LinhaVazia colunas={3} texto="Nenhum evento no período." filtrado={eventFilter !== 'all'} onLimpar={() => setEventFilter('all')} />
                   ) : filteredEvents.map(e => {
                     const isOom = e.event_type === 'server_failed' && !!e.details?.reason?.oomKilled
                     const isEvicted = e.event_type === 'server_failed' && !!e.details?.reason?.evicted

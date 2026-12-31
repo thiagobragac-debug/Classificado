@@ -34,19 +34,14 @@ export async function ativarSemCobranca({ supabase, user, plan, cycle, credito, 
   // Aqui não há cobrança a adiar: os dias já pagos entram depois do ciclo grátis.
   if (credito) end.setTime(end.getTime() + credito.dias * 86400000)
 
-  // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): as
-  // 3 escritas abaixo (subscriptions/profiles/user_secrets) não checavam
-  // erro nenhum antes de finalizarCancelamentoAntigo() rodar — nesse
-  // caminho (bypass de 100% off) não existe gateway nenhum confirmando a
-  // nova assinatura, a ÚNICA "prova" de que ela existe é o UPDATE de
-  // subscriptions abaixo ter realmente afetado a linha. Se ele falhar
-  // (erro do Postgres, linha apagada concorrentemente) em silêncio — o
-  // postgrest-js nunca lança exceção por isso, só devolve {error} — a
-  // função de cancelamento rodava do mesmo jeito e cancelava a
-  // assinatura antiga de verdade, reproduzindo a exata falha ("cliente
-  // sem plano nenhum") que a correção original desta rodada queria
-  // eliminar, só que via erro de escrita local em vez de falha do
-  // gateway.
+  // As 3 escritas abaixo (subscriptions/profiles/user_secrets) não checavam erro nenhum antes de
+  // finalizarCancelamentoAntigo() rodar — nesse caminho (bypass de 100% off) não existe gateway nenhum
+  // confirmando a nova assinatura, a ÚNICA "prova" de que ela existe é o UPDATE de subscriptions
+  // abaixo ter realmente afetado a linha. Se ele falhar (erro do Postgres, linha apagada
+  // concorrentemente) em silêncio — o postgrest-js nunca lança exceção por isso, só devolve {error} —
+  // a função de cancelamento rodava do mesmo jeito e cancelava a assinatura antiga de verdade,
+  // reproduzindo a exata falha ("cliente sem plano nenhum") que a correção original desta rodada
+  // queria eliminar, só que via erro de escrita local em vez de falha do gateway.
   const { data: novaAtivadaResult, error: novaAtivadaErr } = await supabase.from('subscriptions').update({
     status: 'active',
     current_period_end: end.toISOString(),
@@ -65,14 +60,11 @@ export async function ativarSemCobranca({ supabase, user, plan, cycle, credito, 
   if (plan.name.toLowerCase().includes('premium')) planEnum = 'premium'
   else if (plan.name.toLowerCase().includes('pro')) planEnum = 'pro'
 
-  // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial):
-  // user_secrets.plan — não profiles.plan_id — é a fonte real de
-  // entitlement lida em produção (StepPhotos.tsx, ProfileTab.tsx,
-  // PricingClientUI.tsx). A guarda acima só cobria subscriptions.update;
-  // se ESTA escrita falhasse em silêncio (postgrest-js nunca lança
-  // exceção por erro de escrita), finalizarCancelamentoAntigo() rodava
-  // do mesmo jeito — cancelando a assinatura antiga de verdade enquanto
-  // o entitlement real do cliente ficava preso no plano antigo.
+  // user_secrets.plan — não profiles.plan_id — é a fonte real de entitlement lida em produção
+  // (StepPhotos.tsx, ProfileTab.tsx, PricingClientUI.tsx). A guarda acima só cobria
+  // subscriptions.update; se ESTA escrita falhasse em silêncio (postgrest-js nunca lança exceção por
+  // erro de escrita), finalizarCancelamentoAntigo() rodava do mesmo jeito — cancelando a assinatura
+  // antiga de verdade enquanto o entitlement real do cliente ficava preso no plano antigo.
   const { data: secretsResult, error: secretsErr } = await comNovaTentativa(() => supabase.from('user_secrets').update({
     plan: planEnum,
     plan_id: plan.id

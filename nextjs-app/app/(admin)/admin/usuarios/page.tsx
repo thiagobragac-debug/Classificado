@@ -9,6 +9,8 @@ import { normalizeCountry } from '@/lib/local/geo-utils'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { baixarCsv, montarCsv } from '../_lib/csv'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
 // Mapeia os rótulos exibidos na UI para os valores reais aceitos por
 // /api/admin/users (status/plan) — ver STATUS_MAP/PLAN_MAP abaixo.
@@ -47,17 +49,15 @@ export default function AdminUsuarios() {
   const [loading, setLoading] = useState(true)
 
   const pageSize = 15
-  // BUG CORRIGIDO: a rota carregava até 1.500 perfis de uma vez e a tela
-  // filtrava/paginava tudo em memória — acima disso, usuários mais antigos
-  // somem da lista em silêncio. Agora busca/filtro/paginação rodam de
+  // A rota carregava até 1.500 perfis de uma vez e a tela filtrava/paginava tudo em memória — acima
+  // disso, usuários mais antigos somem da lista em silêncio. Agora busca/filtro/paginação rodam de
   // verdade no servidor via .range() em /api/admin/users.
   const [totalFiltered, setTotalFiltered] = useState(0)
 
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // handleBlockToggle não tinha guard de re-submit — um duplo clique
-  // disparava duas requisições concorrentes a /api/admin/block-user.
-  // Mesmo padrão já usado em admin/assinaturas/page.tsx (processingId).
+  // handleBlockToggle não tinha guard de re-submit — um duplo clique disparava duas requisições
+  // concorrentes a /api/admin/block-user. Mesmo padrão já usado em admin/assinaturas/page.tsx
+  // (processingId).
   const [processingId, setProcessingId] = useState<string | null>(null)
 
   // Filters
@@ -106,15 +106,13 @@ export default function AdminUsuarios() {
     return params
   }
 
-  // BUG CORRIGIDO: esta função consultava user_secrets direto do browser
-  // (getSupabase(), sujeito a RLS). A policy de user_secrets só libera
-  // auth.uid() = id, então o join `user_secrets(is_blocked, plan, email)`
-  // vinha `null` para todo mundo que não fosse o próprio admin logado.
-  // Resultado real: "Assinantes" sempre mostrava 0, o badge de plano nunca
-  // aparecia e o filtro Pro/Premium sempre devolvia lista vazia — mesmo com
-  // assinaturas pagas de verdade no banco. Mesmo motivo pelo qual
-  // /api/admin/block-user já existe como rota de servidor em vez de escrita
-  // direta do browser; /api/admin/users aplica o mesmo padrão para leitura.
+  // Esta função consultava user_secrets direto do browser (getSupabase(), sujeito a RLS). A policy de
+  // user_secrets só libera auth.uid() = id, então o join `user_secrets(is_blocked, plan, email)` vinha
+  // `null` para todo mundo que não fosse o próprio admin logado. Resultado real: "Assinantes" sempre
+  // mostrava 0, o badge de plano nunca aparecia e o filtro Pro/Premium sempre devolvia lista vazia —
+  // mesmo com assinaturas pagas de verdade no banco. Mesmo motivo pelo qual /api/admin/block-user já
+  // existe como rota de servidor em vez de escrita direta do browser; /api/admin/users aplica o mesmo
+  // padrão para leitura.
   async function loadUsers() {
     setLoading(true)
     try {
@@ -126,8 +124,8 @@ export default function AdminUsuarios() {
         setUsers(payload.users || [])
         setTotalFiltered(payload.total || 0)
       } else {
-        // GAP CORRIGIDO: uma falha aqui deixava a tela em "0 usuários" sem
-        // nenhum aviso — indistinguível de uma base realmente vazia.
+        // Uma falha aqui deixava a tela em "0 usuários" sem nenhum aviso — indistinguível de uma base
+        // realmente vazia.
         showToast('Erro ao carregar usuários: ' + (payload.error || res.statusText), 'error')
       }
     } catch (err) {
@@ -181,11 +179,10 @@ export default function AdminUsuarios() {
   const handleBlockToggle = async (userId: string, currentStatus: boolean) => {
     if (processingId) return
     const newStatus = !currentStatus
-    // GAP CORRIGIDO: bloquear derruba a sessão do usuário na hora (ban
-    // nativo do GoTrue, ver /api/admin/block-user) — confirmado ao vivo que
-    // o login já falha imediatamente após a chamada. Não tinha nenhuma
-    // confirmação, diferente de ações equivalentes em outras telas
-    // (cancelar assinatura, excluir categoria/cupom/chave).
+    // Bloquear derruba a sessão do usuário na hora (ban nativo do GoTrue, ver /api/admin/block-user) —
+    // confirmado ao vivo que o login já falha imediatamente após a chamada. Não tinha nenhuma
+    // confirmação, diferente de ações equivalentes em outras telas (cancelar assinatura, excluir
+    // categoria/cupom/chave).
     if (newStatus && !(await confirm('Bloquear este usuário? O acesso dele é cortado imediatamente e, se houver assinatura, a cobrança é cancelada.'))) return
     setProcessingId(userId)
     try {
@@ -246,11 +243,10 @@ export default function AdminUsuarios() {
     }
   }
 
-  // BUG CORRIGIDO: exportava só `filteredUsers` (os até 1.500 já carregados
-  // na tela, filtrados em memória) — com paginação real, a tela só tem a
-  // página atual em memória. "Exportar CSV" busca de novo no servidor,
-  // aplicando os mesmos filtros mas sem paginação (?export=true), pra
-  // exportar TODOS os resultados filtrados, não só os 15 visíveis.
+  // Exportava só `filteredUsers` (os até 1.500 já carregados na tela, filtrados em memória) — com
+  // paginação real, a tela só tem a página atual em memória. "Exportar CSV" busca de novo no servidor,
+  // aplicando os mesmos filtros mas sem paginação (?export=true), pra exportar TODOS os resultados
+  // filtrados, não só os 15 visíveis.
   const handleExport = async () => {
     setExporting(true)
     try {
@@ -343,7 +339,6 @@ export default function AdminUsuarios() {
     }
   }
 
-  const totalPages = Math.ceil(totalFiltered / pageSize)
 
   // KPIs: globais, vindos de loadCounts() — não dependem do filtro/busca atual
   const { total, assinantes, free, blocked } = counts
@@ -386,7 +381,7 @@ export default function AdminUsuarios() {
         <div className="adm-filter-bar">
           <div className="adm-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input aria-label="Buscar por nome ou e-mail" type="search" className="adm-search-input" placeholder="Buscar por nome ou e-mail..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input aria-label="Buscar por nome, nome público, e-mail ou telefone" type="search" className="adm-search-input" placeholder="Buscar por nome, nome público, e-mail ou telefone..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           <select aria-label="Filtrar por status" className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option>Todos os status</option>
@@ -399,6 +394,7 @@ export default function AdminUsuarios() {
             <option>Argentina</option>
             <option>Uruguai</option>
             <option>Paraguai</option>
+            <option>Bolívia</option>
           </select>
           <select aria-label="Filtrar por plano" className="adm-select" value={planFilter} onChange={e => setPlanFilter(e.target.value)}>
             <option>Todos os planos</option>
@@ -431,7 +427,13 @@ export default function AdminUsuarios() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={8} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
+              ) : users.length === 0 ? (
+                <LinhaVazia
+                  colunas={9}
+                  filtrado={!!search || statusFilter !== 'Todos os status' || countryFilter !== 'Todos os países' || planFilter !== 'Todos os planos'}
+                  onLimpar={() => { setSearch(''); setStatusFilter('Todos os status'); setCountryFilter('Todos os países'); setPlanFilter('Todos os planos') }}
+                />
               ) : users.map(user => {
                 const plan = user.plan || 'Grátis'
                 return (
@@ -496,49 +498,7 @@ export default function AdminUsuarios() {
             </tbody>
           </table>
         </div>
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalFiltered)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: totalPages }).map((_, i) => {
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalFiltered} onMudar={setCurrentPage} />
       </div>
 
       {selectedIds.length > 0 && (

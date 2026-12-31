@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
 import { EnvioLento, lerBytesLimitados } from '@/lib/seguranca/read-limited-body';
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin';
-import { cabeNaMemoria, comVagaDeEnvio, FilaCheia, naFilaDeImagem } from '@/lib/anuncios/fila-imagem';
+import { cabeNaMemoria, comVagaDeEnvio, ehFotoDeVerdade, FilaCheia, naFilaDeImagem } from '@/lib/anuncios/fila-imagem';
 import { aplicarMarcaDagua } from '@/lib/anuncios/marca-dagua';
 import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/anuncios/ad-image-variants';
 
@@ -63,16 +63,13 @@ export async function POST(request: NextRequest) {
   if (bloqueioErr) return NextResponse.json({ error: 'Upload failed' }, { status: 503 });
   if (bloqueado) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // única rota de mutação autenticada do app sem NENHUM rate limit, mesmo
-  // processando imagem no servidor (sharp: resize+reencode, CPU real) e
-  // gravando no Storage — diferente de toda outra rota de mutação
-  // autenticada (checkout, contact-seller, tokenize-card etc., todas com
-  // dentroDoLimiteFallback). Limite generoso o bastante pra cobrir o wizard
-  // de anúncio inteiro (até 30 fotos do plano Premium) num único fôlego,
-  // mas barra um loop automatizado.
-  // Contado só com a vaga garantida: a tela repete o envio quando o servidor está ocupado, e
-  // cada repetição gastava uma foto do limite.
+  // Única rota de mutação autenticada do app sem NENHUM rate limit, mesmo processando imagem no
+  // servidor (sharp: resize+reencode, CPU real) e gravando no Storage — diferente de toda outra rota
+  // de mutação autenticada (checkout, contact-seller, tokenize-card etc., todas com
+  // dentroDoLimiteFallback). Limite generoso o bastante pra cobrir o wizard de anúncio inteiro (até 30
+  // fotos do plano Premium) num único fôlego, mas barra um loop automatizado. Contado só com a vaga
+  // garantida: a tela repete o envio quando o servidor está ocupado, e cada repetição gastava uma foto
+  // do limite.
   const dentroDoLimite = () => dentroDoLimiteFallback({
     bucket: `upload_ad_image_${user.id}`,
     limit: 40,
@@ -142,6 +139,7 @@ async function receber(request: NextRequest, userId: string, ehAdmin: () => Prom
   let miniatura: Buffer | null;
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
+    if (!ehFotoDeVerdade(bytes)) return NextResponse.json({ error: 'Invalid file type' }, { status: 400 });
     // O limite de 10 MB é do arquivo comprimido: poucos KB podem abrir centenas de MB.
     if (!(await cabeNaMemoria(bytes))) {
       return NextResponse.json({ error: 'Image too large' }, { status: 400 });
@@ -154,9 +152,8 @@ async function receber(request: NextRequest, userId: string, ehAdmin: () => Prom
     return NextResponse.json({ error: 'Invalid image' }, { status: 400 });
   }
 
-  // Enviar o Buffer cru gravava o arquivo ILEGÍVEL (achado no staging em
-  // 2026-12-26): dentro do servidor compilado, o fetch convertia os bytes em
-  // texto UTF-8. Blob é enviado como arquivo, sem conversão.
+  // Enviar o Buffer cru gravava o arquivo ILEGÍVEL: dentro do servidor compilado, o fetch convertia os
+  // bytes em texto UTF-8. Blob é enviado como arquivo, sem conversão.
   const comoArquivo = (b: Buffer) => new Blob([new Uint8Array(b)], { type: 'image/webp' });
 
   // Só o servidor grava em ad-images: se o vendedor pudesse enviar direto, trocaria a foto depois

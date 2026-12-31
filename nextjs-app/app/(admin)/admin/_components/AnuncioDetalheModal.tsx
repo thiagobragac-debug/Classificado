@@ -1,10 +1,11 @@
 'use client'
 
 import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { imageUrl } from '@/lib/anuncios/storage'
 import { isSafeExternalUrl } from '@/lib/seguranca/safe-url'
-import { getCurrencySymbol } from '@/lib/currency'
+import { precoDoAnuncio } from '../_lib/preco'
+import TextoDoAnuncio from './TextoDoAnuncio'
 import { FichaAnimal } from '@/components/animal/FichaAnimal'
 
 const STATUS: Record<string, string> = {
@@ -51,14 +52,7 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
   onRecusar: () => void
   onFechar: () => void
 }) {
-  // sanitize-html é pesada: só é baixada quando o detalhe abre.
-  const [descricao, setDescricao] = useState('')
   const janela = useJanela(true, onFechar)
-  useEffect(() => {
-    let vivo = true
-    import('@/lib/seguranca/sanitize').then(m => { if (vivo) setDescricao(m.sanitizeHtml(ad.description)) })
-    return () => { vivo = false }
-  }, [ad.description])
 
   const fotos: string[] = ad.images || []
   const local = [ad.city, ad.state, ad.country].filter(Boolean).join(', ')
@@ -99,8 +93,8 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
           <Campo rotulo="Status">{STATUS[ad.status] || ad.status}</Campo>
           <Campo rotulo="Preço">
-            {ad.price == null ? 'Não informado' : `${getCurrencySymbol(ad.currency)} ${Number(ad.price).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
-            {ad.price_unit_pt ? ` / ${ad.price_unit_pt}` : ''}{ad.negotiable ? ' (negociável)' : ''}
+            {precoDoAnuncio(ad.price, ad.currency)}
+            {Number(ad.price) > 0 && ad.price_unit_pt ? ` / ${ad.price_unit_pt}` : ''}{ad.negotiable ? ' (negociável)' : ''}
           </Campo>
           <Campo rotulo="Categoria">{categoria}{ad.subcategory_id ? ` / ${ad.subcategory_id}` : ''}</Campo>
           <Campo rotulo="Local">{local || 'Não informado'}</Campo>
@@ -111,9 +105,7 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
         <FichaAnimal ficha={ad.ficha_animal} lang="pt" tema="admin" />
 
         <Campo rotulo="Descrição">
-          {descricao
-            ? <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} dangerouslySetInnerHTML={{ __html: descricao }} />
-            : <span style={{ color: 'var(--adm-text-muted)' }}>{ad.description ? 'Carregando...' : 'Sem descrição'}</span>}
+          <TextoDoAnuncio texto={ad.description} />
         </Campo>
 
         {/* Aparecem na página do anúncio e na busca: precisam ser vistas antes de aprovar. */}

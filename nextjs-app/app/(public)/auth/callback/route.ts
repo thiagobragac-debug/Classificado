@@ -6,12 +6,11 @@ import { cookies } from 'next/headers'
 import { SUPABASE_URL, SUPABASE_ANON } from '@/lib/supabase'
 import { resolveTrustedOrigin } from '@/lib/seguranca/csrf-origin'
 
-// BUG CORRIGIDO (achado ao vivo, 2026-09-24): o origin usado no redirect pós-
-// login vinha de `new URL(request.url).origin`, que atrás do proxy da Render
-// em produção resolvia pra `http://0.0.0.0:10000` (o host:porta interno em
-// que o processo Next escuta) em vez do domínio público — todo login (Google
-// OAuth, inclusive o do admin, quando cai no fallback signInWithOAuth)
-// terminava num redirect morto. Ver resolveTrustedOrigin em lib/seguranca/csrf-origin.ts.
+// O origin usado no redirect pós- login vinha de `new URL(request.url).origin`, que atrás do proxy da
+// Render em produção resolvia pra `http://0.0.0.0:10000` (o host:porta interno em que o processo Next
+// escuta) em vez do domínio público — todo login (Google OAuth, inclusive o do admin, quando cai no
+// fallback signInWithOAuth) terminava num redirect morto. Ver resolveTrustedOrigin em
+// lib/seguranca/csrf-origin.ts.
 
 // Restaurada (2026-09-02) como FALLBACK do login com Google — ver
 // lib/seguranca/google-identity.ts. O fluxo principal agora é signInWithIdToken
@@ -25,12 +24,10 @@ import { resolveTrustedOrigin } from '@/lib/seguranca/csrf-origin'
 // LoginForm.tsx cai de volta pro fluxo antigo (loginWithGoogle,
 // signInWithOAuth) automaticamente nesses casos, que termina aqui.
 //
-// BUG CORRIGIDO (varredura cruzada de cenários, achado de segurança): o
-// parâmetro `next` é atacável — um redirect server-side (NextResponse.redirect)
-// pra uma origem externa é ainda mais perigoso que um client-side, já que nem
-// precisa de JS no navegador da vítima. Só aceita caminhos relativos de
-// verdade (começando com "/" único, nunca "//" nem "/\" que o navegador
-// resolve como protocol-relative).
+// O parâmetro `next` é atacável — um redirect server-side (NextResponse.redirect) pra uma origem
+// externa é ainda mais perigoso que um client-side, já que nem precisa de JS no navegador da vítima.
+// Só aceita caminhos relativos de verdade (começando com "/" único, nunca "//" nem "/\" que o
+// navegador resolve como protocol-relative).
 function getSafeNext(raw: string | null): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) {
     return '/painel'
@@ -62,9 +59,8 @@ export async function GET(request: Request) {
       SUPABASE_URL,
       SUPABASE_ANON,
       {
-        // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): ver o mesmo
-        // comentário em lib/supabase-server.ts — sem cookieOptions, o cookie
-        // de sessão sai sem a flag `secure`.
+        // Ver o mesmo comentário em lib/supabase-server.ts — sem cookieOptions, o cookie de sessão sai
+        // sem a flag `secure`.
         cookieOptions: { secure: process.env.NODE_ENV === 'production' },
         cookies: {
           get(name: string) {

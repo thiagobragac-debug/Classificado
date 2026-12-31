@@ -1,10 +1,9 @@
 'use client';
 
-// BUG CORRIGIDO (varredura de usabilidade): o CTA fixo mobile, quando o
-// vendedor não tem WhatsApp cadastrado, virava um botão desabilitado sem
-// nenhuma alternativa — mesmo o formulário "Enviar Mensagem Interna" já
-// existindo mais acima na mesma tela (AdSidebar). Este botão troca a ação
-// pra abrir esse formulário e rolar/focar até ele, em vez de ficar inerte.
+// O CTA fixo mobile, quando o vendedor não tem WhatsApp cadastrado, virava um botão desabilitado sem
+// nenhuma alternativa — mesmo o formulário "Enviar Mensagem Interna" já existindo mais acima na mesma
+// tela (AdSidebar). Este botão troca a ação pra abrir esse formulário e rolar/focar até ele, em vez de
+// ficar inerte.
 //
 // AdSidebar (components/ads/AdSidebar.tsx) é uma árvore de componente
 // separada desta página — a comunicação usa o mesmo padrão de evento

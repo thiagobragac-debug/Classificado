@@ -18,8 +18,19 @@ describe('dias já pagos no plano novo', () => {
     expect(calcularCredito(pro({ plan: 'Premium', price: 149 , paid_price: 149 }), PRO, agora)!.dias).toBe(38) // 99,33 / 2,63 = 37,7
   })
   it('descer: segue no plano atual até o fim, um dia por um dia', () => {
-    const c = calcularCredito(pro({ plan: 'Premium', price: 149, paid_price: 149 }), { ...PRO, menor: true }, agora)!
+    const c = calcularCredito(pro({ plan: 'Premium', price: 149, paid_price: 149 }), { ...PRO, semSubir: true }, agora)!
     expect([c.dias, c.valor]).toEqual([20, 99.33])
+  })
+  it('sem subir de nível ninguém perde dias: outro ciclo ou volta ao plano maior em uso', () => {
+    const anualPromo = pro({ plan: 'Premium', price: 1430.4, paid_price: 715.2, billing_cycle: 'annual', current_period_end: em(305) })
+    expect(calcularCredito(anualPromo, PREMIUM, agora)!.dias).toBe(305)
+    expect(calcularCredito(pro({ paid_price: 39.5 }), { ...PRO, ciclo: 'annual', preco: 758.4 }, agora)!.dias).toBe(20)
+    expect(calcularCredito(pro({ paid_price: 74.5 }), { ...PREMIUM, semSubir: true }, agora)!.dias).toBe(20)
+  })
+  it('mês grátis do cupom: quem segue pagando fica com os dias grátis, e eles não valem dinheiro', () => {
+    const gratis = pro({ price: 0, paid_price: null, gateway_subscription_id: null })
+    expect(calcularCredito(gratis, { ...PRO, continuaGratis: true }, agora)).toMatchObject({ dias: 20, valor: 0 })
+    expect(calcularCredito(gratis, { ...PREMIUM, continuaGratis: true }, agora)).toBeNull()
   })
   it('vale o que foi pago, não o preço cheio que a promoção vai virar', () => {
     const c = calcularCredito(pro({ paid_price: 39.5 }), PREMIUM, agora)!

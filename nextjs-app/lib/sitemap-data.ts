@@ -3,14 +3,12 @@ import { MetadataRoute } from 'next';
 import { createAnonClient } from '@/lib/supabase-server';
 import { buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 
-// Extraído de app/sitemap.ts (auditoria de SEO, 2026-09-08) pra ser
-// compartilhado entre app/sitemap.ts (generateSitemaps + as fatias) e
-// app/robots.ts (precisa saber quantos arquivos de sitemap existem agora
-// pra listar cada um em "Sitemap:", já que generateSitemaps() substitui o
-// /sitemap.xml único por /sitemap/{id}.xml — ver node_modules/next/dist/docs/
-// .../generate-sitemaps.md desta versão). Toda a lógica de busca/montagem
-// abaixo é EXATAMENTE a mesma de antes, só realocada — nenhum comportamento
-// de dado mudou, só como o resultado final é fatiado em arquivos.
+// Extraído de app/sitemap.ts pra ser compartilhado entre app/sitemap.ts (generateSitemaps + as fatias)
+// e app/robots.ts (precisa saber quantos arquivos de sitemap existem agora pra listar cada um em
+// "Sitemap:", já que generateSitemaps() substitui o /sitemap.xml único por /sitemap/{id}.xml — ver
+// node_modules/next/dist/docs/ .../generate-sitemaps.md desta versão). Toda a lógica de busca/montagem
+// abaixo é EXATAMENTE a mesma de antes, só realocada — nenhum comportamento de dado mudou, só como o
+// resultado final é fatiado em arquivos.
 
 // Limite oficial do Google é 50.000 URLs (ou 50MB) por arquivo de sitemap.
 // Fica com margem de segurança porque cada entrada aqui carrega também 3
@@ -45,21 +43,16 @@ function maxDate(dates: Array<string | null | undefined>): Date | undefined {
   return max;
 }
 
-// BUG CRÍTICO CORRIGIDO (achado ao vivo em produção, 2026-09-26): antes desta
-// função existir, cada seção (categorias/institucionais/ads/vendedores/
-// leilões/eventos) vivia sob o MESMO try/catch de getAllSitemapEntries(),
-// com "if (error) throw error" deliberado pra "bail out cedo" -- na prática
-// isso significa que a falha de UMA fonte de dados derruba TODAS as outras
-// junto, caindo no fallback de emergência de 5 URLs estáticas. Foi
-// exatamente o que aconteceu: o deploy do código novo de eventos.slug (fix
-// UUID->slug) rodou o `next build` ANTES da migration SQL correspondente
-// ser aplicada no Supabase -- a query de `eventos` falhou com
-// "42703: column eventos.slug does not exist", e ads/vendedores/categorias/
-// leilões desapareceram do sitemap junto, mesmo sem relação nenhuma com o
-// problema real. Como a página usa ISR (revalidate=3600), isso ficou
-// congelado servindo só 5 URLs em produção até a próxima regeneração.
-// safeQuery isola cada fetch: uma falha vira só um console.error + fallback
-// vazio PRA AQUELA seção, sem afetar as demais.
+// Antes desta função existir, cada seção (categorias/institucionais/ads/vendedores/leilões/eventos)
+// vivia sob o MESMO try/catch de getAllSitemapEntries(), com "if (error) throw error" deliberado pra
+// "bail out cedo" -- na prática isso significa que a falha de UMA fonte de dados derruba TODAS as
+// outras junto, caindo no fallback de emergência de 5 URLs estáticas. Foi exatamente o que aconteceu:
+// o deploy do código novo de eventos.slug (fix UUID->slug) rodou o `next build` ANTES da migration SQL
+// correspondente ser aplicada no Supabase -- a query de `eventos` falhou com "42703: column
+// eventos.slug does not exist", e ads/vendedores/categorias/leilões desapareceram do sitemap junto,
+// mesmo sem relação nenhuma com o problema real. Como a página usa ISR (revalidate=3600), isso ficou
+// congelado servindo só 5 URLs em produção até a próxima regeneração. safeQuery isola cada fetch: uma
+// falha vira só um console.error + fallback vazio PRA AQUELA seção, sem afetar as demais.
 //
 // Exceção (31/12/2026): sem os anúncios ou os vendedores o mapa fica quase vazio, e o Google
 // guardava essa versão por uma hora ou mais. Com `essencial`, a falha é lançada e o Next continua
@@ -88,9 +81,8 @@ async function safeQuery<T>(label: string, fn: () => Promise<T>, fallback: T, es
 // dividirem o custo em vez de duplicá-lo — mesma URL de fetch, mesma janela
 // de revalidate, cache batido nos dois.
 export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-  // 2026-09-26): tinha sua própria cópia divergente do fallback de SITE_URL
-  // (sem www) — ver comentário completo em lib/idioma/locale.ts.
+  // Tinha sua própria cópia divergente do fallback de SITE_URL (sem www) — ver comentário completo em
+  // lib/idioma/locale.ts.
   const baseUrl = SITE_URL;
 
   // Fallback de EMERGÊNCIA — só usado se a consulta ao banco falhar por
@@ -105,23 +97,17 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/leiloes`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.8, alternates: { languages: withLang(baseUrl, '/leiloes') } },
   ];
 
-  // BUG CRÍTICO CORRIGIDO (CI, 2026-09-27 — 8 runs consecutivos falhando,
-  // confirmado ao vivo no log do GitHub Actions run #160): app/sitemap.ts usa
-  // generateSitemaps(), que faz o Next.js PRÉ-RENDERIZAR /sitemap/{id}.xml em
-  // BUILD TIME (SSG), diferente de uma rota dinâmica comum. safeQuery() acima
-  // isola cada exceção corretamente (log + fallback, nunca relança) — mas
-  // mesmo assim o Next aborta a página inteira após esgotar tentativas quando
-  // os fetches subjacentes falham, derrubando `next build` por completo. O
-  // step Build do workflow (.github/workflows/ci.yml) roda com hosts
-  // Supabase placeholder de propósito (não precisam ser reais, só
-  // sintaticamente válidos) — mas esta rota SSG tentava se conectar mesmo
-  // assim, e o ENOTFOUND desse hostname falso é o que derrubava o build.
-  // SITEMAP_BUILD_SKIP_NETWORK é setada SÓ nesse step (não em "Testes
-  // unitários" — sitemap-data.test.ts precisa da lógica real rodando contra
-  // seus mocks) — deliberadamente não usamos `process.env.CI` aqui porque o
-  // runner já define isso como 'true' pro job INTEIRO, o que faria este
-  // early-return disparar também durante os testes unitários e quebrar as
-  // asserções deles (esperam URLs reais mockadas, não o fallback de
+  // app/sitemap.ts usa generateSitemaps(), que faz o Next.js PRÉ-RENDERIZAR /sitemap/{id}.xml em BUILD
+  // TIME (SSG), diferente de uma rota dinâmica comum. safeQuery() acima isola cada exceção
+  // corretamente (log + fallback, nunca relança) — mas mesmo assim o Next aborta a página inteira após
+  // esgotar tentativas quando os fetches subjacentes falham, derrubando `next build` por completo. O
+  // step Build do workflow (.github/workflows/ci.yml) roda com hosts Supabase placeholder de propósito
+  // (não precisam ser reais, só sintaticamente válidos) — mas esta rota SSG tentava se conectar mesmo
+  // assim, e o ENOTFOUND desse hostname falso é o que derrubava o build. SITEMAP_BUILD_SKIP_NETWORK é
+  // setada SÓ nesse step (não em "Testes unitários" — sitemap-data.test.ts precisa da lógica real
+  // rodando contra seus mocks) — deliberadamente não usamos `process.env.CI` aqui porque o runner já
+  // define isso como 'true' pro job INTEIRO, o que faria este early-return disparar também durante os
+  // testes unitários e quebrar as asserções deles (esperam URLs reais mockadas, não o fallback de
   // emergência). Em produção (Render) esta env var nunca está presente.
   if (process.env.SITEMAP_BUILD_SKIP_NETWORK === 'true') {
     return emergencyStaticRoutes;
@@ -130,15 +116,12 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   try {
     const supabase = createAnonClient();
 
-    // BUG CORRIGIDO (auditoria de SEO): /categoria/[slug] é uma landing
-    // pública indexável (tem generateMetadata, canonical e JSON-LD próprios
-    // — ver app/(public)/categoria/[slug]/page.tsx) e é linkada de propósito
-    // na home (JSON-LD Organization/ItemList) e no rodapé, mas nunca entrava
-    // no sitemap — confirmado gerando o sitemap.xml ao vivo (zero URLs
-    // "/categoria/"). Query direta via createAnonClient() (não
-    // getAllCategories(), que usa createClient() e leria cookies(), forçando
-    // esta rota a virar dinâmica — mesmo motivo pelo qual ads/profiles
-    // também usam createAnonClient() aqui).
+    // /categoria/[slug] é uma landing pública indexável (tem generateMetadata, canonical e JSON-LD
+    // próprios — ver app/(public)/categoria/[slug]/page.tsx) e é linkada de propósito na home (JSON-LD
+    // Organization/ItemList) e no rodapé, mas nunca entrava no sitemap — confirmado gerando o
+    // sitemap.xml ao vivo (zero URLs "/categoria/"). Query direta via createAnonClient() (não
+    // getAllCategories(), que usa createClient() e leria cookies(), forçando esta rota a virar
+    // dinâmica — mesmo motivo pelo qual ads/profiles também usam createAnonClient() aqui).
     type CategoryRow = { id: string };
     const categoriesData = await safeQuery('categories', async () => {
       const { data, error } = await supabase.from('categories').select('id').eq('active', true);
@@ -146,23 +129,18 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       return data || [];
     }, [] as CategoryRow[]);
 
-    // BUG CORRIGIDO (SEO — canonical mismatch): a entrada estática genérica
-    // de `/institucional` (sem query string) apontava pra uma URL diferente
-    // da que a própria página declara como canônica pra si mesma —
-    // confirmado ao vivo: fetch('/institucional') devolve
-    // <link rel="canonical" href=".../institucional?page=sobre">, porque
-    // generateMetadata() em institucional/page.tsx usa
-    // pageParam = params.page ?? 'sobre' e canonicaliza pra
-    // `/institucional?page=${pageData.id}` (nunca pra `/institucional` puro).
-    // Isso é o padrão clássico de "Submitted URL not selected as canonical"
-    // no Search Console. Além disso, das 10 páginas institucionais reais, só
-    // a de 'sobre' tinha qualquer entrada no sitemap — as outras 9
-    // dependiam 100% de link interno (sidebar) pra serem descobertas. Troca
-    // a entrada única por uma entrada por página real, buscada do banco —
-    // mesmo padrão de categoryEntries/adEntries acima. Sem filtro de
-    // ativo/publicado porque a própria página (institucional/page.tsx) faz
-    // `.select('*')` sem esse filtro — replicar um filtro aqui esconderia do
-    // sitemap páginas que a página pública mostra normalmente.
+    // A entrada estática genérica de `/institucional` (sem query string) apontava pra uma URL
+    // diferente da que a própria página declara como canônica pra si mesma — confirmado ao vivo:
+    // fetch('/institucional') devolve <link rel="canonical" href=".../institucional?page=sobre">,
+    // porque generateMetadata() em institucional/page.tsx usa pageParam = params.page ?? 'sobre' e
+    // canonicaliza pra `/institucional?page=${pageData.id}` (nunca pra `/institucional` puro). Isso é
+    // o padrão clássico de "Submitted URL not selected as canonical" no Search Console. Além disso,
+    // das 10 páginas institucionais reais, só a de 'sobre' tinha qualquer entrada no sitemap — as
+    // outras 9 dependiam 100% de link interno (sidebar) pra serem descobertas. Troca a entrada única
+    // por uma entrada por página real, buscada do banco — mesmo padrão de categoryEntries/adEntries
+    // acima. Sem filtro de ativo/publicado porque a própria página (institucional/page.tsx) faz
+    // `.select('*')` sem esse filtro — replicar um filtro aqui esconderia do sitemap páginas que a
+    // página pública mostra normalmente.
     type InstitutionalPageRow = { id: string; updated_at: string | null };
     const institutionalPagesData = await safeQuery('institutional_pages', async () => {
       const { data, error } = await supabase.from('institutional_pages').select('id, updated_at');
@@ -222,19 +200,15 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       alternates: { languages: withLang(baseUrl, `/anuncio/${encodeURIComponent(ad.slug)}`) },
     }));
 
-    // BUG CORRIGIDO (auditoria de SEO): lastModified de categoria era sempre
-    // `new Date()` (o instante em que o sitemap foi gerado) — como
-    // `revalidate = 3600` faz este handler rodar de novo a cada hora, o
-    // <lastmod> de TODA categoria mudava a cada hora mesmo sem nenhum
-    // anúncio novo, um sinal que buscadores tendem a passar a ignorar
-    // quando provado falso repetidamente. `categories` não expõe uma coluna
-    // updated_at própria (não confirmada no schema — arriscado assumir),
-    // então derivamos a data real da categoria do anúncio ATIVO mais
-    // recente dela (já temos `ads` acima, com category_id): é o sinal mais
-    // fiel disponível de "quando essa categoria teve conteúdo novo pela
-    // última vez". Categoria sem nenhum anúncio ativo fica sem
-    // lastModified (undefined é válido no tipo Sitemap) — melhor omitir do
-    // que inventar uma data.
+    // lastModified de categoria era sempre `new Date()` (o instante em que o sitemap foi gerado) —
+    // como `revalidate = 3600` faz este handler rodar de novo a cada hora, o <lastmod> de TODA
+    // categoria mudava a cada hora mesmo sem nenhum anúncio novo, um sinal que buscadores tendem a
+    // passar a ignorar quando provado falso repetidamente. `categories` não expõe uma coluna
+    // updated_at própria (não confirmada no schema — arriscado assumir), então derivamos a data real
+    // da categoria do anúncio ATIVO mais recente dela (já temos `ads` acima, com category_id): é o
+    // sinal mais fiel disponível de "quando essa categoria teve conteúdo novo pela última vez".
+    // Categoria sem nenhum anúncio ativo fica sem lastModified (undefined é válido no tipo Sitemap) —
+    // melhor omitir do que inventar uma data.
     const categoryLastModified = new Map<string, Date>();
     for (const ad of ads) {
       if (!ad.category_id) continue;
@@ -285,25 +259,19 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
 
     // Fetch upcoming/live events (auction_events) e feiras (eventos).
     //
-    // BUG CRÍTICO CORRIGIDO (auditoria de SEO — verificação ao vivo desta
-    // rodada): esta função antes juntava auction_events + eventos numa única
-    // `eventEntries`, listando `/eventos/{id}` pra AMBAS as tabelas. Só que
-    // proxy.ts (bloco EVENTO_AUCTION_REGEX) intercepta qualquer acesso a
-    // `/eventos/{uuid-de-leilão}` e responde com um redirect 308 PERMANENTE
-    // pra `/leiloes/{slug}` — correção deliberada de conteúdo quase-duplicado
-    // (ver comentário lá e em eventos/[id]/page.tsx::findEvent). Confirmado
-    // ao vivo nesta auditoria: GET /eventos/{uuid de auction_events} responde
-    // 308 → /leiloes/{slug}, pra TODO leilão não-draft, sem exceção. O
-    // sitemap nunca tinha sido atualizado pra refletir essa regra — ele
-    // enviava ao Google exatamente a URL que o próprio site redireciona,
-    // desperdiçando crawl budget e virando "Página com redirecionamento" no
-    // Search Console em vez de "Indexada". `eventEntries` agora só nasce da
-    // tabela `eventos` (feiras reais — Expointer, Agrishow etc. — que não
-    // têm rota alternativa nem sofrem esse redirect); `auction_events`
-    // continua indexado exclusivamente via `auctionRouteEntries` abaixo
-    // (/leiloes/{slug}), a única URL que responde 200 de verdade pra um
-    // leilão. Nenhuma das duas tabelas tem coluna `updated_at`, só
-    // `created_at`.
+    // Esta função antes juntava auction_events + eventos numa única `eventEntries`, listando
+    // `/eventos/{id}` pra AMBAS as tabelas. Só que proxy.ts (bloco EVENTO_AUCTION_REGEX) intercepta
+    // qualquer acesso a `/eventos/{uuid-de-leilão}` e responde com um redirect 308 PERMANENTE pra
+    // `/leiloes/{slug}` — correção deliberada de conteúdo quase-duplicado (ver comentário lá e em
+    // eventos/[id]/page.tsx::findEvent). Confirmado ao vivo nesta auditoria: GET /eventos/{uuid de
+    // auction_events} responde 308 → /leiloes/{slug}, pra TODO leilão não-draft, sem exceção. O
+    // sitemap nunca tinha sido atualizado pra refletir essa regra — ele enviava ao Google exatamente a
+    // URL que o próprio site redireciona, desperdiçando crawl budget e virando "Página com
+    // redirecionamento" no Search Console em vez de "Indexada". `eventEntries` agora só nasce da
+    // tabela `eventos` (feiras reais — Expointer, Agrishow etc. — que não têm rota alternativa nem
+    // sofrem esse redirect); `auction_events` continua indexado exclusivamente via
+    // `auctionRouteEntries` abaixo (/leiloes/{slug}), a única URL que responde 200 de verdade pra um
+    // leilão. Nenhuma das duas tabelas tem coluna `updated_at`, só `created_at`.
     type AuctionEventRow = { id: string; slug: string; created_at: string };
     const auctionEvents = await safeQuery('auction_events', async () => {
       const { data, error } = await supabase
@@ -338,10 +306,9 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       return data || [];
     }, [] as EventoRow[]);
 
-    // MIGRAÇÃO UUID→SLUG (auditoria de SEO, 2026-09-26): eventos ganhou slug
-    // próprio (migration 20260926100000) — sitemap agora emite a mesma URL
-    // canônica que a própria página usa (ver app/(public)/eventos/[slug]/
-    // page.tsx), em vez do id cru que hoje sofre redirect 308.
+    // MIGRAÇÃO UUID→SLUG: eventos ganhou slug próprio (migration 20260926100000) — sitemap agora emite
+    // a mesma URL canônica que a própria página usa (ver app/(public)/eventos/[slug]/page.tsx), em vez
+    // do id cru que hoje sofre redirect 308.
     const eventEntries: MetadataRoute.Sitemap = (eventos || []).map((ev) => ({
       url: `${baseUrl}/eventos/${encodeURIComponent(ev.slug)}`,
       lastModified: ev.created_at,
@@ -361,15 +328,12 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       alternates: { languages: withLang(baseUrl, `/leiloes/${encodeURIComponent(ev.slug)}`) },
     }));
 
-    // BUG CORRIGIDO (auditoria de SEO): as 5 rotas estáticas abaixo usavam
-    // `lastModified: new Date()` incondicionalmente — o instante de geração
-    // do sitemap, não uma mudança real de conteúdo. Home/listagem/eventos/
-    // leilões agregam conteúdo que de fato muda com frequência (novos
-    // anúncios/eventos), então derivamos a data do registro mais recente já
-    // buscado acima em vez de "agora". /planos é essencialmente estático
-    // (sem tabela própria que rastreie a última mudança de preço) — fica sem
-    // lastModified, honesto sobre não termos essa informação, em vez de
-    // inventar uma data que muda toda hora sem motivo.
+    // As 5 rotas estáticas abaixo usavam `lastModified: new Date()` incondicionalmente — o instante de
+    // geração do sitemap, não uma mudança real de conteúdo. Home/listagem/eventos/leilões agregam
+    // conteúdo que de fato muda com frequência (novos anúncios/eventos), então derivamos a data do
+    // registro mais recente já buscado acima em vez de "agora". /planos é essencialmente estático (sem
+    // tabela própria que rastreie a última mudança de preço) — fica sem lastModified, honesto sobre
+    // não termos essa informação, em vez de inventar uma data que muda toda hora sem motivo.
     const latestAdDate = maxDate(ads.length > 0 ? [ads[0].updated_at, ads[0].created_at] : []);
     const latestEventDate = maxDate([
       ...(eventos || []).map((e) => e.created_at),
@@ -404,11 +368,9 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         priority: 0.6,
         alternates: { languages: withLang(baseUrl, '/divulgue-seu-leilao') },
       },
-      // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-      // 2026-09-26): /anunciar (funil principal de captação de vendedores,
-      // já com canonical/hreflang/OG próprios corrigidos numa auditoria
-      // anterior) nunca entrou no sitemap — só descobrível por link
-      // interno, nunca pelo sinal mais forte de descoberta do Google.
+      // /anunciar (funil principal de captação de vendedores, já com canonical/hreflang/OG próprios
+      // corrigidos numa auditoria anterior) nunca entrou no sitemap — só descobrível por link interno,
+      // nunca pelo sinal mais forte de descoberta do Google.
       {
         url: `${baseUrl}/anunciar`,
         changeFrequency: 'monthly',

@@ -17,6 +17,7 @@ const LOCATIONS = {
     { name: 'Paraguai', flag: '🇵🇾', id: 'PY' },
     { name: 'Argentina', flag: '🇦🇷', id: 'AR' },
     { name: 'Uruguai', flag: '🇺🇾', id: 'UY' },
+    { name: 'Bolívia', flag: '🇧🇴', id: 'BO' },
     { name: 'Mato Grosso', flag: '📍', id: 'MT' },
     { name: 'Goiás', flag: '📍', id: 'GO' },
     { name: 'Mato Grosso do Sul', flag: '📍', id: 'MS' },
@@ -27,6 +28,7 @@ const LOCATIONS = {
     { name: 'Paraguay', flag: '🇵🇾', id: 'PY' },
     { name: 'Argentina', flag: '🇦🇷', id: 'AR' },
     { name: 'Uruguay', flag: '🇺🇾', id: 'UY' },
+    { name: 'Bolivia', flag: '🇧🇴', id: 'BO' },
     { name: 'Mato Grosso', flag: '📍', id: 'MT' },
     { name: 'Goiás', flag: '📍', id: 'GO' },
     { name: 'Mato Grosso do Sul', flag: '📍', id: 'MS' },
@@ -157,11 +159,9 @@ export function HeroSearchBar() {
             marginTop: 4, zIndex: 50,
             boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)',
             textAlign: 'left',
-            // BUG CORRIGIDO (achado ao vivo em celular real): garante que o
-            // dropdown nunca cresça a ponto de sair da tela em aparelhos
-            // baixos (ex.: com o teclado virtual aberto, reduzindo a altura
-            // visível) — rola dentro dele em vez de empurrar/cobrir o resto
-            // da página.
+            // Garante que o dropdown nunca cresça a ponto de sair da tela em aparelhos baixos (ex.:
+            // com o teclado virtual aberto, reduzindo a altura visível) — rola dentro dele em vez de
+            // empurrar/cobrir o resto da página.
             maxHeight: '60vh',
             overflowY: 'auto',
           }}>

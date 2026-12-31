@@ -65,6 +65,7 @@ const TRANSLATIONS = {
     imageTooLarge: 'A imagem deve ter no máximo 5 MB. Escolha uma menor.',
     bannerUpdated: 'Banner de perfil atualizado!',
     bannerError: 'Erro ao enviar banner. Tente novamente.',
+    telefonePreso: 'Você está com o maior lance em um leilão: a leiloeira precisa do seu telefone. Você pode trocar, mas não apagar.',
     docExists: 'Este CPF/CNPJ já está cadastrado em outra conta.',
     saveError: 'Erro ao salvar perfil.',
     sessaoFim: 'Sua sessão terminou e nada foi salvo. Entre de novo em outra aba e toque em salvar outra vez: o que você digitou continua aqui.',
@@ -124,6 +125,7 @@ const TRANSLATIONS = {
     imageTooLarge: 'La imagen debe tener un máximo de 5 MB. Elige una más pequeña.',
     bannerUpdated: '¡Banner de perfil actualizado!',
     bannerError: 'Error al enviar el banner. Inténtalo de nuevo.',
+    telefonePreso: 'Tienes la puja más alta en un remate: la casa de remates necesita tu teléfono. Puedes cambiarlo, pero no borrarlo.',
     docExists: 'Este documento ya está registrado en otra cuenta.',
     saveError: 'Error al guardar el perfil.',
     sessaoFim: 'Tu sesión terminó y no se guardó nada. Ingresa de nuevo en otra pestaña y toca guardar otra vez: lo que escribiste sigue aquí.',
@@ -234,19 +236,17 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
   // Depois da aprovação o banco recusa troca de documento (guard_user_secrets_kyc_lock).
   const docTravado = kycStatus === 'approved';
 
-  // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): "Banner de
-  // perfil" é vendido pro Premium (has_banner) mas nunca teve tela de
-  // upload — profiles.banner_url só era lido (perfil público), nunca
-  // escrito por ninguém. O bucket `profile-banners` já existia provisionado.
+  // "Banner de perfil" é vendido pro Premium (has_banner) mas nunca teve tela de upload —
+  // profiles.banner_url só era lido (perfil público), nunca escrito por ninguém. O bucket
+  // `profile-banners` já existia provisionado.
   const [hasBannerPlan, setHasBannerPlan] = useState(false);
   const [bannerUrl, setBannerUrl] = useState<string | null>(user.profile?.banner_url || null);
   const [uploadingBanner, setUploadingBanner] = useState(false);
 
-  // GAP CORRIGIDO (achado em auditoria de imagens): avatar_url é lida em
-  // mais de 10 arquivos do app (Header, perfil público do vendedor, cards de
-  // anúncio, admin), sempre com fallback correto pra iniciais — mas nenhuma
-  // tela jamais gravou nela. Diferente do banner (Premium), avatar não tem
-  // gate de plano. Ver supabase/migrations/20260901170000_avatar_upload.sql.
+  // avatar_url é lida em mais de 10 arquivos do app (Header, perfil público do vendedor, cards de
+  // anúncio, admin), sempre com fallback correto pra iniciais — mas nenhuma tela jamais gravou nela.
+  // Diferente do banner (Premium), avatar não tem gate de plano. Ver
+  // supabase/migrations/20260901170000_avatar_upload.sql.
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.profile?.avatar_url || null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
@@ -339,11 +339,9 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
       setBannerUrl(publicUrl);
       showToast(t.bannerUpdated, 'success');
 
-      // BUG CORRIGIDO (validação de 2026-08-26): cada troca de banner
-      // deixava o arquivo anterior órfão no bucket — nunca era apagado,
-      // só desreferenciado. Remove o antigo depois que o novo já está
-      // salvo (se isso falhar, não é crítico — só um arquivo extra no
-      // storage — por isso não usa o catch principal desta função).
+      // Cada troca de banner deixava o arquivo anterior órfão no bucket — nunca era apagado, só
+      // desreferenciado. Remove o antigo depois que o novo já está salvo (se isso falhar, não é
+      // crítico — só um arquivo extra no storage — por isso não usa o catch principal desta função).
       if (previousUrl) {
         const previousPath = previousUrl.split('/profile-banners/')[1];
         if (previousPath) {
@@ -351,9 +349,8 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
         }
       }
     } catch (err) {
-      // BUG CORRIGIDO (validação adversarial final): err.message cru do
-      // Storage (RLS, sessão expirada, rede) era concatenado direto no
-      // toast localizado — vazava texto técnico em inglês pro usuário.
+      // err.message cru do Storage (RLS, sessão expirada, rede) era concatenado direto no toast
+      // localizado — vazava texto técnico em inglês pro usuário.
       console.error('[ProfileTab] Falha ao enviar banner:', (err as Error).message);
       showToast(t.bannerError, 'error');
     } finally {
@@ -423,12 +420,10 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
     if (perdeSelo && !(await confirm(t.sealLossConfirm, t.sealLossTitle))) return;
     setSaving(true);
     try {
-      // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): salvava o
-      // CPF/CNPJ exatamente como digitado (com ou sem pontuação) — o
-      // mesmo documento em dois formatos diferentes ("123.456.789-00" vs
-      // "12345678900") passaria pela constraint UNIQUE do banco como se
-      // fossem documentos diferentes. Normaliza pra só dígitos, mesmo
-      // padrão já usado em VerificacaoClient.tsx e no checkout.
+      // Salvava o CPF/CNPJ exatamente como digitado (com ou sem pontuação) — o mesmo documento em dois
+      // formatos diferentes ("123.456.789-00" vs "12345678900") passaria pela constraint UNIQUE do
+      // banco como se fossem documentos diferentes. Normaliza pra só dígitos, mesmo padrão já usado em
+      // VerificacaoClient.tsx e no checkout.
       const { document_number: _digitado, ...resto } = data;
       const payload: typeof resto & { document_number?: string | null } = { ...resto, phone_whatsapp: fone };
       // Só envia o documento quando ele mudou: mandar '' para quem tem o campo
@@ -445,6 +440,8 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
     } catch (err) {
       if ((err as { code?: string })?.code === '23505') {
         showToast(t.docExists, 'error');
+      } else if (/telefone_preso_ao_lance/.test((err as { message?: string })?.message || '')) {
+        showToast(t.telefonePreso, 'error');
       } else {
         const { data } = await getSupabase().auth.getSession().catch(() => ({ data: null }));
         showToast(data && !data.session ? t.sessaoFim : t.saveError, 'error');
@@ -656,12 +653,10 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
                   )}
                 </div>
                 {!user.profile?.phone_whatsapp && <p style={{ color: 'var(--clr-text-muted)', fontSize: '.9rem', margin: 0 }}>{t.whatsappHint}</p>}
-                {/* BUG CORRIGIDO (varredura cruzada de cenários): o botão
-                    "Verificar WhatsApp" apontava pra um número fixo falso
-                    (5500000000000) — clicar abria uma conversa com
-                    ninguém. Não há nenhum número real de suporte
-                    configurado (checado em platform_settings); escondido
-                    até existir um número de verdade pra usar aqui. */}
+                {/* O botão "Verificar WhatsApp" apontava pra um número fixo falso (5500000000000) —
+                    clicar abria uma conversa com ninguém. Não há nenhum número real de suporte
+                    configurado (checado em platform_settings); escondido até existir um número de
+                    verdade pra usar aqui. */}
               </div>
             </div>
 
@@ -683,18 +678,14 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
                 </div>
                 <p style={{ color: 'var(--clr-text-muted)', fontSize: '.9rem', marginBottom: '1rem' }}>{kycStatus === 'rejected' ? t.rejectedDesc : t.identityDesc}</p>
 
-                {/* BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25):
-                    esta tela tinha seu PRÓPRIO formulário de envio de KYC,
-                    duplicado e quebrado — updateProfile tentava gravar
-                    kyc_status direto (coluna privilegiada, guard_profile_
-                    verification bloqueia qualquer escrita fora de
-                    service_role) e nunca criava a linha em
-                    verification_requests que a fila do admin lê. Os
-                    arquivos subiam pro bucket e ficavam órfãos; o usuário só
-                    via "Erro ao enviar documentos.". O fluxo real e
-                    funcional é /painel/verificacao (cria a solicitação
-                    corretamente) — em vez de manter dois caminhos pro mesmo
-                    fim, este vira um link pro que já funciona. */}
+                {/* Esta tela tinha seu PRÓPRIO formulário de envio de KYC, duplicado e quebrado —
+                    updateProfile tentava gravar kyc_status direto (coluna privilegiada,
+                    guard_profile_verification bloqueia qualquer escrita fora de service_role) e
+                    nunca criava a linha em verification_requests que a fila do admin lê. Os
+                    arquivos subiam pro bucket e ficavam órfãos; o usuário só via "Erro ao enviar
+                    documentos.". O fluxo real e funcional é /painel/verificacao (cria a solicitação
+                    corretamente) — em vez de manter dois caminhos pro mesmo fim, este vira um link
+                    pro que já funciona. */}
                 {(!kycStatus || !['pending', 'approved'].includes(kycStatus)) && (
                   <a href="/painel/verificacao" className={styles.primaryButton} style={{ width: '100%', justifyContent: 'center', background: '#0f172a', textDecoration: 'none' }}>
                     {kycStatus === 'rejected' ? t.resendDocs : t.sendDocs}

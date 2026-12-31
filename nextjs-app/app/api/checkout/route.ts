@@ -11,9 +11,9 @@ import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pric
 import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
-import { buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
+import { buscarCredito, emCredito, gratisPorCupom, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
 import { precisaProcurar } from '@/lib/gateways/id-na-operadora'
-import { desceDeNivel, diferencaDePlano, fracaoRestante, renovacaoEmCurso } from '@/lib/pricing/diferenca-de-plano'
+import { desceDeNivel, diferencaDePlano, fracaoRestante, renovacaoEmCurso, sobeDeNivel, voltaAoPlanoEmUso } from '@/lib/pricing/diferenca-de-plano'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
@@ -70,11 +70,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.unauthorized }, { status: 401 })
     }
 
-    // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): /api/* fica
-    // de fora do rate limit de proxy.ts (só cobre /login e /auth) — esta
-    // rota nunca teve nenhum freio de taxa, diferente de /api/contact-seller
-    // (Upstash). Reaproveita check_rate_limit, o mesmo RPC com janela no
-    // Postgres que /login já usa como rede de segurança sem Upstash.
+    // /api/* fica de fora do rate limit de proxy.ts (só cobre /login e /auth) — esta rota nunca teve
+    // nenhum freio de taxa, diferente de /api/contact-seller (Upstash). Reaproveita check_rate_limit,
+    // o mesmo RPC com janela no Postgres que /login já usa como rede de segurança sem Upstash.
     const permitido = await dentroDoLimiteFallback({
       bucket: `checkout_${user.id}`,
       limit: 10,
@@ -109,11 +107,10 @@ export async function POST(req: Request) {
     if (planError || !plan) {
       return NextResponse.json({ error: tx.planNotFound }, { status: 404 })
     }
-    // BUG CORRIGIDO (achado ao vivo, 03/out/2026): sem esta guarda o id do
-    // plano Grátis caía no bypass de preço zero -- via API direta, criava uma
-    // assinatura 'ativa' do Grátis e CANCELAVA NA HORA a assinatura paga do
-    // cliente no gateway, perdendo o período já pago. A UI nunca oferece
-    // isso; descer pro Grátis é cancelar (acesso até o fim do período).
+    // Sem esta guarda o id do plano Grátis caía no bypass de preço zero -- via API direta, criava uma
+    // assinatura 'ativa' do Grátis e CANCELAVA NA HORA a assinatura paga do cliente no gateway,
+    // perdendo o período já pago. A UI nunca oferece isso; descer pro Grátis é cancelar (acesso até o
+    // fim do período).
     if (Number(plan.price) <= 0) {
       return NextResponse.json({ error: tx.freePlanNotPurchasable }, { status: 400 })
     }
@@ -125,20 +122,16 @@ export async function POST(req: Request) {
       .eq('id', user.id)
       .single()
 
-    // BUG CORRIGIDO (achado ao vivo, "burlar localização", 2026-09-01):
-    // profiles.country é auto-editável pelo próprio usuário (grant de UPDATE
-    // em profiles pra 'authenticated' inclui 'country' — legítimo pra
-    // exibição/preferência, nunca deveria ter sido a fonte de qual
-    // MOEDA/GATEWAY cobra a assinatura). Sem checagem nenhuma, um usuário no
-    // Brasil setando country="US" no próprio perfil bastava pra ser cobrado
-    // em USD (ou o oposto) — confirmado explorável, sem nenhuma corroboração
-    // contra o IP real da requisição em lugar nenhum do fluxo de checkout.
-    // resolveCountryCode() (lib/local/geoip.ts, mesma cascata de 2 provedores já
-    // usada pela pré-visualização pública de preços em /planos) agora é a
-    // fonte AUTORITATIVA — profiles.country só entra como fallback se os 3
-    // provedores de geoip falharem ao mesmo tempo (degradação, não normal),
-    // preservando o checkout funcionando numa instabilidade transitória em
-    // vez de bloquear todo mundo.
+    // profiles.country é auto-editável pelo próprio usuário (grant de UPDATE em profiles pra
+    // 'authenticated' inclui 'country' — legítimo pra exibição/preferência, nunca deveria ter sido a
+    // fonte de qual MOEDA/GATEWAY cobra a assinatura). Sem checagem nenhuma, um usuário no Brasil
+    // setando country="US" no próprio perfil bastava pra ser cobrado em USD (ou o oposto) — confirmado
+    // explorável, sem nenhuma corroboração contra o IP real da requisição em lugar nenhum do fluxo de
+    // checkout. resolveCountryCode() (lib/local/geoip.ts, mesma cascata de 2 provedores já usada pela
+    // pré-visualização pública de preços em /planos) agora é a fonte AUTORITATIVA — profiles.country
+    // só entra como fallback se os 3 provedores de geoip falharem ao mesmo tempo (degradação, não
+    // normal), preservando o checkout funcionando numa instabilidade transitória em vez de bloquear
+    // todo mundo.
     const ipCountryCode = await resolveCountryCode(req.headers)
     const userCountry: string | undefined = ipCountryCode || profile?.country || undefined
 
@@ -169,19 +162,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.previousChecking, code: 'previous_payment_checking' }, { status: 409 })
     }
 
-    // --- Existing active subscription (read-only — a mutação real só
-    // acontece depois do lock de idempotência, mais abaixo) ---
-    // BUG CORRIGIDO (achado ao vivo, varredura de seguranca/confiabilidade,
-    // 2026-09-24): só considerava status='active'. Uma assinatura
-    // 'past_due' (cartão recusado, mas ainda real e em retry automático no
-    // gateway) não era encontrada aqui — isPlanSwitch ficava false, o guard
-    // de 409 abaixo não disparava, e finalizarCancelamentoAntigo() nunca
-    // rodava (ver "if (!isPlanSwitch) return" mais abaixo), criando uma
-    // SEGUNDA assinatura paga nova sem cancelar a primeira. Se o retry
-    // automático do gateway (comum em Stripe/MP/Asaas) cobrar a antiga com
-    // sucesso depois, o cliente é cobrado duas vezes. app/api/subscriptions/
-    // cancel/route.ts já trata 'past_due' como assinatura real pelo mesmo
-    // motivo — só esta query tinha ficado pra trás.
+    // --- Existing active subscription (read-only — a mutação real só acontece depois do lock de
+    // idempotência, mais abaixo) --- Só considerava status='active'. Uma assinatura 'past_due' (cartão
+    // recusado, mas ainda real e em retry automático no gateway) não era encontrada aqui —
+    // isPlanSwitch ficava false, o guard de 409 abaixo não disparava, e finalizarCancelamentoAntigo()
+    // nunca rodava (ver "if (!isPlanSwitch) return" mais abaixo), criando uma SEGUNDA assinatura paga
+    // nova sem cancelar a primeira. Se o retry automático do gateway (comum em Stripe/MP/Asaas) cobrar
+    // a antiga com sucesso depois, o cliente é cobrado duas vezes.
+    // app/api/subscriptions/cancel/route.ts já trata 'past_due' como assinatura real pelo mesmo motivo
+    // — só esta query tinha ficado pra trás.
     const { data: existingActiveSub, error: existingSubErr } = await supabase
       .from('subscriptions')
       .select('id, status, gateway, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until, created_at')
@@ -197,13 +186,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.internal }, { status: 500 })
     }
 
-    // BUG CORRIGIDO (validação de 2026-08-26): só comparava plan.name —
-    // trocar SÓ o ciclo de cobrança (mensal↔anual) no mesmo plano tinha
-    // isPlanSwitch=false, pulava os dois blocos de troca/cancelamento
-    // abaixo e caía direto no fluxo de "assinatura nova", deixando a
-    // mensal antiga ativa em paralelo (risco real de cobrança dupla,
-    // alcançável só via chamada direta à API, não pela UI normal — que já
-    // desabilita o botão do plano atual independente do ciclo).
+    // Só comparava plan.name — trocar SÓ o ciclo de cobrança (mensal↔anual) no mesmo plano tinha
+    // isPlanSwitch=false, pulava os dois blocos de troca/cancelamento abaixo e caía direto no fluxo de
+    // "assinatura nova", deixando a mensal antiga ativa em paralelo (risco real de cobrança dupla,
+    // alcançável só via chamada direta à API, não pela UI normal — que já desabilita o botão do plano
+    // atual independente do ciclo).
     const cycleForCompare: 'monthly' | 'annual' = billingCycle === 'annual' ? 'annual' : 'monthly'
     const isPlanSwitch = !!(existingActiveSub && (existingActiveSub.plan !== plan.name || existingActiveSub.billing_cycle !== cycleForCompare))
     // Achado ao vivo + revisão adversarial (03/out/2026): Pagar.me e Mercado Pago
@@ -218,17 +205,17 @@ export async function POST(req: Request) {
     }
     if (isPlanSwitch && renovacaoEmCurso(existingActiveSub)) return NextResponse.json({ error: tx.renewalInProgress }, { status: 409 })
 
-    // BUG CORRIGIDO (validação do zero, 4ª rodada): quando o plano+ciclo
-    // pedido já é EXATAMENTE o que está ativo (isPlanSwitch=false com
-    // existingActiveSub existente — ex.: reabrir o checkout, F5, clique
-    // duplo), o código pulava os dois blocos de proteção (troca nativa e
-    // cancelar-e-recriar) e caía direto em adapter.createSubscription sem
-    // checagem nenhuma. Confirmado ao vivo: cobrança real duplicada, 2ª
-    // assinatura Stripe ativa em paralelo à primeira.
-    // Em atraso é diferente: o cartão atual falhou, e assinar de novo com outro é a
-    // saída. Vira uma assinatura nova, e a atrasada é cancelada no gateway.
+    // Quando o plano+ciclo pedido já é EXATAMENTE o que está ativo (isPlanSwitch=false com
+    // existingActiveSub existente — ex.: reabrir o checkout, F5, clique duplo), o código pulava os
+    // dois blocos de proteção (troca nativa e cancelar-e-recriar) e caía direto em
+    // adapter.createSubscription sem checagem nenhuma. Confirmado ao vivo: cobrança real duplicada, 2ª
+    // assinatura Stripe ativa em paralelo à primeira. Em atraso é diferente: o cartão atual falhou, e
+    // assinar de novo com outro é a saída. Vira uma assinatura nova, e a atrasada é cancelada no
+    // gateway.
     const emAtraso = existingActiveSub?.status === 'past_due'
-    const substituiAtual = isPlanSwitch || emAtraso
+    // Está no mês grátis do cupom e quer seguir pagando: a assinatura paga entra no lugar da grátis.
+    const continuaGratis = gratisPorCupom(existingActiveSub, plan.name)
+    const substituiAtual = isPlanSwitch || emAtraso || continuaGratis
     if (existingActiveSub && !substituiAtual) {
       return NextResponse.json({ error: tx.alreadyHasPlan }, { status: 409 })
     }
@@ -241,15 +228,14 @@ export async function POST(req: Request) {
     // --- Build adapter with keys from DB ---
     const adapter = operadoraDaCompra(gatewayName, settings, tx)
     if (adapter instanceof NextResponse) return adapter
+    // Operadora que cobra na hora tiraria os dias grátis que faltam: só dá para assinar quando acabarem.
+    if (continuaGratis && !isPlanSwitch && !adapter.adiaPrimeiraCobranca) return NextResponse.json({ error: tx.alreadyHasPlan }, { status: 409 })
 
-    // --- Build plan & user objects for adapter ---
-    // BUG CORRIGIDO (achado ao vivo, 2026-09-01): Stripe cobrava sempre em
-    // BRL, mesmo pra usuário internacional (currency hardcoded no adapter).
-    // Quando o plano tem price_usd cadastrado (admin → Planos) E o gateway
-    // resolvido é Stripe E o usuário não é nacional, cobra o preço "de
-    // tabela" em USD em vez de BRL — nunca conversão pela cotação do dia
-    // (ruim pra assinatura recorrente, o valor mudaria a cada renovação).
-    // price_usd nulo preserva o comportamento antigo (cobra em BRL).
+    // --- Build plan & user objects for adapter --- Stripe cobrava sempre em BRL, mesmo pra usuário
+    // internacional (currency hardcoded no adapter). Quando o plano tem price_usd cadastrado (admin →
+    // Planos) E o gateway resolvido é Stripe E o usuário não é nacional, cobra o preço "de tabela" em
+    // USD em vez de BRL — nunca conversão pela cotação do dia (ruim pra assinatura recorrente, o valor
+    // mudaria a cada renovação). price_usd nulo preserva o comportamento antigo (cobra em BRL).
     const currency = useUsd ? 'USD' : 'BRL'
 
     const cycle: 'monthly' | 'annual' = billingCycle === 'annual' ? 'annual' : 'monthly'
@@ -258,18 +244,15 @@ export async function POST(req: Request) {
     const couponData = await lerCupom({ supabase, user, couponCode, tx })
     if (couponData instanceof NextResponse) return couponData
 
-    // Promoção "50% OFF no primeiro ciclo" (achado ao vivo, 27/set/2026):
-    // só se aplica a uma assinatura NOVA (!isPlanSwitch) — quem já é
-    // assinante trocando de plano não é o público-alvo de uma promoção de
-    // aquisição, e "primeiro ciclo" não faria sentido nesse caso. Cupom
-    // manual e promoção automática NUNCA se somam — calcularPrecoComMaior
-    // Desconto usa sempre o maior desconto dos dois (ver lib/pricing/
-    // first-cycle-promo.ts para a regra de desempate).
+    // Promoção "50% OFF no primeiro ciclo": só se aplica a uma assinatura NOVA (!isPlanSwitch) — quem
+    // já é assinante trocando de plano não é o público-alvo de uma promoção de aquisição, e "primeiro
+    // ciclo" não faria sentido nesse caso. Cupom manual e promoção automática NUNCA se somam —
+    // calcularPrecoComMaior Desconto usa sempre o maior desconto dos dois (ver
+    // lib/pricing/first-cycle-promo.ts para a regra de desempate).
     const planElegivelPromo = planElegivelParaPromo(plan.name)
     let promoAtiva = !substituiAtual && settings['promo_primeiro_ciclo_ativo'] === '1'
-    // F01 (auditoria 12/out/2026): a promoção é de aquisição -- vale UMA vez por
-    // usuário. Quem já teve assinatura paga (mesmo cancelada/expirada) paga o
-    // preço cheio. Ver lib/pricing/promo-elegibilidade.ts.
+    // F01: a promoção é de aquisição -- vale UMA vez por usuário. Quem já teve assinatura paga (mesmo
+    // cancelada/expirada) paga o preço cheio. Ver lib/pricing/promo-elegibilidade.ts.
     if (promoAtiva && planElegivelPromo && await usuarioJaConsumiuPromo(supabase, user.id, checkoutId)) {
       promoAtiva = false
     }
@@ -286,23 +269,21 @@ export async function POST(req: Request) {
       promoAtiva,
       planElegivel: planElegivelPromo,
       useUsd,
+      anual: cycle === 'annual',
       coupon: couponData
         ? { discountType: couponData.discount_type, discountValue: couponData.discount_value, discountValueUsd: couponData.discount_value_usd }
         : null,
     })
     const finalPrice = finalPriceCalculado
 
-    // F06 (auditoria 12/out/2026): o servidor sempre recalcula o preço e ignora
-    // o que o usuário viu. Se algo mudou entre a tela e o clique em pagar (admin
-    // desligou a promoção, editou o preço, o geoip trocou a moeda...), o cliente
-    // era cobrado MAIS do que a tela mostrava, sem aviso. Agora: se o servidor
-    // cobraria mais do que o cliente exibiu, recusa com 409 price_changed ANTES
-    // do lock, do cupom e de qualquer chamada ao gateway -- o modal reexibe o
-    // novo valor e pede nova confirmação. Cobrar MENOS que o exibido nunca é
-    // bloqueado (o app Android ainda mostra o preço cheio sem a promoção).
-    // Cliente que não envia o valor (integrações antigas) fica sem o guard.
-    // Moeda diferente da exibida (o país detectado mudou) também conta: US$ 15 é
-    // "menor" que R$ 39,50 só no número.
+    // F06: o servidor sempre recalcula o preço e ignora o que o usuário viu. Se algo mudou entre a
+    // tela e o clique em pagar (admin desligou a promoção, editou o preço, o geoip trocou a moeda...),
+    // o cliente era cobrado MAIS do que a tela mostrava, sem aviso. Agora: se o servidor cobraria mais
+    // do que o cliente exibiu, recusa com 409 price_changed ANTES do lock, do cupom e de qualquer
+    // chamada ao gateway -- o modal reexibe o novo valor e pede nova confirmação. Cobrar MENOS que o
+    // exibido nunca é bloqueado (o app Android ainda mostra o preço cheio sem a promoção). Cliente que
+    // não envia o valor (integrações antigas) fica sem o guard. Moeda diferente da exibida (o país
+    // detectado mudou) também conta: US$ 15 é "menor" que R$ 39,50 só no número.
     const moedaMudou = typeof moedaExibidaCliente === 'string' && moedaExibidaCliente !== currency
     if (typeof precoExibidoCliente === 'number' && Number.isFinite(precoExibidoCliente) && (moedaMudou || finalPrice > precoExibidoCliente + TOLERANCIA_PRECO)) {
       return NextResponse.json(
@@ -317,32 +298,30 @@ export async function POST(req: Request) {
     // estendido a este novo caso).
     const appliedCoupon: CupomRow | null = (couponData && cupomTemEfeito && !promoVenceu) ? couponData : null
 
-    // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31, crítico): os
-    // 4 adapters já falham-fechado corretamente quando o webhook secret está
-    // vazio (rejeitam o evento) — mas isso só protege DEPOIS da cobrança. Com
-    // o secret vazio, NENHUM webhook de confirmação jamais é aceito: o
-    // gateway cria e cobra a assinatura de verdade, a linha local fica presa
-    // em 'pending', e 15-60 min depois os crons de reconciliação CANCELAM a
-    // assinatura no gateway de verdade. Resultado real (confirmado no teste
-    // de estresse): cliente pago, nunca recebe o plano, sistema cancela
-    // sozinho. Um cupom 100% (finalPrice=0) nunca depende do webhook (bypass
-    // local), então só bloqueia cobrança real.
-    // Achado pela revisão adversarial (03/out/2026): preço final <= 0 só é
-    // legítimo com cupom (bypass de 100%). Sem cupom -- ex.: plano pago com
-    // promotional_price=0 ou price_usd=0 por engano do admin -- caía no bypass,
-    // ativava o plano de graça e CANCELAVA a assinatura paga no gateway.
+    // Os 4 adapters já falham-fechado corretamente quando o webhook secret está vazio (rejeitam o
+    // evento) — mas isso só protege DEPOIS da cobrança. Com o secret vazio, NENHUM webhook de
+    // confirmação jamais é aceito: o gateway cria e cobra a assinatura de verdade, a linha local fica
+    // presa em 'pending', e 15-60 min depois os crons de reconciliação CANCELAM a assinatura no
+    // gateway de verdade. Resultado real (confirmado no teste de estresse): cliente pago, nunca recebe
+    // o plano, sistema cancela sozinho. Um cupom 100% (finalPrice=0) nunca depende do webhook (bypass
+    // local), então só bloqueia cobrança real. Achado pela revisão adversarial (03/out/2026): preço
+    // final <= 0 só é legítimo com cupom (bypass de 100%). Sem cupom -- ex.: plano pago com
+    // promotional_price=0 ou price_usd=0 por engano do admin -- caía no bypass, ativava o plano de
+    // graça e CANCELAVA a assinatura paga no gateway.
     if (finalPrice <= 0 && !appliedCoupon) {
       return NextResponse.json({ error: tx.freePlanNotPurchasable }, { status: 400 })
     }
+
+    if (finalPrice <= 0 && continuaGratis && !isPlanSwitch) return NextResponse.json({ error: tx.alreadyHasPlan }, { status: 409 })
 
     // Decisão do dono (2026-12-26): desconto que zera o preço não vale no anual.
     if (finalPrice <= 0 && cycle === 'annual') {
       return NextResponse.json({ error: tx.couponFullAnnual }, { status: 400 })
     }
 
-    // F62 (auditoria 12/out/2026): a Stripe recusa cobrança abaixo de 0,50 (BRL/USD). Um cupom
-    // que deixava o valor entre 0,01 e 0,49 só falhava DEPOIS de consumir o cupom, com a
-    // mensagem crua do gateway. Recusa antes, com texto claro.
+    // F62: a Stripe recusa cobrança abaixo de 0,50 (BRL/USD). Um cupom que deixava o valor entre 0,01
+    // e 0,49 só falhava DEPOIS de consumir o cupom, com a mensagem crua do gateway. Recusa antes, com
+    // texto claro.
     if (gatewayName === 'stripe' && finalPrice > 0 && finalPrice < 0.5) {
       return NextResponse.json({ error: tx.belowMinimumCharge }, { status: 400 })
     }
@@ -373,7 +352,11 @@ export async function POST(req: Request) {
     // Mesma função que /api/checkout/init usa para prever: previsão e decisão nunca
     // divergem. Em atraso não troca no lugar: a cobrança iria para o mesmo cartão
     // recusado. Preço zero (cupom de 100%) viraria o preço recorrente no gateway.
-    const planoMenor = isPlanSwitch && desceDeNivel(plan.name, existingActiveSub!.plan)
+    const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', user.id).maybeSingle()
+    if (acessoErr) throw new Error(`falha ao ler o plano em uso: ${acessoErr.message}`)
+    const voltando = isPlanSwitch && existingActiveSub!.billing_cycle === cycle && voltaAoPlanoEmUso(plan.name, existingActiveSub!.plan, acesso?.plan)
+    // Nos dois casos o que está em uso já foi pago: só muda o preço das próximas cobranças.
+    const planoMenor = isPlanSwitch && (voltando || desceDeNivel(plan.name, existingActiveSub!.plan))
     // Grátis não tem cobrança para adiar: a descida valeria na hora, e o plano maior já está pago até o fim do ciclo.
     if (planoMenor && !emAtraso && finalPrice <= 0) return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
     const dadosDaTroca = {
@@ -421,15 +404,13 @@ export async function POST(req: Request) {
     // Um erro aqui interrompe a compra: cobrar sem saber seria tirar os dias do cliente.
     let credito: Credito | null = null
     if (!trocaNoLugar && (adapter.adiaPrimeiraCobranca || finalPrice <= 0)) {
-      const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', user.id).maybeSingle()
-      if (acessoErr) throw new Error(`falha ao ler o plano em uso: ${acessoErr.message}`)
       // Cancelou o plano maior e ele ainda vale: de graça, o menor entraria na hora e tiraria o que já está pago.
       if (finalPrice <= 0 && !emAtraso && desceDeNivel(plan.name, acesso?.plan)) {
         const { data: perfil, error: perfilErr } = await supabase.from('profiles').select('plan_expires_at').eq('id', user.id).maybeSingle()
         if (perfilErr) throw new Error(`falha ao ler a validade do plano: ${perfilErr.message}`)
         if (!perfil?.plan_expires_at || new Date(perfil.plan_expires_at).getTime() > Date.now()) return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
       }
-      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: basePrice, menor: desceDeNivel(plan.name, acesso?.plan) }, existingActiveSub?.id)
+      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: basePrice, semSubir: !sobeDeNivel(plan.name, acesso?.plan), continuaGratis: continuaGratis && finalPrice > 0 }, existingActiveSub?.id)
     }
     // A tela prometeu cobrar só numa data; cobrar antes dela exige nova confirmação.
     // Folga de 36 h: a data é arredondada para o dia.
@@ -475,15 +456,12 @@ export async function POST(req: Request) {
     // ex.: ativada via cupom de 100% off): garante que a assinatura
     // anterior nunca fica ativa em paralelo à nova.
     //
-    // BUG CORRIGIDO (validação do zero, rodada 6): este bloco cancelava a
-    // assinatura ANTERIOR aqui, ANTES de sequer tentar criar a nova — se
-    // adapter.createSubscription falhasse mais abaixo (cartão recusado, erro
-    // do gateway), o catch daquele bloco só apagava o lock e revertia o
-    // cupom, sem NENHUMA compensação pra assinatura antiga já cancelada de
-    // verdade no gateway. Resultado: cliente ficava sem plano nenhum
-    // (assinatura antiga cancelada, nova nunca criada), enquanto profiles/
-    // user_secrets continuavam mostrando o plano antigo como ativo —
-    // entitlement órfão, reproduzido ao vivo.
+    // Este bloco cancelava a assinatura ANTERIOR aqui, ANTES de sequer tentar criar a nova — se
+    // adapter.createSubscription falhasse mais abaixo (cartão recusado, erro do gateway), o catch
+    // daquele bloco só apagava o lock e revertia o cupom, sem NENHUMA compensação pra assinatura
+    // antiga já cancelada de verdade no gateway. Resultado: cliente ficava sem plano nenhum
+    // (assinatura antiga cancelada, nova nunca criada), enquanto profiles/user_secrets continuavam
+    // mostrando o plano antigo como ativo — entitlement órfão, reproduzido ao vivo.
     //
     // Correção: só VALIDA aqui que dá pra cancelar a antiga (monta o adapter,
     // bloqueia cedo se o gateway dela não estiver configurado) — a chamada
@@ -513,15 +491,13 @@ export async function POST(req: Request) {
       gatewayToken,
       doc: billingData?.doc,
       phone: billingData?.phone,
-      // A Asaas marca `remoteIp` como obrigatório na criação de assinatura por
-      // cartão (achado de auditoria contra a doc oficial). Os demais gateways
-      // ignoram este campo. Em produção (atrás da Vercel) sempre há um header
-      // confiável. Em dev local sem nenhum header de IP, resolverIpConfiavel
-      // devolve null — sem fallback, a Asaas rejeitava com "remoteIp
-      // obrigatório" mascarado por um 502 genérico (achado ao vivo na
-      // revalidação, 2026-09-01). Mesmo fallback fixo já usado em
-      // tokenize-card/route.ts; não é chave de rate limit, então não tem o
-      // problema de "balde compartilhado" que um IP fixo teria ali.
+      // A Asaas marca `remoteIp` como obrigatório na criação de assinatura por cartão (achado de
+      // auditoria contra a doc oficial). Os demais gateways ignoram este campo. Em produção (atrás da
+      // Vercel) sempre há um header confiável. Em dev local sem nenhum header de IP,
+      // resolverIpConfiavel devolve null — sem fallback, a Asaas rejeitava com "remoteIp obrigatório"
+      // mascarado por um 502 genérico. Mesmo fallback fixo já usado em tokenize-card/route.ts; não é
+      // chave de rate limit, então não tem o problema de "balde compartilhado" que um IP fixo teria
+      // ali.
       ip: resolverIpConfiavel(req.headers) ?? '127.0.0.1',
     }
 
@@ -532,9 +508,8 @@ export async function POST(req: Request) {
 
     return await cobrarAssinaturaNova({ supabase, adapter, gatewayName, gatewayPlan, gatewayUser, paymentData, user, phantomSub, appliedCoupon, credito, tx, finalizarCancelamentoAntigo })
   } catch (err) {
-    // BUG CORRIGIDO (validação do zero, 3ª rodada): mesmo vazamento do
-    // achado acima, na rede de segurança final — não repassa err.message
-    // (pode conter detalhe interno de gateway/banco) pro cliente.
+    // Mesmo vazamento do achado acima, na rede de segurança final — não repassa err.message (pode
+    // conter detalhe interno de gateway/banco) pro cliente.
     console.error('[Checkout] Error:', err)
     return NextResponse.json({ error: tx.internal }, { status: 500 })
   }

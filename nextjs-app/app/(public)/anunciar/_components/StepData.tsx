@@ -121,17 +121,14 @@ export function StepData({ onNext }: StepDataProps) {
   const tituloLen = titulo?.length || 0
   const descricaoLen = descricao?.length || 0
   const [categories, setCategories] = useState<OpcaoCategoria[]>([])
-  // BUG CORRIGIDO (varredura cruzada de cenários): sem estado de erro, uma
-  // falha real do fetch (rede, RLS) deixava `categories` vazio pra sempre,
-  // sem nenhum feedback — o <select> (campo obrigatório) ficava travado em
-  // "Selecione..." indistinguível de "ainda carregando", bloqueando o
-  // wizard inteiro sem explicação.
+  // Sem estado de erro, uma falha real do fetch (rede, RLS) deixava `categories` vazio pra sempre, sem
+  // nenhum feedback — o <select> (campo obrigatório) ficava travado em "Selecione..." indistinguível
+  // de "ainda carregando", bloqueando o wizard inteiro sem explicação.
   const [categoriesError, setCategoriesError] = useState(false)
 
-  // BUG CORRIGIDO (validação adversarial final): a mensagem de erro dizia
-  // "tente novamente" sem nenhum jeito real de tentar de novo — só recarregar
-  // a página inteira (perdendo o resto do formulário já preenchido).
-  // Extraída do efeito pra poder ser chamada de novo pelo botão de retry.
+  // A mensagem de erro dizia "tente novamente" sem nenhum jeito real de tentar de novo — só recarregar
+  // a página inteira (perdendo o resto do formulário já preenchido). Extraída do efeito pra poder ser
+  // chamada de novo pelo botão de retry.
   async function loadCategories() {
     setCategoriesError(false)
     const supabase = getSupabase()
@@ -217,18 +214,14 @@ export function StepData({ onNext }: StepDataProps) {
     }
   }, [subcategories, setValue, getValues])
 
-  // GAP CORRIGIDO (auditoria completa, 2026-08-25): o <select> de
-  // categoria é não-controlado (register()) — seu valor inicial é
-  // aplicado pela ref callback no MOUNT, quando só existe a option vazia
-  // "Selecione...", já que a lista real de categorias chega depois, pelo
-  // fetch assíncrono acima. Quando as options chegam, o <select> nunca é
-  // ressincronizado com o valor do formulário (ex.: category_id de um
-  // rascunho restaurado), e fica preso em "Selecione..." mesmo com o
-  // valor certo no estado do formulário. Precisa ser um efeito separado,
-  // disparado depois que `categories` já foi commitado no DOM (setValue
-  // não seleciona um <option> que ainda não existe na árvore) — fazer
-  // isso no mesmo efeito do fetch, logo após setCategories(), roda cedo
-  // demais, antes do React re-renderizar com as novas options.
+  // O <select> de categoria é não-controlado (register()) — seu valor inicial é aplicado pela ref
+  // callback no MOUNT, quando só existe a option vazia "Selecione...", já que a lista real de
+  // categorias chega depois, pelo fetch assíncrono acima. Quando as options chegam, o <select> nunca é
+  // ressincronizado com o valor do formulário (ex.: category_id de um rascunho restaurado), e fica
+  // preso em "Selecione..." mesmo com o valor certo no estado do formulário. Precisa ser um efeito
+  // separado, disparado depois que `categories` já foi commitado no DOM (setValue não seleciona um
+  // <option> que ainda não existe na árvore) — fazer isso no mesmo efeito do fetch, logo após
+  // setCategories(), roda cedo demais, antes do React re-renderizar com as novas options.
   useEffect(() => {
     if (categories.length > 0) {
       setValue('categoria', getValues('categoria'), { shouldDirty: false, shouldTouch: false })
@@ -240,14 +233,11 @@ export function StepData({ onNext }: StepDataProps) {
     const fields = ['titulo', 'categoria', 'subcategoria', 'descricao', 'moeda', 'preco', 'aNegociar', 'unidadePreco', 'condicao', 'ficha'] as const
     const isStepValid = await trigger(fields)
 
-    // GAP CORRIGIDO (teste de estresse full-system, 2026-08-31): subcategoria
-    // é obrigatória incondicionalmente no schema — uma categoria (futura) sem
-    // NENHUMA subcategoria cadastrada deixaria o <select> sempre vazio e o
-    // formulário nunca validaria, tornando impossível publicar nela. Quando a
-    // lista carregada é genuinamente vazia (não erro de rede) e subcategoria
-    // é o ÚNICO campo inválido (checado via getFieldState, não `errors` —
-    // que fica com o snapshot de ANTES deste trigger()), trata como não
-    // aplicável a esta categoria.
+    // Subcategoria é obrigatória incondicionalmente no schema — uma categoria (futura) sem NENHUMA
+    // subcategoria cadastrada deixaria o <select> sempre vazio e o formulário nunca validaria,
+    // tornando impossível publicar nela. Quando a lista carregada é genuinamente vazia (não erro de
+    // rede) e subcategoria é o ÚNICO campo inválido (checado via getFieldState, não `errors` — que
+    // fica com o snapshot de ANTES deste trigger()), trata como não aplicável a esta categoria.
     const semSubcategoriaDisponivel = !!categoria && !subcategoriesError && subcategories.length === 0
     const bloqueiaSoPorSubcategoria = !isStepValid && semSubcategoriaDisponivel &&
       fields.filter((f) => methods.getFieldState(f).invalid).every((f) => f === 'subcategoria')
@@ -255,10 +245,9 @@ export function StepData({ onNext }: StepDataProps) {
     if (isStepValid || bloqueiaSoPorSubcategoria) {
       onNext()
     } else {
-      // GAP CORRIGIDO (achado de usabilidade #2): rolar só até o topo do
-      // form não ajuda quando o campo inválido já está visível mas sem
-      // foco (ou quando o form é mais alto que a viewport) — o usuário
-      // não sabia qual campo corrigir. Foca o primeiro campo com erro.
+      // Rolar só até o topo do form não ajuda quando o campo inválido já está visível mas sem foco (ou
+      // quando o form é mais alto que a viewport) — o usuário não sabia qual campo corrigir. Foca o
+      // primeiro campo com erro.
       const firstInvalid = fields.find((f) => methods.getFieldState(f).invalid)
       if (firstInvalid === 'ficha') {
         document.getElementById(`ficha-${errosDaFicha(getValues('ficha'))[0]?.id}`)?.focus()

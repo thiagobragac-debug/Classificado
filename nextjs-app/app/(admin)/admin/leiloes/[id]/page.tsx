@@ -135,11 +135,9 @@ export default function AdminAuctionLots() {
     }
     setAuction(aucData)
 
-    // Fetch Lots
-    // BUG CORRIGIDO (teste completo do site, 2026-08-24): o admin nunca
-    // mostrava lance atual/vencedor de um lote (só o lance inicial estático),
-    // mesmo com lances reais já registrados em auction_lot_bids — não dava
-    // pra acompanhar um leilão ao vivo pelo próprio painel.
+    // Fetch Lots O admin nunca mostrava lance atual/vencedor de um lote (só o lance inicial estático),
+    // mesmo com lances reais já registrados em auction_lot_bids — não dava pra acompanhar um leilão ao
+    // vivo pelo próprio painel.
     const { data: lotsData, error: lotsError } = await supabase
       .from('auction_lots')
       .select('*')
@@ -164,11 +162,9 @@ export default function AdminAuctionLots() {
     setIsModalOpen(true)
   }
 
-  // GAP CORRIGIDO (reteste do site, 2026-08-25): não existia UI de edição
-  // de lote no admin — um erro de digitação no título/filiação/lance
-  // mínimo só podia ser corrigido excluindo o lote e recriando, o que
-  // também zerava qualquer lance real (current_bid/winner_id) já
-  // registrado nele.
+  // Não existia UI de edição de lote no admin — um erro de digitação no título/filiação/lance mínimo
+  // só podia ser corrigido excluindo o lote e recriando, o que também zerava qualquer lance real
+  // (current_bid/winner_id) já registrado nele.
   const openEdit = (lot: Lote) => {
     setEditingId(lot.id)
     setForm({
@@ -295,9 +291,8 @@ export default function AdminAuctionLots() {
   }
 
   const handleDelete = async (id: string) => {
-    // GAP CORRIGIDO: confirmação genérica não avisava quando o lote já
-    // tinha lance real registrado — excluir perde current_bid/winner_id
-    // (o histórico do lance) sem nenhum sinal específico disso ao admin.
+    // Confirmação genérica não avisava quando o lote já tinha lance real registrado — excluir perde
+    // current_bid/winner_id (o histórico do lance) sem nenhum sinal específico disso ao admin.
     const lot = lots.find(l => l.id === id) as Lote
     const mensagem = lot?.current_bid > 0
       ? `Este lote já tem um lance de R$ ${Number(lot.current_bid).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${lot.winner ? ` (${lot.winner.display_name || lot.winner.name})` : ''}. Excluir apaga esse histórico de lance permanentemente. Continuar?`

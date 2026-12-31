@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { sendEmail } from '@/lib/emails/send-email'
@@ -18,13 +17,8 @@ const STATUS_DA_DECISAO: Record<Decisao, string> = { aprovado: 'active', recusad
 export async function POST(request: Request) {
   if (isForbiddenOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  const { data: caller } = await supabase.from('user_secrets').select('is_admin').eq('id', user.id).single()
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
+  const { erro } = await exigirAdmin()
+  if (erro) return erro
 
   const body = await lerJsonLimitado(request).catch(() => null) as { adIds?: unknown; decisao?: unknown } | null
   const ids = body?.adIds

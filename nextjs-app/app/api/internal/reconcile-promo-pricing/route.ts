@@ -3,9 +3,8 @@ import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 import { tentarReajustarPrimeiroCiclo } from '@/lib/gateways/promo-reajuste'
 
-// Cron de segurança da promoção "50% OFF no primeiro ciclo" (achado ao vivo,
-// 27/set/2026) -- segunda camada de defesa além do branch subscription.
-// renewed em lib/gateways/webhook-handler.ts.
+// Cron de segurança da promoção "50% OFF no primeiro ciclo" -- segunda camada de defesa além do branch
+// subscription. renewed em lib/gateways/webhook-handler.ts.
 //
 // IMPORTANTE: isto NÃO é "só reprocessa falhas do webhook". updateSubscription
 // Plan com prorate=false nunca cobra/credita nada na hora -- só muda o valor
@@ -51,21 +50,18 @@ export async function GET(req: Request) {
       const r = await tentarReajustarPrimeiroCiclo(supabase, sub as Parameters<typeof tentarReajustarPrimeiroCiclo>[1])
       results.push({ id: sub.id, ...r })
     } catch (err) {
-      // BUG ALTO CORRIGIDO (revisão adversarial, 27/set/2026): tentarReajustar
-      // PrimeiroCiclo promete nunca lançar, mas essa promessa não é garantia
-      // de código -- sem este try/catch por item, uma falha inesperada numa
-      // única assinatura (ex.: erro de rede não tratado num adapter) abortava
-      // o `for` inteiro, deixando TODAS as assinaturas pendentes restantes
-      // sem sequer tentar reajuste naquele dia.
+      // BUG ALTO tentarReajustar PrimeiroCiclo promete nunca lançar, mas essa promessa não é garantia
+      // de código -- sem este try/catch por item, uma falha inesperada numa única assinatura (ex.:
+      // erro de rede não tratado num adapter) abortava o `for` inteiro, deixando TODAS as assinaturas
+      // pendentes restantes sem sequer tentar reajuste naquele dia.
       console.error(`[ReconcilePromoPricing] Falha inesperada ao reajustar assinatura ${sub.id}:`, (err as Error | undefined)?.message || err)
       results.push({ id: sub.id, ok: false, reason: 'unexpected_error' })
     }
   }
 
-  // F35 (auditoria 12/out/2026): antes devolvia 200 mesmo quando TODOS os reajustes
-  // falhavam, então o agendador (e o monitor do GitHub Actions) nunca viam o
-  // problema -- e cada dia sem reajuste é desconto de 50% vazando para o 2º
-  // ciclo. 'lease_not_acquired' não é falha (outro processo já está resolvendo).
+  // F35: antes devolvia 200 mesmo quando TODOS os reajustes falhavam, então o agendador (e o monitor
+  // do GitHub Actions) nunca viam o problema -- e cada dia sem reajuste é desconto de 50% vazando para
+  // o 2º ciclo. 'lease_not_acquired' não é falha (outro processo já está resolvendo).
   const falhas = results.filter(r => !r.ok && r.reason !== 'lease_not_acquired').length
   const sucessos = results.filter(r => r.ok).length
   if (falhas > 0 && sucessos === 0) {

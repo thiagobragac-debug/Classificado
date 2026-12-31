@@ -7,6 +7,7 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
+import Paginacao from '../_components/Paginacao'
 
 const PAGE_SIZE = 10
 
@@ -125,10 +126,9 @@ export default function VerificacoesPage() {
 
   async function loadRequests() {
     setLoading(true)
-    // BUG CORRIGIDO (fechamento pré-produção): esta consulta era feita direto
-    // do browser (embed profiles(phone_whatsapp)) — migrada para
-    // /api/admin/verifications (service_role) junto da correção que moveu
-    // phone_whatsapp pra user_secrets (migration 20260829130000).
+    // Esta consulta era feita direto do browser (embed profiles(phone_whatsapp)) — migrada para
+    // /api/admin/verifications (service_role) junto da correção que moveu phone_whatsapp pra
+    // user_secrets (migration 20260829130000).
     try {
       const params = new URLSearchParams({ page: String(page) })
       if (statusFilter) params.set('status', statusFilter)
@@ -139,8 +139,8 @@ export default function VerificacoesPage() {
       setRequests(payload.requests)
       setTotal(payload.total)
     } catch (err) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma solicitação
-      // encontrada" sem nenhum aviso — indistinguível de fila vazia.
+      // Falha aqui deixava a tela em "Nenhuma solicitação encontrada" sem nenhum aviso —
+      // indistinguível de fila vazia.
       showToast('Erro ao carregar solicitações: ' + (err as Error).message, 'error')
     }
     setLoading(false)
@@ -159,7 +159,6 @@ export default function VerificacoesPage() {
     setCounts({ total: r1.count || 0, pending: r2.count || 0, approved: r3.count || 0, rejected: r4.count || 0 })
   }
 
-  const totalPages = Math.ceil(total / PAGE_SIZE)
 
   // profiles.verified e kyc_status viraram colunas privilegiadas (migration
   // 20260822120400) — só o service_role escreve nelas, pelo mesmo motivo que
@@ -198,11 +197,10 @@ export default function VerificacoesPage() {
     if (!recusa || recusando) return
     const { reqId, userId } = recusa
     setRecusando(true)
-    // BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25): rejeitar fazia
-    // update direto em verification_requests, sem passar por /api/admin/
-    // verify-user — profiles.kyc_status (coluna privilegiada, só service_role
-    // escreve) nunca era sincronizado, e o usuário ficava com o badge preso em
-    // "pending" pra sempre, mesmo com a solicitação já marcada 'rejected'.
+    // Rejeitar fazia update direto em verification_requests, sem passar por /api/admin/verify-user —
+    // profiles.kyc_status (coluna privilegiada, só service_role escreve) nunca era sincronizado, e o
+    // usuário ficava com o badge preso em "pending" pra sempre, mesmo com a solicitação já marcada
+    // 'rejected'.
     try {
       await aplicarVerificacao(userId, false, reqId, reason)
       showToast('Solicitação rejeitada.', 'info')
@@ -284,7 +282,12 @@ export default function VerificacoesPage() {
           <div style={{ padding: '40px', textAlign: 'center', color: 'var(--adm-text-muted)' }}>Carregando...</div>
         ) : requests.length === 0 ? (
           <div style={{ padding: '40px', textAlign: 'center', color: 'var(--adm-text-muted)' }}>
-            Nenhuma solicitação encontrada.
+            {statusFilter ? 'Nenhum resultado com este filtro.' : 'Nenhuma solicitação recebida.'}
+            {statusFilter && (
+              <div style={{ marginTop: '12px' }}>
+                <button type="button" className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setStatusFilter('')}>Limpar filtros</button>
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
@@ -371,49 +374,7 @@ export default function VerificacoesPage() {
               </tbody>
             </table>
 
-            {/* Pagination */}
-            <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-                <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-                  Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{total === 0 ? 0 : ((page - 1) * PAGE_SIZE) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(page * PAGE_SIZE, total)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{total}</strong> itens
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  <button 
-                    className="adm-btn adm-btn--outline adm-btn--sm" 
-                    disabled={page === 1}
-                    onClick={() => setPage(prev => Math.max(1, prev - 1))}
-                  >
-                    Anterior
-                  </button>
-                  
-                  {Array.from({ length: totalPages || 1 }).map((_, i) => {
-                    if (totalPages > 7) {
-                      if (i !== 0 && i !== totalPages - 1 && Math.abs(page - 1 - i) > 1) {
-                        if (Math.abs(page - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                        return null
-                      }
-                    }
-                    
-                    return (
-                      <button 
-                        key={i} 
-                        className={`adm-btn adm-btn--sm ${page === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                        style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                        onClick={() => setPage(i + 1)}
-                      >
-                        {i + 1}
-                      </button>
-                    )
-                  })}
-
-                  <button 
-                    className="adm-btn adm-btn--outline adm-btn--sm" 
-                    disabled={page >= (totalPages || 1)}
-                    onClick={() => setPage(prev => Math.min(totalPages || 1, prev + 1))}
-                  >
-                    Próxima
-                  </button>
-                </div>
-            </div>
+            <Paginacao pagina={page} porPagina={PAGE_SIZE} total={total} onMudar={setPage} />
           </div>
         )}
       </div>

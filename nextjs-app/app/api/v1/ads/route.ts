@@ -117,12 +117,10 @@ export async function POST(request: NextRequest) {
     return apiError('Forbidden: this key does not have write_ads permission', 403)
   }
 
-  // BUG MÉDIO CORRIGIDO (reteste do site, 2026-08-25): o campo "Ambiente"
-  // (Sandbox/Produção) da chave era puramente cosmético — nenhuma rota
-  // olhava pra ele, então uma chave marcada "Sandbox" criava anúncio real
-  // de verdade em produção (confirmado ao vivo no reteste). Não existe
-  // isolamento de dado real entre ambientes nesta base — a interpretação
-  // mais segura sem isso é: chave sandbox nunca escreve, só lê.
+  // BUG MÉDIO O campo "Ambiente" (Sandbox/Produção) da chave era puramente cosmético — nenhuma rota
+  // olhava pra ele, então uma chave marcada "Sandbox" criava anúncio real de verdade em produção. Não
+  // existe isolamento de dado real entre ambientes nesta base — a interpretação mais segura sem isso
+  // é: chave sandbox nunca escreve, só lê.
   if (apiKey.environment === 'sandbox') {
     logRequest({ apiKey, request, statusCode: 403, durationMs: Date.now() - startTime })
     return apiError('Forbidden: sandbox keys are read-only — writes always affect real production data', 403)
@@ -150,16 +148,13 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // BUG CORRIGIDO (varredura de segurança): o comentário original já dizia
-  // "only full_access keys may specify an arbitrary user_id", mas a checagem
-  // abaixo dele só repetia a mesma condição de write_ads/full_access já
-  // validada por hasPermission() logo acima — redundante, nunca bloqueava
-  // nada. Qualquer chave write_ads (sem full_access) conseguia criar
-  // anúncio em nome de QUALQUER user_id existente, sem consentimento do
-  // dono. Não existe conceito de "usuário vinculado à chave" neste modelo
-  // (confirmado em app/(admin)/admin/api-keys/page.tsx), então não há
-  // user_id "seguro" pra uma chave sem full_access usar — a única correção
-  // consistente com a intenção documentada é exigir full_access mesmo.
+  // O comentário original já dizia "only full_access keys may specify an arbitrary user_id", mas a
+  // checagem abaixo dele só repetia a mesma condição de write_ads/full_access já validada por
+  // hasPermission() logo acima — redundante, nunca bloqueava nada. Qualquer chave write_ads (sem
+  // full_access) conseguia criar anúncio em nome de QUALQUER user_id existente, sem consentimento do
+  // dono. Não existe conceito de "usuário vinculado à chave" neste modelo (confirmado em
+  // app/(admin)/admin/api-keys/page.tsx), então não há user_id "seguro" pra uma chave sem full_access
+  // usar — a única correção consistente com a intenção documentada é exigir full_access mesmo.
   if (!body.user_id) {
     return apiError('Missing required field: user_id', 400)
   }
@@ -199,9 +194,8 @@ export async function POST(request: NextRequest) {
   const payload = {
     title_pt:      String(body.title_pt).slice(0, 200),
     title_es:      body.title_es ? String(body.title_es).slice(0, 200) : null,
-    // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): DOMPurify.sanitize()
-    // sem config (allowlist default, permite <img>/style/etc.) trocado pela
-    // mesma allowlist restrita usada no resto do projeto (lib/seguranca/sanitize.ts).
+    // DOMPurify.sanitize() sem config (allowlist default, permite <img>/style/etc.) trocado pela mesma
+    // allowlist restrita usada no resto do projeto (lib/seguranca/sanitize.ts).
     description:   body.description ? sanitizeHtml(String(body.description).slice(0, 5000)) : null,
     price:         Number(body.price),
     currency:      String(body.currency || 'BRL').toUpperCase().slice(0, 3),
@@ -217,12 +211,9 @@ export async function POST(request: NextRequest) {
     tags_pt:       safeTags,
     video_url:     safeVideoUrl,
     user_id:       String(body.user_id),
-    // BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25): nascia
-    // 'active' direto, pulando a moderação que todo outro caminho de
-    // criação de anúncio (o wizard do site) sempre respeita — a mesma
-    // promessa feita ao usuário ("seu anúncio ficará disponível após
-    // revisão em até 24h") também vale pra anúncio entrando via API de
-    // parceiro.
+    // Nascia 'active' direto, pulando a moderação que todo outro caminho de criação de anúncio (o
+    // wizard do site) sempre respeita — a mesma promessa feita ao usuário ("seu anúncio ficará
+    // disponível após revisão em até 24h") também vale pra anúncio entrando via API de parceiro.
     status:        'pending' as const,
   }
 

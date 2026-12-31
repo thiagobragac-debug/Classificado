@@ -54,21 +54,16 @@ export async function encerrarAntiga({ supabase, settings, gatewayName, userId, 
       const id = await idNaOperadora(oldAdapter, substituida)
       if (id) await oldAdapter.cancelSubscription(id)
     }
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/
-    // confiabilidade, 2026-09-24): mesmo motivo do guard em
-    // updateSubscriptionPlan acima — usa o status realmente lido no
-    // topo da requisição, não o literal 'active', pra não confundir uma
-    // assinatura antiga 'past_due' (caso normal, agora suportado) com
-    // uma corrida real.
+    // Mesmo motivo do guard em updateSubscriptionPlan acima — usa o status realmente lido no topo da
+    // requisição, não o literal 'active', pra não confundir uma assinatura antiga 'past_due' (caso
+    // normal, agora suportado) com uma corrida real.
     const { data: cancelOldResult } = await supabase.from('subscriptions').update({
       status: 'cancelled',
       cancel_at_period_end: false,
-      // BUG MÉDIO CORRIGIDO (revisão adversarial, 27/set/2026): mesma
-      // razão do fix acima na troca nativa -- sem isto, uma reativação
-      // futura desta linha (endpoint admin/subscriptions/reactivate)
-      // herdaria promo_first_cycle_pending=true e um promo_full_price
-      // referente a um plano que nem é mais o dela, disparando reajuste
-      // pro preço errado indefinidamente.
+      // BUG MÉDIO Mesma razão do fix acima na troca nativa -- sem isto, uma reativação futura desta
+      // linha (endpoint admin/subscriptions/reactivate) herdaria promo_first_cycle_pending=true e um
+      // promo_full_price referente a um plano que nem é mais o dela, disparando reajuste pro preço
+      // errado indefinidamente.
       promo_first_cycle_pending: false,
       promo_full_price: null,
       updated_at: new Date().toISOString(),

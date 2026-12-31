@@ -51,25 +51,20 @@ export interface AnuncioCard {
 
 const NO_PRICE_LABEL: Record<string, string> = { pt: 'Sob consulta', es: 'A consultar' };
 
-// BUG CORRIGIDO (validação do zero, rodada 6): símbolo de moeda via
-// Intl.NumberFormat variava com o locale de exibição — es-AR não tem
-// símbolo de BRL no CLDR, mostrava "BRL 160.000" cru em vez de "R$
-// 160.000" (ver lib/currency.ts).
+// Símbolo de moeda via Intl.NumberFormat variava com o locale de exibição — es-AR não tem símbolo de
+// BRL no CLDR, mostrava "BRL 160.000" cru em vez de "R$ 160.000" (ver lib/currency.ts).
 function formatPrice(price: number | null, currency = 'BRL', lang: string): string {
   if (!price || price === 0) return NO_PRICE_LABEL[lang] ?? 'Sob consulta';
   const langCode = lang === 'es' ? 'es' : 'pt';
   return formatPrecoAnuncio(price, currency, langCode);
 }
 
-// BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-// 2026-09-24): recebia o objeto `favs` INTEIRO como prop e computava
-// isFav internamente — como setFavs sempre retorna um objeto novo
-// (useFavorites.ts), a referência de `favs` muda a CADA toggle, então
-// nenhum React.memo bloquearia o re-render dos outros cards (a comparação
-// rasa sempre veria esse prop como "mudou", mesmo pra cards cujo isFav
-// individual não mudou). Agora recebe só o booleano já resolvido pelo
-// chamador (mesmo padrão já usado em AdsGrid.tsx/AdCard.tsx) — memo
-// consegue de fato bloquear os cards não afetados.
+// Recebia o objeto `favs` INTEIRO como prop e computava isFav internamente — como setFavs sempre
+// retorna um objeto novo (useFavorites.ts), a referência de `favs` muda a CADA toggle, então nenhum
+// React.memo bloquearia o re-render dos outros cards (a comparação rasa sempre veria esse prop como
+// "mudou", mesmo pra cards cujo isFav individual não mudou). Agora recebe só o booleano já resolvido
+// pelo chamador (mesmo padrão já usado em AdsGrid.tsx/AdCard.tsx) — memo consegue de fato bloquear os
+// cards não afetados.
 function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: AnuncioCard; lang: string; isFav: boolean; toggleFav: (id: string) => void; priority?: boolean }) {
   const categories = useCategories();
   const cat = ad.category_id?.replace('cat-', '') || '';

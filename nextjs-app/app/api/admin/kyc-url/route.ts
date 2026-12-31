@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
@@ -38,26 +37,14 @@ function extrairPath(valor: string | null): string | null {
 }
 
 export async function POST(request: Request) {
-  // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts — rota que emite URLs
-  // assinadas pra documentos de identidade/selfie, alto risco.
+  // Ver comentário em lib/seguranca/csrf-origin.ts — rota que emite URLs assinadas pra documentos de
+  // identidade/selfie, alto risco.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
+  const { erro, supabase } = await exigirAdmin()
+  if (erro) return erro
 
   let body: { requestId?: unknown }
   try {

@@ -5,13 +5,11 @@ import { CAT_COLORS, CAT_SVG_PATHS } from '@/lib/constants';
 import { useCategories } from '@/lib/categories-context';
 import { useLang } from '@/lib/idioma/lang-context';
 
-// BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24): esta
-// seção buscava categories() e lang (via cookies()) do zero num Server
-// Component sem <Suspense>, travando o streaming da home inteira — e
-// duplicava a MESMA query que app/(public)/layout.tsx já faz e repassa via
-// CategoriesProvider (linha 202 do layout). Virou client component lendo o
-// dado já em memória (useCategories/useLang), sem round-trip nenhum: mais
-// rápido que qualquer Suspense boundary conseguiria ser.
+// Esta seção buscava categories() e lang (via cookies()) do zero num Server Component sem <Suspense>,
+// travando o streaming da home inteira — e duplicava a MESMA query que app/(public)/layout.tsx já faz
+// e repassa via CategoriesProvider (linha 202 do layout). Virou client component lendo o dado já em
+// memória (useCategories/useLang), sem round-trip nenhum: mais rápido que qualquer Suspense boundary
+// conseguiria ser.
 export function CategoriesSection() {
   const categories = useCategories();
   const { lang, t } = useLang();

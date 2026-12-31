@@ -85,6 +85,21 @@ describe('upload de foto de anúncio', () => {
     expect((await enviar(await foto(10, 10))).status).toBe(200);
   });
 
+  it('desenho SVG com nome de PNG é recusado sem ser aberto', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1600"><rect width="9" height="9"/></svg>';
+    for (const texto of [svg, `<?xml version="1.0"?>${svg}`, `\n ${svg}`, '%PDF-1.4', 'x']) {
+      expect((await enviar(Buffer.from(texto))).status).toBe(400);
+    }
+    expect(enviados).toEqual([]);
+  });
+
+  it('JPEG, WebP e GIF seguem aceitos', async () => {
+    const base = sharp({ create: { width: 20, height: 20, channels: 3, background: '#3a7' } });
+    for (const b of [await base.jpeg().toBuffer(), await base.webp().toBuffer(), await base.gif().toBuffer()]) {
+      expect((await enviar(b)).status).toBe(200);
+    }
+  });
+
   it('acima do limite de fotos recebe 429 e nada é gravado', async () => {
     permitido = false;
     expect((await enviar(await foto(10, 10))).status).toBe(429);

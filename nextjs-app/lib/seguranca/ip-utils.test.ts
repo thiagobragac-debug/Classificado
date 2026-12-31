@@ -66,8 +66,7 @@ describe('isValidIp', () => {
     '1.2.3.4.5',
     '../../etc/passwd',
     '1.2.3.4/evil',
-    // BUG CORRIGIDO (achado por revisão adversarial): regex antigo aceitava
-    // qualquer hex sem ':' nenhum como "IPv6 válido".
+    // Regex antigo aceitava qualquer hex sem ':' nenhum como "IPv6 válido".
     'deadbeef',
     'abc123',
   ])('rejeita %s', (ip) => expect(isValidIp(ip)).toBe(false));

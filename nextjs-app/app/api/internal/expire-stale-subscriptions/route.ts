@@ -9,17 +9,14 @@ import { devolverCupomDaCompra, devolverCuponsSemPagamento } from '@/lib/gateway
 import { conferirPrecos } from '@/lib/gateways/conferir-precos'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 
-// BUG CORRIGIDO (validação do zero, rodada 6): a função SQL
-// expire_stale_pending_subscriptions() (supabase/migrations/
-// 20260826130000_correcoes_revisao_fixes_4a_rodada.sql, rodando via pg_cron
-// a cada 5 minutos) só faz UPDATE subscriptions SET status='expired' pra
-// linhas 'pending' com mais de 15 minutos — nunca cancela nada de verdade no
-// gateway. Se o pending na verdade virou uma assinatura recorrente real (ex.:
-// Stripe processou o pagamento mas o webhook de confirmação nunca chegou —
-// achado relacionado: todos os 4 secrets de webhook estão vazios em
-// produção), o cliente continua sendo cobrado pra sempre mesmo com a linha
-// local marcada como "expired"; e se ele tentar de novo, /api/checkout pode
-// criar uma SEGUNDA assinatura real em paralelo sem cancelar a primeira.
+// A função SQL expire_stale_pending_subscriptions()
+// (supabase/migrations/20260826130000_correcoes_revisao_fixes_4a_rodada.sql, rodando via pg_cron a
+// cada 5 minutos) só faz UPDATE subscriptions SET status='expired' pra linhas 'pending' com mais de 15
+// minutos — nunca cancela nada de verdade no gateway. Se o pending na verdade virou uma assinatura
+// recorrente real (ex.: Stripe processou o pagamento mas o webhook de confirmação nunca chegou —
+// achado relacionado: todos os 4 secrets de webhook estão vazios em produção), o cliente continua
+// sendo cobrado pra sempre mesmo com a linha local marcada como "expired"; e se ele tentar de novo,
+// /api/checkout pode criar uma SEGUNDA assinatura real em paralelo sem cancelar a primeira.
 //
 // Uma função SQL/plpgsql rodando via pg_cron não consegue chamar os SDKs de
 // gateway (código TypeScript) diretamente. Esta rota faz a parte que
@@ -53,10 +50,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Not configured' }, { status: 503 })
   }
   const authHeader = req.headers.get('authorization')
-  // Comparação em tempo constante (auditoria de segurança, 2026-08-30) — mesma
-  // função já usada pra assinatura de webhook de pagamento (lib/gateways/
-  // signature.ts), reaproveitada aqui pelo mesmo motivo: `!==` vaza quantos
-  // bytes iniciais do segredo o chamador acertou pelo tempo de resposta.
+  // Comparação em tempo constante — mesma função já usada pra assinatura de webhook de pagamento
+  // (lib/gateways/signature.ts), reaproveitada aqui pelo mesmo motivo: `!==` vaza quantos bytes
+  // iniciais do segredo o chamador acertou pelo tempo de resposta.
   if (!assinaturaConfere(`Bearer ${cronSecret}`, authHeader)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
@@ -124,19 +120,15 @@ export async function GET(req: Request) {
     // Já encerrada e inexistente no gateway: nada a fazer.
     if (!noGateway && sub.status === 'expired') continue
 
-    // BUG CORRIGIDO (retomada da verificação independente, 2ª rodada de
-    // revisão adversarial): sem uma reivindicação atômica aqui, um webhook
-    // de ativação podia commitar depois do SELECT acima mas antes deste
-    // ponto do loop — a assinatura já estaria 'active' de verdade no banco,
-    // mas esta rota cancelava ela mesmo assim no gateway (a condição
-    // .eq('status','pending') só protegia a ESCRITA local final, não a
-    // CHAMADA ao gateway, que já tinha disparado incondicionalmente).
+    // Sem uma reivindicação atômica aqui, um webhook de ativação podia commitar depois do SELECT acima
+    // mas antes deste ponto do loop — a assinatura já estaria 'active' de verdade no banco, mas esta
+    // rota cancelava ela mesmo assim no gateway (a condição .eq('status','pending') só protegia a
+    // ESCRITA local final, não a CHAMADA ao gateway, que já tinha disparado incondicionalmente).
     // Reproduzido ao vivo: com uma corrida forçada, o código antigo chamava
-    // adapter.cancelSubscription() de verdade contra o gateway numa
-    // assinatura que o banco já mostrava 'active'. Agora a reivindicação é o
-    // próprio UPDATE final, feito ANTES do gateway: se 0 linhas forem
-    // afetadas, a linha não está mais 'pending' (provável ativação
-    // concorrente) e pulamos sem cancelar nada.
+    // adapter.cancelSubscription() de verdade contra o gateway numa assinatura que o banco já mostrava
+    // 'active'. Agora a reivindicação é o próprio UPDATE final, feito ANTES do gateway: se 0 linhas
+    // forem afetadas, a linha não está mais 'pending' (provável ativação concorrente) e pulamos sem
+    // cancelar nada.
     const { data: claimedRows, error: claimErr } = await supabase
       .from('subscriptions')
       .update({ status: 'expired', updated_at: new Date().toISOString() })
@@ -185,6 +177,6 @@ export async function GET(req: Request) {
   const cuponsDevolvidos = await devolverCuponsSemPagamento(supabase)
   const precosDiferentes = await conferirPrecos(supabase, settings)
 
-  // 'falhas' é o que faz o cron diário acusar o problema (daily-cron.yml).
+  // 'falhas' é o que faz o cron diário acusar o problema (tabela rotinas_diarias).
   return NextResponse.json({ processed: results.length, falhas: results.filter(r => r.error).length, cuponsDevolvidos, precosDiferentes, results })
 }

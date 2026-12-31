@@ -156,6 +156,11 @@
     flex-direction: column;
     align-items: flex-start;
   }
+  /* Em coluna, os 180px de base viravam altura e deixavam um vazio. */
+  .sellerInfo {
+    flex: none;
+    width: 100%;
+  }
   .sellerActions {
     margin-left: 0;
     width: 100%;

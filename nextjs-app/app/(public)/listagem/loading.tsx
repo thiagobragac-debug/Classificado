@@ -1,9 +1,7 @@
 import { t as _t } from '@/lib/constants'
 import { getLocale } from '@/lib/idioma/locale-server'
 
-// BUG CORRIGIDO (auditoria de cobertura de i18n em todas as páginas de
-// cliente, retomada da validação "sem exceção"): fallback de loading
-// automatico da rota Next.js nunca lia o idioma - mesmo padrao ja usado em
+// Fallback de loading automatico da rota Next.js nunca lia o idioma - mesmo padrao ja usado em
 // app/(public)/eventos/loading.tsx.
 export default async function Loading() {
   const lang = await getLocale()

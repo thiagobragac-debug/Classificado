@@ -8,6 +8,7 @@ import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import RichTextEditor from '@/components/RichTextEditor'
 import { sanitizeInstitutionalHtml } from '@/lib/seguranca/sanitize'
+import Paginacao from '../_components/Paginacao'
 
 type Pagina = {
   id: string
@@ -42,13 +43,11 @@ export default function AdminInstitutionalPages() {
     icon_name: '',
     content: '',
     order_idx: 0,
-    // GAP CORRIGIDO (revisão institucional x admin): a página pública
-    // (app/(public)/institucional/page.tsx) já lê e mistura title_es/
-    // subtitle_es/content_es/group_name_es normalmente — o conteúdo em
-    // espanhol das 10 páginas em produção é real, não fallback. Mas este
-    // formulário nunca teve os campos _es, então não havia como editar essa
-    // tradução por aqui (só mexendo direto no banco). Mesmo gap já corrigido
-    // antes em admin/depoimentos (text_es) e admin/categorias (name_es).
+    // A página pública (app/(public)/institucional/page.tsx) já lê e mistura
+    // title_es/subtitle_es/content_es/group_name_es normalmente — o conteúdo em espanhol das 10
+    // páginas em produção é real, não fallback. Mas este formulário nunca teve os campos _es, então
+    // não havia como editar essa tradução por aqui (só mexendo direto no banco). Mesmo gap já
+    // corrigido antes em admin/depoimentos (text_es) e admin/categorias (name_es).
     title_es: '',
     subtitle_es: '',
     group_name_es: '',
@@ -69,8 +68,8 @@ export default function AdminInstitutionalPages() {
     if (!error && data) {
       setPages(data)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma página
-      // encontrada" sem nenhum aviso — indistinguível de base vazia.
+      // Falha aqui deixava a tela em "Nenhuma página encontrada" sem nenhum aviso — indistinguível de
+      // base vazia.
       showToast('Erro ao carregar páginas: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -113,8 +112,7 @@ export default function AdminInstitutionalPages() {
   }
 
   const handleDelete = async (id: string) => {
-    // BUG CORRIGIDO (achado de usabilidade): o confirm() era genérico e
-    // idêntico pra qualquer linha — sem o título da página, o admin não
+    // O confirm() era genérico e idêntico pra qualquer linha — sem o título da página, o admin não
     // tinha como confirmar visualmente que ia excluir a página certa.
     const pagina = pages.find(p => p.id === id)
     const titulo = pagina?.title || 'esta página'
@@ -138,28 +136,23 @@ export default function AdminInstitutionalPages() {
       return
     }
 
-    // BUG CORRIGIDO: ao CRIAR (não editar), o ID é digitado livremente e o
-    // upsert seguinte grava por PK — um ID que já existe (erro de digitação,
-    // ex. igual a uma página real) sobrescrevia o conteúdo real em silêncio,
-    // sem confirmação (diferente da exclusão, que já pede confirm()).
+    // Ao CRIAR (não editar), o ID é digitado livremente e o upsert seguinte grava por PK — um ID que
+    // já existe (erro de digitação, ex. igual a uma página real) sobrescrevia o conteúdo real em
+    // silêncio, sem confirmação (diferente da exclusão, que já pede confirm()).
     if (!isEditing && pages.some(p => p.id === form.id.trim())) {
       showToast(`Já existe uma página com o ID "${form.id.trim()}". Use "Editar" nela em vez de criar uma nova, ou escolha outro ID.`, 'error')
       return
     }
 
-    // GAP CORRIGIDO (defesa em profundidade): a sanitização de HTML só
-    // acontecia na leitura pública (app/(public)/institucional/page.tsx),
-    // nunca na escrita. Funciona hoje porque esse é o único consumidor e
-    // ele sempre sanitiza antes de renderizar — mas um novo consumidor
-    // futuro que renderizasse este campo sem os mesmos ALLOWED_TAGS
-    // reabriria XSS armazenado. Sanitiza aqui também.
+    // A sanitização de HTML só acontecia na leitura pública (app/(public)/institucional/page.tsx),
+    // nunca na escrita. Funciona hoje porque esse é o único consumidor e ele sempre sanitiza antes de
+    // renderizar — mas um novo consumidor futuro que renderizasse este campo sem os mesmos
+    // ALLOWED_TAGS reabriria XSS armazenado. Sanitiza aqui também.
     //
-    // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): esta tela
-    // mantinha uma TERCEIRA allowlist DOMPurify hardcoded própria, divergente
-    // da de lib/seguranca/sanitize.ts (a mesma inconsistência que o comentário acima
-    // já descreve como risco) — e por não importar lib/seguranca/sanitize.ts, o hook
-    // global anti-tabnabbing não era garantido registrado neste bundle antes
-    // de sanitizar. Unificado para usar a função compartilhada.
+    // Esta tela mantinha uma TERCEIRA allowlist DOMPurify hardcoded própria, divergente da de
+    // lib/seguranca/sanitize.ts (a mesma inconsistência que o comentário acima já descreve como risco)
+    // — e por não importar lib/seguranca/sanitize.ts, o hook global anti-tabnabbing não era garantido
+    // registrado neste bundle antes de sanitizar. Unificado para usar a função compartilhada.
     const supabase = getSupabase()
     const payload = {
       ...form,
@@ -249,51 +242,8 @@ export default function AdminInstitutionalPages() {
             </table>
           )}
         </div>
-        {/* PAGINATION FOOTER */}
         {!loading && pages.length > 0 && (
-          <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{pages.length === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, pages.length)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{pages.length}</strong> itens
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: Math.ceil(pages.length / pageSize) }).map((_, i) => {
-                const totalPages = Math.ceil(pages.length / pageSize);
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === Math.ceil(pages.length / pageSize)}
-                onClick={() => setCurrentPage(prev => Math.min(Math.ceil(pages.length / pageSize), prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+          <Paginacao pagina={currentPage} porPagina={pageSize} total={pages.length} onMudar={setCurrentPage} />
         )}
       </div>
 

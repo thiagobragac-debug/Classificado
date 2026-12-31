@@ -3,75 +3,6 @@
       --inst-sidebar-w: 280px;
     }
     
-    
-    
-    
-    
-    .inst-hero {
-      position: relative;
-      background-image: url('/assets/hero_farm.webp');
-      background-size: cover;
-      background-position: center;
-      padding: 6rem 0;
-      color: white;
-      text-align: center;
-      overflow: hidden;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-      margin-top: -2rem; /* Pull up under header if needed */
-    }
-
-    .inst-hero::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: linear-gradient(135deg, rgba(22, 163, 74, 0.9) 0%, rgba(21, 128, 61, 0.95) 100%);
-      z-index: 1;
-    }
-
-    .inst-hero .container {
-      position: relative;
-      z-index: 2;
-    }
-
-    .inst-hero-title {
-      font-size: 3.5rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin: 1rem 0;
-      text-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    }
-
-    .inst-hero-subtitle {
-      font-size: 1.25rem;
-      font-weight: 500;
-      opacity: 0.9;
-      max-width: 600px;
-      margin: 0 auto;
-    }
-
-    .inst-hero .breadcrumb {
-      justify-content: center;
-      color: rgba(255,255,255,0.8);
-      margin-bottom: 1rem;
-    }
-    
-    .inst-hero .breadcrumb a {
-      color: white;
-      font-weight: 600;
-    }
-
-    @media (max-width: 768px) {
-      .inst-hero {
-        padding: 4rem 0;
-      }
-      .inst-hero-title {
-        font-size: 2.5rem;
-      }
-      .inst-hero-subtitle {
-        font-size: 1.1rem;
-      }
-    }
-    
     .inst-layout {
       display: grid;
       grid-template-columns: var(--inst-sidebar-w) 1fr;
@@ -190,10 +121,6 @@
       opacity: 1;
       transition: opacity 0.3s ease;
     }
-    
-    .inst-content-box.fading {
-      opacity: 0;
-    }
 
     .inst-prose {
       color: var(--clr-body, #374151);
@@ -264,7 +191,6 @@
     /* ── Premium Grid System Fix ──────────────────────────────────────
        Prevents orphan cards in auto-fit grids.
        Uses explicit column counts with clean responsive breakpoints.    */
-    .inst-grid-2  { display:grid; grid-template-columns:repeat(2,1fr); gap:1.25rem }
     .inst-grid-3  { display:grid; grid-template-columns:repeat(3,1fr); gap:1.25rem }
     .inst-grid-4  { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem    }
     .inst-grid-2x2{ display:grid; grid-template-columns:repeat(2,1fr); gap:1rem    }
@@ -273,7 +199,7 @@
       .inst-grid-4  { grid-template-columns:repeat(2,1fr) }
     }
     @media(max-width:600px){
-      .inst-grid-2, .inst-grid-3, .inst-grid-4, .inst-grid-2x2 { grid-template-columns:minmax(0,1fr) }
+      .inst-grid-3, .inst-grid-4, .inst-grid-2x2 { grid-template-columns:minmax(0,1fr) }
       .inst-card, .contact-form-box { overflow-wrap: anywhere; }
       .cf-btn { width: 100%; padding-inline: 1rem !important; }
     }
@@ -298,7 +224,6 @@
     .inst-card p  { font-size:.875rem; color:var(--clr-text-muted,#6b7280); margin:0; line-height:1.5 }
     .inst-card a  { font-weight:600; color:var(--clr-primary,#16a34a); text-decoration:none; font-size:.9rem }
     .inst-card a:hover { text-decoration:underline }
-    .inst-card .card-meta { font-size:.8rem; color:var(--clr-text-muted,#9ca3af) }
     .inst-card-accent { border-top:3px solid var(--clr-primary,#16a34a) }
     .inst-stat-card {
       background:linear-gradient(135deg,rgba(22,163,74,.08),rgba(22,163,74,.02));
@@ -565,7 +490,6 @@
     }
     .get    { background: #15803d; color: #fff; }
     .post   { background: #2563eb; color: #fff; }
-    .put    { background: #d97706; color: #fff; }
     .delete { background: #dc2626; color: #fff; }
     .api-steps {
       counter-reset: step;
@@ -688,11 +612,6 @@
       background: rgba(59,130,246,0.06);
       border-left: 3px solid #3b82f6;
       color: #1e3a5f;
-    }
-    .faq-alert-ok {
-      background: rgba(22,163,74,0.06);
-      border-left: 3px solid #16a34a;
-      color: #14532d;
     }
 
   

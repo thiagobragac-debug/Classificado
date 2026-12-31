@@ -15,10 +15,9 @@ import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 
 const FALLBACK_IMG = SEM_FOTO;
 
-// BUG CORRIGIDO (auditoria i18n): textos fixos em português (aria-labels, alt,
-// botão "Ver todas as fotos") mesmo com ES selecionado — componente nunca
-// recebia o idioma ativo. Mesmo padrão local usado em outros componentes de
-// anúncio (ex.: ShareButton.tsx).
+// Textos fixos em português (aria-labels, alt, botão "Ver todas as fotos") mesmo com ES selecionado —
+// componente nunca recebia o idioma ativo. Mesmo padrão local usado em outros componentes de anúncio
+// (ex.: ShareButton.tsx).
 const TRANSLATIONS = {
   pt: {
     seeAllPhotos: (n: number) => `Ver todas as ${n} fotos`,
@@ -104,10 +103,8 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
     }
   };
 
-  // BUG CORRIGIDO (teste completo do site, 2026-08-24): sem handler de
-  // Escape, o teclado não fechava o lightbox — a única saída era o botão X,
-  // que por sua vez ficava geometricamente inalcançável (ver comentário no
-  // JSX do lightbox abaixo).
+  // Sem handler de Escape, o teclado não fechava o lightbox — a única saída era o botão X, que por sua
+  // vez ficava geometricamente inalcançável (ver comentário no JSX do lightbox abaixo).
   useEffect(() => {
     if (!showLightbox) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -209,22 +206,17 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
             borderRadius: '1rem',
             overflow: 'hidden',
             border: '1px solid var(--clr-border)',
-            // BUG CORRIGIDO (achado ao vivo pelo usuário, 2 rodadas seguidas):
-            // primeiro um `minHeight:400px` fixo sobrava como faixa preta
-            // acima/abaixo da foto no mobile; removido isso, sobrou faixa
-            // preta nas LATERAIS no desktop — `width:100%` + `height:auto` +
-            // `maxHeight:500px` juntos (no <Image> abaixo) forçavam uma caixa
-            // cuja proporção (ex.: 938x500 numa coluna larga) não batia com a
-            // foto real (~4:3), e object-fit:contain letterboxava o que
-            // sobrava. Causa raiz de fundo: a caixa nunca tinha uma proporção
-            // PRÓPRIA, só herdava altura do conteúdo (que varia com a
-            // largura da coluna) — sempre ia haver alguma combinação de
-            // largura/altura de coluna que não batesse com alguma foto.
-            // Fix definitivo: aspect-ratio fixo aqui + <Image fill
-            // objectFit:cover> abaixo (mesmo padrão já usado nos thumbnails
-            // do grid desktop, linhas acima) — a caixa nunca mais depende do
-            // formato da foto, nunca sobra vazio. Full view sem corte
-            // nenhum continua disponível no lightbox (clique na foto).
+            // Primeiro um `minHeight:400px` fixo sobrava como faixa preta acima/abaixo da foto no
+            // mobile; removido isso, sobrou faixa preta nas LATERAIS no desktop — `width:100%` +
+            // `height:auto` + `maxHeight:500px` juntos (no <Image> abaixo) forçavam uma caixa cuja
+            // proporção (ex.: 938x500 numa coluna larga) não batia com a foto real (~4:3), e
+            // object-fit:contain letterboxava o que sobrava. Causa raiz de fundo: a caixa nunca tinha
+            // uma proporção PRÓPRIA, só herdava altura do conteúdo (que varia com a largura da coluna)
+            // — sempre ia haver alguma combinação de largura/altura de coluna que não batesse com
+            // alguma foto. Fix definitivo: aspect-ratio fixo aqui + <Image fill objectFit:cover>
+            // abaixo (mesmo padrão já usado nos thumbnails do grid desktop, linhas acima) — a caixa
+            // nunca mais depende do formato da foto, nunca sobra vazio. Full view sem corte nenhum
+            // continua disponível no lightbox (clique na foto).
             aspectRatio: '4 / 3',
             cursor: 'pointer'
           }}
@@ -267,14 +259,11 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
             />
           ) : (
-            // BUG CORRIGIDO (achado ao vivo: consumo de Image Optimization do
-            // Vercel bateu no limite do plano) — este é o caminho usado por
-            // TODOS os anúncios hoje (nenhum tem 5+ fotos ainda, então o grid
-            // desktop acima nunca renderiza de verdade em produção); é a
-            // caixa de proporção fixa 4:3 da galeria (globals.css/AdGallery),
-            // ocupando a coluna esquerda do product-grid — mesmo raciocínio
-            // de breakpoints da imagem principal do grid acima, só que a
-            // 100% da coluna (não 50%).
+            // Este é o caminho usado por TODOS os anúncios hoje (nenhum tem 5+ fotos ainda, então o
+            // grid desktop acima nunca renderiza de verdade em produção); é a caixa de proporção fixa
+            // 4:3 da galeria (globals.css/AdGallery), ocupando a coluna esquerda do product-grid —
+            // mesmo raciocínio de breakpoints da imagem principal do grid acima, só que a 100% da
+            // coluna (não 50%).
             <Image
               src={media[currentIdx].url}
               alt={`${title} - ${tt.imageAlt} ${currentIdx + 1}`}
@@ -335,11 +324,10 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
             {media[currentIdx].type === 'video' ? (
               <video src={media[currentIdx].url} controls style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
             ) : (
-              // BUG CORRIGIDO (auditoria de SEO): <img> cru — diferente do
-              // resto desta galeria (linhas acima já usam next/image), sem
-              // motivo aqui: mesma origem (Supabase storage, já na allowlist
-              // de next.config.ts). alt="" é intencional (mesma foto já tem
-              // alt descritivo na miniatura/grade que abriu este zoom).
+              // <img> cru — diferente do resto desta galeria (linhas acima já usam next/image), sem
+              // motivo aqui: mesma origem (Supabase storage, já na allowlist de next.config.ts).
+              // alt="" é intencional (mesma foto já tem alt descritivo na miniatura/grade que abriu
+              // este zoom).
               <Image src={media[currentIdx].url} alt="" fill style={{ objectFit: 'contain' }} sizes="100vw" />
             )}
           </div>

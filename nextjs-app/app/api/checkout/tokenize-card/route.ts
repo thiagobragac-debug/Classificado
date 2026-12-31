@@ -7,15 +7,12 @@ import { resolveCountryCode } from '@/lib/local/geoip'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 
-// BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): esta
-// rota ficou fora da rodada de i18n/hardening de erro aplicada às outras 3
-// rotas de checkout — toda mensagem era hardcoded (algumas em inglês) e o
-// catch externo repassava err.message cru pro cliente (mesma classe de
-// vazamento já corrigida nas outras 3). Hoje o CheckoutModal não chama esta
-// rota (Asaas tokeniza via formulário próprio), mas é um endpoint HTTP
-// público e funcional (testado contra o sandbox real da Asaas)
-// — fica com o mesmo bug no dia em que for
-// conectado à UI se não for corrigido agora.
+// Esta rota ficou fora da rodada de i18n/hardening de erro aplicada às outras 3 rotas de checkout —
+// toda mensagem era hardcoded (algumas em inglês) e o catch externo repassava err.message cru pro
+// cliente (mesma classe de vazamento já corrigida nas outras 3). Hoje o CheckoutModal não chama esta
+// rota (Asaas tokeniza via formulário próprio), mas é um endpoint HTTP público e funcional (testado
+// contra o sandbox real da Asaas) — fica com o mesmo bug no dia em que for conectado à UI se não for
+// corrigido agora.
 const ERRORS = {
   pt: {
     missingAuth: 'Cabeçalho de autorização ausente.',
@@ -71,10 +68,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.unauthorized }, { status: 401 })
     }
 
-    // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): esta é a
-    // ÚNICA rota que recebe PAN/CVV em claro — sem rate limit, vira um
-    // oráculo de card-testing usando nossas próprias credenciais Asaas.
-    // Limite mais apertado que /api/checkout por causa disso.
+    // Esta é a ÚNICA rota que recebe PAN/CVV em claro — sem rate limit, vira um oráculo de
+    // card-testing usando nossas próprias credenciais Asaas. Limite mais apertado que /api/checkout
+    // por causa disso.
     const permitido = await dentroDoLimiteFallback({
       bucket: `tokenize_card_${user.id}`,
       limit: 5,
@@ -96,13 +92,11 @@ export async function POST(req: Request) {
     }
 
     const { data: profile } = await supabase.from('profiles').select('country, name, display_name').eq('id', user.id).single()
-    // BUG CORRIGIDO (achado ao vivo, "burlar localização", 2026-09-01): mesma
-    // correção de app/api/checkout/route.ts — precisa decidir o gateway com
-    // a MESMA fonte de país que a cobrança real vai usar, senão o cartão
-    // pode ser tokenizado pra um gateway diferente do que /api/checkout
-    // realmente escolhe (ex.: token Asaas gerado aqui, mas a cobrança real
-    // decide Stripe pelo IP verdadeiro — token inútil, ou pior, usado com o
-    // gateway errado se algum caminho não revalidar).
+    // Mesma correção de app/api/checkout/route.ts — precisa decidir o gateway com a MESMA fonte de
+    // país que a cobrança real vai usar, senão o cartão pode ser tokenizado pra um gateway diferente
+    // do que /api/checkout realmente escolhe (ex.: token Asaas gerado aqui, mas a cobrança real decide
+    // Stripe pelo IP verdadeiro — token inútil, ou pior, usado com o gateway errado se algum caminho
+    // não revalidar).
     const ipCountryCode = await resolveCountryCode(req.headers)
     const userCountry: string | undefined = ipCountryCode || profile?.country || undefined
 
@@ -150,10 +144,8 @@ export async function POST(req: Request) {
     try {
       gatewayToken = await adapter.tokenizeCard(gatewayUser, creditCard, billingAddress, doc, phone, ip)
     } catch (tokenizeErr) {
-      // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial):
-      // erro cru do gateway (pode conter detalhe interno da Asaas) vazava
-      // pro cliente via o catch externo — mesma classe já corrigida nas
-      // outras 3 rotas de checkout, nunca replicada aqui.
+      // Erro cru do gateway (pode conter detalhe interno da Asaas) vazava pro cliente via o catch
+      // externo — mesma classe já corrigida nas outras 3 rotas de checkout, nunca replicada aqui.
       console.error('[Tokenize Card] Gateway error:', (tokenizeErr as Error).message)
       return NextResponse.json({ error: tx.tokenizeFailed }, { status: 502 })
     }

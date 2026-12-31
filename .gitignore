@@ -11,3 +11,5 @@ node_modules/
 .vercel
 .env*
 !.env.example
+# Saída de nextjs-app/scripts/extract-i18n.mjs
+i18n-export/

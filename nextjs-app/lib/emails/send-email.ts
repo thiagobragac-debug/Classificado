@@ -72,22 +72,18 @@ interface EnviarEmailInput {
   replyTo?: string
 }
 
-// BUG CORRIGIDO (auditoria de segurança, achado revisando este arquivo):
-// assunto e nome do remetente podem conter quebra de linha se vierem sem
-// sanitização (ex.: um "Assunto" de contact_messages com \r\n embutido
-// permitiria injetar cabeçalhos SMTP extras — CRLF injection clássico).
-// Tanto a API do Resend quanto o nodemailer escapam isso internamente, mas
+// Assunto e nome do remetente podem conter quebra de linha se vierem sem sanitização (ex.: um
+// "Assunto" de contact_messages com \r\n embutido permitiria injetar cabeçalhos SMTP extras — CRLF
+// injection clássico). Tanto a API do Resend quanto o nodemailer escapam isso internamente, mas
 // remover a quebra de linha aqui também é defesa em profundidade barata.
 function semQuebraDeLinha(v: string): string {
   return v.replace(/[\r\n]+/g, ' ').trim()
 }
 
 export async function sendEmail({ to, subject, text, html, replyTo }: EnviarEmailInput): Promise<void> {
-  // BUG CORRIGIDO (revisão de segurança adversarial): getEmailConfig() lê
-  // platform_settings via getSettings(), que relança o erro do
-  // PostgREST/Postgres cru (`error.message`) se a query falhar — sem este
-  // try/catch, esse texto (potencialmente com detalhe de schema/RLS/infra)
-  // vazava direto até a resposta HTTP das rotas que chamam sendEmail(),
+  // getEmailConfig() lê platform_settings via getSettings(), que relança o erro do PostgREST/Postgres
+  // cru (`error.message`) se a query falhar — sem este try/catch, esse texto (potencialmente com
+  // detalhe de schema/RLS/infra) vazava direto até a resposta HTTP das rotas que chamam sendEmail(),
   // diferente do resto desta função, que sempre sanitiza antes de relançar.
   let config: EmailConfig
   try {
@@ -105,11 +101,9 @@ export async function sendEmail({ to, subject, text, html, replyTo }: EnviarEmai
 
   if (config.provider === 'resend') {
     if (!config.resendApiKey) throw new EmailNaoConfiguradoError()
-    // BUG CORRIGIDO (revisão de segurança adversarial): só o caso `!res.ok`
-    // (resposta HTTP de erro) era sanitizado — uma falha do próprio fetch()
-    // (DNS, TLS, timeout, antes de qualquer Response existir) escapava sem
-    // try/catch, inconsistente com o branch SMTP logo abaixo, que já
-    // protege transporter.sendMail() da mesma forma.
+    // Só o caso `!res.ok` (resposta HTTP de erro) era sanitizado — uma falha do próprio fetch() (DNS,
+    // TLS, timeout, antes de qualquer Response existir) escapava sem try/catch, inconsistente com o
+    // branch SMTP logo abaixo, que já protege transporter.sendMail() da mesma forma.
     let res: Response
     try {
       res = await fetch('https://api.resend.com/emails', {

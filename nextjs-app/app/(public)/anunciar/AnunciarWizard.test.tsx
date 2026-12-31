@@ -107,6 +107,18 @@ describe('rascunho automático', () => {
     expect(h.log.filter(l => l.includes('pending'))).toEqual([]);
     expect(r.getByText('publicar')).toBeTruthy();
   });
+  it('visitante é convidado na 1ª etapa, e ir para o login guarda o que acabou de digitar', async () => {
+    h.logado = false;
+    const r = montar({ visitante: true }); await passar(300);
+    digitar(r, 'Digitado agora');
+    fireEvent.click(r.getByText('Entrar'));
+    expect(JSON.parse(localStorage.getItem('tc_draft_ad')!).data.title_pt).toBe('Digitado agora');
+    expect(h.log).toEqual([]);
+  });
+  it('quem tem conta não vê o convite', async () => {
+    const r = montar(); await passar(300);
+    expect(r.queryByText('Criar conta grátis')).toBeNull();
+  });
   it('sem login guarda no navegador e não chama o banco', async () => {
     h.logado = false; rascunhoLocal();
     const r = montar(); await passar(300);

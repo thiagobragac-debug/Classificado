@@ -20,11 +20,8 @@ const TRANSLATIONS = {
     clearAll: 'Limpar Todos',
     min: 'Min',
     max: 'Max',
-    // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário): o
-    // fallback mais amplo (nível 'all') pode incluir anúncios de FORA do
-    // Brasil — o site é Mercosul (confirmado ao vivo: existe pelo menos 1
-    // anúncio ativo do Uruguai que entra nesse fallback) — "todo o Brasil"
-    // é impreciso nesse caso.
+    // O fallback mais amplo (nível 'all') pode incluir anúncios de FORA do Brasil — o site é Mercosul
+    // — "todo o Brasil" é impreciso nesse caso.
     fallbackAll: 'todo o Mercosul',
     unknownFilterLabel: 'este filtro',
   },
@@ -50,14 +47,12 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
     applyFilters, clearFilters, setCategoria, toggleSubcategoria, setFinalidade, setPais, setEstado, setCidade, setPrice, setDestaque, setNegociavel, setBusca
   } = useAdsFilters(initialGeo);
 
-  // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário): este
-  // componente lê `categoria` do próprio useAdsFilters() (query param real),
-  // igual ao AdsBrowser.tsx antes do fix de effectiveCategoria — em
-  // /categoria/[slug] isso nasce sempre '', então o chip "FILTROS ATIVOS"
-  // nunca mostrava a categoria da página (nem resolvia o nome de
-  // finalidade), mesmo com o AdsBrowser.tsx já corrigido (é uma instância
-  // separada do hook, não compartilha o context). Mesmo padrão: usa a
-  // categoria efetiva (slug ou override) só pra exibição/resolução de nome.
+  // Este componente lê `categoria` do próprio useAdsFilters() (query param real), igual ao
+  // AdsBrowser.tsx antes do fix de effectiveCategoria — em /categoria/[slug] isso nasce sempre '',
+  // então o chip "FILTROS ATIVOS" nunca mostrava a categoria da página (nem resolvia o nome de
+  // finalidade), mesmo com o AdsBrowser.tsx já corrigido (é uma instância separada do hook, não
+  // compartilha o context). Mesmo padrão: usa a categoria efetiva (slug ou override) só pra
+  // exibição/resolução de nome.
   const displayCategoria = categoria || effectiveCategoria || '';
 
   const { geoLabel, advanceGeoLevel, suppressAutoGeo } = useAutoGeo(
@@ -90,22 +85,17 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
     // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [subcategoria, lang]);
 
-  // BUG CORRIGIDO (usuário reportou ao vivo, print da listagem): quando a
-  // busca geográfica amplia sozinha (cidade sem anúncio → cai pro estado/
-  // país/tudo, ver getAdsListagemComFallbackGeografico), o chip continuava
-  // mostrando só o valor ORIGINAL escolhido ("Patos de Minas") — sugerindo
-  // que os resultados ainda são restritos a esse lugar, quando na prática a
-  // busca já foi ampliada bem além dele (os cards mostrados nem são de lá).
-  // O aviso abaixo dos chips (buildGeoFallbackMessage) já explica isso, mas
-  // o chip em si — mais visível, no topo — continuava enganoso. Acrescenta
-  // a transição de verdade ("Patos de Minas → Brasil") direto no chip.
+  // Quando a busca geográfica amplia sozinha (cidade sem anúncio → cai pro estado/país/tudo, ver
+  // getAdsListagemComFallbackGeografico), o chip continuava mostrando só o valor ORIGINAL escolhido
+  // ("Patos de Minas") — sugerindo que os resultados ainda são restritos a esse lugar, quando na
+  // prática a busca já foi ampliada bem além dele (os cards mostrados nem são de lá). O aviso abaixo
+  // dos chips (buildGeoFallbackMessage) já explica isso, mas o chip em si — mais visível, no topo —
+  // continuava enganoso. Acrescenta a transição de verdade ("Patos de Minas → Brasil") direto no chip.
   const withGeoFallback = (label: string) => {
     if (!geoFallback) return label;
-    // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-    // busca por raio sem cidade usa o nome do ESTADO como rótulo de origem
-    // (ver ads.service.ts) — quando o fallback aterrissa nesse mesmo
-    // estado, o chip ficava "Pará → Pará" (mesma palavra dos dois lados).
-    // Mesmo critério do buildGeoFallbackMessage: sem seta nesse caso.
+    // Busca por raio sem cidade usa o nome do ESTADO como rótulo de origem (ver ads.service.ts) —
+    // quando o fallback aterrissa nesse mesmo estado, o chip ficava "Pará → Pará" (mesma palavra dos
+    // dois lados). Mesmo critério do buildGeoFallbackMessage: sem seta nesse caso.
     if (geoFallback.toLabel === label) return label;
     return `${label} → ${geoFallback.toLabel || T.fallbackAll}`;
   };
@@ -122,12 +112,10 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
       if (name) list.push({ key: `subcategoria-${id}`, label: name, action: () => toggleSubcategoria(id) });
     }
     if (finalidade) {
-      // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-      // mesmo raciocínio do fallback genérico em AdsBrowser.tsx — quando
-      // `finalidade` não resolve nome nenhum (categoria diferente, valor
-      // inválido de URL manual), o fallback mostrava o valor cru direto no
-      // chip visível (ex.: "valor-que-nao-existe-no-banco"), não só no botão
-      // de sugestão do estado vazio.
+      // Mesmo raciocínio do fallback genérico em AdsBrowser.tsx — quando `finalidade` não resolve nome
+      // nenhum (categoria diferente, valor inválido de URL manual), o fallback mostrava o valor cru
+      // direto no chip visível (ex.: "valor-que-nao-existe-no-banco"), não só no botão de sugestão do
+      // estado vazio.
       const purposeName = getPurposeOptions(displayCategoria).find(p => p.value === finalidade)?.[lang === 'es' ? 'label_es' : 'label_pt'] || T.unknownFilterLabel;
       list.push({ key: 'finalidade', label: purposeName, action: () => { setFinalidade(''); }});
     }
@@ -135,21 +123,16 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
     if (geoLabel && (pais || estado || cidade)) {
       list.push({ key: 'geoLabel', label: withGeoFallback(geoLabel), action: advanceGeoLevel, isGeo: true });
     } else if (pais || estado || cidade) {
-      // BUG CORRIGIDO (achado ao vivo pelo usuário): este ramo (localização
-      // MANUAL — o usuário escolheu país/estado/cidade pelos selects, ou o
-      // rótulo "Perto de você" já foi invalidado pelo efeito de sincronismo
-      // de useAutoGeo.ts) fechava o filtro inteiro de uma vez (país+estado+
-      // cidade, todos limpos juntos). O fluxo pretendido é em cascata, igual
-      // ao que advanceGeoLevel já faz pro caminho de geo automática: fechar
-      // a cidade sobe pro estado, fechar o estado sobe pro país, fechar o
-      // país é que aí sim limpa tudo.
+      // Este ramo (localização MANUAL — o usuário escolheu país/estado/cidade pelos selects, ou o
+      // rótulo "Perto de você" já foi invalidado pelo efeito de sincronismo de useAutoGeo.ts) fechava
+      // o filtro inteiro de uma vez (país+estado+ cidade, todos limpos juntos). O fluxo pretendido é
+      // em cascata, igual ao que advanceGeoLevel já faz pro caminho de geo automática: fechar a cidade
+      // sobe pro estado, fechar o estado sobe pro país, fechar o país é que aí sim limpa tudo.
       const manualLabel = cidade || estado || pais;
       list.push({ key: 'manualGeo', label: withGeoFallback(manualLabel as string), action: () => {
-        // BUG CORRIGIDO (plano cascata+raio): fechar manualmente cidade/
-        // estado precisa limpar lat/lng junto — senão a busca por raio
-        // (que só faz sentido junto da cidade que a originou) continuaria
-        // filtrando por uma coordenada que não corresponde mais a nada
-        // visível na tela.
+        // Fechar manualmente cidade/estado precisa limpar lat/lng junto — senão a busca por raio (que
+        // só faz sentido junto da cidade que a originou) continuaria filtrando por uma coordenada que
+        // não corresponde mais a nada visível na tela.
         if (cidade) {
           applyFilters({ cidade: '', lat: '', lng: '', raio: '' });
         } else if (estado) {

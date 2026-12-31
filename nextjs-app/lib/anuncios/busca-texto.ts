@@ -52,11 +52,10 @@ function comPluralAo(p: string): string[] {
   return [p];
 }
 
+export const semAcento = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 function palavras(termo: string): string[] {
-  const todas = termo
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+  const todas = semAcento(termo)
     .replace(/\bpick[\s-]up/g, 'pickup')
     .match(/[a-z0-9]+/g) ?? [];
   const uteis = todas.filter(p => !LIGACAO.has(p));
@@ -110,7 +109,7 @@ const VOCABULARIO = [...new Set([...CONHECIDAS, ...Object.keys(ES_PT), ...Object
 const CONHECIDA = new Set(VOCABULARIO);
 
 /** Trocas de letra entre duas palavras; duas vizinhas invertidas contam como uma só. */
-function distancia(a: string, b: string): number {
+export function distancia(a: string, b: string): number {
   const m = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
     const custo = a[i - 1] === b[j - 1] ? 0 : 1;
@@ -121,14 +120,20 @@ function distancia(a: string, b: string): number {
 }
 
 function corrigirPalavra(p: string): string {
-  if (p.length < 5 || /\d/.test(p) || [p, p.replace(/s$/, ''), p.replace(/es$/, '')].some(f => CONHECIDA.has(f))) return p;
+  if (p.length < 4 || /\d/.test(p) || [p, p.replace(/s$/, ''), p.replace(/es$/, '')].some(f => CONHECIDA.has(f))) return p;
   const limite = p.length >= 8 ? 2 : 1;
   let melhor = p, menor = limite + 1;
   for (const v of VOCABULARIO) {
     if (v.length < 4 || Math.abs(v.length - p.length) > limite) continue;
+    // Palavra curta ("vaka"): só troca uma letra do meio ou do fim, sem mudar o tamanho.
+    if (p.length === 4 && (v.length !== 4 || v[0] !== p[0])) continue;
     // Quem erra raramente erra a primeira letra: vale meio ponto a menos para desempatar.
     const d = distancia(p, v) + (v[0] === p[0] ? 0 : 0.5);
     if (d < menor && d <= limite + 0.5) { menor = d; melhor = v; }
+  }
+  if (melhor === p && p.endsWith('s')) {
+    const singular = corrigirPalavra(p.slice(0, -1));
+    if (singular !== p.slice(0, -1)) return singular;
   }
   return melhor;
 }

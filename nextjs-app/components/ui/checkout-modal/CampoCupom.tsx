@@ -57,11 +57,9 @@ export default function CampoCupom({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <div style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 700 }}>{promoVenceu ? `${t.couponAppliedPrefix.replace('✅ ', '')} ${coupon.code}` : `${t.couponAppliedPrefix} ${coupon.code} ${t.couponAppliedSuffix}`}</div>
-            {/* BUG CORRIGIDO (RESOLVER PROBLEMA CUPOM): antes sempre
-                mostrava o valor cadastrado em R$ mesmo quando a
-                cobrança é USD e o cupom fixo não tem equivalente em
-                dólar — "cupom aplicado" com um desconto que não era
-                de fato descontado do preço final. */}
+            {/* Antes sempre mostrava o valor cadastrado em R$ mesmo quando a cobrança é USD e o
+                cupom fixo não tem equivalente em dólar — "cupom aplicado" com um desconto que não
+                era de fato descontado do preço final. */}
             {couponInapplicable ? (
               <div style={{ fontSize: '0.8rem', color: '#b45309' }}>{t.couponNotApplicableCurrency}</div>
             ) : promoVenceu ? (

@@ -29,11 +29,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): logout() sempre redirecionava
-  // pra "/" sem nenhum parâmetro, apesar do comentário abaixo (agora corrigido)
-  // dizer o contrário — um usuário desconectado por inatividade caía na home
-  // sem nenhuma explicação. Lê o parâmetro que o logout('inactivity') agora
-  // realmente envia e mostra um toast explicando o motivo.
+  // logout() sempre redirecionava pra "/" sem nenhum parâmetro, apesar do comentário abaixo (agora
+  // corrigido) dizer o contrário — um usuário desconectado por inatividade caía na home sem nenhuma
+  // explicação. Lê o parâmetro que o logout('inactivity') agora realmente envia e mostra um toast
+  // explicando o motivo.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('logout') === 'inactivity') {
@@ -67,13 +66,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe()
   }, [])
 
-  // -- INACTIVITY TIMEOUT (1 Hour) --
-  // BUG CORRIGIDO (varredura cruzada de cenários): dependia de `[user]`, o
-  // objeto inteiro — trocado a cada evento do onAuthStateChange, incluindo
-  // refresh de token em segundo plano, sem nenhuma interação real do
-  // usuário. Cada refresh recriava o efeito do zero, reiniciando a janela
-  // de 1h indefinidamente e nunca de fato encerrando a sessão por
-  // inatividade. `user?.id` só muda em login/logout de verdade.
+  // -- INACTIVITY TIMEOUT (1 Hour) -- Dependia de `[user]`, o objeto inteiro — trocado a cada evento
+  // do onAuthStateChange, incluindo refresh de token em segundo plano, sem nenhuma interação real do
+  // usuário. Cada refresh recriava o efeito do zero, reiniciando a janela de 1h indefinidamente e
+  // nunca de fato encerrando a sessão por inatividade. `user?.id` só muda em login/logout de verdade.
   useEffect(() => {
     if (!user) return; // Only track logged in users
     const TIMEOUT_MS = 60 * 60 * 1000;

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { flattenOne } from '@/lib/supabase'
 
@@ -9,37 +8,20 @@ type LinhaAssinatura = { profiles: { user_secrets: { email: string | null } | { 
 
 // Lista assinaturas para o admin (Gestão de Assinaturas).
 //
-// BUG CORRIGIDO (validação de 2026-08-26): a página fazia essa consulta
-// direto do browser com getSupabase() (cliente anon, sujeito a RLS). A
-// RLS de user_secrets só libera auth.uid() = id — o admin só via o
-// PRÓPRIO e-mail, e o embed profiles!user_id(user_secrets(email)) vinha
-// null para qualquer outro assinante. Coluna "Usuário" sempre mostrava
-// "-". Mesmo bug de classe já corrigido para /admin/usuarios
+// A página fazia essa consulta direto do browser com getSupabase() (cliente anon, sujeito a RLS). A
+// RLS de user_secrets só libera auth.uid() = id — o admin só via o PRÓPRIO e-mail, e o embed
+// profiles!user_id(user_secrets(email)) vinha null para qualquer outro assinante. Coluna "Usuário"
+// sempre mostrava "-". Mesmo bug de classe já corrigido para /admin/usuarios
 // (app/api/admin/users/route.ts) — nunca tinha sido replicado aqui.
 //
-// BUG CORRIGIDO (achado de usabilidade — paginação): a rota trazia até 100
-// assinaturas de uma vez (`.limit(100)`) e a página paginava/filtrava tudo
-// em memória — acima disso, assinaturas mais antigas somem da lista em
-// silêncio, igual ao bug já corrigido em /api/admin/users. Agora
-// busca/filtro/paginação rodam de verdade no servidor via .range(), mesmo
-// padrão usado ali; `counts=true` devolve KPIs globais (contagens + MRR),
-// não afetados pela página/filtro atual.
+// A rota trazia até 100 assinaturas de uma vez (`.limit(100)`) e a página paginava/filtrava tudo em
+// memória — acima disso, assinaturas mais antigas somem da lista em silêncio, igual ao bug já
+// corrigido em /api/admin/users. Agora busca/filtro/paginação rodam de verdade no servidor via
+// .range(), mesmo padrão usado ali; `counts=true` devolve KPIs globais (contagens + MRR), não afetados
+// pela página/filtro atual.
 export async function GET(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
+  const { erro } = await exigirAdmin()
+  if (erro) return erro
 
   const admin = createAdminClient()
   const url = new URL(request.url)
@@ -52,32 +34,25 @@ export async function GET(request: Request) {
       admin.from('subscriptions').select('*', { count: 'exact', head: true }).neq('status', 'switch_applied'),
       admin.from('subscriptions').select('*', { count: 'exact', head: true }).eq('status', 'active'),
       admin.from('subscriptions').select('*', { count: 'exact', head: true }).eq('status', 'past_due'),
-      // BUG CORRIGIDO (teste de estresse final, 2026-09-02): só contava
-      // 'cancelled', sem o estado terminal 'expired' (migration
-      // 20260901150000_enforce_plan_expiration_cobre_cancelled.sql) — o KPI
-      // "Canceladas" deixava de bater com "total - ativas - atrasadas"
-      // assim que a 1ª assinatura expirou (em vez de cancelada pelo
-      // usuário), sem nenhuma linha visível pra onde essa diferença foi.
+      // Só contava 'cancelled', sem o estado terminal 'expired' (migration
+      // 20260901150000_enforce_plan_expiration_cobre_cancelled.sql) — o KPI "Canceladas" deixava de
+      // bater com "total - ativas - atrasadas" assim que a 1ª assinatura expirou (em vez de cancelada
+      // pelo usuário), sem nenhuma linha visível pra onde essa diferença foi.
       admin.from('subscriptions').select('*', { count: 'exact', head: true }).in('status', ['cancelled', 'expired']),
       admin.from('subscriptions').select('price, currency, billing_cycle').eq('status', 'active'),
     ])
     const firstError = [totalRes, ativosRes, atrasadosRes, canceladosRes, mrrRes].find(r => r.error)?.error
     if (firstError) return NextResponse.json({ error: firstError.message }, { status: 500 })
-    // BUG CORRIGIDO (achado ao vivo, 2026-09-01): somar price de assinaturas
-    // em moedas diferentes (BRL + USD, ver plans.price_usd) num único número
-    // produz um MRR sem sentido (mistura Real com Dólar como se fossem a
-    // mesma unidade). Agrupa por moeda; o front mostra um card por moeda com
-    // assinatura ativa em vez de um total falso.
+    // Somar price de assinaturas em moedas diferentes (BRL + USD, ver plans.price_usd) num único
+    // número produz um MRR sem sentido (mistura Real com Dólar como se fossem a mesma unidade). Agrupa
+    // por moeda; o front mostra um card por moeda com assinatura ativa em vez de um total falso.
     //
-    // BUG CORRIGIDO (RESOLVER PROBLEMA DESCONTO ANUAL, achado ao vivo,
-    // 2026-09-01): subscriptions.price é o valor EXATO cobrado por ciclo
-    // (ver app/api/checkout/route.ts: `price: finalPrice`) — numa assinatura
-    // anual isso é o total do ANO (preço mensal com 20% off × 12), não um
-    // valor mensal. Somar direto no "MRR" (Monthly Recurring Revenue)
-    // inflava a receita mensal de cada assinante anual em até ~12x. Divide
-    // por 12 antes de somar quando billing_cycle === 'annual', igual a toda
-    // ferramenta de billing (Stripe MRR, por ex.) normaliza receita anual
-    // pra base mensal.
+    // subscriptions.price é o valor EXATO cobrado por ciclo (ver app/api/checkout/route.ts: `price:
+    // finalPrice`) — numa assinatura anual isso é o total do ANO (preço mensal com 20% off × 12), não
+    // um valor mensal. Somar direto no "MRR" (Monthly Recurring Revenue) inflava a receita mensal de
+    // cada assinante anual em até ~12x. Divide por 12 antes de somar quando billing_cycle ===
+    // 'annual', igual a toda ferramenta de billing (Stripe MRR, por ex.) normaliza receita anual pra
+    // base mensal.
     const mrrByCurrency: Record<string, number> = {}
     for (const r of (mrrRes.data || []) as LinhaMrr[]) {
       const cur = r.currency || 'BRL'
@@ -120,13 +95,10 @@ export async function GET(request: Request) {
   let q = admin
     .from('subscriptions')
     .select('*, profiles!user_id(name, user_secrets(email))', { count: 'exact' })
-    // BUG CORRIGIDO (validação do zero, 4ª rodada): 'switch_applied' é o
-    // marcador terminal que o lock de idempotência do checkout deixa pra
-    // trás depois de uma troca nativa de plano bem-sucedida (nunca mais é
-    // apagado, de propósito — ver comentário em app/api/checkout/route.ts).
-    // Sem este filtro, cada troca de plano nativa infla "Total" com uma
-    // linha zumbi (sem gateway_subscription_id, sem ação disponível) para
-    // sempre.
+    // 'switch_applied' é o marcador terminal que o lock de idempotência do checkout deixa pra trás
+    // depois de uma troca nativa de plano bem-sucedida (nunca mais é apagado, de propósito — ver
+    // comentário em app/api/checkout/route.ts). Sem este filtro, cada troca de plano nativa infla
+    // "Total" com uma linha zumbi (sem gateway_subscription_id, sem ação disponível) para sempre.
     .neq('status', 'switch_applied')
 
   if (status) q = q.eq('status', status)

@@ -9,14 +9,11 @@ import { assinaturaConfere } from '@/lib/gateways/signature'
 
 // Varredura de planos com período pago vencido.
 //
-// BUG CORRIGIDO (achado pelo mapeamento adversarial e confirmado em 03/out/
-// 2026): enforce_plan_expiration() só era chamada quando o PRÓPRIO usuário
-// abria /painel. Quem cancela (o gateway cancela de imediato, então nenhum
-// webhook novo chega depois do fim do período) e nunca volta ao painel
-// mantinha plano, limites e anúncios pagos por tempo indeterminado. Esta
-// rota roda a mesma função para todo usuário cujo plan_expires_at já passou
-// (a função em si decide: só rebaixa plano <> 'free' com período vencido, e
-// agenda o prazo de graça dos anúncios excedentes).
+// enforce_plan_expiration() só era chamada quando o PRÓPRIO usuário abria /painel. Quem cancela (o
+// gateway cancela de imediato, então nenhum webhook novo chega depois do fim do período) e nunca volta
+// ao painel mantinha plano, limites e anúncios pagos por tempo indeterminado. Esta rota roda a mesma
+// função para todo usuário cujo plan_expires_at já passou (a função em si decide: só rebaixa plano <>
+// 'free' com período vencido, e agenda o prazo de graça dos anúncios excedentes).
 //
 // Mesmo padrão de autenticação das demais rotas /api/internal/*: Bearer
 // CRON_SECRET, fail-closed, comparação em tempo constante. Agendar ~1x/dia
@@ -96,9 +93,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Falha ao buscar perfis vencidos.' }, { status: 500 })
   }
 
-  // F74 (auditoria 12/out/2026): a PRIMEIRA execução rebaixa em lote tudo o que se
-  // acumulou desde que o plano vencia sem ninguém olhar. `?dry=1` só LISTA quem seria
-  // rebaixado (sem chamar a função), para conferir antes de ligar o cron de verdade.
+  // F74: a PRIMEIRA execução rebaixa em lote tudo o que se acumulou desde que o plano vencia sem
+  // ninguém olhar. `?dry=1` só LISTA quem seria rebaixado (sem chamar a função), para conferir antes
+  // de ligar o cron de verdade.
   if (soSimular) {
     return NextResponse.json({
       dryRun: true,

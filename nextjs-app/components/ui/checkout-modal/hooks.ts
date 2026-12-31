@@ -8,10 +8,9 @@ type Campo = Dispatch<SetStateAction<string>>
 export function useJanela({ loading, trocandoCartao, trocaOcupada, fecharTroca, onClose }: {
   loading: boolean; trocandoCartao: boolean; trocaOcupada: boolean; fecharTroca: () => void; onClose: () => void
 }) {
-  // F59 (auditoria 12/out/2026): o modal não era um diálogo para tecnologia
-  // assistiva (sem role/aria-modal, sem foco inicial, sem Esc). Foco no diálogo ao
-  // abrir (tabIndex -1) e Esc fecha -- exceto durante o envio do pagamento, quando o
-  // botão de fechar também fica desabilitado (não dá para abandonar a meio).
+  // F59: o modal não era um diálogo para tecnologia assistiva (sem role/aria-modal, sem foco inicial,
+  // sem Esc). Foco no diálogo ao abrir (tabIndex -1) e Esc fecha -- exceto durante o envio do
+  // pagamento, quando o botão de fechar também fica desabilitado (não dá para abandonar a meio).
   const dialogRef = useRef<HTMLDivElement>(null)
   // A troca de cartão abre por cima: o voltar fecha só ela, e nada enquanto ela cobra.
   useVoltarFecha(true, () => {

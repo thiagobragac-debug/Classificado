@@ -14,7 +14,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { resolveGeo } from '@/lib/local/geoip';
 
 export async function GET(request: NextRequest) {
-  // BUG CORRIGIDO (propagação de idioma na geolocalização): país agora respeita tc_lang.
+  // País agora respeita tc_lang.
   const lang = request.nextUrl.searchParams.get('lang') === 'es' ? 'es' : 'pt';
   const result = await resolveGeo(request.headers, lang);
   return NextResponse.json(result, { headers: { 'Cache-Control': 'private, max-age=3600' } });

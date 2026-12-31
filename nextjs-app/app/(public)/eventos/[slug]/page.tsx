@@ -11,7 +11,8 @@ import { isSafeExternalUrl } from '@/lib/seguranca/sanitize'
 import type { Metadata } from 'next'
 import { imageUrl } from '@/lib/anuncios/storage'
 import { t as _t } from '@/lib/constants'
-import { eventoEncerrado, periodoIso, dataIso } from '@/lib/leiloes/event-date'
+import { eventoEncerrado, periodoIso, dataIso, dataDoEvento } from '@/lib/leiloes/event-date'
+import { siglaDoPais } from '@/lib/local/pais-do-local'
 import { escapeJsonLd } from '@/lib/seguranca/json-ld'
 import { organizadorJsonLd } from '@/lib/leiloes/organizador-json-ld'
 import { getLocale } from '@/lib/idioma/locale-server'
@@ -19,13 +20,11 @@ import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/l
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-// 2026-09-26): og:image/twitter:image viravam array VAZIO (sem imagem
-// nenhuma) quando o evento não tem capa cadastrada — array vazio é
-// truthy em JS, mas o Google trata image:[] como campo ausente/inválido,
-// quebrando o card de compartilhamento no WhatsApp/Facebook/Twitter. A
-// própria listagem /eventos já usa este mesmo fallback no JSON-LD (linha
-// mais abaixo neste arquivo) — só faltava aplicar no Open Graph/Twitter.
+// og:image/twitter:image viravam array VAZIO (sem imagem nenhuma) quando o evento não tem capa
+// cadastrada — array vazio é truthy em JS, mas o Google trata image:[] como campo ausente/inválido,
+// quebrando o card de compartilhamento no WhatsApp/Facebook/Twitter. A própria listagem /eventos já
+// usa este mesmo fallback no JSON-LD (linha mais abaixo neste arquivo) — só faltava aplicar no Open
+// Graph/Twitter.
 const FALLBACK_IMG_ABSOLUTE = `${SITE_URL}/assets/hero_farm.webp`;
 
 type Lang = 'pt' | 'es';
@@ -74,20 +73,16 @@ const TRANSLATIONS = {
 // corretude de i18n. generateStaticParams() continua declarado abaixo, mas
 // deixa de disparar prerender/ISR nesta config.
 //
-// BUG CORRIGIDO (teste de estresse final, 2026-09-02): soft-404 real
-// (evento inexistente respondia HTTP 200) — não era o notFound() em si
-// (chamado corretamente aqui e em generateMetadata), era um
-// app/(public)/eventos/loading.tsx ancestral, que cria um Suspense boundary
-// envolvendo TODA a árvore do segmento `eventos` (inclusive este `[slug]`).
-// A resposta começa a streamar com 200 assim que o fallback do loading.tsx
-// é montado; quando notFound() roda depois disso, dentro do Suspense, é
-// tarde demais pra trocar o status HTTP já commitado — só o corpo muda.
-// Reproduzido ao vivo (curl em rota irmã sem loading.tsx próprio, ex.
-// /anuncio/[slug], devolve 404 normalmente; /eventos/[id] devolvia 200 com
-// o esqueleto do loading.tsx congelado no lugar). O loading.tsx do
-// segmento `eventos` foi removido por causa disso — perde o skeleton
-// bonito na navegação pra /eventos, ganha status HTTP correto (mais
-// importante pra SEO/indexação que a transição de loading).
+// soft-404 real (evento inexistente respondia HTTP 200) — não era o notFound() em si (chamado
+// corretamente aqui e em generateMetadata), era um app/(public)/eventos/loading.tsx ancestral, que
+// cria um Suspense boundary envolvendo TODA a árvore do segmento `eventos` (inclusive este `[slug]`).
+// A resposta começa a streamar com 200 assim que o fallback do loading.tsx é montado; quando
+// notFound() roda depois disso, dentro do Suspense, é tarde demais pra trocar o status HTTP já
+// commitado — só o corpo muda. Reproduzido ao vivo (curl em rota irmã sem loading.tsx próprio, ex.
+// /anuncio/[slug], devolve 404 normalmente; /eventos/[id] devolvia 200 com o esqueleto do loading.tsx
+// congelado no lugar). O loading.tsx do segmento `eventos` foi removido por causa disso — perde o
+// skeleton bonito na navegação pra /eventos, ganha status HTTP correto (mais importante pra
+// SEO/indexação que a transição de loading).
 export const dynamic = 'force-dynamic';
 
 type FoundEvento = {
@@ -104,29 +99,22 @@ type FoundEvento = {
 type FoundAuction = { kind: 'auction'; slug: string };
 type FoundRecord = FoundAuction | FoundEvento;
 
-// BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): esta página só
-// consultava auction_events — as 8 "feiras" reais vindas da tabela `eventos`
-// (Expointer, Agrishow, ExpoZebu etc., listadas em /eventos junto com os
-// leilões) sempre devolviam 404 ao clicar. Agora tenta auction_events
-// primeiro e cai para `eventos` se não achar, igual à normalização já feita
-// em app/(public)/eventos/page.tsx.
+// Esta página só consultava auction_events — as 8 "feiras" reais vindas da tabela `eventos`
+// (Expointer, Agrishow, ExpoZebu etc., listadas em /eventos junto com os leilões) sempre devolviam 404
+// ao clicar. Agora tenta auction_events primeiro e cai para `eventos` se não achar, igual à
+// normalização já feita em app/(public)/eventos/page.tsx.
 //
-// DUPLICAÇÃO DE CONTEÚDO CORRIGIDA (achado de validação, 2026-08-29):
-// /leiloes/[slug] já é a página completa de um leilão (lances, catálogo,
-// vídeo ao vivo) — renderizar aqui um resumo do MESMO auction_event, numa
-// URL diferente, é near-duplicate content pro Google. Esta função agora só
-// confirma a EXISTÊNCIA do auction_event (kind: 'auction') — quem decide o
-// que fazer com isso é generateMetadata/a página (redirect de vez pra
-// /leiloes/{slug}, sem renderizar resumo nenhum). Só um registro de
-// `eventos` de verdade retorna os dados completos (kind: 'evento') pra
-// render abaixo.
+// DUPLICAÇÃO DE CONTEÚDO /leiloes/[slug] já é a página completa de um leilão (lances, catálogo, vídeo
+// ao vivo) — renderizar aqui um resumo do MESMO auction_event, numa URL diferente, é near-duplicate
+// content pro Google. Esta função agora só confirma a EXISTÊNCIA do auction_event (kind: 'auction') —
+// quem decide o que fazer com isso é generateMetadata/a página (redirect de vez pra /leiloes/{slug},
+// sem renderizar resumo nenhum). Só um registro de `eventos` de verdade retorna os dados completos
+// (kind: 'evento') pra render abaixo.
 //
-// MIGRAÇÃO UUID→SLUG (achado ao vivo via workflow de auditoria de SEO,
-// 2026-09-26): /eventos agora tem slug próprio (migration 20260926100000),
-// igual a ads/profiles/auction_events desde 2026-08-30. proxy.ts já
-// redireciona (308 real, ver EVENTO_AUCTION_REGEX) um id cru de auction_events
-// OU de eventos pra sua URL de slug ANTES de chegar aqui — o fallback por id
-// abaixo é defesa em profundidade (mesmo padrão já usado pro caso de
+// MIGRAÇÃO UUID→SLUG: /eventos agora tem slug próprio (migration 20260926100000), igual a
+// ads/profiles/auction_events desde 2026-08-30. proxy.ts já redireciona (308 real, ver
+// EVENTO_AUCTION_REGEX) um id cru de auction_events OU de eventos pra sua URL de slug ANTES de chegar
+// aqui — o fallback por id abaixo é defesa em profundidade (mesmo padrão já usado pro caso de
 // auction_events), não o caminho principal.
 async function findEvent(slugParam: string, lang: Lang): Promise<FoundRecord | null> {
   const sb = createAnonClient(0);
@@ -180,7 +168,7 @@ async function findEvent(slugParam: string, lang: Lang): Promise<FoundRecord | n
 function formatEventDate(date: string, lang: Lang): string {
   const parsed = new Date(dataIso(date));
   // BUG CORRIGIDO (mesmo achado de fuso do leilão/EventCard, 2026-09-25).
-  return isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' });
+  return isNaN(parsed.getTime()) ? dataDoEvento(date, lang) : parsed.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' });
 }
 
 export async function generateMetadata({
@@ -193,21 +181,17 @@ export async function generateMetadata({
   const tt = TRANSLATIONS[lang];
 
   const data = await findEvent(slugParam, lang);
-  // BUG CRÍTICO CORRIGIDO (achado de validação, 2026-08-29): pra um
-  // parâmetro formalmente válido mas inexistente, esta função só devolvia
-  // um Metadata com título "não encontrado" — nunca chamava notFound().
-  // generateMetadata roda ANTES do corpo da página começar a streamar
-  // (esta rota herda o Suspense de app/(public)/eventos/loading.tsx), então
-  // a página inteira respondia HTTP 200 pra um evento que não existe
-  // (soft-404, confirmado ao vivo com curl). Mesmo padrão já corrigido em
-  // anuncio/[slug]/page.tsx.
+  // Pra um parâmetro formalmente válido mas inexistente, esta função só devolvia um Metadata com
+  // título "não encontrado" — nunca chamava notFound(). generateMetadata roda ANTES do corpo da página
+  // começar a streamar (esta rota herda o Suspense de app/(public)/eventos/loading.tsx), então a
+  // página inteira respondia HTTP 200 pra um evento que não existe (soft-404, confirmado ao vivo com
+  // curl). Mesmo padrão já corrigido em anuncio/[slug]/page.tsx.
   if (!data) notFound();
 
-  // DUPLICAÇÃO DE CONTEÚDO CORRIGIDA — ver comentário de findEvent() acima.
-  // redirect() aqui (e não só no corpo da página) é necessário pelo mesmo
-  // motivo do notFound() acima: por causa do loading.tsx herdado, um
-  // redirect() chamado só no corpo chegaria tarde demais pra virar um
-  // redirect HTTP de verdade (a resposta já teria começado a streamar como
+  // DUPLICAÇÃO DE CONTEÚDO Ver comentário de findEvent() acima. redirect() aqui (e não só no corpo da
+  // página) é necessário pelo mesmo motivo do notFound() acima: por causa do loading.tsx herdado, um
+  // redirect() chamado só no corpo chegaria tarde demais pra virar um redirect HTTP de verdade (a
+  // resposta já teria começado a streamar como
   // 200) — viraria só uma <meta> de redirect client-side. Permanent (308)
   // porque a duplicidade é estrutural: este id SEMPRE vai pertencer a
   // /leiloes, nunca a uma página de evento própria.
@@ -284,11 +268,10 @@ export default async function EventDetailPage({
     notFound()
   }
 
-  // DUPLICAÇÃO DE CONTEÚDO CORRIGIDA — ver comentário de findEvent() e
-  // generateMetadata() acima. Mantido aqui também (defesa em profundidade):
-  // generateMetadata já redireciona antes do streaming começar em condições
-  // normais, mas se algum dia rodar sem esse Suspense herdado, o corpo
-  // continua correto por si só.
+  // DUPLICAÇÃO DE CONTEÚDO Ver comentário de findEvent() e generateMetadata() acima. Mantido aqui
+  // também (defesa em profundidade): generateMetadata já redireciona antes do streaming começar em
+  // condições normais, mas se algum dia rodar sem esse Suspense herdado, o corpo continua correto por
+  // si só.
   if (found.kind === 'auction') {
     permanentRedirect(localizedPath(`/leiloes/${found.slug}`, lang))
   }
@@ -305,10 +288,9 @@ export default async function EventDetailPage({
   // que não existe no banco.
   const isOnline = !event.location || event.location.toLowerCase().includes('online');
   const periodo = periodoIso(event.date);
-  // BUG CORRIGIDO (auditoria de SEO): breadcrumb visual real já existe
-  // (Início > Eventos > Detalhes, ver <nav className="breadcrumb"> abaixo)
-  // mas nunca tinha o schema.org BreadcrumbList correspondente — mesmo
-  // padrão já usado em anuncio/[slug]/page.tsx e categoria/[slug]/page.tsx.
+  // Breadcrumb visual real já existe (Início > Eventos > Detalhes, ver <nav className="breadcrumb">
+  // abaixo) mas nunca tinha o schema.org BreadcrumbList correspondente — mesmo padrão já usado em
+  // anuncio/[slug]/page.tsx e categoria/[slug]/page.tsx.
   const eventoUrl = `${SITE_URL}${localizedPath(`/eventos/${event.slug}`, lang)}`;
   const breadcrumbJsonLd = {
     '@type': 'BreadcrumbList',
@@ -339,8 +321,8 @@ export default async function EventDetailPage({
               name: event.location || (lang === 'es' ? 'Ubicación del Evento' : 'Local do Evento'),
               address: {
                 '@type': 'PostalAddress',
-                addressLocality: event.location || 'Brasil',
-                addressCountry: 'BR',
+                addressLocality: event.location,
+                addressCountry: siglaDoPais(event.location),
               },
             },
         description: event.title,
@@ -387,11 +369,8 @@ export default async function EventDetailPage({
       <div className="container" style={{ paddingTop: 'var(--sp-6)' }}>
         {event.cover && (
           <div style={{ position: 'relative', width: '100%', height: '400px', backgroundColor: '#f1f5f9', borderRadius: '1rem', overflow: 'hidden', marginBottom: '2rem' }}>
-            {/* BUG CORRIGIDO (achado ao vivo: consumo de Image Optimization do
-                Vercel bateu no limite do plano, tirando o site do ar) — sem
-                `sizes`, fill pede a maior variante disponível "por segurança".
-                Esta imagem ocupa 100% do .container (max-width:1280px,
-                globals.css), sem divisão de coluna. */}
+            {/* Sem `sizes`, fill pede a maior variante disponível "por segurança". Esta imagem
+                ocupa 100% do .container (max-width:1280px, globals.css), sem divisão de coluna. */}
             <Image
               src={imageUrl(event.cover)}
               alt={event.title}
@@ -418,23 +397,20 @@ export default async function EventDetailPage({
           )}
           {event.link && (
             <p style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              {/* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): href
-                  sem validação de protocolo — sem UI de admin pra este campo
-                  hoje, mas fecha a lacuna por defesa em profundidade, mesmo
-                  padrão de components/Header.tsx::sanitizeLogoUrl. */}
+              {/* Href sem validação de protocolo — sem UI de admin pra este campo hoje, mas fecha a
+                  lacuna por defesa em profundidade, mesmo padrão de
+                  components/Header.tsx::sanitizeLogoUrl. */}
               <a href={isSafeExternalUrl(event.link) ? event.link : '#'} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--clr-primary)' }}>
                 {tt.officialSite}
               </a>
             </p>
           )}
-          {/* BUG CORRIGIDO (achado de usabilidade): existia aqui uma seção
-              "Descrição" que sempre mostrava o mesmo texto fixo de
-              "nenhuma descrição disponível" — nenhuma query desta página
-              mapeia (nem existe) uma coluna description em `eventos`
-              (confirmado direto no banco), então a seção nunca teve
-              conteúdo real pra nenhum evento. Removida em vez de manter um
-              preenchimento fixo que nunca varia; se uma coluna real for
-              adicionada no futuro, a seção volta a fazer sentido. */}
+          {/* Existia aqui uma seção "Descrição" que sempre mostrava o mesmo texto fixo de "nenhuma
+              descrição disponível" — nenhuma query desta página mapeia (nem existe) uma coluna
+              description em `eventos` (confirmado direto no banco), então a seção nunca teve
+              conteúdo real pra nenhum evento. Removida em vez de manter um preenchimento fixo que
+              nunca varia; se uma coluna real for adicionada no futuro, a seção volta a fazer
+              sentido. */}
         </div>
       </div>
     </div>

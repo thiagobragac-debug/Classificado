@@ -1,22 +1,26 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useGeoLocation } from '@/lib/hooks/useGeoLocation';
 import { getBanners } from '@/lib/supabase';
 import { useLang } from '@/lib/idioma/lang-context';
 import { aoMudarConsentimento, lerConsentimento } from '@/lib/seguranca/cookie-consent';
 
-const FALLBACK_NAME = { pt: 'Anuncie Aqui', es: 'Anúnciese Aquí' } as const;
+// Espaço sem anunciante: convite do próprio site, nunca a arte de uma empresa.
+const CONVITE = {
+  pt: { titulo: 'Anuncie sua empresa aqui', texto: 'Fale com quem compra e vende no agro.', botao: 'Falar com a equipe' },
+  es: { titulo: 'Anuncie su empresa aquí', texto: 'Llegue a quienes compran y venden en el agro.', botao: 'Hablar con el equipo' },
+} as const;
+/** Arte provisória (retângulo com texto, de um site externo) conta como espaço vazio. */
+const temArte = (b: Banner) => !/^https?:\/\/placehold\.co\//i.test(b.image_url || b.image || '');
 
-// GAP FECHADO (pedido do usuário, achado ao vivo revisando /anuncio/[slug]):
-// a posição "Anuncie Aqui" tinha só 2 estados — banner real cadastrado
-// (segmentado por geolocalização, ver getBanners() em lib/supabase.ts) ou um
-// placeholder estático (placehold.co) apontando pra /planos. Nenhum dos dois
-// gera receita quando não existe anunciante direto pra aquela posição/
-// região. AdSense entra como um TERCEIRO nível, só quando os dois primeiros
-// não têm nada pra mostrar — nunca substitui banner direto vendido (que
-// paga mais, é relevante pro nicho) nem precisa de nenhuma configuração pra
-// continuar funcionando exatamente como hoje.
+// A posição "Anuncie Aqui" tinha só 2 estados — banner real cadastrado (segmentado por geolocalização,
+// ver getBanners() em lib/supabase.ts) ou um placeholder estático (placehold.co) apontando pra
+// /planos. Nenhum dos dois gera receita quando não existe anunciante direto pra aquela posição/região.
+// AdSense entra como um TERCEIRO nível, só quando os dois primeiros não têm nada pra mostrar — nunca
+// substitui banner direto vendido (que paga mais, é relevante pro nicho) nem precisa de nenhuma
+// configuração pra continuar funcionando exatamente como hoje.
 function useAdsenseConfig(position: string) {
   const [config, setConfig] = useState<{ clientId: string; slotId: string } | null>(null);
   useEffect(() => {
@@ -44,14 +48,11 @@ function AdSenseUnit({ clientId, slotId, heightStyle }: { clientId: string; slot
   useEffect(() => {
     if (pushed.current || !insRef.current) return;
     try {
-      // BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24):
-      // esta função carregava adsbygoogle.js DE NOVO via <Script>, além do
-      // <script> global já injetado em app/(public)/layout.tsx:192-198
-      // (mesma platform_settings.adsense_client_id — se este componente
-      // está montado é porque o admin configurou AdSense, logo o layout
-      // já injetou o script global nesta mesma página). O padrão push({})
-      // na fila é desenhado pra funcionar independente de o script já ter
-      // terminado de carregar ou não — não precisa de onLoad/segunda tag.
+      // Esta função carregava adsbygoogle.js DE NOVO via <Script>, além do <script> global já injetado
+      // em app/(public)/layout.tsx:192-198 (mesma platform_settings.adsense_client_id — se este
+      // componente está montado é porque o admin configurou AdSense, logo o layout já injetou o script
+      // global nesta mesma página). O padrão push({}) na fila é desenhado pra funcionar independente
+      // de o script já ter terminado de carregar ou não — não precisa de onLoad/segunda tag.
       // @ts-expect-error -- adsbygoogle é injetado pelo script do Google, sem tipos.
       (window.adsbygoogle = window.adsbygoogle || []).push({});
       pushed.current = true;
@@ -96,11 +97,7 @@ export function AdBanner({ position }: { position: string }) {
 
     getBanners(position, geo).then(banners => {
       if (!isMounted) return;
-      if (banners && banners.length > 0) {
-        setBanner(banners[0]);
-      } else {
-        setBanner(null);
-      }
+      setBanner((banners as Banner[] | null)?.find(temArte) ?? null);
       setLoading(false);
     }).catch(e => {
       console.error('Falha ao carregar banners:', e);
@@ -129,30 +126,30 @@ export function AdBanner({ position }: { position: string }) {
     );
   }
 
-  // Se não houver banner ativo vindo do banco, usamos os fallbacks "Anuncie Aqui"
-  const activeBanner: Banner = banner || {
-    image_url: isSidebar ? '/assets/banner_sidebar_1.webp' : '/assets/banner_sponsor_1.webp',
-    link_url: '/planos', // BUG CORRIGIDO (varredura cruzada): '/contato' não existe (404 confirmado ao vivo)
-    name: FALLBACK_NAME[lang]
-  };
+  if (!banner) {
+    const t = CONVITE[lang];
+    return (
+      <div className="promo-container promo-convite" style={{ minHeight: heightStyle }}>
+        <strong>{t.titulo}</strong>
+        <span>{t.texto}</span>
+        <Link href="/institucional?page=contato">{t.botao}</Link>
+      </div>
+    );
+  }
 
-  const imageUrl = activeBanner.image_url || activeBanner.image || '';
-  const linkUrl = activeBanner.link_url || activeBanner.link || '#';
-  const bannerName = activeBanner.name || 'Banner';
+  const imageUrl = banner.image_url || banner.image || '';
+  const linkUrl = banner.link_url || banner.link || '#';
+  const bannerName = banner.name || 'Banner';
 
-  // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): blocklist
-  // `startsWith('javascript')` bypassável com maiúsculas ou espaço/tab
-  // inicial (ex: " javascript:..."). link_url vem de um campo de texto
-  // livre no admin (banners), renderizado em target="_blank" pra todo
-  // visitante — allowlist de protocolo em vez de blocklist, mesmo critério
-  // de sanitizeLogoUrl em components/Header.tsx. Rotas internas relativas
-  // (ex: '/planos') continuam permitidas sem passar pelo parser de URL
-  // absoluta.
+  // Blocklist `startsWith('javascript')` bypassável com maiúsculas ou espaço/tab inicial (ex: "
+  // javascript:..."). link_url vem de um campo de texto livre no admin (banners), renderizado em
+  // target="_blank" pra todo visitante — allowlist de protocolo em vez de blocklist, mesmo critério de
+  // sanitizeLogoUrl em components/Header.tsx. Rotas internas relativas (ex: '/planos') continuam
+  // permitidas sem passar pelo parser de URL absoluta.
   const safeLink = (() => {
-    // BUG CORRIGIDO (re-auditoria, 2026-08-30): "//evil.com" também começa
-    // com '/' — é uma URL protocol-relative que o browser resolve pro
-    // protocolo atual (https:), então "aceitar por começar com /" deixava
-    // passar um domínio externo sem cair no parser de URL absoluta abaixo.
+    // "//evil.com" também começa com '/' — é uma URL protocol-relative que o browser resolve pro
+    // protocolo atual (https:), então "aceitar por começar com /" deixava passar um domínio externo
+    // sem cair no parser de URL absoluta abaixo.
     if (linkUrl.startsWith('/') && !linkUrl.startsWith('//')) return linkUrl;
     try {
       const parsed = new URL(linkUrl);
@@ -183,15 +180,11 @@ export function AdBanner({ position }: { position: string }) {
         <img
           src={imageUrl}
           alt={bannerName}
-          // BUG CORRIGIDO (achado ao vivo pelo usuário: banner "Anuncie Aqui"
-          // gigante/cortado na página de anúncio): objectFit:'cover' presume
-          // que a imagem tem aspect-ratio parecido com o slot. Na época o
-          // anuncio_sidebar renderizava numa faixa full-width fora da
-          // sidebar — hoje voltou a morar dentro do AdSidebar
-          // (components/ads/AdSidebar.tsx, .sidebar-banner-fixed), mas
-          // 'contain' continua valendo pra qualquer posição/slot: garante a
-          // imagem inteira sempre visível, sem distorcer/cortar, não importa
-          // o aspect-ratio do slot ou da arte cadastrada.
+          // objectFit:'cover' presume que a imagem tem aspect-ratio parecido com o slot. Na época o
+          // anuncio_sidebar renderizava numa faixa full-width fora da sidebar — hoje voltou a morar
+          // dentro do AdSidebar (components/ads/AdSidebar.tsx, .sidebar-banner-fixed), mas 'contain'
+          // continua valendo pra qualquer posição/slot: garante a imagem inteira sempre visível, sem
+          // distorcer/cortar, não importa o aspect-ratio do slot ou da arte cadastrada.
           style={{ width: '100%', height: '100%', objectFit: 'contain', opacity: 0.85, transition: 'opacity 0.3s' }}
           onMouseOver={(e) => (e.currentTarget.style.opacity = '1')}
           onMouseOut={(e) => (e.currentTarget.style.opacity = '0.85')}

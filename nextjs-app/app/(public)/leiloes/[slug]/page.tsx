@@ -25,38 +25,27 @@ import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/l
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-// 2026-09-26): og:image/twitter:image viravam array VAZIO (sem imagem
-// nenhuma) quando o leilão não tem capa cadastrada — array vazio é
-// truthy em JS, mas o Google trata image:[] como campo ausente/inválido,
-// quebrando o card de compartilhamento no WhatsApp/Facebook/Twitter.
-// Mesmo fallback já usado em anuncio/[slug]/page.tsx, categoria/[slug]/
-// page.tsx e vendedor/[slug]/page.tsx.
+// og:image/twitter:image viravam array VAZIO (sem imagem nenhuma) quando o leilão não tem capa
+// cadastrada — array vazio é truthy em JS, mas o Google trata image:[] como campo ausente/inválido,
+// quebrando o card de compartilhamento no WhatsApp/Facebook/Twitter. Mesmo fallback já usado em
+// anuncio/[slug]/page.tsx, categoria/[slug]/page.tsx e vendedor/[slug]/page.tsx.
 const FALLBACK_IMG_ABSOLUTE = `${SITE_URL}/assets/hero_farm.webp`;
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27 — confirmado ao vivo
-// contra o servidor real, inspecionando os headers da resposta): esta rota
-// combina generateStaticParams() com `revalidate`, o que faz o Next.js
-// cachear o HTML gerado (ISR, x-nextjs-cache: HIT / x-nextjs-prerender: 1)
-// e servir o MESMO HTML pra todo mundo dentro da janela de revalidação,
-// independente do cookie tc_lang de quem está pedindo a página — a leitura
-// de cookies() aqui (generateMetadata e no corpo da página) fica presa no
-// idioma de quem quer que tenha disparado a última regeneração. Confirmado:
-// /leiloes/[id] alternava PT/ES de forma inconsistente entre navegações
-// enquanto /leiloes (sem generateStaticParams, sempre dinâmica por causa de
-// searchParams) trocava de idioma corretamente em toda navegação. Trocar
-// pra force-dynamic garante que cookies() seja lido de verdade a cada
-// request, igual ao comportamento documentado do Next — troca o ganho de
-// prerender por corretude de i18n (que é o que esta rodada existe pra
-// garantir). generateStaticParams() continua declarado abaixo, mas deixa de
-// disparar prerender/ISR nesta config.
+// Esta rota combina generateStaticParams() com `revalidate`, o que faz o Next.js cachear o HTML gerado
+// (ISR, x-nextjs-cache: HIT /x-nextjs-prerender: 1) e servir o MESMO HTML pra todo mundo dentro da
+// janela de revalidação, independente do cookie tc_lang de quem está pedindo a página — a leitura de
+// cookies() aqui (generateMetadata e no corpo da página) fica presa no idioma de quem quer que tenha
+// disparado a última regeneração. Confirmado: /leiloes/[id] alternava PT/ES de forma inconsistente
+// entre navegações enquanto /leiloes (sem generateStaticParams, sempre dinâmica por causa de
+// searchParams) trocava de idioma corretamente em toda navegação. Trocar pra force-dynamic garante que
+// cookies() seja lido de verdade a cada request, igual ao comportamento documentado do Next — troca o
+// ganho de prerender por corretude de i18n (que é o que esta rodada existe pra garantir).
+// generateStaticParams() continua declarado abaixo, mas deixa de disparar prerender/ISR nesta config.
 export const dynamic = 'force-dynamic';
 
-// Strings de UI deste Server Component. Padrão pt/es puro (sem hooks —
-// consistente com o dicionário local já usado em componentes client como
-// components/ads/AdsSidebar.tsx), mas indexado direto por `lang` lido do
-// cookie tc_lang (BUG CORRIGIDO — auditoria de i18n, 2026-08-26/27: a
-// página inteira era 100% sem cookies(), sempre em português).
+// Strings de UI deste Server Component. Padrão pt/es puro (sem hooks — consistente com o dicionário
+// local já usado em componentes client como components/ads/AdsSidebar.tsx), mas indexado direto por
+// `lang` lido do cookie tc_lang.
 const TRANSLATIONS = {
   pt: {
     notFound: 'Leilão não encontrado',
@@ -152,10 +141,8 @@ export async function generateMetadata({
     : undefined;
 
   const dateLocale = lang === 'es' ? 'es-AR' : 'pt-BR';
-  // BUG CORRIGIDO (mesmo achado do AuctionsBrowser.tsx, 2026-09-25): sem
-  // timeZone explícito, a hora exibida usa o fuso do processo que roda o
-  // código (aqui o servidor, UTC), mostrando o horário errado do leilão
-  // pro visitante real (fuso do Brasil).
+  // Sem timeZone explícito, a hora exibida usa o fuso do processo que roda o código (aqui o servidor,
+  // UTC), mostrando o horário errado do leilão pro visitante real (fuso do Brasil).
   const description = T.descriptionText(
     new Date(data.date).toLocaleDateString(dateLocale, { timeZone: 'America/Sao_Paulo' }),
     new Date(data.date).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
@@ -164,8 +151,7 @@ export async function generateMetadata({
   const isLive = data.status === 'live';
   const ogTitle = isLive ? T.liveOgPrefix(title) : title;
 
-  // BUG CRÍTICO CORRIGIDO (migração de SEO): /es/leiloes/{slug} agora é uma
-  // URL real e distinta (rewrite em proxy.ts), igual ao resto do site.
+  // /es/leiloes/{slug} agora é uma URL real e distinta (rewrite em proxy.ts), igual ao resto do site.
   const path = `/leiloes/${data.slug}`;
   const canonicalUrl = `${SITE_URL}${localizedPath(path, lang)}`;
 
@@ -229,11 +215,9 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
   // Buscar o leilão por slug primeiro (fluxo normal).
   const { data: auction, error } = await supabase
     .from('auction_events')
-    // BUG CORRIGIDO (3ª varredura): não buscava a coluna `step` — o valor
-    // real de incremento mínimo exigido pelo servidor
-    // (place_lot_bid_atomic: lance >= currentBid + step) nunca chegava à
-    // UI, que calculava os "lances rápidos" só a partir do current_bid.
-    // title_es: coluna nova (auditoria de i18n, 2026-08-26/27), fallback pra title.
+    // Não buscava a coluna `step` — o valor real de incremento mínimo exigido pelo servidor
+    // (place_lot_bid_atomic: lance >= currentBid + step) nunca chegava à UI, que calculava os "lances
+    // rápidos" só a partir do current_bid. title_es: coluna nova, fallback pra title.
     .select('id, slug, title, title_es, date, ends_at, cover, status, youtube, catalog, step, accepts_bids, organizer, organizer_contact, organizer_whatsapp, organizer_site')
     .eq('slug', slugParam)
     .maybeSingle();
@@ -254,24 +238,20 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
 
   const { data: lots, error: lotsError } = await supabase
     .from('auction_lots')
-    // BUG CORRIGIDO: pedia colunas que não existem (images, starting_bid,
-    // status — nomes reais são image, min_bid; status nem existe nesta
-    // tabela). PostgREST rejeita a consulta inteira com 400 quando um
-    // select referencia uma coluna inexistente, então { data: lots } sempre
-    // vinha vazio e a página mostrava "Nenhum lote cadastrado" mesmo
-    // quando existiam lotes reais — o erro nem era logado, só a
-    // desestruturação `{ data: lots }` descartava o error.
-    // title_es/description_es/sire_es/dam_es: colunas novas (auditoria de
-    // i18n, 2026-08-26/27) — LotGrid/LotBiddingModal (client) escolhem a
-    // coluna certa sozinhos via useLang(), com fallback pras colunas _pt.
+    // Pedia colunas que não existem (images, starting_bid, status — nomes reais são image, min_bid;
+    // status nem existe nesta tabela). PostgREST rejeita a consulta inteira com 400 quando um select
+    // referencia uma coluna inexistente, então { data: lots } sempre vinha vazio e a página mostrava
+    // "Nenhum lote cadastrado" mesmo quando existiam lotes reais — o erro nem era logado, só a
+    // desestruturação `{ data: lots }` descartava o error. title_es/description_es/sire_es/dam_es:
+    // colunas novas — LotGrid/LotBiddingModal (client) escolhem a coluna certa sozinhos via useLang(),
+    // com fallback pras colunas _pt.
     .select('id, lot_number, title, title_es, description, description_es, image, video, sire, sire_es, dam, dam_es, min_bid, current_bid, auction_id, ficha_animal')
     .eq('auction_id', auctionId)
     .order('lot_number', { ascending: true });
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): erro real da query de
-  // lotes era descartado (só `{ data: lots }` era desestruturado) — se essa
-  // query falhasse por qualquer motivo, LotGrid mostrava "Nenhum lote
-  // cadastrado", indistinguível de um leilão genuinamente sem lotes.
+  // Erro real da query de lotes era descartado (só `{ data: lots }` era desestruturado) — se essa
+  // query falhasse por qualquer motivo, LotGrid mostrava "Nenhum lote cadastrado", indistinguível de
+  // um leilão genuinamente sem lotes.
   if (lotsError) {
     console.error('[leiloes/slug] Failed to fetch lots:', lotsError.message);
   }
@@ -281,13 +261,11 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
   const isLive = auction.status === 'live';
   const isScheduled = auction.status === 'scheduled';
   const isCancelled = auction.status === 'cancelled';
-  // BUG CORRIGIDO (varredura cruzada de cenários): um leilão com
-  // status='closed' não caía em nenhum dos 3 badges acima nem era passado
-  // pra LotBiddingModal, que então mostrava a mesma mensagem genérica de
-  // "ainda não está ao vivo" usada pra um leilão AGENDADO — as duas
-  // situações (já terminou vs. ainda não começou) ficavam indistinguíveis
-  // pro usuário. Mesmo padrão (badge cinza "ENCERRADO"/"FINALIZADO") já
-  // usado na listagem /leiloes (AuctionsBrowser.tsx).
+  // Um leilão com status='closed' não caía em nenhum dos 3 badges acima nem era passado pra
+  // LotBiddingModal, que então mostrava a mesma mensagem genérica de "ainda não está ao vivo" usada
+  // pra um leilão AGENDADO — as duas situações (já terminou vs. ainda não começou) ficavam
+  // indistinguíveis pro usuário. Mesmo padrão (badge cinza "ENCERRADO"/"FINALIZADO") já usado na
+  // listagem /leiloes (AuctionsBrowser.tsx).
   const isClosed = auction.status === 'closed';
 
   // Extrai ID do YouTube com validação mais rigorosa
@@ -335,10 +313,8 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
     // Só o organizador informado: o Tauze Class divulga, não organiza.
     organizer: organizadorJsonLd(auction.organizer, auction.organizer_site || auction.organizer_contact),
   };
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria de SEO,
-  // 2026-09-26): única página de detalhe do site sem BreadcrumbList
-  // JSON-LD (nem breadcrumb visual) — anuncio/[slug], vendedor/[slug],
-  // categoria/[slug] e eventos/[id] já emitem esse rich result. Mesmo
+  // Única página de detalhe do site sem BreadcrumbList JSON-LD (nem breadcrumb visual) —
+  // anuncio/[slug], vendedor/[slug], categoria/[slug] e eventos/[id] já emitem esse rich result. Mesmo
   // padrão @graph já usado em anuncio/[slug]/page.tsx.
   const breadcrumbJsonLd = {
     '@type': 'BreadcrumbList',
@@ -428,9 +404,8 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
             <WhatsAppLeiloeira numero={auction.organizer_whatsapp} lang={lang} assunto={auctionTitle} url={auctionUrl} className={styles.catalogo} style={{ marginRight: '0.75rem' }} />
           )}
           {auction.catalog && (
-            /* BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): href
-               sem validação de protocolo — sem input de UI pra este campo
-               hoje, mas fecha a lacuna por defesa em profundidade. */
+            /* Href sem validação de protocolo — sem input de UI pra este campo hoje, mas fecha a
+                lacuna por defesa em profundidade. */
             <a href={isSafeExternalUrl(auction.catalog) ? auction.catalog : '#'} target="_blank" rel="noopener noreferrer" className={styles.catalogo}>
               <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
               {T.downloadCatalog}

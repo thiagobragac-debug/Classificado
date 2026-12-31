@@ -1,5 +1,5 @@
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
-import { desceDeNivel, fracaoRestante, renovacaoEmCurso } from '@/lib/pricing/diferenca-de-plano'
+import { desceDeNivel, fracaoRestante, renovacaoEmCurso, sobeDeNivel, voltaAoPlanoEmUso } from '@/lib/pricing/diferenca-de-plano'
 import { NextResponse } from 'next/server'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
@@ -9,16 +9,14 @@ import { resolveCountryCode } from '@/lib/local/geoip'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
-import { buscarCredito, emCredito } from '@/lib/gateways/credito'
+import { buscarCredito, emCredito, gratisPorCupom } from '@/lib/gateways/credito'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { documentoValido } from '@/lib/contas/documento'
 
-// BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem de erro desta
-// rota voltava em português (ou em inglês, no caso da auth) regardless do
-// idioma ativo — `country`, que decide se o fluxo Stripe é alcançado, é
-// editável pelo próprio usuário no perfil, então isto é facilmente
-// alcançável por qualquer usuário em espanhol.
+// Toda mensagem de erro desta rota voltava em português (ou em inglês, no caso da auth) regardless do
+// idioma ativo — `country`, que decide se o fluxo Stripe é alcançado, é editável pelo próprio usuário
+// no perfil, então isto é facilmente alcançável por qualquer usuário em espanhol.
 const ERRORS = {
   pt: {
     missingAuth: 'Cabeçalho de autorização ausente.',
@@ -60,12 +58,10 @@ export async function POST(req: Request) {
     }
     const token = authHeader.replace('Bearer ', '')
 
-    // BUG CORRIGIDO (feature aprovada pelo usuário): planId/billingCycle são
-    // opcionais — CheckoutModal os envia pra esta rota poder prever se a
-    // troca vai cair no caminho nativo (updateSubscriptionPlan, sem coletar
-    // cartão/endereço de novo) antes mesmo do usuário ver o formulário.
-    // Corpo vazio (chamador antigo, ou assinatura nova sem plano ainda
-    // selecionado) mantém o comportamento de sempre.
+    // planId/billingCycle são opcionais — CheckoutModal os envia pra esta rota poder prever se a troca
+    // vai cair no caminho nativo (updateSubscriptionPlan, sem coletar cartão/endereço de novo) antes
+    // mesmo do usuário ver o formulário. Corpo vazio (chamador antigo, ou assinatura nova sem plano
+    // ainda selecionado) mantém o comportamento de sempre.
     let planId: string | undefined
     let billingCycle: 'monthly' | 'annual' | undefined
     let doc = ''
@@ -84,11 +80,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.unauthorized }, { status: 401 })
     }
 
-    // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): esta rota
-    // não tinha rate limit, diferente de TODOS os irmãos da família checkout
-    // — explorável de forma concreta: `country` é auto-editável pelo usuário
-    // (allowlist de self-update de profiles), e setar `country='US'` faz o
-    // branch Stripe criar um SetupIntent real na API deles a cada chamada,
+    // Esta rota não tinha rate limit, diferente de TODOS os irmãos da família checkout — explorável de
+    // forma concreta: `country` é auto-editável pelo usuário (allowlist de self-update de profiles), e
+    // setar `country='US'` faz o branch Stripe criar um SetupIntent real na API deles a cada chamada,
     // sem teto.
     const permitido = await dentroDoLimiteFallback({
       bucket: `checkout_init_${user.id}`,
@@ -100,12 +94,10 @@ export async function POST(req: Request) {
     }
 
     const { data: profile } = await supabase.from('profiles').select('country').eq('id', user.id).single()
-    // BUG CORRIGIDO (achado ao vivo, "burlar localização", 2026-09-01): mesma
-    // correção de app/api/checkout/route.ts — precisa ser EXATAMENTE a mesma
-    // fonte de país que a cobrança real usa, senão esta pré-visualização
-    // mostra um valor que /api/checkout não vai honrar. profiles.country
-    // (auto-editável) só entra como fallback se os 2 provedores de geoip
-    // falharem juntos.
+    // Mesma correção de app/api/checkout/route.ts — precisa ser EXATAMENTE a mesma fonte de país que a
+    // cobrança real usa, senão esta pré-visualização mostra um valor que /api/checkout não vai honrar.
+    // profiles.country (auto-editável) só entra como fallback se os 2 provedores de geoip falharem
+    // juntos.
     const ipCountryCode = await resolveCountryCode(req.headers)
     const userCountry = ipCountryCode || profile?.country || undefined
 
@@ -123,15 +115,13 @@ export async function POST(req: Request) {
     let isNational = !userCountry || userCountry.toUpperCase() === 'BR' || userCountry.toUpperCase() === 'BRASIL'
     let displayCurrency = 'BRL'
     let unitPrice: number | null = null
-    // BUG CRÍTICO CORRIGIDO (revisão adversarial, 27/set/2026): CheckoutModal.
-    // tsx chama a MESMA calcularPrecoComMaiorDesconto (ver comentário abaixo)
-    // usando `unitPrice` como basePrice -- só que unitPrice já reflete
-    // promotional_price quando configurado, o que reproduziria no preview do
-    // cliente o EXATO bug de composição corrigido em /api/checkout/route.ts
-    // (os 50% da promo automática têm que competir com promotional_price via
-    // Math.min, nunca somar). fullPrice é o preço cheio do plano (mensal, sem
-    // ajuste de ciclo -- o mesmo ajuste ×0.8×12 que o cliente já aplica em
-    // unitPrice é aplicado a este valor também, do lado do cliente).
+    // CheckoutModal. tsx chama a MESMA calcularPrecoComMaiorDesconto (ver comentário abaixo) usando
+    // `unitPrice` como basePrice -- só que unitPrice já reflete promotional_price quando configurado,
+    // o que reproduziria no preview do cliente o EXATO bug de composição corrigido em
+    // /api/checkout/route.ts (os 50% da promo automática têm que competir com promotional_price via
+    // Math.min, nunca somar). fullPrice é o preço cheio do plano (mensal, sem ajuste de ciclo -- o
+    // mesmo ajuste ×0.8×12 que o cliente já aplica em unitPrice é aplicado a este valor também, do
+    // lado do cliente).
     let fullPrice: number | null = null
 
     // --- Previsão de troca nativa de plano (sem coupon — ver comentário em
@@ -171,13 +161,11 @@ export async function POST(req: Request) {
           : (plan.promotional_price !== null && plan.promotional_price !== undefined ? Number(plan.promotional_price) : Number(plan.price))
         fullPrice = useUsd ? Number(plan.price_usd) : Number(plan.price)
 
-        // BUG CORRIGIDO (achado ao lado da promoção de 1o ciclo): esta
-        // query só olhava status='active', diferente de /api/checkout (que
-        // usa ['active','past_due'] desde 2026-09-24, mesmo motivo já
-        // documentado lá) — uma assinatura past_due fazia esta preview
-        // tratar erroneamente como "assinatura nova" (isPlanSwitch=false)
-        // quando o checkout real trataria como troca de plano, incluindo
-        // divergir se a promoção automática se aplicaria ou não.
+        // Esta query só olhava status='active', diferente de /api/checkout (que usa
+        // ['active','past_due'] desde 2026-09-24, mesmo motivo já documentado lá) — uma assinatura
+        // past_due fazia esta preview tratar erroneamente como "assinatura nova" (isPlanSwitch=false)
+        // quando o checkout real trataria como troca de plano, incluindo divergir se a promoção
+        // automática se aplicaria ou não.
         const { data: existingActiveSub } = await supabase
           .from('subscriptions')
           .select('status, gateway, id, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until')
@@ -193,9 +181,9 @@ export async function POST(req: Request) {
 
         const isPlanSwitch = !!(existingActiveSub && (existingActiveSub.plan !== plan.name || existingActiveSub.billing_cycle !== billingCycle))
 
-        // F101 (auditoria 12/out/2026): /api/checkout bloqueia anual -> mensal no Pagar.me e no
-        // Mercado Pago (409), mas o preview não avisava: o usuário preenchia cartão, CPF e
-        // endereço para só então receber o erro. Mesma regra, agora antes do formulário.
+        // F101: /api/checkout bloqueia anual -> mensal no Pagar.me e no Mercado Pago (409), mas o
+        // preview não avisava: o usuário preenchia cartão, CPF e endereço para só então receber o
+        // erro. Mesma regra, agora antes do formulário.
         if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && billingCycle === 'monthly') {
           return NextResponse.json({ error: tx.annualToMonthlyBlocked }, { status: 409 })
         }
@@ -210,6 +198,9 @@ export async function POST(req: Request) {
         if (isPlanSwitch) {
           let finalPrice = unitPrice
           if (billingCycle === 'annual') finalPrice = (finalPrice * 0.8) * 12
+          const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', user.id).maybeSingle()
+          if (acessoErr) throw new Error(`falha ao ler o plano em uso: ${acessoErr.message}`)
+          const volta = existingActiveSub!.billing_cycle === billingCycle && voltaAoPlanoEmUso(plan.name, existingActiveSub!.plan, acesso?.plan)
           const desce = desceDeNivel(plan.name, existingActiveSub!.plan)
 
           // Em atraso, o checkout cria uma assinatura nova e precisa de outro cartão.
@@ -225,10 +216,12 @@ export async function POST(req: Request) {
             targetGatewayName: gatewayName,
             targetCurrency: displayCurrency,
             finalPrice,
-            planoMenor: desce,
+            planoMenor: desce || volta,
           })
           if (isNativePlanSwitch && desce) descidaEm = existingActiveSub!.current_period_end
-          if (isNativePlanSwitch && !desce) {
+          // Nada a cobrar hoje: a tela mostra diferença zero e o preço das próximas cobranças.
+          if (isNativePlanSwitch && volta) cobraDiferenca = true
+          if (isNativePlanSwitch && !desce && !volta) {
             // A tela faz a mesma conta de /api/checkout, porque o cupom só existe lá.
             pagoNoCiclo = Number(existingActiveSub!.paid_price ?? existingActiveSub!.price ?? 0)
             fracao = fracaoRestante(existingActiveSub!.current_period_end, billingCycle === 'annual' ? 'annual' : 'monthly')
@@ -250,7 +243,9 @@ export async function POST(req: Request) {
           const menor = desceDeNivel(plan.name, acesso?.plan)
           const c = await buscarCredito(supabase, user.id, {
             nome: plan.name, ciclo: billingCycle === 'annual' ? 'annual' : 'monthly', moeda: displayCurrency,
-            preco: billingCycle === 'annual' ? (unitPrice * 0.8) * 12 : unitPrice, menor,
+            preco: billingCycle === 'annual' ? (unitPrice * 0.8) * 12 : unitPrice,
+            semSubir: !sobeDeNivel(plan.name, acesso?.plan),
+            continuaGratis: gratisPorCupom(existingActiveSub, plan.name),
           }, existingActiveSub?.id)
           if (c) credito = { dias: c.dias, planoOrigem: c.planoOrigem, primeiraCobranca: c.ate.toISOString() }
           if (c && menor) descidaEm = c.ate.toISOString()
@@ -278,15 +273,13 @@ export async function POST(req: Request) {
     // de configuração de cartão que nem seria usado.
     if (!isNativePlanSwitch && gatewayName === 'stripe') {
       const secretKey = settings['stripe_secret_key']
-      // BUG CORRIGIDO: a página de admin (app/(admin)/admin/configuracoes)
-      // salva a chave publicável em 'stripe_pub_key' — era essa a linha
-      // que já existia preenchida em produção. Esta rota lia
-      // 'stripe_public_key', um nome diferente, sempre undefined. Resultado:
-      // secretKey vinha certo mas publicKey ficava sempre vazio, e a
-      // condição abaixo devolvia 503 em toda tentativa de checkout via
-      // Stripe — mesmo com as duas chaves corretamente configuradas no
-      // admin. Mercado Pago (mp_public_key) e Pagar.me (pagarme_pub_key) não
-      // tinham essa divergência entre o nome salvo e o nome lido.
+      // A página de admin (app/(admin)/admin/configuracoes) salva a chave publicável em
+      // 'stripe_pub_key' — era essa a linha que já existia preenchida em produção. Esta rota lia
+      // 'stripe_public_key', um nome diferente, sempre undefined. Resultado: secretKey vinha certo mas
+      // publicKey ficava sempre vazio, e a condição abaixo devolvia 503 em toda tentativa de checkout
+      // via Stripe — mesmo com as duas chaves corretamente configuradas no admin. Mercado Pago
+      // (mp_public_key) e Pagar.me (pagarme_pub_key) não tinham essa divergência entre o nome salvo e
+      // o nome lido.
       publicKey = settings['stripe_pub_key'] || ''
       if (!secretKey || !publicKey) {
         return NextResponse.json({ error: tx.stripeNotConfigured }, { status: 503 })
@@ -303,13 +296,11 @@ export async function POST(req: Request) {
       })
 
       if (!siRes.ok) {
-        // BUG CORRIGIDO (validação do zero, rodada 6): o corpo cru da
-        // resposta de erro da Stripe (pode incluir request_log_url e detalhe
-        // interno) ia direto pro client via err.message no catch externo —
-        // pior ainda, `country` (que decide se cai neste branch Stripe) é
-        // editável pelo próprio usuário no perfil, então não precisa nem
-        // forjar requisição pra alcançar esse caminho. Loga o detalhe
-        // completo só no servidor; devolve mensagem genérica.
+        // O corpo cru da resposta de erro da Stripe (pode incluir request_log_url e detalhe interno)
+        // ia direto pro client via err.message no catch externo — pior ainda, `country` (que decide se
+        // cai neste branch Stripe) é editável pelo próprio usuário no perfil, então não precisa nem
+        // forjar requisição pra alcançar esse caminho. Loga o detalhe completo só no servidor; devolve
+        // mensagem genérica.
         console.error('[Checkout Init] Stripe setup_intents falhou:', await siRes.text())
         return NextResponse.json({ error: tx.stripeInitFailed }, { status: 502 })
       }
@@ -354,10 +345,9 @@ export async function POST(req: Request) {
       cobrancaHoje,
     })
   } catch (err) {
-    // BUG CORRIGIDO (validação do zero, rodada 6): err.message cru (pode
-    // conter detalhe interno de gateway/banco) ia direto pro cliente aqui —
-    // mesma classe de vazamento já corrigida no ponto específico da Stripe
-    // acima, endurecida aqui também como rede de segurança final.
+    // err.message cru (pode conter detalhe interno de gateway/banco) ia direto pro cliente aqui —
+    // mesma classe de vazamento já corrigida no ponto específico da Stripe acima, endurecida aqui
+    // também como rede de segurança final.
     console.error('[Checkout Init] Error:', err)
     return NextResponse.json({ error: tx.internal }, { status: 500 })
   }

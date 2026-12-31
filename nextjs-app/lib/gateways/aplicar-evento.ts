@@ -6,7 +6,7 @@ import { logWebhookFailure } from './webhook-failure-log'
 import { tentarReajustarPrimeiroCiclo } from './promo-reajuste'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { encerrarSubstituidas } from './encerrar-substituidas'
-import { somarCiclo } from '@/lib/datas/somar-meses'
+import { fimDoCicloPago, somarCiclo } from '@/lib/datas/somar-meses'
 import { montarEmailConfirmacao, enviarSemBloquear, avisarCliente, idiomaPorPais } from '@/lib/emails/subscription-emails'
 import { comNovaTentativa } from './com-nova-tentativa'
 import { aplicarTrocaPaga } from './evento-troca-paga'
@@ -81,14 +81,12 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
   let desfazerMarcas: () => Promise<void> = async () => {}
 
   try {
-    // BUG CORRIGIDO (re-auditoria, 2026-08-30): webhook_events.id usava
-    // event.eventId cru, sem namespace por gateway. Stripe usa IDs
-    // prefixados (evt_...), mas o Mercado Pago cai no fallback `mp_${dataId}`
-    // — um id numérico da própria plataforma, sem garantia de unicidade
-    // global entre gateways diferentes. Uma colisão (mesmo improvável)
-    // faria o segundo evento ser descartado como duplicata e o entitlement
-    // do usuário nunca seria atualizado. Namespacing por gateway elimina
-    // essa classe de colisão sem custo — cada gateway já sabe seu próprio id.
+    // webhook_events.id usava event.eventId cru, sem namespace por gateway. Stripe usa IDs prefixados
+    // (evt_...), mas o Mercado Pago cai no fallback `mp_${dataId}` — um id numérico da própria
+    // plataforma, sem garantia de unicidade global entre gateways diferentes. Uma colisão (mesmo
+    // improvável) faria o segundo evento ser descartado como duplicata e o entitlement do usuário
+    // nunca seria atualizado. Namespacing por gateway elimina essa classe de colisão sem custo — cada
+    // gateway já sabe seu próprio id.
     const eventKey = event.eventId ? `${gateway}:${event.eventId}` : null
     let marcaAntiga: { id: string; created_at: string } | null = null
     const ehPagamento = event.type === 'subscription.activated' || event.type === 'subscription.renewed'
@@ -140,15 +138,12 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
     }
 
     if (!sub) {
-      // Unknown subscription — return 404 to force gateway retry (race condition with checkout)
-      // BUG CORRIGIDO (validação do zero, 4ª rodada): o INSERT em
-      // webhook_events acontecia ANTES desta checagem — um 404 legítimo
-      // (corrida com o checkout, evento chegando antes do INSERT local
-      // commitar) já tinha gravado o evento como "processado". Qualquer
-      // reenvio automático da Stripe pro MESMO evento (até 3 dias de
-      // tentativas) caía no bloco de duplicata acima e nunca era
-      // processado de verdade — o evento morria pra sempre na 1ª falha
-      // transitória. Não registra nada aqui; só registra depois de achar
+      // Unknown subscription — return 404 to force gateway retry (race condition with checkout) O
+      // INSERT em webhook_events acontecia ANTES desta checagem — um 404 legítimo (corrida com o
+      // checkout, evento chegando antes do INSERT local commitar) já tinha gravado o evento como
+      // "processado". Qualquer reenvio automático da Stripe pro MESMO evento (até 3 dias de
+      // tentativas) caía no bloco de duplicata acima e nunca era processado de verdade — o evento
+      // morria pra sempre na 1ª falha transitória. Não registra nada aqui; só registra depois de achar
       // a assinatura, pra um retry real da Stripe poder de fato reprocessar.
       console.warn(`[Webhook:${gateway}] Subscription not found for event`, event.type, event.gatewaySubscriptionId)
       // A conta da Pagar.me é dividida com o ERP, e toda assinatura daqui leva a nossa
@@ -208,15 +203,12 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
     const updateData: AtualizacaoAssinatura = {}
     let segueCancelada = false
 
-    // BUG CORRIGIDO (validação do zero, 4ª rodada): invoice.payment_failed
-    // não distinguia billing_reason — uma fatura de PRORAÇÃO recusada
-    // (troca de plano nativa) caía no mesmo tratamento de uma renovação
-    // recusada, marcando a assinatura e o cliente como "past_due" mesmo com
-    // o plano ATUAL (que ele continua pagando em dia) intocado. O acesso
-    // real nunca era perdido (o entitlement de upgrade já espera o webhook
-    // de sucesso, então uma falha aqui simplesmente não concede nada), mas
-    // o status ficava enganoso pro admin. Uma proração falha não deveria
-    // mexer em status nenhum — só logar.
+    // invoice.payment_failed não distinguia billing_reason — uma fatura de PRORAÇÃO recusada (troca de
+    // plano nativa) caía no mesmo tratamento de uma renovação recusada, marcando a assinatura e o
+    // cliente como "past_due" mesmo com o plano ATUAL (que ele continua pagando em dia) intocado. O
+    // acesso real nunca era perdido (o entitlement de upgrade já espera o webhook de sucesso, então
+    // uma falha aqui simplesmente não concede nada), mas o status ficava enganoso pro admin. Uma
+    // proração falha não deveria mexer em status nenhum — só logar.
     const isProrationFailure = event.type === 'payment.failed' && event.billingReason === 'subscription_update'
     if (isProrationFailure) {
       console.warn(`[Webhook:${gateway}] Proration invoice failed for sub ${sub.id} — plan switch not applied, current plan unaffected`)
@@ -247,12 +239,10 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       console.info(`[Webhook:${gateway}] Sub ${sub.id} already active — treating as renewal`)
     }
 
-    // BUG CORRIGIDO (achado ao vivo, 03/out/2026): um evento de pagamento
-    // ATRASADO sobre uma assinatura que já foi SUBSTITUÍDA ressuscitava a
-    // antiga -- status voltava a 'active', o período era reaberto e o
-    // entitlement reconcedido. Caso real: a 1ª fatura da assinatura ANTIGA
-    // chegando depois de uma troca por cancelar-e-recriar devolveria o plano
-    // antigo ao cliente.
+    // Um evento de pagamento ATRASADO sobre uma assinatura que já foi SUBSTITUÍDA ressuscitava a
+    // antiga -- status voltava a 'active', o período era reaberto e o entitlement reconcedido. Caso
+    // real: a 1ª fatura da assinatura ANTIGA chegando depois de uma troca por cancelar-e-recriar
+    // devolveria o plano antigo ao cliente.
     //
     // A guarda vale SÓ para esses dois casos (revisão adversarial, mesma
     // data): (a) existe assinatura mais nova do mesmo usuário; (b) a linha foi
@@ -315,11 +305,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       }
     }
 
-    // F02/F03 (auditoria 12/out/2026, reproduzido ao vivo: 1 pagamento virou 31 ->
-    // 61 -> 92 dias de acesso): a idempotência acima é por EVENT id, mas os
-    // gateways mandam eventos DIFERENTES para o mesmo pagamento (Pagar.me
-    // charge.paid + invoice.paid; Asaas PAYMENT_CONFIRMED + PAYMENT_RECEIVED; MP
-    // payment.created + payment.updated) e cada um estendia o período de novo.
+    // F02/F03: a idempotência acima é por EVENT id, mas os gateways mandam eventos DIFERENTES para o
+    // mesmo pagamento (Pagar.me charge.paid + invoice.paid; Asaas PAYMENT_CONFIRMED +
+    // PAYMENT_RECEIVED; MP payment.created + payment.updated) e cada um estendia o período de novo.
     // Agora o período só avança UMA vez por pagamento (paymentId).
     if (effectiveType === 'subscription.activated' || effectiveType === 'subscription.renewed') {
       // MP preapproval 'authorized' não é pagamento (e dispara também no PUT do
@@ -390,31 +378,22 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       updateData.current_period_end = somarCiclo(now, sub.billing_cycle).toISOString()
 
     } else if (effectiveType === 'subscription.renewed') {
-      // BUG CORRIGIDO (achado ao vivo, teste de estresse completo,
-      // 2026-09-01): isto era um read-modify-write clássico — lia
-      // sub.current_period_end (carregado uma vez, no topo desta
-      // requisição), somava 1 mês/ano em memória, e gravava sem nenhuma
-      // condição amarrada ao valor lido. O guard de idempotência acima (por
-      // eventKey) já impede reprocessar o MESMO evento duas vezes, mas dois
-      // eventos de renovação DISTINTOS e legítimos (event.id diferentes)
-      // chegando verdadeiramente concorrentes pra mesma assinatura ainda
-      // corriam aqui: a 2ª escrita perdia o efeito da 1ª (lost update) — o
-      // período avançava só 1x em vez de 2x, sub-creditando uma renovação
-      // paga de verdade. Reproduzido ao vivo de forma independente.
-      // Corrigido com concorrência otimista + retry curto: o UPDATE só vale
-      // se current_period_end ainda for o valor que acabamos de ler; se
-      // outra requisição já mudou entre a leitura e a escrita, relê a linha
-      // e tenta de novo — a janela de corrida real é da ordem de
-      // milissegundos, poucas tentativas bastam. Este ramo persiste direto
-      // (não usa o updateData genérico mais abaixo, que não tem como
+      // Isto era um read-modify-write clássico — lia sub.current_period_end (carregado uma vez, no
+      // topo desta requisição), somava 1 mês/ano em memória, e gravava sem nenhuma condição amarrada
+      // ao valor lido. O guard de idempotência acima (por eventKey) já impede reprocessar o MESMO
+      // evento duas vezes, mas dois eventos de renovação DISTINTOS e legítimos (event.id diferentes)
+      // chegando verdadeiramente concorrentes pra mesma assinatura ainda corriam aqui: a 2ª escrita
+      // perdia o efeito da 1ª (lost update) — o período avançava só 1x em vez de 2x, sub-creditando
+      // uma renovação paga de verdade. Reproduzido ao vivo de forma independente. Corrigido com
+      // concorrência otimista + retry curto: o UPDATE só vale se current_period_end ainda for o valor
+      // que acabamos de ler; se outra requisição já mudou entre a leitura e a escrita, relê a linha e
+      // tenta de novo — a janela de corrida real é da ordem de milissegundos, poucas tentativas
+      // bastam. Este ramo persiste direto (não usa o updateData genérico mais abaixo, que não tem como
       // expressar a condição otimista no WHERE).
       let subAtual = sub
       let renovado = false
       for (let tentativa = 0; tentativa < 5 && !renovado; tentativa++) {
-        const ancora = subAtual.credit_until || subAtual.current_period_start || subAtual.created_at
-        let base = somarCiclo(subAtual.current_period_end ? new Date(subAtual.current_period_end) : now, subAtual.billing_cycle, 1, ancora)
-        // Pagou depois de um ciclo inteiro de atraso: o plano vale a partir de hoje.
-        if (base.getTime() <= now.getTime()) base = somarCiclo(now, subAtual.billing_cycle, 1, ancora)
+        const base = fimDoCicloPago(subAtual, now)
 
         let query = supabase
           .from('subscriptions')
@@ -455,20 +434,16 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         }
       }
       if (!renovado) {
-        // BUG CORRIGIDO (teste de estresse final, 2026-09-02): esgotar as 5
-        // tentativas só logava o erro e caía no `return 200` genérico do
-        // fim da função — o gateway nunca reenvia um evento que recebeu 200,
-        // e não existe nenhum reprocessamento automático depois disso. Uma
-        // renovação paga de verdade ficava sem refletir current_period_end
-        // pra sempre, em silêncio. Retorna 409 (conflito) — os 4 adapters já
-        // tratam qualquer resposta não-2xx como falha e reenviam o evento.
+        // Esgotar as 5 tentativas só logava o erro e caía no `return 200` genérico do fim da função —
+        // o gateway nunca reenvia um evento que recebeu 200, e não existe nenhum reprocessamento
+        // automático depois disso. Uma renovação paga de verdade ficava sem refletir
+        // current_period_end pra sempre, em silêncio. Retorna 409 (conflito) — os 4 adapters já tratam
+        // qualquer resposta não-2xx como falha e reenviam o evento.
         console.error(`[Webhook:${gateway}] Não foi possível renovar sub ${sub.id} — corrida persistente após várias tentativas, revisão manual necessária.`)
         await logWebhookFailure(supabase, gateway, event.type, 'renewal_race_persistent', { subscriptionId: sub.id })
-        // BUG CORRIGIDO (achado pelo mapeamento adversarial, 03/out/2026): o
-        // 409 pede ao gateway que reenvie, mas a linha de idempotência já
-        // tinha sido gravada -- o reenvio caía em "duplicate" e a renovação
-        // paga nunca era aplicada. Desfaz a marca para o retry reprocessar.
-        // A marca do PAGAMENTO também sai (2026-12-25): só a do evento saía, e o
+        // O 409 pede ao gateway que reenvie, mas a linha de idempotência já tinha sido gravada -- o
+        // reenvio caía em "duplicate" e a renovação paga nunca era aplicada. Desfaz a marca para o
+        // retry reprocessar. A marca do PAGAMENTO também sai (2026-12-25): só a do evento saía, e o
         // reenvio era descartado como "payment_already_applied".
         await desfazerMarcas()
         return NextResponse.json({ error: 'Concurrent update conflict, retry needed' }, { status: 409 })
@@ -487,17 +462,14 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         await logWebhookFailure(supabase, gateway, event.type, 'payment_after_cancel', { subscriptionId: sub.id, paymentId: event.paymentId, parou })
       }
 
-      // Promoção "50% OFF no primeiro ciclo" (achado ao vivo, 27/set/2026):
-      // tenta reajustar de volta ao preço cheio DEPOIS que a renovação já
-      // foi confirmada com sucesso acima -- nunca antes, nunca condicionando
-      // um ao outro (extender acesso e ajustar preço futuro são coisas
-      // conceitualmente diferentes). Pré-check em memória (sub.promo_first_
-      // cycle_pending) evita um UPDATE à toa pra maioria das assinaturas,
-      // que nunca estiveram em promoção. Nunca deixa nada escapar pro catch
-      // externo da função: um throw aqui viraria um 500/400 espúrio que o
-      // gateway leria como falha real e reenviaria o webhook inteiro,
-      // batendo em "Duplicate webhook processing" (o lock de idempotência
-      // já foi gravado) sem nunca mais tentar nada.
+      // Promoção "50% OFF no primeiro ciclo": tenta reajustar de volta ao preço cheio DEPOIS que a
+      // renovação já foi confirmada com sucesso acima -- nunca antes, nunca condicionando um ao outro
+      // (extender acesso e ajustar preço futuro são coisas conceitualmente diferentes). Pré-check em
+      // memória (sub.promo_first_cycle_pending) evita um UPDATE à toa pra maioria das assinaturas, que
+      // nunca estiveram em promoção. Nunca deixa nada escapar pro catch externo da função: um throw
+      // aqui viraria um 500/400 espúrio que o gateway leria como falha real e reenviaria o webhook
+      // inteiro, batendo em "Duplicate webhook processing" (o lock de idempotência já foi gravado) sem
+      // nunca mais tentar nada.
       if (sub.promo_first_cycle_pending) {
         try {
           await tentarReajustarPrimeiroCiclo(supabase, sub)
@@ -508,52 +480,41 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
 
     } else if (effectiveType === 'subscription.cancelled') {
       updateData.updated_at = now.toISOString()
-      // BUG CORRIGIDO (teste de estresse final, 2026-09-02): este ramo
-      // sobrescrevia status='cancelled' incondicionalmente — um
-      // 'subscription.cancelled' entregue fora de ordem, depois de um
-      // evento mais recente já ter marcado a assinatura 'expired' (estado
-      // terminal novo da migration 20260901150000_enforce_plan_expiration_
-      // cobre_cancelled.sql), revertia 'expired' de volta pra 'cancelled' —
-      // o badge/status do admin ficava inconsistente com a realidade.
+      // Este ramo sobrescrevia status='cancelled' incondicionalmente — um 'subscription.cancelled'
+      // entregue fora de ordem, depois de um evento mais recente já ter marcado a assinatura 'expired'
+      // (estado terminal novo da migration
+      // 20260901150000_enforce_plan_expiration_cobre_cancelled.sql), revertia 'expired' de volta pra
+      // 'cancelled' — o badge/status do admin ficava inconsistente com a realidade.
       if (sub.status !== 'expired') {
         updateData.status = 'cancelled'
       }
-      // BUG CORRIGIDO (achado ao vivo, teste de estresse completo, 2026-09-01):
-      // este ramo forçava cancel_at_period_end=true incondicionalmente, mas
-      // nem toda origem de 'subscription.cancelled' é um cancelamento
-      // "normal" que preserva acesso até o fim do período. O fallback de
-      // troca de plano (finalizarCancelamentoAntigo, app/api/checkout/
-      // route.ts) cancela a assinatura ANTIGA de propósito, gravando
-      // cancel_at_period_end=false (é cancelamento IMEDIATO — a nova
-      // assinatura já assumiu o lugar, não há "período restante" prometido
-      // nessa linha). O webhook de confirmação que a Asaas dispara de volta
-      // logo em seguida sobrescrevia esse false pra true, produzindo uma
-      // mensagem visível e enganosa em BillingTab.tsx ("Cancela ao fim do
-      // período") numa assinatura que já está morta há muito tempo.
-      // Reproduzido 2x ao vivo. Só aplica cancel_at_period_end=true quando a
-      // linha ainda não estava marcada 'cancelled' por outro caminho — nesse
-      // caso é a PRIMEIRA vez que sabemos do cancelamento (ex.: cancelado
-      // direto no painel da Asaas, fora do app), e assumir "preserva acesso
-      // até o fim do período" é o padrão mais seguro. Quando já estava
-      // 'cancelled', o valor que o caminho que chegou primeiro escreveu
-      // (true no cancelamento normal do usuário, false no fallback de troca)
-      // prevalece — o webhook só confirma o status, não decide a semântica.
+      // Este ramo forçava cancel_at_period_end=true incondicionalmente, mas nem toda origem de
+      // 'subscription.cancelled' é um cancelamento "normal" que preserva acesso até o fim do período.
+      // O fallback de troca de plano (finalizarCancelamentoAntigo, app/api/checkout/route.ts) cancela
+      // a assinatura ANTIGA de propósito, gravando cancel_at_period_end=false (é cancelamento IMEDIATO
+      // — a nova assinatura já assumiu o lugar, não há "período restante" prometido nessa linha). O
+      // webhook de confirmação que a Asaas dispara de volta logo em seguida sobrescrevia esse false
+      // pra true, produzindo uma mensagem visível e enganosa em BillingTab.tsx ("Cancela ao fim do
+      // período") numa assinatura que já está morta há muito tempo. Reproduzido 2x ao vivo. Só aplica
+      // cancel_at_period_end=true quando a linha ainda não estava marcada 'cancelled' por outro
+      // caminho — nesse caso é a PRIMEIRA vez que sabemos do cancelamento (ex.: cancelado direto no
+      // painel da Asaas, fora do app), e assumir "preserva acesso até o fim do período" é o padrão
+      // mais seguro. Quando já estava 'cancelled', o valor que o caminho que chegou primeiro escreveu
+      // (true no cancelamento normal do usuário, false no fallback de troca) prevalece — o webhook só
+      // confirma o status, não decide a semântica.
       if (sub.status !== 'cancelled' && sub.status !== 'expired') {
         updateData.cancel_at_period_end = true
       }
 
     } else if (effectiveType === 'payment.failed' && !isProrationFailure) {
-      // BUG CORRIGIDO (teste de estresse final, 2026-09-02): sem essa
-      // guarda, um 'payment.failed' entregue fora de ordem (depois de um
-      // 'subscription.renewed'/'plan_changed' mais recente já ter sido
-      // processado) revertia o status de volta pra 'past_due' — aviso
-      // falso de cobrança pendente pro cliente em BillingTab.tsx numa
-      // assinatura que já está em dia. `enforce_plan_expiration` lê outra
-      // coluna pra decidir expiração, então o entitlement real nunca foi
-      // corrompido por isso — mas o mesmo padrão de concorrência otimista
-      // já usado em 'renewed'/'plan_changed' vale aplicar aqui: só marca
-      // past_due se a assinatura ainda estava 'active' (ainda não avançou
-      // por nenhum caminho mais recente).
+      // Sem essa guarda, um 'payment.failed' entregue fora de ordem (depois de um
+      // 'subscription.renewed'/'plan_changed' mais recente já ter sido processado) revertia o status
+      // de volta pra 'past_due' — aviso falso de cobrança pendente pro cliente em BillingTab.tsx numa
+      // assinatura que já está em dia. `enforce_plan_expiration` lê outra coluna pra decidir
+      // expiração, então o entitlement real nunca foi corrompido por isso — mas o mesmo padrão de
+      // concorrência otimista já usado em 'renewed'/'plan_changed' vale aplicar aqui: só marca
+      // past_due se a assinatura ainda estava 'active' (ainda não avançou por nenhum caminho mais
+      // recente).
       if (sub.status === 'active') {
         updateData.status = 'past_due'
         updateData.updated_at = now.toISOString()
@@ -650,10 +611,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // Quem regularizou um atraso também recebe a confirmação.
       if (effectiveType === 'subscription.activated' || (event.type === 'subscription.activated' && sub.status === 'past_due')) {
 
-        // F11 (auditoria 12/out/2026): confirmação de compra com o valor cobrado e,
-        // quando a promoção de 50% valeu, o valor e a data da próxima cobrança.
-        // Uma vez por pagamento (o paymentId acima já barra eventos duplicados) e
-        // NUNCA derruba o webhook: qualquer falha de e-mail só vira log.
+        // F11: confirmação de compra com o valor cobrado e, quando a promoção de 50% valeu, o valor e
+        // a data da próxima cobrança. Uma vez por pagamento (o paymentId acima já barra eventos
+        // duplicados) e NUNCA derruba o webhook: qualquer falha de e-mail só vira log.
         try {
           const { data: authUser } = await supabase.auth.admin.getUserById(sub.user_id)
           const email = authUser?.user?.email

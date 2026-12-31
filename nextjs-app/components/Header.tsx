@@ -86,33 +86,28 @@ export default function Header({
   initialUserInitials?: string;
 } = {}) {
   const pathname = usePathname();
-  // BUG CRÍTICO CORRIGIDO (achado ao vivo pelo usuário em produção,
-  // 2026-09-02): usePathname() nesta versão do Next.js devolve o path CRU
-  // visto pelo navegador (com o prefixo /es quando presente), não o path
-  // reescrito internamente — todo `pathname?.startsWith('/rota')' abaixo
-  // comparava contra um path SEM prefixo, então nunca batia pra quem
-  // estava em /es/algo. Efeito visível: o Header inteiro (nav completa)
-  // aparecia por cima do layout dedicado de /login quando o idioma era
-  // espanhol (checagem `startsWith('/login')` nunca via `/es/login` como
-  // login), e o destaque do link ativo no menu também ficava sempre apagado
-  // em qualquer página servida em /es/*. `stripLocale` (mesmo helper que já
-  // resolve o seletor de idioma logo abaixo) normaliza antes de comparar.
+  // usePathname() nesta versão do Next.js devolve o path CRU visto pelo navegador (com o prefixo /es
+  // quando presente), não o path reescrito internamente — todo `pathname?.startsWith('/rota')' abaixo
+  // comparava contra um path SEM prefixo, então nunca batia pra quem estava em /es/algo. Efeito
+  // visível: o Header inteiro (nav completa) aparecia por cima do layout dedicado de /login quando o
+  // idioma era espanhol (checagem `startsWith('/login')` nunca via `/es/login` como login), e o
+  // destaque do link ativo no menu também ficava sempre apagado em qualquer página servida em /es/*.
+  // `stripLocale` (mesmo helper que já resolve o seletor de idioma logo abaixo) normaliza antes de
+  // comparar.
   const effectivePathname = pathname ? stripLocale(pathname) : pathname;
   const searchParamsForLang = useSearchParams();
   const { lang, t } = useLang();
   const tt = TRANSLATIONS[lang];
-  // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): os links do menu eram sempre
-  // sem prefixo ('/listagem', '/eventos'...). Pra quem navega em espanhol o
-  // proxy.ts respondia 307 → /es/... a CADA clique (duas idas ao servidor por
-  // navegação). Com o prefixo já no href a navegação vai direto. /painel fica
-  // de fora de propósito: o proxy não prefixa /painel, /admin nem /auth.
+  // LENTIDÃO Os links do menu eram sempre sem prefixo ('/listagem', '/eventos'...). Pra quem navega em
+  // espanhol o proxy.ts respondia 307 → /es/... a CADA clique (duas idas ao servidor por navegação).
+  // Com o prefixo já no href a navegação vai direto. /painel fica de fora de propósito: o proxy não
+  // prefixa /painel, /admin nem /auth.
   const L = (path: string) => localizedPath(path, lang);
-  // BUG CORRIGIDO (migração de SEO): usePathname() nunca inclui querystring
-  // — preserva ela via useSearchParams() (hidrata igual no server/client,
-  // diferente de window.location), senão trocar de idioma no meio de uma
-  // busca/filtro (?categoria=X) perderia o filtro ativo. switchLocaleQuery
-  // mescla esses parâmetros com o `setLocale` que o proxy precisa pra
-  // resolver a troca de idioma de verdade (ver comentário em lib/idioma/locale.ts).
+  // usePathname() nunca inclui querystring — preserva ela via useSearchParams() (hidrata igual no
+  // server/client, diferente de window.location), senão trocar de idioma no meio de uma busca/filtro
+  // (?categoria=X) perderia o filtro ativo. switchLocaleQuery mescla esses parâmetros com o
+  // `setLocale` que o proxy precisa pra resolver a troca de idioma de verdade (ver comentário em
+  // lib/idioma/locale.ts).
   const currentSearch = searchParamsForLang.toString();
   const ptHref = switchLocalePath(pathname, 'pt') + switchLocaleQuery('pt', currentSearch);
   const esHref = switchLocalePath(pathname, 'es') + switchLocaleQuery('es', currentSearch);
@@ -143,11 +138,10 @@ export default function Header({
   // ─── applyDynamicSettings ────────────────────────────────────────────────
   const applyDynamicSettings = () => {
     const rawLogo     = localStorage.getItem('tc_logo_url');
-    // BUG CORRIGIDO: o admin (app/(admin)/admin/configuracoes) salva e o
-    // syncPlatformSettings abaixo espelha no localStorage sob a chave
-    // 'primary_color' (nome da linha em platform_settings), nunca
-    // 'tc_primary_color'. Com o nome errado aqui, rawColor era sempre null e
-    // a cor primária definida no admin nunca era aplicada ao site.
+    // O admin (app/(admin)/admin/configuracoes) salva e o syncPlatformSettings abaixo espelha no
+    // localStorage sob a chave 'primary_color' (nome da linha em platform_settings), nunca
+    // 'tc_primary_color'. Com o nome errado aqui, rawColor era sempre null e a cor primária definida
+    // no admin nunca era aplicada ao site.
     const rawColor    = localStorage.getItem('primary_color');
     const safeLogoUrl = sanitizeLogoUrl(rawLogo);
 
@@ -181,17 +175,13 @@ export default function Header({
         // sessionStorage indisponível (modo restrito): sincroniza sempre.
       }
       const sb = getSupabase();
-      // GAP DE SEGURANÇA CORRIGIDO (auditoria completa, 2026-08-25):
-      // select('*') aqui devolvia TODAS as colunas de platform_settings pra
-      // quem tem is_admin=true via RLS — incluindo os segredos dos 4
-      // gateways de pagamento (stripe/mp/pagarme/asaas) — e o código gravava
-      // cada key/value retornado direto no localStorage sem filtro nenhum,
-      // ao contrário de app/api/admin/settings/route.ts, que já tem essa
-      // proteção. O logout não limpa localStorage, então os segredos
-      // ficavam expostos a qualquer script da página (inclusive XSS)
-      // indefinidamente, mesmo depois do admin sair da conta. Agora as
-      // linhas secretas são excluídas já na query (nunca chegam ao
-      // navegador) e, por segurança extra, filtradas de novo antes de
+      // select('*') aqui devolvia TODAS as colunas de platform_settings pra quem tem is_admin=true via
+      // RLS — incluindo os segredos dos 4 gateways de pagamento (stripe/mp/pagarme/asaas) — e o código
+      // gravava cada key/value retornado direto no localStorage sem filtro nenhum, ao contrário de
+      // app/api/admin/settings/route.ts, que já tem essa proteção. O logout não limpa localStorage,
+      // então os segredos ficavam expostos a qualquer script da página (inclusive XSS)
+      // indefinidamente, mesmo depois do admin sair da conta. Agora as linhas secretas são excluídas
+      // já na query (nunca chegam ao navegador) e, por segurança extra, filtradas de novo antes de
       // gravar.
       const { data, error } = await sb
         .from('platform_settings')
@@ -267,20 +257,15 @@ export default function Header({
     return () => window.removeEventListener('scroll', onScroll);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // BUG CRÍTICO CORRIGIDO (reproduzido ao vivo em produção, 2026-12-24 —
-  // "clico em Anúncios, demora e a página só aparece ao recarregar"): aqui
-  // havia um efeito que, quando o logo do admin carregava, apagava do <head>
-  // todos os <link rel="icon"> / <link rel="shortcut icon"> e criava um novo
-  // na mão. Só que esses <link> são do React (vêm de `metadata.icons` em
-  // app/(public)/layout.tsx; no React 19 são "hoistables" com dono). Na
-  // navegação seguinte o React ia remover os <link> da página anterior,
-  // chamava `link.parentNode.removeChild(link)` com parentNode já nulo e
-  // estourava "Cannot read properties of null (reading 'removeChild')" no
-  // meio do commit: a URL mudava, a tela ficava presa na página antiga, e
-  // dali em diante todo clique virava recarga completa. Acontecia sempre que
-  // o logo chegava DEPOIS da hidratação — ou seja, na primeira visita de todo
-  // navegador (localStorage vazio → espera o Supabase responder), em aba
-  // anônima e em aparelho novo. Era a mesma classe de erro atribuída ao
+  // Aqui havia um efeito que, quando o logo do admin carregava, apagava do <head> todos os <link
+  // rel="icon"> /<link rel="shortcut icon"> e criava um novo na mão. Só que esses <link> são do React
+  // (vêm de `metadata.icons` em app/(public)/layout.tsx; no React 19 são "hoistables" com dono). Na
+  // navegação seguinte o React ia remover os <link> da página anterior, chamava
+  // `link.parentNode.removeChild(link)` com parentNode já nulo e estourava "Cannot read properties of
+  // null (reading 'removeChild')" no meio do commit: a URL mudava, a tela ficava presa na página
+  // antiga, e dali em diante todo clique virava recarga completa. Acontecia sempre que o logo chegava
+  // DEPOIS da hidratação — ou seja, na primeira visita de todo navegador (localStorage vazio → espera
+  // o Supabase responder), em aba anônima e em aparelho novo. Era a mesma classe de erro atribuída ao
   // Service Worker em 2026-09-02 (ver public/sw.js).
   //
   // O efeito também era redundante: /api/favicon (já declarado em
@@ -436,19 +421,15 @@ export default function Header({
           </nav>
 
           <div className="lang-toggle" role="group" aria-label={tt.langGroupAria}>
-            {/* BUG CORRIGIDO (achado ao vivo pelo usuário em produção,
-                2026-09-02): estes dois eram <Link> do Next (navegação
-                client-side). O destino final de setLocale=pt/es é sempre o
-                MESMO pathname que o usuário já está vendo (proxy.ts só troca
-                o cookie tc_lang e redireciona de volta pra cá) — confirmado
-                ao vivo que o Next busca o RSC novo (request _rsc de fato sai
-                e volta 200 com o HTML no idioma certo), mas o client router
-                não repinta a página porque o pathname não mudou. Resultado:
-                o clique "não fazia nada" — cookie e URL certos, conteúdo
-                visível preso no idioma antigo. `<a>` puro força navegação de
-                página inteira (o browser segue o redirect 307 do proxy.ts
-                como uma requisição nova de verdade), que é exatamente o que
-                trocar de idioma precisa. */}
+            {/* Estes dois eram <Link> do Next (navegação client-side). O destino final de
+                setLocale=pt/es é sempre o MESMO pathname que o usuário já está vendo (proxy.ts só
+                troca o cookie tc_lang e redireciona de volta pra cá) — confirmado ao vivo que o
+                Next busca o RSC novo (request _rsc de fato sai e volta 200 com o HTML no idioma
+                certo), mas o client router não repinta a página porque o pathname não mudou.
+                Resultado: o clique "não fazia nada" — cookie e URL certos, conteúdo visível preso
+                no idioma antigo. `<a>` puro força navegação de página inteira (o browser segue o
+                redirect 307 do proxy.ts como uma requisição nova de verdade), que é exatamente o
+                que trocar de idioma precisa. */}
             <a data-lang="pt" href={ptHref} className={lang === 'pt' ? 'active' : ''} aria-label="Português">PT</a>
             <a data-lang="es" href={esHref} className={lang === 'es' ? 'active' : ''} aria-label="Español">ES</a>
           </div>
@@ -494,11 +475,9 @@ export default function Header({
         {!isLoggedIn && (
           <Link href={L('/planos')} className={isActive('/planos') ? 'active' : ''}>{t('nav_plans')}</Link>
         )}
-        {/* BUG CORRIGIDO (validação do zero, rodada 6): o toggle de idioma do
-            header (.lang-toggle logo acima) some no mobile via CSS, sem
-            nenhum substituto aqui dentro — usuário mobile ficava sem
-            NENHUMA forma de trocar de idioma nas páginas que usam este
-            Header. */}
+        {/* O toggle de idioma do header (.lang-toggle logo acima) some no mobile via CSS, sem
+            nenhum substituto aqui dentro — usuário mobile ficava sem NENHUMA forma de trocar de
+            idioma nas páginas que usam este Header. */}
         <div className="lang-toggle" role="group" aria-label={tt.langGroupAria} style={{ alignSelf: 'flex-start', margin: 'var(--sp-2) 0' }}>
           {/* <a> puro de propósito, não <Link> — ver comentário no toggle
               do header acima (mesma navegação client-side "não fazia

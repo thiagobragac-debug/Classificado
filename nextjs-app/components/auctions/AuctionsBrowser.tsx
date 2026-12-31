@@ -21,8 +21,7 @@ export interface AuctionEvent {
   id: string;
   slug: string;
   title: string;
-  // Coluna nova (auditoria de i18n, 2026-08-26/27) — fallback pra title
-  // quando vazia/nula, igual ao padrão já usado em ads.title_es.
+  // Coluna nova — fallback pra title quando vazia/nula, igual ao padrão já usado em ads.title_es.
   title_es?: string | null;
   date: string;
   status: 'live' | 'scheduled' | 'closed' | 'cancelled' | 'active' | 'draft';
@@ -32,11 +31,9 @@ export interface AuctionEvent {
   accepts_bids?: boolean | null;
 }
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): useLang() já estava
-// importado mas nunca era usado de verdade — toda a UI deste componente
-// (hero, filtros, badges de status, cards, toasts) ficava fixa em
-// português mesmo com ES selecionado no seletor do Header. Strings novas
-// que não existem no dicionário global (lib/constants.ts) seguem o
+// useLang() já estava importado mas nunca era usado de verdade — toda a UI deste componente (hero,
+// filtros, badges de status, cards, toasts) ficava fixa em português mesmo com ES selecionado no
+// seletor do Header. Strings novas que não existem no dicionário global (lib/constants.ts) seguem o
 // mesmo padrão local já usado em components/ads/AdsSidebar.tsx.
 const TRANSLATIONS = {
   pt: {
@@ -72,8 +69,7 @@ const TRANSLATIONS = {
     now: 'Acontecendo agora',
     whenText: (data: string, h: string, min: string) => `${data}, às ${Number(h)}h${min === '00' ? '' : min}`,
     reminderOn: 'Baixamos o evento: abra o arquivo para pôr na sua agenda, com aviso 30 minutos antes.',
-    // BUG CORRIGIDO (achado de usabilidade, leilões): mesmo padrão de
-    // resumo de filtros ativos já usado em components/ads/ActiveFiltersList.tsx.
+    // Mesmo padrão de resumo de filtros ativos já usado em components/ads/ActiveFiltersList.tsx.
     activeFilters: 'FILTROS ATIVOS:',
     removeFilter: (label: string) => `Remover filtro de ${label}`,
     clearAll: 'Limpar Todos',
@@ -143,8 +139,7 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
     router.push(`/leiloes?${params.toString()}`, { scroll: false });
   };
 
-  // BUG CORRIGIDO (achado de usabilidade, leilões): AuctionsBrowser tinha 3
-  // filtros (busca, data, status) mas nada mostrava quais estavam ativos nem
+  // AuctionsBrowser tinha 3 filtros (busca, data, status) mas nada mostrava quais estavam ativos nem
   // dava um jeito rápido de limpá-los — mesmo padrão (reduzido) já usado em
   // components/ads/ActiveFiltersList.tsx.
   const activeAuctionFilters = (() => {
@@ -379,18 +374,14 @@ export default function AuctionsBrowser({ events, loadError }: { events: Auction
             const imgFilter = isClosed || isCancelled ? 'grayscale(80%) opacity(0.85)' : 'none';
             const evTitle = lang === 'es' && ev.title_es ? ev.title_es : ev.title;
             const dateObj = new Date(ev.date);
-            // BUG CORRIGIDO (achado ao vivo em produção, 2026-09-25): sem
-            // timeZone explícito, toLocaleDateString/toLocaleTimeString usa o
-            // fuso do PROCESSO que roda o código — o servidor (Render, UTC)
-            // formata diferente do navegador (fuso do visitante, ex.
-            // America/Maceio, UTC-3), gerando um texto de hora diferente no
-            // HTML do servidor vs. no client component na hidratação. Erro
-            // React #418 (hydration mismatch) reproduzido 2x em abas
-            // totalmente novas em /leiloes. Fixando o fuso em
-            // America/Sao_Paulo (mesmo já usado em admin/cupons/page.tsx)
-            // elimina a divergência E mostra o horário certo do leilão
-            // (fuso do Brasil) pra qualquer visitante, independente do fuso
-            // do dispositivo dele.
+            // Sem timeZone explícito, toLocaleDateString/toLocaleTimeString usa o fuso do PROCESSO que
+            // roda o código — o servidor (Render, UTC) formata diferente do navegador (fuso do
+            // visitante, ex. America/Maceio, UTC-3), gerando um texto de hora diferente no HTML do
+            // servidor vs. no client component na hidratação. Erro React #418 (hydration mismatch)
+            // reproduzido 2x em abas totalmente novas em /leiloes. Fixando o fuso em America/Sao_Paulo
+            // (mesmo já usado em admin/cupons/page.tsx) elimina a divergência E mostra o horário certo
+            // do leilão (fuso do Brasil) pra qualquer visitante, independente do fuso do dispositivo
+            // dele.
             const dataPorExtenso = dateObj.toLocaleDateString(dateLocale, { dateStyle: 'long', timeZone: 'America/Sao_Paulo' });
             const [hora, minuto] = dateObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).split(':');
 

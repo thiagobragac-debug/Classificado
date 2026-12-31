@@ -1,5 +1,6 @@
 import { consultaAmpla, consultaDeBusca, corrigirBusca } from '@/lib/anuncios/busca-texto'
 import { MOEDAS_ANUNCIO, moedaDeComparacao } from '@/lib/currency'
+import { BR_STATES } from '@/lib/local/estados'
 import type { Ad } from '@/components/ads/AdCard';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase-server';
@@ -7,36 +8,6 @@ import { logError } from '@/lib/monitoring';
 import { MINIMO_PERTO, RADIUS_CLOSE_KM, RADIUS_WIDE_KM, type GeoFallbackInfo, type GeoFallbackLevel } from '@/lib/local/geo-cascade';
 
 const PAGE_SIZE = 24;
-
-export const BR_STATES: Record<string, string> = {
-  'Acre': 'AC', 'AC': 'Acre',
-  'Alagoas': 'AL', 'AL': 'Alagoas',
-  'Amapá': 'AP', 'AP': 'Amapá',
-  'Amazonas': 'AM', 'AM': 'Amazonas',
-  'Bahia': 'BA', 'BA': 'Bahia',
-  'Ceará': 'CE', 'CE': 'Ceará',
-  'Distrito Federal': 'DF', 'DF': 'Distrito Federal',
-  'Espírito Santo': 'ES', 'ES': 'Espírito Santo',
-  'Goiás': 'GO', 'GO': 'Goiás',
-  'Maranhão': 'MA', 'MA': 'Maranhão',
-  'Mato Grosso': 'MT', 'MT': 'Mato Grosso',
-  'Mato Grosso do Sul': 'MS', 'MS': 'Mato Grosso do Sul',
-  'Minas Gerais': 'MG', 'MG': 'Minas Gerais',
-  'Pará': 'PA', 'PA': 'Pará',
-  'Paraíba': 'PB', 'PB': 'Paraíba',
-  'Paraná': 'PR', 'PR': 'Paraná',
-  'Pernambuco': 'PE', 'PE': 'Pernambuco',
-  'Piauí': 'PI', 'PI': 'Piauí',
-  'Rio de Janeiro': 'RJ', 'RJ': 'Rio de Janeiro',
-  'Rio Grande do Norte': 'RN', 'RN': 'Rio Grande do Norte',
-  'Rio Grande do Sul': 'RS', 'RS': 'Rio Grande do Sul',
-  'Rondônia': 'RO', 'RO': 'Rondônia',
-  'Roraima': 'RR', 'RR': 'Roraima',
-  'Santa Catarina': 'SC', 'SC': 'Santa Catarina',
-  'São Paulo': 'SP', 'SP': 'São Paulo',
-  'Sergipe': 'SE', 'SE': 'Sergipe',
-  'Tocantins': 'TO', 'TO': 'Tocantins',
-};
 
 // Modificado para suportar cursor em vez de page
 export const adsSearchParamsSchema = z.object({
@@ -76,14 +47,11 @@ export const adsSearchParamsSchema = z.object({
   subcategoria: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val[0] : val).optional(),
   finalidade: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val[0] : val).optional(),
   seller_id: z.string().regex(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).optional().catch(undefined),
-  // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-  // diferente de `ordem`/`page` (que já têm `.catch()`), preco_min/max sem
-  // fallback fazia um valor não-numérico na URL (ex.: ?preco_min=abc,
-  // editado manualmente) estourar ZodError sem tratamento — a página
-  // inteira caía na tela de erro genérica (error.tsx) em vez de só
-  // ignorar o filtro inválido. Mesmo padrão de `.catch()` de `page` acima:
-  // input ausente OU inválido vira `undefined` (sem filtro de preço),
-  // nunca derruba a página.
+  // Diferente de `ordem`/`page` (que já têm `.catch()`), preco_min/max sem fallback fazia um valor
+  // não-numérico na URL (ex.: ?preco_min=abc, editado manualmente) estourar ZodError sem tratamento —
+  // a página inteira caía na tela de erro genérica (error.tsx) em vez de só ignorar o filtro inválido.
+  // Mesmo padrão de `.catch()` de `page` acima: input ausente OU inválido vira `undefined` (sem filtro
+  // de preço), nunca derruba a página.
   preco_min: z.coerce.number().optional().catch(undefined),
   preco_max: z.coerce.number().optional().catch(undefined),
   moeda: z.enum(MOEDAS_ANUNCIO).optional().catch(undefined),
@@ -141,16 +109,13 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
     : sb.from('ads')) as ReturnType<typeof sb.from>;
 
   let q = origem
-    // BUG CORRIGIDO (achado durante a validação do zero de i18n): a
-    // migration 20260827100000_i18n_colunas_es.sql adicionou price_unit_es
-    // e tags_es especificamente pra AdCard.tsx poder mostrar essas colunas
-    // em espanhol (mesmo padrão já usado pra title_es) — mas este select
-    // explícito nunca as buscava, então a listagem sempre caía no fallback
-    // _pt, mesmo pra anúncios com tradução real preenchida.
-    // count 'exact' (2026-12-26): com 'estimated', acima de 1.000 anúncios o
-    // total vinha de uma estimativa ("1001 encontrados" com 1.206 no ar) e as
-    // últimas páginas ficavam inalcançáveis. Contar poucos milhares de linhas
-    // leva milissegundos; reavaliar se a tabela passar de ~50 mil.
+    // A migration 20260827100000_i18n_colunas_es.sql adicionou price_unit_es e tags_es especificamente
+    // pra AdCard.tsx poder mostrar essas colunas em espanhol (mesmo padrão já usado pra title_es) —
+    // mas este select explícito nunca as buscava, então a listagem sempre caía no fallback _pt, mesmo
+    // pra anúncios com tradução real preenchida. count 'exact' (2026-12-26): com 'estimated', acima de
+    // 1.000 anúncios o total vinha de uma estimativa ("1001 encontrados" com 1.206 no ar) e as últimas
+    // páginas ficavam inalcançáveis. Contar poucos milhares de linhas leva milissegundos; reavaliar se
+    // a tabela passar de ~50 mil.
     .select('id, slug, title_pt, title_es, price, currency, price_unit_pt, price_unit_es, negotiable, country, state, city, location_text, images, tags_pt, tags_es, status, featured, created_at, category_id', { count: 'exact' })
     .eq('status', 'active');
 
@@ -195,11 +160,9 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
   // Ordenação e Cursor Pagination
   const ordem = params.ordem;
   if (ordem === 'price_asc') {
-    // BUG CORRIGIDO (varredura cruzada de cenários): sem nullsFirst
-    // explícito, o Postgres usa o default de ORDER BY ASC (NULLS LAST) pra
-    // 'Menor Preço' mas NULLS FIRST pra 'Maior Preço' — um anúncio com
-    // price=null ('Sob consulta') aparecia como se fosse o MAIS CARO em
-    // 'Maior Preço'. Fixando nullsFirst:false nos dois sentidos, "Sob
+    // Sem nullsFirst explícito, o Postgres usa o default de ORDER BY ASC (NULLS LAST) pra 'Menor
+    // Preço' mas NULLS FIRST pra 'Maior Preço' — um anúncio com price=null ('Sob consulta') aparecia
+    // como se fosse o MAIS CARO em 'Maior Preço'. Fixando nullsFirst:false nos dois sentidos, "Sob
     // consulta" sempre fica no final, independente da direção.
     q = q.order('price', { ascending: true, nullsFirst: false });
     // Cursor para preços precisaria de lógica complexa (preço + id), fallback para id/created_at se possível
@@ -228,30 +191,23 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
   const { data, count, error } = await q;
 
   if (error) {
-    // BUG CORRIGIDO (varredura cruzada de cenários): a paginação por offset
-    // (.range()) nunca checava se `from` ultrapassava o total de linhas
-    // existentes. Quando isso acontece (ex.: navegar pra além da última
-    // página real), o PostgREST responde com erro "Range Not Satisfiable"
-    // (PGRST103) em vez de um array vazio — o catch acima então derrubava a
-    // página inteira na tela de erro genérica, em vez do estado vazio
-    // "Nenhum anúncio encontrado" que já existe e funciona bem pra busca
-    // sem resultado. Reproduzido ao vivo navegando pra uma página além da
-    // última com resultados.
+    // A paginação por offset (.range()) nunca checava se `from` ultrapassava o total de linhas
+    // existentes. Quando isso acontece (ex.: navegar pra além da última página real), o PostgREST
+    // responde com erro "Range Not Satisfiable" (PGRST103) em vez de um array vazio — o catch acima
+    // então derrubava a página inteira na tela de erro genérica, em vez do estado vazio "Nenhum
+    // anúncio encontrado" que já existe e funciona bem pra busca sem resultado. Reproduzido ao vivo
+    // navegando pra uma página além da última com resultados.
     if (error.code === 'PGRST103') {
-      // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-      // `count` desestruturado de uma resposta de ERRO do PostgREST vem
-      // null/undefined — `count ?? 0` sempre virava 0, perdendo o total
-      // REAL (ex.: 34 anúncios válidos nas páginas 1-2) e fazendo a página
-      // renderizar "0 encontrados" + sugerir remover um filtro que na
-      // verdade tem dezenas de resultados válidos, sem link nenhum pra
-      // voltar. Refaz a MESMA busca (mesmos filtros, reconstruídos do zero
-      // a partir de `params` pela própria recursão) forçando page=1 — que
-      // nunca dispara PGRST103 (offset 0 nunca fica "além" do total, mesmo
-      // com 0 linhas) — só pra extrair o `total` real; os `ads` dessa
-      // página 1 são descartados de propósito (ver AdsBrowser.tsx) pra não
-      // mostrar conteúdo da página 1 "disfarçado" de página 3 — a página
-      // pedida continua vazia (honesto), mas agora com total correto e
-      // navegação de volta funcionando via ListagemPagination.
+      // `count` desestruturado de uma resposta de ERRO do PostgREST vem null/undefined — `count ?? 0`
+      // sempre virava 0, perdendo o total REAL (ex.: 34 anúncios válidos nas páginas 1-2) e fazendo a
+      // página renderizar "0 encontrados" + sugerir remover um filtro que na verdade tem dezenas de
+      // resultados válidos, sem link nenhum pra voltar. Refaz a MESMA busca (mesmos filtros,
+      // reconstruídos do zero a partir de `params` pela própria recursão) forçando page=1 — que nunca
+      // dispara PGRST103 (offset 0 nunca fica "além" do total, mesmo com 0 linhas) — só pra extrair o
+      // `total` real; os `ads` dessa página 1 são descartados de propósito (ver AdsBrowser.tsx) pra
+      // não mostrar conteúdo da página 1 "disfarçado" de página 3 — a página pedida continua vazia
+      // (honesto), mas agora com total correto e navegação de volta funcionando via
+      // ListagemPagination.
       if ((params.page ?? 1) !== 1) {
         const { total: realTotal } = await getAdsListagem({ ...params, page: 1, cursor: undefined }, geoContext, raio, ampla);
         return { ads: [], total: realTotal, nextCursor: undefined };
@@ -282,28 +238,24 @@ export async function getAdsListagem(params: AdsSearchParams, geoContext: Contex
 
 type ListagemAmpliavel = Awaited<ReturnType<typeof getAdsListagem>> & { geoFallback: GeoFallbackInfo | null; buscaAmpliada: boolean; buscaCorrigida?: string };
 
-// BUG CORRIGIDO (achado ao vivo pelo usuário): cidade sem nenhum anúncio
-// caía direto na tela vazia "Nenhum anúncio encontrado" — sem sugerir nada,
-// mesmo já existindo anúncios no estado/país. getAdsListagem (acima) fica
-// intocado (outras chamadas, como vendedor/[slug]/page.tsx, continuam
-// funcionando exatamente como antes) — este wrapper tenta cidade→estado→
-// país→tudo, em ordem, parando no primeiro nível que encontrar pelo menos 1
-// anúncio, e informa em `geoFallback` se (e o quanto) a busca precisou
-// ampliar, pra a página mostrar um aviso em vez de silenciosamente trocar
-// os resultados. Local ESCOLHIDO pela pessoa só amplia quando está vazio; local
-// detectado sozinho amplia também quando há poucos anúncios (MINIMO_PERTO).
+// Cidade sem nenhum anúncio caía direto na tela vazia "Nenhum anúncio encontrado" — sem sugerir nada,
+// mesmo já existindo anúncios no estado/país. getAdsListagem (acima) fica intocado (outras chamadas,
+// como vendedor/[slug]/page.tsx, continuam funcionando exatamente como antes) — este wrapper tenta
+// cidade→estado→ país→tudo, em ordem, parando no primeiro nível que encontrar pelo menos 1 anúncio, e
+// informa em `geoFallback` se (e o quanto) a busca precisou ampliar, pra a página mostrar um aviso em
+// vez de silenciosamente trocar os resultados. Local ESCOLHIDO pela pessoa só amplia quando está
+// vazio; local detectado sozinho amplia também quando há poucos anúncios (MINIMO_PERTO).
 export async function getAdsListagemComFallbackGeografico(entrada: AdsSearchParams, geoContext: ContextoGeo): Promise<ListagemAmpliavel> {
   // A moeda sai do país pedido, antes de a escada tirar o país da consulta.
   const params = comparaPreco(entrada) ? { ...entrada, moeda: moedaDeComparacao(entrada.moeda, entrada.pais || geoContext.pais) } : entrada;
   const cidade: string | undefined = params.cidade || geoContext.cidade!;
   const estado: string | undefined = params.estado || geoContext.estado!;
   const pais: string | undefined = params.pais || geoContext.pais!;
-  // BUG CORRIGIDO (plano cascata+raio): quando a localização do visitante
-  // tem coordenadas (GPS ou IP-geo — ver lib/hooks/useGeoLocation.ts/geoip.ts),
-  // raio em KM substitui o match exato de cidade como critério padrão de
-  // "Perto de você" — cidade é uma fronteira administrativa arbitrária,
-  // alguém a poucos km fora do limite não deveria ficar de fora. Sem
-  // coordenadas, cai na escada de texto (cidade→estado→país→tudo) de antes.
+  // Quando a localização do visitante tem coordenadas (GPS ou IP-geo — ver
+  // lib/hooks/useGeoLocation.ts/geoip.ts), raio em KM substitui o match exato de cidade como critério
+  // padrão de "Perto de você" — cidade é uma fronteira administrativa arbitrária, alguém a poucos km
+  // fora do limite não deveria ficar de fora. Sem coordenadas, cai na escada de texto
+  // (cidade→estado→país→tudo) de antes.
   const lat = params.lat ?? geoContext.lat ?? undefined;
   const lng = params.lng ?? geoContext.lng ?? undefined;
   const temCoordenadas = typeof lat === 'number' && typeof lng === 'number';
@@ -317,11 +269,9 @@ export async function getAdsListagemComFallbackGeografico(entrada: AdsSearchPara
 
   const tentativas: Tentativa[] = [];
   if (temCoordenadas && params.raio) {
-    // BUG CORRIGIDO (achado ao vivo pelo usuário): raio escolhido
-    // manualmente (botões em AdsSidebar.tsx) usa só esse valor — o
-    // usuário já decidiu, não faz sentido a escada automática
-    // 100km->300km por cima. Ainda cai pra estado/país/tudo se vier
-    // vazio (rede de segurança, mesmo espírito do resto da escada).
+    // Raio escolhido manualmente (botões em AdsSidebar.tsx) usa só esse valor — o usuário já decidiu,
+    // não faz sentido a escada automática 100km->300km por cima. Ainda cai pra estado/país/tudo se
+    // vier vazio (rede de segurança, mesmo espírito do resto da escada).
     tentativas.push({ nivel: 'radius_close', rotulo: cidade || estado || null, raioKm: params.raio });
   } else if (temCoordenadas) {
     tentativas.push({ nivel: 'radius_close', rotulo: cidade || estado || null, raioKm: RADIUS_CLOSE_KM });

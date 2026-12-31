@@ -26,8 +26,7 @@ export interface LotData {
   auction_id: string;
   lot_number: string;
   title: string;
-  // Colunas novas (auditoria de i18n, 2026-08-26/27) — fallback pra
-  // coluna _pt quando vazia/nula, igual ao padrão já usado em ads.
+  // Colunas novas — fallback pra coluna _pt quando vazia/nula, igual ao padrão já usado em ads.
   title_es?: string | null;
   min_bid: number;
   image: string | null;
@@ -69,10 +68,9 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
   const pathname = usePathname();
   const { lang } = useLang();
   const T = TEXTO_LANCE[lang as keyof typeof TEXTO_LANCE] || TEXTO_LANCE.pt;
-  // BUG CORRIGIDO (validação do zero, rodada 6): Intl.NumberFormat com
-  // locale es-AR não tem símbolo de BRL no CLDR — mostrava "BRL 160,00" em
-  // vez de "R$ 160,00" em espanhol (ver lib/currency.ts). BRL.format(x)
-  // continua funcionando igual nos usos abaixo, só a implementação mudou.
+  // Intl.NumberFormat com locale es-AR não tem símbolo de BRL no CLDR — mostrava "BRL 160,00" em vez
+  // de "R$ 160,00" em espanhol (ver lib/currency.ts). BRL.format(x) continua funcionando igual nos
+  // usos abaixo, só a implementação mudou.
   const BRL = useMemo(() => ({ format: (amount: number) => formatPrice(amount, 'BRL', lang as 'pt' | 'es') }), [lang]);
   const semTelefone = useSemTelefone(userId);
   const [bidding, setBidding] = useState(false);
@@ -146,12 +144,10 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
   // ─── Bid confirmation step ─────────────────────────────────────
   const requestBid = useCallback((amount: number) => {
-    // BUG CORRIGIDO (reteste do site, 2026-08-25): num evento AGENDADO
-    // (isLive=false), o modal deixava o usuário escolher valor e chegar
-    // até "Confirmar lance de R$X?" antes de descobrir, só depois de
-    // clicar Confirmar, que o servidor rejeita ("Este leilão não está ao
-    // vivo"). O RPC continua sendo a validação real — isto é só aviso
-    // antecipado na UI, pra não fingir que o fluxo vai completar.
+    // Num evento AGENDADO (isLive=false), o modal deixava o usuário escolher valor e chegar até
+    // "Confirmar lance de R$X?" antes de descobrir, só depois de clicar Confirmar, que o servidor
+    // rejeita ("Este leilão não está ao vivo"). O RPC continua sendo a validação real — isto é só
+    // aviso antecipado na UI, pra não fingir que o fluxo vai completar.
     if (isCancelled) {
       showToast(T.cancelledToast, 'error');
       return;
@@ -168,11 +164,10 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
       showToast(T.loginRequired, 'error');
       return;
     }
-    // BUG CORRIGIDO (3ª varredura): comparava só com currentBid, ignorando o
-    // step do evento — permitia abrir a confirmação para um valor que o
-    // servidor rejeitaria (lance >= currentBid + step). Agora usa o mesmo
-    // mínimo (minValidBid) que o RPC calcula, tanto para os botões rápidos
-    // (que já nascem válidos) quanto para o campo de valor manual.
+    // Comparava só com currentBid, ignorando o step do evento — permitia abrir a confirmação para um
+    // valor que o servidor rejeitaria (lance >= currentBid + step). Agora usa o mesmo mínimo
+    // (minValidBid) que o RPC calcula, tanto para os botões rápidos (que já nascem válidos) quanto
+    // para o campo de valor manual.
     if (amount < minValidBid) {
       showToast(T.minBidToast(BRL.format(minValidBid)), 'warning');
       return;
@@ -184,10 +179,9 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
     setPendingBid(amount);
   }, [userId, minValidBid, maxValidBid, isLive, aceitaLances, isCancelled, T, BRL]);
 
-  // BUG CORRIGIDO (3ª varredura): não existia nenhum campo de valor manual —
-  // só os 4 botões de lance rápido. Um lote com step alto relativo ao
-  // min_bid podia ficar sem NENHUMA forma válida de dar lance pela UI antes
-  // desta correção (os tiers antigos ignoravam o step por completo).
+  // Não existia nenhum campo de valor manual — só os 4 botões de lance rápido. Um lote com step alto
+  // relativo ao min_bid podia ficar sem NENHUMA forma válida de dar lance pela UI antes desta correção
+  // (os tiers antigos ignoravam o step por completo).
   const requestManualBid = useCallback(() => {
     if (manualBid === undefined || !isFinite(manualBid) || manualBid <= 0) {
       showToast(T.emptyBid, 'warning');
@@ -200,26 +194,22 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
     if (pendingBid === null || !userId || !lot) return;
     setBidding(true);
     try {
-      // BUG CORRIGIDO: chamava placeBid(lot.auction_id, ...), que envia o id
-      // do EVENTO para uma função feita para outro sistema (leilão de
-      // anúncio individual) — todo lance falhava com "Leilão não
-      // encontrado". Ver lib/supabase.ts:placeLotBid.
+      // Chamava placeBid(lot.auction_id, ...), que envia o id do EVENTO para uma função feita para
+      // outro sistema (leilão de anúncio individual) — todo lance falhava com "Leilão não encontrado".
+      // Ver lib/supabase.ts:placeLotBid.
       await placeLotBid(lot.id, pendingBid);
       onBidPlaced?.(lot.id, pendingBid);
       showToast(T.bidSuccess(BRL.format(pendingBid)), 'success');
       setPendingBid(null);
       setManualBid(undefined);
       onClose();
-      // BUG CORRIGIDO (reteste do site, 2026-08-25): o card do lote na
-      // página (Server Component) continuava com o "Lance Atual" antigo
-      // até um F5 manual — lots vem do servidor, não há refetch automático
-      // depois de um lance bem-sucedido.
+      // O card do lote na página (Server Component) continuava com o "Lance Atual" antigo até um F5
+      // manual — lots vem do servidor, não há refetch automático depois de um lance bem-sucedido.
       depoisDeFechar(() => router.refresh());
     } catch (err: unknown) {
-      // BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): a mensagem vem
-      // crua em português direto do RPC (place_lot_bid_atomic) ou do
-      // guard-clause de lib/supabase.ts:placeLotBid — mapeia pra espanhol
-      // quando reconhecida, com fallback pra string crua.
+      // A mensagem vem crua em português direto do RPC (place_lot_bid_atomic) ou do guard-clause de
+      // lib/supabase.ts:placeLotBid — mapeia pra espanhol quando reconhecida, com fallback pra string
+      // crua.
       const msg = err instanceof Error ? err.message : T.bidGenericError;
       showToast(semConexao(err) ? TEXTO_SEM_CONEXAO[lang === 'es' ? 'es' : 'pt'] : translateBidError(msg, lang), 'error');
       // O preço mudou e a tela não soube: volta para a escolha e busca o valor atual.
@@ -278,10 +268,8 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
           {!compacto && (lot.video || lot.image) && <div style={{ flex: '1 1 500px', minWidth: 0, background: '#000', minHeight: podeLancar ? 'clamp(140px, 42vw, 400px)' : 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {lot.video ? (
               ytId ? (
-                // BUG CORRIGIDO (achado de usabilidade, leilões): faltava
-                // &mute=1 — as políticas de autoplay do navegador bloqueiam
-                // vídeo com áudio ligado (page.tsx:326 já usava mute=1 no
-                // player principal do leilão).
+                // Faltava &mute=1 — as políticas de autoplay do navegador bloqueiam vídeo com áudio
+                // ligado (page.tsx:326 já usava mute=1 no player principal do leilão).
                 <iframe
                   width="100%"
                   height="100%"
@@ -406,12 +394,10 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                     ))}
                   </div>
 
-                  {/* BUG CORRIGIDO (3ª varredura): não havia campo de valor
-                      manual — a única forma de dar lance eram os 4 botões
-                      rápidos. Mantido sempre disponível como alternativa,
-                      com o mínimo real (currentBid + step) validado aqui
-                      antes de enviar (o servidor valida de novo de qualquer
-                      forma). */}
+                  {/* Não havia campo de valor manual — a única forma de dar lance eram os 4 botões
+                      rápidos. Mantido sempre disponível como alternativa, com o mínimo real
+                      (currentBid + step) validado aqui antes de enviar (o servidor valida de novo
+                      de qualquer forma). */}
                   <h4 style={{ margin: '1.25rem 0 0.5rem', color: 'white', fontSize: '1rem' }}>{T.orManualBid}</h4>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <CampoValor

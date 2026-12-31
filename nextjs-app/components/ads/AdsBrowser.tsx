@@ -14,9 +14,11 @@ import { useLang } from '@/lib/idioma/lang-context';
 import { localizedPath } from '@/lib/idioma/locale';
 import { getSupabase } from '@/lib/supabase';
 import { MOEDAS_ANUNCIO, getCurrencySymbol } from '@/lib/currency';
+import { valorNaBusca } from '@/lib/anuncios/ajuda-busca';
 import { getPurposeOptions } from '@/lib/anuncios/purposeOptions';
 import ActiveFiltersList from './ActiveFiltersList';
 import AdsGrid from './AdsGrid';
+import AjudaDaBusca from './AjudaDaBusca';
 import { lembrarLista } from './VoltarAosResultados';
 import ListagemPagination from './ListagemPagination';
 
@@ -38,6 +40,7 @@ const TRANSLATIONS = {
     parecidos: (busca: string) => `Não achamos nada para "${busca}". Veja anúncios parecidos.`,
     emptyTitle: 'Nenhum anúncio encontrado',
     emptyDesc: 'Não encontramos resultados exatos para estes filtros. Que tal ajustar as categorias ou remover o filtro de localização?',
+    emptyDescBusca: 'Confira se a palavra está escrita certo ou tente um nome mais simples, como "trator" ou "nelore".',
     emptyBtn: 'Limpar Filtros e Tentar Novamente',
     emptyBtnRemove: (label: string) => `Remover filtro de ${label}`,
     emptyBtnClearAll: 'Ou limpar todos os filtros',
@@ -64,6 +67,7 @@ const TRANSLATIONS = {
     parecidos: (busca: string) => `No encontramos nada para "${busca}". Mira anuncios parecidos.`,
     emptyTitle: 'Ningún anuncio encontrado',
     emptyDesc: 'No encontramos resultados exactos para estos filtros. ¿Qué tal ajustar las categorías o quitar el filtro de ubicación?',
+    emptyDescBusca: 'Revisa si la palabra está bien escrita o prueba un nombre más simple, como "tractor" o "nelore".',
     emptyBtn: 'Limpiar Filtros e Intentar de Nuevo',
     emptyBtnRemove: (label: string) => `Quitar filtro de ${label}`,
     emptyBtnClearAll: 'O limpiar todos los filtros',
@@ -93,12 +97,10 @@ export default function AdsBrowser({
   initialAds?: Ad[],
   initialTotal?: number,
   initialGeo?: InitialGeo,
-  // BUG CORRIGIDO (achado ao vivo pelo usuário): cidade sem anúncio nenhum
-  // caía direto no estado vazio, sem explicar nada — ver
-  // getAdsListagemComFallbackGeografico em lib/services/ads.service.ts.
-  // Presente só quando a busca precisou ampliar de verdade (cidade→estado→
-  // país→tudo); nesse caso initialAds já vem preenchido com os resultados
-  // do nível mais amplo que funcionou, então só falta avisar o motivo.
+  // Cidade sem anúncio nenhum caía direto no estado vazio, sem explicar nada — ver
+  // getAdsListagemComFallbackGeografico em lib/services/ads.service.ts. Presente só quando a busca
+  // precisou ampliar de verdade (cidade→estado→ país→tudo); nesse caso initialAds já vem preenchido
+  // com os resultados do nível mais amplo que funcionou, então só falta avisar o motivo.
   geoFallback?: GeoFallbackInfo | null,
   buscaAmpliada?: boolean,
   buscaCorrigida?: string,
@@ -107,21 +109,17 @@ export default function AdsBrowser({
   hideHero?: boolean,
   heroTitle?: string,
   hideHeroBreadcrumb?: boolean,
-  // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário): em
-  // /categoria/[slug], a categoria vem do SLUG da rota, não de `?categoria=`
-  // — `categoria` (lido só de useSearchParams, ver lib/hooks/useAdsFilters.ts)
-  // nascia sempre '' nessa rota, igual a "nenhuma categoria escolhida".
-  // Efeito em cascata: a sidebar mostrava "Todas as Categorias" marcado
-  // (enganoso, já que a página inteira é só Bovinos) E as seções
-  // Subcategoria/Finalidade sumiam por completo (gated por `categoria`
-  // truthy) — o usuário não conseguia filtrar por raça/finalidade numa
-  // página de categoria, só em /listagem?categoria=X. Mesmo padrão já usado
-  // por heroTitle/hideHeroBreadcrumb acima pra esse mesmo problema raiz,
-  // agora estendido pra sidebar: resolveCategoryContext (categoria/[slug]/
-  // page.tsx) calcula a categoria efetiva (slug OU override de
-  // ?categoria=) e repassa aqui só pra exibição/opções — nunca sobrescreve
-  // a categoria REAL controlada por useAdsFilters, que seguem sendo a
-  // fonte de verdade pra montar URLs (ver displayCategoria abaixo).
+  // Em /categoria/[slug], a categoria vem do SLUG da rota, não de `?categoria=` — `categoria` (lido só
+  // de useSearchParams, ver lib/hooks/useAdsFilters.ts) nascia sempre '' nessa rota, igual a "nenhuma
+  // categoria escolhida". Efeito em cascata: a sidebar mostrava "Todas as Categorias" marcado
+  // (enganoso, já que a página inteira é só Bovinos) E as seções Subcategoria/Finalidade sumiam por
+  // completo (gated por `categoria` truthy) — o usuário não conseguia filtrar por raça/finalidade numa
+  // página de categoria, só em /listagem?categoria=X. Mesmo padrão já usado por
+  // heroTitle/hideHeroBreadcrumb acima pra esse mesmo problema raiz, agora estendido pra sidebar:
+  // resolveCategoryContext (categoria/[slug]/page.tsx) calcula a categoria efetiva (slug OU override
+  // de ?categoria=) e repassa aqui só pra exibição/opções — nunca sobrescreve a categoria REAL
+  // controlada por useAdsFilters, que seguem sendo a fonte de verdade pra montar URLs (ver
+  // displayCategoria abaixo).
   effectiveCategoria?: string,
   nextCursor?: string,
   children?: React.ReactNode
@@ -151,10 +149,8 @@ export default function AdsBrowser({
     isPending
   } = filtersHook;
 
-  // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário): ver
-  // comentário de `effectiveCategoria` na assinatura acima. `categoria`
-  // (query param real) tem prioridade — só cai pro valor efetivo do slug
-  // quando não há override explícito na URL.
+  // Ver comentário de `effectiveCategoria` na assinatura acima. `categoria` (query param real) tem
+  // prioridade — só cai pro valor efetivo do slug quando não há override explícito na URL.
   const displayCategoria = categoria || effectiveCategoria || '';
 
   useEffect(() => { lembrarLista(); });
@@ -184,11 +180,9 @@ export default function AdsBrowser({
       .then(({ data }: { data: { id: string; name_pt: string; name_es?: string | null }[] | null }) => {
         if (isActive && data) setSubcategories(data);
       });
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-    // 2026-09-24): buscava subcategory_id de TODOS os anúncios ativos da
-    // categoria (uma linha por anúncio) só pra contar no cliente — o
-    // volume transferido crescia linearmente com o total de anúncios, não
-    // com o número de subcategorias. RPC faz o GROUP BY no Postgres.
+    // Buscava subcategory_id de TODOS os anúncios ativos da categoria (uma linha por anúncio) só pra
+    // contar no cliente — o volume transferido crescia linearmente com o total de anúncios, não com o
+    // número de subcategorias. RPC faz o GROUP BY no Postgres.
     getSupabase()
       .rpc('get_subcategory_counts', { p_category_id: displayCategoria })
       .then(({ data }: { data: { subcategory_id: string; ad_count: number }[] | null }) => {
@@ -201,25 +195,20 @@ export default function AdsBrowser({
   }, [displayCategoria]);
 
   const PAGE_SIZE = 24;
-  // BUG CORRIGIDO (varredura cruzada de cenários): comparar só o tamanho da
-  // página atual faz "Próxima" ficar habilitado incorretamente sempre que o
-  // total de resultados for um múltiplo exato de PAGE_SIZE (ex.: exatamente
-  // 24, 48...) — a última página real também teria initialAds.length===24.
-  // Usa page × PAGE_SIZE contra o total real (initialTotal, já disponível).
+  // Comparar só o tamanho da página atual faz "Próxima" ficar habilitado incorretamente sempre que o
+  // total de resultados for um múltiplo exato de PAGE_SIZE (ex.: exatamente 24, 48...) — a última
+  // página real também teria initialAds.length===24. Usa page × PAGE_SIZE contra o total real
+  // (initialTotal, já disponível).
   const hasMore = page * PAGE_SIZE < initialTotal;
-  // GAP CORRIGIDO (auditoria de usabilidade): ListagemPagination só mostrava
-  // "Página N", sem total nem forma de o usuário saber quantas páginas
+  // ListagemPagination só mostrava "Página N", sem total nem forma de o usuário saber quantas páginas
   // faltam — reaproveita o mesmo PAGE_SIZE já usado acima pra `hasMore`.
   const totalPages = Math.max(1, Math.ceil(initialTotal / PAGE_SIZE));
-  // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-  // navegar pra uma página além da última real (ex.: ?page=3 quando só
-  // existem 2) fazia getAdsListagem cair no catch de PGRST103 e devolver
-  // `ads: []` — só que sem paginação nenhuma na tela (abaixo, a paginação
-  // só aparecia quando initialAds.length > 0), o usuário ficava preso na
-  // tela vazia sem link de volta pras páginas que realmente têm resultado.
-  // `page` aqui já reflete a URL real (via useAdsFilters/useSearchParams),
-  // então dá pra distinguir esse caso de "nenhum anúncio pra estes filtros"
-  // de verdade (esse sim sem paginação, não faz sentido mostrá-la).
+  // Navegar pra uma página além da última real (ex.: ?page=3 quando só existem 2) fazia getAdsListagem
+  // cair no catch de PGRST103 e devolver `ads: []` — só que sem paginação nenhuma na tela (abaixo, a
+  // paginação só aparecia quando initialAds.length > 0), o usuário ficava preso na tela vazia sem link
+  // de volta pras páginas que realmente têm resultado. `page` aqui já reflete a URL real (via
+  // useAdsFilters/useSearchParams), então dá pra distinguir esse caso de "nenhum anúncio pra estes
+  // filtros" de verdade (esse sim sem paginação, não faz sentido mostrá-la).
   const isPageOverflow = initialAds.length === 0 && initialTotal > 0 && page > totalPages;
 
   const contextValue = {
@@ -232,33 +221,26 @@ export default function AdsBrowser({
     lat, lng, raio, setRaio,
     precoMin, setPrecoMin, precoMax, setPrecoMax, setPrice, moeda,
     destaque, setDestaque, negociavel, setNegociavel,
-    // BUG CORRIGIDO (usuário achou ao vivo, print da listagem): o chip
-    // "Filtros Ativos" já avisava quando a busca geográfica amplia sozinha
-    // (cidade sem anúncio → estado/país/tudo), mas a própria barra lateral
-    // (país/estado/cidade selecionados, raio em km destacado) continuava
-    // parecendo uma restrição real em vigor — nenhum dos dois refletia que
-    // a busca de verdade já tinha sido ampliada. AdsSidebar usa isso pra
-    // não destacar nenhum raio como "ativo" quando o nível alcançado já
-    // passou de radius_wide (estado/país/tudo).
+    // O chip "Filtros Ativos" já avisava quando a busca geográfica amplia sozinha (cidade sem anúncio
+    // → estado/país/tudo), mas a própria barra lateral (país/estado/cidade selecionados, raio em km
+    // destacado) continuava parecendo uma restrição real em vigor — nenhum dos dois refletia que a
+    // busca de verdade já tinha sido ampliada. AdsSidebar usa isso pra não destacar nenhum raio como
+    // "ativo" quando o nível alcançado já passou de radius_wide (estado/país/tudo).
     geoFallback,
   };
 
   const currentCatName = displayCategoria ? (categories.find(c => c.id === displayCategoria)?.[lang === 'es' ? 'name_es' : 'name_pt'] || displayCategoria) : '';
 
-  // GAP CORRIGIDO (sugestão de usabilidade): "Limpar Filtros e Tentar
-  // Novamente" apagava TUDO de uma vez, mesmo quando só o filtro mais
-  // específico (ex.: finalidade) é que zerou os resultados. Sugere remover
-  // só o filtro mais restritivo primeiro — ordem do mais específico pro
-  // mais amplo — preservando o resto da busca já feita.
+  // "Limpar Filtros e Tentar Novamente" apagava TUDO de uma vez, mesmo quando só o filtro mais
+  // específico (ex.: finalidade) é que zerou os resultados. Sugere remover só o filtro mais restritivo
+  // primeiro — ordem do mais específico pro mais amplo — preservando o resto da busca já feita.
   function getNarrowestFilterRemoval(): { label: string; action: () => void } | null {
     if (finalidade) {
-      // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário):
-      // quando `finalidade` pertence a uma categoria DIFERENTE da
-      // atualmente selecionada (ex.: URL editada manualmente, ou troca de
-      // categoria sem limpar finalidade), getPurposeOptions(categoria) não
-      // encontra o valor — o fallback mostrava o slug cru do banco (ex.:
-      // "reproducao") em vez de um rótulo traduzido, sem sentido pro
-      // usuário. Rótulo genérico em vez do valor bruto.
+      // Quando `finalidade` pertence a uma categoria DIFERENTE da atualmente selecionada (ex.: URL
+      // editada manualmente, ou troca de categoria sem limpar finalidade),
+      // getPurposeOptions(categoria) não encontra o valor — o fallback mostrava o slug cru do banco
+      // (ex.: "reproducao") em vez de um rótulo traduzido, sem sentido pro usuário. Rótulo genérico em
+      // vez do valor bruto.
       const label = getPurposeOptions(displayCategoria).find(p => p.value === finalidade)?.[lang === 'es' ? 'label_es' : 'label_pt'] || T.unknownFilterLabel;
       return { label, action: () => setFinalidade('') };
     }
@@ -276,13 +258,11 @@ export default function AdsBrowser({
     if (precoMin || precoMax) {
       return { label: T.priceRangeLabel, action: () => setPrice('', '') };
     }
-    // GAP CORRIGIDO (auditoria de usabilidade): a cadeia de prioridade nunca
-    // considerava cidade/estado/país, mesmo esta localização sendo aplicada
-    // automaticamente via geolocalização (ActiveFiltersList/useAutoGeo) sem
-    // nenhuma ação do usuário — a causa mais provável de "0 resultados" pra
-    // quem não percebeu que já estava sendo filtrado pela própria região.
-    // Cidade > estado > país (do mais específico pro mais amplo), antes de
-    // categoria.
+    // A cadeia de prioridade nunca considerava cidade/estado/país, mesmo esta localização sendo
+    // aplicada automaticamente via geolocalização (ActiveFiltersList/useAutoGeo) sem nenhuma ação do
+    // usuário — a causa mais provável de "0 resultados" pra quem não percebeu que já estava sendo
+    // filtrado pela própria região. Cidade > estado > país (do mais específico pro mais amplo), antes
+    // de categoria.
     if (cidade) {
       return { label: cidade, action: () => setCidade('') };
     }
@@ -315,6 +295,7 @@ export default function AdsBrowser({
     return null;
   }
   const narrowestFilter = getNarrowestFilterRemoval();
+  const soBusca = !!busca && !(displayCategoria || subcategoria || finalidade || pais || estado || cidade || precoMin || precoMax || destaque || negociavel);
 
   return (
     <AdsFilterContext.Provider value={contextValue}>
@@ -367,14 +348,12 @@ export default function AdsBrowser({
 
           {/* MAIN CONTENT */}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            {/* BUG CRÍTICO CORRIGIDO (reteste do site, 2026-08-25): useAutoGeo
-                (chamado dentro de ActiveFiltersList) aplica a geolocalização
-                DO VISITANTE como filtro sempre que não há localização manual —
-                certo para /listagem ("perto de você"), errado na página de um
-                vendedor específico (AdsBrowser com sellerId): escondia TODOS
-                os anúncios de um vendedor sempre que o visitante estivesse
-                fora da cidade detectada dele, mesmo o vendedor tendo
-                anúncios ativos reais em outro lugar. */}
+            {/* useAutoGeo (chamado dentro de ActiveFiltersList) aplica a geolocalização DO
+                VISITANTE como filtro sempre que não há localização manual — certo para /listagem
+                ("perto de você"), errado na página de um vendedor específico (AdsBrowser com
+                sellerId): escondia TODOS os anúncios de um vendedor sempre que o visitante
+                estivesse fora da cidade detectada dele, mesmo o vendedor tendo anúncios ativos
+                reais em outro lugar. */}
             <ActiveFiltersList categories={categories} initialGeo={initialGeo} disableAutoGeo={!!sellerId} geoFallback={geoFallback} effectiveCategoria={displayCategoria} />
 
             {(precoMin || precoMax || ordem.startsWith('price_')) && (
@@ -390,6 +369,7 @@ export default function AdsBrowser({
                 {buscaCorrigida ? T.corrigida(busca, buscaCorrigida) : T.parecidos(busca)}
               </p>
             )}
+            {buscaAmpliada && !sellerId && valorNaBusca(busca) && <AjudaDaBusca />}
             {geoFallback && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--sp-3)', padding: 'var(--sp-3) var(--sp-4)', marginBottom: 'var(--sp-4)', background: 'var(--clr-primary-pale)', color: 'var(--clr-primary-mid)', borderRadius: 'var(--r-md)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
@@ -403,15 +383,12 @@ export default function AdsBrowser({
                   <div style={{ width: '80px', height: '80px', background: 'var(--clr-primary-pale)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', marginBottom: 'var(--sp-6)', color: 'var(--clr-primary)', boxShadow: '0 0 0 10px rgba(34,197,94,0.05)' }}>🔍</div>
                   <h3 style={{ fontSize: 'var(--fs-xl)', fontWeight: 800, color: 'var(--clr-text)', marginBottom: 'var(--sp-2)', letterSpacing: '-0.02em' }}>{T.emptyOverflowTitle}</h3>
                   <p style={{ color: 'var(--clr-text-muted)', fontSize: 'var(--fs-base)', maxWidth: '360px', marginBottom: 'var(--sp-8)', lineHeight: 1.6 }}>{T.emptyOverflowDesc(initialTotal, totalPages)}</p>
-                  {/* GAP CORRIGIDO (revalidação independente pós-deploy):
-                      reaproveitar ListagemPagination aqui fazia "Anterior"
-                      sempre decrementar 1 (page-1) — em overflow extremo
-                      (ex.: ?page=99999 numa busca com só 51 páginas reais),
-                      page-1 (99998) continua tão inválida quanto a original,
-                      exigindo dezenas de milhares de cliques pra voltar a
-                      algo real. Link direto pra ÚLTIMA página válida
-                      (totalPages) resolve em 1 clique, em vez de decrementar
-                      de 1 em 1. */}
+                  {/* Reaproveitar ListagemPagination aqui fazia "Anterior" sempre decrementar 1
+                      (page-1) — em overflow extremo (ex.: ?page=99999 numa busca com só 51 páginas
+                      reais), page-1 (99998) continua tão inválida quanto a original, exigindo
+                      dezenas de milhares de cliques pra voltar a algo real. Link direto pra ÚLTIMA
+                      página válida (totalPages) resolve em 1 clique, em vez de decrementar de 1 em
+                      1. */}
                   <button onClick={() => setPage(totalPages)} className="btn btn--primary" style={{ padding: '12px 32px' }}>
                     {T.emptyOverflowBackBtn(totalPages)}
                   </button>
@@ -420,7 +397,8 @@ export default function AdsBrowser({
                 <div style={{ textAlign: 'center', padding: 'var(--sp-20) var(--sp-8)', background: 'var(--clr-surface)', borderRadius: 'var(--r-2xl)', border: '1px dashed var(--clr-border)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: 'var(--shadow-sm)' }}>
                   <div style={{ width: '80px', height: '80px', background: 'var(--clr-primary-pale)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', marginBottom: 'var(--sp-6)', color: 'var(--clr-primary)', boxShadow: '0 0 0 10px rgba(34,197,94,0.05)' }}>🔍</div>
                   <h3 style={{ fontSize: 'var(--fs-xl)', fontWeight: 800, color: 'var(--clr-text)', marginBottom: 'var(--sp-2)', letterSpacing: '-0.02em' }}>{T.emptyTitle}</h3>
-                  <p style={{ color: 'var(--clr-text-muted)', fontSize: 'var(--fs-base)', maxWidth: '360px', marginBottom: 'var(--sp-8)', lineHeight: 1.6 }}>{sellerId && !hasFilters ? T.semAnuncios : T.emptyDesc}</p>
+                  <p style={{ color: 'var(--clr-text-muted)', fontSize: 'var(--fs-base)', maxWidth: '360px', marginBottom: 'var(--sp-8)', lineHeight: 1.6 }}>{sellerId && !hasFilters ? T.semAnuncios : soBusca ? T.emptyDescBusca : T.emptyDesc}</p>
+                  {!sellerId && <AjudaDaBusca />}
                   {sellerId && !hasFilters ? (
                     <Link href={localizedPath('/listagem', lang as 'pt' | 'es')} className="btn btn--primary" style={{ padding: '12px 32px' }}>{T.verTodos}</Link>
                   ) : narrowestFilter ? (

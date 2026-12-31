@@ -38,12 +38,10 @@ export async function lerCupom({ supabase, user, couponCode, tx }: {
       (!couponData.valid_until || new Date(couponData.valid_until) >= new Date()) &&
       (!couponData.max_uses || couponData.usage_count < couponData.max_uses)
 
-    // BUG CORRIGIDO: quando o cupom deixava de ser válido bem entre o
-    // usuário aplicá-lo (checagem client-side em CheckoutModal) e o envio
-    // do pagamento — ex.: outra pessoa esgotou o último uso nesse
-    // intervalo —, esta rota simplesmente ignorava o cupom em silêncio e
-    // cobrava o preço cheio, sem avisar. O usuário via "cupom aplicado"
-    // na tela e era cobrado o valor sem desconto, sem nenhum erro.
+    // Quando o cupom deixava de ser válido bem entre o usuário aplicá-lo (checagem client-side em
+    // CheckoutModal) e o envio do pagamento — ex.: outra pessoa esgotou o último uso nesse intervalo
+    // —, esta rota simplesmente ignorava o cupom em silêncio e cobrava o preço cheio, sem avisar. O
+    // usuário via "cupom aplicado" na tela e era cobrado o valor sem desconto, sem nenhum erro.
     if (!valido) {
       return NextResponse.json({ error: tx.couponInvalid }, { status: 400 })
     }

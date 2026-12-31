@@ -61,8 +61,8 @@ interface Mensagem {
   content: string;
   created_at: string;
   read_at: string | null;
-  sender?: { name?: string | null } | null;
-  receiver?: { name?: string | null } | null;
+  sender?: { name?: string | null; display_name?: string | null } | null;
+  receiver?: { name?: string | null; display_name?: string | null } | null;
   ads?: { title_pt?: string | null; title_es?: string | null; slug?: string | null; status?: string | null } | null;
 }
 
@@ -93,10 +93,9 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
   const fimRef = useRef<HTMLDivElement>(null);
   const { mutate: mutarGlobal } = useSWRConfig();
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): `error` do useSWR não
-  // era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI
-  // de "você ainda não tem conversas", indistinguível de um usuário sem
-  // mensagens de verdade. MyAdsTab.tsx já tinha esse tratamento correto.
+  // `error` do useSWR não era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI de
+  // "você ainda não tem conversas", indistinguível de um usuário sem mensagens de verdade.
+  // MyAdsTab.tsx já tinha esse tratamento correto.
   const [limite, setLimite] = useState(200);
   const { data: messages = [], error, isLoading, isValidating, mutate } = useSWR(
     userId ? ['myMessages', userId, limite] : null,
@@ -157,12 +156,10 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
           key,
           adId: msg.ad_id,
           otherId,
-          otherName: otherProfile?.name || t.user,
-          // BUG CORRIGIDO (auditoria i18n, 2026-08-27): checava title_pt
-          // primeiro sem olhar o idioma ativo — com ES selecionado, um
-          // anúncio com title_es preenchido continuava mostrando o título
-          // em português na lista de conversas. Mesmo padrão de fallback
-          // já usado em AdCard.tsx (title_es só se existir, senão title_pt).
+          otherName: otherProfile?.display_name || otherProfile?.name || t.user,
+          // Checava title_pt primeiro sem olhar o idioma ativo — com ES selecionado, um anúncio com
+          // title_es preenchido continuava mostrando o título em português na lista de conversas.
+          // Mesmo padrão de fallback já usado em AdCard.tsx (title_es só se existir, senão title_pt).
           adTitle: (lang === 'es' && msg.ads?.title_es ? msg.ads.title_es : msg.ads?.title_pt) || t.ad,
           adSlug: (msg.ads?.status === 'active' && msg.ads.slug) || null,
           messages: [],
@@ -314,10 +311,9 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
       ) : error ? (
         <div className={styles.emptyState}>{t.loadError}</div>
       ) : convList.length === 0 ? (
-        // BUG CORRIGIDO (achado de usabilidade): quando havia conversas mas a
-        // busca não encontrava nenhuma, aparecia o mesmo onboarding de "você
-        // ainda não tem conversas" — confuso pra quem sabe que já tem
-        // conversas, só o termo buscado não bateu com nenhuma.
+        // Quando havia conversas mas a busca não encontrava nenhuma, aparecia o mesmo onboarding de
+        // "você ainda não tem conversas" — confuso pra quem sabe que já tem conversas, só o termo
+        // buscado não bateu com nenhuma.
         search.trim() && Object.keys(conversations).length > 0 ? (
           <div className={styles.emptyState}>
             <h3 className={styles.emptyStateTitle}>{t.noResultsTitle.replace('{search}', search)}</h3>

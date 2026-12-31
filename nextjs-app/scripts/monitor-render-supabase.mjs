@@ -196,11 +196,13 @@ async function checkSupabase(db, state) {
 async function sampleProdMemory(db, state, metrics) {
   const findings = [];
   try {
-    // Com HEALTH_TOKEN configurado no site, memória/uptime só saem para quem
-    // manda o mesmo valor (ver app/(public)/api/health/route.ts).
+    // Memória e uptime só saem para quem manda HEALTH_TOKEN ou, sem ele, CRON_SECRET
+    // (ver app/(public)/api/health/route.ts).
+    let token = process.env.HEALTH_TOKEN;
+    try { token ||= getEnv('CRON_SECRET'); } catch { /* sem o segredo, só o status */ }
     const res = await fetch(PROD_HEALTH_URL, {
       signal: AbortSignal.timeout(15000),
-      headers: process.env.HEALTH_TOKEN ? { 'x-health-token': process.env.HEALTH_TOKEN } : {},
+      headers: token ? { 'x-health-token': token } : {},
     });
     if (!res.ok) {
       findings.push(`/api/health em produção respondeu HTTP ${res.status}`);

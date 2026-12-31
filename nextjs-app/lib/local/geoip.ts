@@ -1,10 +1,9 @@
 /**
  * Geolocalização por IP — 2 provedores HTTPS em cascata. Extraído de
- * app/(public)/api/geoip/route.ts (GAP CORRIGIDO: "burlar localização para
- * contratar assinatura em outra moeda", 2026-09-01) pra poder ser reusado
- * como fonte AUTORITATIVA de país no momento de cobrar (app/api/checkout/
- * route.ts e app/api/checkout/init/route.ts), não só na pré-visualização
- * pública de preços em /planos.
+ * app/(public)/api/geoip/route.ts ("burlar localização para contratar assinatura em outra moeda",
+ * 2026-09-01) pra poder ser reusado como fonte AUTORITATIVA de país no momento de cobrar
+ * (app/api/checkout/route.ts e app/api/checkout/init/route.ts), não só na pré-visualização pública
+ * de preços em /planos.
  *
  * Por quê isto importa pra cobrança: profiles.country é um campo que o
  * próprio usuário edita livremente (grant de UPDATE em
@@ -17,24 +16,19 @@
  * fonte de verdade nova para esse caso — profiles.country continua editável
  * e continua sendo usado pra tudo que NÃO é decisão financeira.
  *
- * BUG CRÍTICO CORRIGIDO (achado ao vivo, teste de estresse completo,
- * 2026-09-01, MESMO DIA da correção acima): a primeira versão desta correção
- * usava resolverIpConfiavel() (lib/seguranca/ip-utils.ts) pra decidir QUAL IP consultar
- * — mas essa função, pensada pra rate limit/exibição (onde falhar aberto é
- * aceitável), tem um fallback pra 'x-real-ip' e pro último item de
- * 'x-forwarded-for'. Só 'x-vercel-forwarded-for' é garantidamente
- * sobrescrito pela plataforma (Vercel) antes da requisição chegar aqui — os
- * outros dois são repassados sem modificação por este app (não há proxy
- * reverso adicional na frente que os defina de verdade), então um cliente
- * podia simplesmente mandar o header 'X-Real-IP: <qualquer IP>' e reabrir
- * EXATAMENTE o mesmo bypass de moeda/gateway que a correção original dizia
- * ter fechado. Confirmado ao vivo contra este mesmo dev server: sem header
- * resolve Brasil, com 'x-real-ip: 8.8.8.8' resolve Estados Unidos. Por isso
- * a resolução de IP usada AQUI (decisão financeira) é deliberadamente mais
- * estrita que a de app/(public)/api/geoip/route.ts (só exibição, onde o
- * fallback mais permissivo de resolverIpConfiavel continua correto/desejado
- * — maximiza detecção fora da Vercel sem nenhum risco financeiro) — ver
- * resolverIpAutoritativo() abaixo, que não tem fallback nenhum.
+ * A primeira versão desta correção usava resolverIpConfiavel() (lib/seguranca/ip-utils.ts) pra
+ * decidir QUAL IP consultar — mas essa função, pensada pra rate limit/exibição (onde falhar aberto
+ * é aceitável), tem um fallback pra 'x-real-ip' e pro último item de 'x-forwarded-for'. Só
+ * 'x-vercel-forwarded-for' é garantidamente sobrescrito pela plataforma (Vercel) antes da
+ * requisição chegar aqui — os outros dois são repassados sem modificação por este app (não há
+ * proxy reverso adicional na frente que os defina de verdade), então um cliente podia simplesmente
+ * mandar o header 'X-Real-IP: <qualquer IP>' e reabrir EXATAMENTE o mesmo bypass de moeda/gateway
+ * que a correção original dizia ter fechado. Confirmado ao vivo contra este mesmo dev server: sem
+ * header resolve Brasil, com 'x-real-ip: 8.8.8.8' resolve Estados Unidos. Por isso a resolução de
+ * IP usada AQUI (decisão financeira) é deliberadamente mais estrita que a de
+ * app/(public)/api/geoip/route.ts (só exibição, onde o fallback mais permissivo de
+ * resolverIpConfiavel continua correto/desejado — maximiza detecção fora da Vercel sem nenhum
+ * risco financeiro) — ver resolverIpAutoritativo() abaixo, que não tem fallback nenhum.
  */
 import { resolverIpConfiavel, isValidIp, isLocalIp } from '@/lib/seguranca/ip-utils';
 
@@ -46,22 +40,17 @@ import { resolverIpConfiavel, isValidIp, isLocalIp } from '@/lib/seguranca/ip-ut
  * fallback pra profiles.country, nunca como "assume nacional" ou
  * "assume internacional" às cegas).
  *
- * BUG CRÍTICO CORRIGIDO (migração Vercel -> Render, achado ao vivo,
- * 2026-09-24): x-vercel-forwarded-for nunca é setado fora da Vercel — no
- * Render este header chega sempre vazio, fazendo resolveCountryCode()
- * devolver `null` SEMPRE, e o checkout cair pro fallback de
- * profiles.country em TODA requisição (reabrindo silenciosamente o exploit
- * de moeda/gateway documentado no topo deste arquivo). Confirmado ao vivo
- * via endpoint de debug temporário: cf-connecting-ip chega com o IP real do
- * cliente em toda requisição de produção. Tem a mesma garantia de
- * plataforma que x-vercel-forwarded-for tinha — o Cloudflare que fica na
- * frente de 100% do tráfego do Render sobrescreve esse header na borda a
- * cada requisição, então o cliente não consegue forjá-lo (comportamento
- * documentado do Cloudflare, não uma suposição). Mantém
- * x-vercel-forwarded-for como alternativa secundária (redeploy futuro na
- * Vercel, preview env) — continua sem cair pra x-real-ip/x-forwarded-for
- * aqui, essa estrita ausência de fallback é o ponto central deste
- * comentário desde a correção original.
+ * x-vercel-forwarded-for nunca é setado fora da Vercel — no Render este header chega sempre vazio,
+ * fazendo resolveCountryCode() devolver `null` SEMPRE, e o checkout cair pro fallback de
+ * profiles.country em TODA requisição (reabrindo silenciosamente o exploit de moeda/gateway
+ * documentado no topo deste arquivo). Confirmado ao vivo via endpoint de debug temporário:
+ * cf-connecting-ip chega com o IP real do cliente em toda requisição de produção. Tem a mesma
+ * garantia de plataforma que x-vercel-forwarded-for tinha — o Cloudflare que fica na frente de
+ * 100% do tráfego do Render sobrescreve esse header na borda a cada requisição, então o cliente
+ * não consegue forjá-lo (comportamento documentado do Cloudflare, não uma suposição). Mantém
+ * x-vercel-forwarded-for como alternativa secundária (redeploy futuro na Vercel, preview env) —
+ * continua sem cair pra x-real-ip/x-forwarded-for aqui, essa estrita ausência de fallback é o
+ * ponto central deste comentário desde a correção original.
  */
 function resolverIpAutoritativo(headers: Headers): string | null {
   const cf = headers.get('cf-connecting-ip')?.trim();
@@ -104,11 +93,9 @@ export type GeoResult = {
   stateCode:   string | null;
   country:     string | null;   // nome localizado: "Brasil" / "Estados Unidos"
   countryCode: string | null;   // ISO-2 cru: "BR"
-  // BUG CORRIGIDO (achado ao vivo pelo usuário, plano cascata+raio): os 3
-  // provedores já devolvem latitude/longitude — só nunca eram lidos. Sem
-  // isso, a busca por raio em KM (lib/services/ads.service.ts) não tinha
-  // como saber onde o visitante está quando o GPS do navegador é negado
-  // (o caso mais comum — só o IP fica disponível).
+  // Os 3 provedores já devolvem latitude/longitude — só nunca eram lidos. Sem isso, a busca por raio
+  // em KM (lib/services/ads.service.ts) não tinha como saber onde o visitante está quando o GPS do
+  // navegador é negado (o caso mais comum — só o IP fica disponível).
   lat: number | null;
   lng: number | null;
 };
@@ -190,18 +177,14 @@ async function lookupByIpSemCache(ip: string, local: boolean, lang: 'pt' | 'es')
     console.warn('[geoip] ipapi.co falhou:', e);
   }
 
-  // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): havia um 3º provedor aqui (ip-api.com) em HTTP PURO — sem
-  // TLS, o IP do visitante ia em texto claro pra internet, e a resposta
-  // (usada até na decisão financeira via resolveCountryCode) não tinha
-  // nenhuma verificação de integridade contra adulteração on-path.
-  // Confirmado ao vivo que não dá pra só trocar pra https://: o tier
-  // gratuito do ip-api.com recusa HTTPS (`curl -s https://ip-api.com/...`
-  // devolve 403/"status":"fail" — HTTPS só no plano Pro pago deles).
-  // Removido em vez de mantido quebrado — os outros 2 provedores (ipwho.is,
-  // ipapi.co) já são HTTPS; perder o 3º só torna ligeiramente mais provável
-  // cair no fallback de profiles.country (resolveCountryCode) ou "sem
-  // localização" (resolveGeo), nunca um novo risco de segurança.
+  // Havia um 3º provedor aqui (ip-api.com) em HTTP PURO — sem TLS, o IP do visitante ia em texto claro
+  // pra internet, e a resposta (usada até na decisão financeira via resolveCountryCode) não tinha
+  // nenhuma verificação de integridade contra adulteração on-path. Confirmado ao vivo que não dá pra
+  // só trocar pra https://: o tier gratuito do ip-api.com recusa HTTPS (`curl -s
+  // https://ip-api.com/...` devolve 403/"status":"fail" — HTTPS só no plano Pro pago deles). Removido
+  // em vez de mantido quebrado — os outros 2 provedores (ipwho.is, ipapi.co) já são HTTPS; perder o 3º
+  // só torna ligeiramente mais provável cair no fallback de profiles.country (resolveCountryCode) ou
+  // "sem localização" (resolveGeo), nunca um novo risco de segurança.
   console.warn('[geoip] todos os provedores falharam para IP:', ip);
   return null;
 }

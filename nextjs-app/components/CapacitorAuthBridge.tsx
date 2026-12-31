@@ -7,13 +7,11 @@ import { Browser } from '@capacitor/browser';
 import { getSupabase, NATIVE_GOOGLE_NEXT_KEY } from '@/lib/supabase';
 import { getSafeRedirect } from '@/lib/seguranca/safe-redirect';
 
-// BUG CORRIGIDO (app Android/iOS): metade do fix do login com Google
-// dentro do app nativo — a outra metade é lib/supabase.ts::loginWithGoogle,
-// que abre a tela de consentimento no navegador do SISTEMA (não na WebView
-// do app, que o Google bloqueia) e manda o retorno pro esquema de URL
-// customizado do app (br.com.tauzeclass.app://auth-callback) em vez de uma
-// URL https normal — só assim o sistema operacional entrega esse retorno
-// de volta pro app em vez de deixá-lo preso no navegador do sistema.
+// Metade do fix do login com Google dentro do app nativo — a outra metade é
+// lib/supabase.ts::loginWithGoogle, que abre a tela de consentimento no navegador do SISTEMA (não na
+// WebView do app, que o Google bloqueia) e manda o retorno pro esquema de URL customizado do app
+// (br.com.tauzeclass.app://auth-callback) em vez de uma URL https normal — só assim o sistema
+// operacional entrega esse retorno de volta pro app em vez de deixá-lo preso no navegador do sistema.
 //
 // Este componente escuta esse retorno (evento nativo 'appUrlOpen', só
 // existe dentro do app — nunca dispara no site normal) e termina o login:
@@ -46,11 +44,8 @@ export function CapacitorAuthBridge() {
       if (url.hostname !== 'auth-callback' && url.pathname !== '/auth-callback') return;
 
       const code = url.searchParams.get('code');
-      // BUG CORRIGIDO (validação da allow-list do Supabase — ver o
-      // comentário grande em lib/supabase.ts::loginWithGoogle): o destino
-      // pós-login nunca viaja mais na URL (nem como "?next="), pra
-      // redirectTo pedido ficar idêntico à entrada exata cadastrada na
-      // allow-list. Lido de volta do localStorage, escrito por
+      // O destino pós-login nunca viaja mais na URL (nem como "?next="), pra redirectTo pedido ficar
+      // idêntico à entrada exata cadastrada na allow-list. Lido de volta do localStorage, escrito por
       // loginWithGoogle() logo antes de abrir o navegador do sistema.
       let next = '/painel';
       try {

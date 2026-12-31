@@ -18,7 +18,7 @@
   .sticky-cta-mobile {
     display: block;
     position: fixed;
-    bottom: var(--cookie-h, 0px); /* sobe com o aviso de cookies aberto */
+    bottom: 0;
     left: 0;
     right: 0;
     background: rgba(255, 255, 255, 0.95);
@@ -30,6 +30,9 @@
     border-top: 1px solid rgba(0,0,0,0.05);
   }
   
+  /* Os dois juntos cobriam título e preço: enquanto o aviso de cookies está aberto, só ele aparece. */
+  body:has(.cookie-consent) .sticky-cta-mobile { display: none; }
+
   .ad-mobile-cta-price-label {
     display: block;
     font-size: 0.75rem;
@@ -58,7 +61,7 @@
   
   /* Prevent content from being hidden behind the sticky footer */
   body {
-    padding-bottom: 80px !important;
+    padding-bottom: max(80px, var(--cookie-h, 0px)) !important;
   }
 }
 

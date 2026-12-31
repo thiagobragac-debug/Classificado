@@ -43,7 +43,6 @@
 }
 @media (max-width: 768px) {
   :root { --header-h: 62px; }
-  .header-search { display: none; }
   .header-nav { display: none; }
   /* BUG CORRIGIDO (validação do zero, rodada 6): esta regra escondia
      QUALQUER elemento .lang-toggle no mobile — inclusive o toggle fixo de

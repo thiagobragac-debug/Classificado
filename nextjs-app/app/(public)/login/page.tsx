@@ -9,9 +9,8 @@ import { AuthContainer } from './components/AuthContainer'
 import { LangToggle } from './components/LangToggle'
 import { getLocale } from '@/lib/idioma/locale-server'
 
-// BUG CORRIGIDO (auditoria completa de i18n): metadata era um objeto estático
-// sempre em português — visitantes com tc_lang=es viam title/description em
-// PT. Mesmo padrão de app/(public)/planos/page.tsx.
+// Metadata era um objeto estático sempre em português — visitantes com tc_lang=es viam
+// title/description em PT. Mesmo padrão de app/(public)/planos/page.tsx.
 const METADATA_I18N = {
   pt: {
     title: 'Login',
@@ -37,10 +36,8 @@ const getCachedPlatformLogo = unstable_cache(
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON)
       const { data, error } = await supabase.from('platform_settings').select('value').eq('key', 'tc_logo_url').maybeSingle()
       if (error) throw new Error(error.message)
-      // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): blocklist
-      // `startsWith('javascript')` bypassável (maiúsculas, espaço/tab
-      // inicial) — mesma allowlist de protocolo já usada em
-      // components/Header.tsx::sanitizeLogoUrl.
+      // Blocklist `startsWith('javascript')` bypassável (maiúsculas, espaço/tab inicial) — mesma
+      // allowlist de protocolo já usada em components/Header.tsx::sanitizeLogoUrl.
       if (data?.value) {
         try {
           const parsed = new URL(data.value)

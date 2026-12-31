@@ -19,7 +19,7 @@ export default function ResumoDoPlano({ resumo, gatewayConfig, planName, billing
   lang: Lang
   t: Textos
 }) {
-  const { basePrice, finalPrice, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, avisoHoje, renovaNota, currencySymbol } = resumo
+  const { basePrice, finalPrice, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, avisoHoje, renovaNota, cupomNoLugarDaPromo, currencySymbol } = resumo
   return (
     <>
     {/* Plan summary */}
@@ -60,6 +60,10 @@ export default function ResumoDoPlano({ resumo, gatewayConfig, planName, billing
       >
         {promoDisclosure}
       </div>
+    )}
+
+    {!initializing && cupomNoLugarDaPromo && (
+      <p role="note" style={{ margin: '0 0 1rem', color: '#78350f', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: '10px', padding: '0.75rem 1rem', fontSize: '0.88rem', lineHeight: 1.45 }}>{cupomNoLugarDaPromo}</p>
     )}
 
     {!initializing && renovaNota && (

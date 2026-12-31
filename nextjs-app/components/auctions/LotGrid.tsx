@@ -17,11 +17,9 @@ import { useLotesAoVivo } from './useLotesAoVivo';
 import { LotData } from './LotBiddingModal';
 import LotBiddingModal from './LotBiddingModal';
 
-// BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): componente inteiro
-// (estado vazio, "LOTE N", indicador de vencedor, LANCE ATUAL/INICIAL,
-// botão "Dar Lance"/"Ver Lote") ficava fixo em português mesmo com ES
-// selecionado — nunca importava useLang(). Strings novas que não existem
-// no dicionário global (lib/constants.ts) seguem o mesmo padrão local já
+// Componente inteiro (estado vazio, "LOTE N", indicador de vencedor, LANCE ATUAL/INICIAL, botão "Dar
+// Lance"/"Ver Lote") ficava fixo em português mesmo com ES selecionado — nunca importava useLang().
+// Strings novas que não existem no dicionário global (lib/constants.ts) seguem o mesmo padrão local já
 // usado em components/ads/AdsSidebar.tsx.
 const TRANSLATIONS = {
   pt: {
@@ -54,17 +52,15 @@ interface LotGridProps {
   isCancelled?: boolean;
   // false = só vitrine: o banco recusa qualquer lance neste leilão.
   aceitaLances?: boolean;
-  // BUG CORRIGIDO (varredura cruzada de cenários): sem isso, um leilão
-  // encerrado (status='closed') caía no mesmo branch !isLive de um leilão
-  // AGENDADO no modal de lance, mostrando "ainda não está ao vivo" pra um
-  // leilão que já terminou.
+  // Sem isso, um leilão encerrado (status='closed') caía no mesmo branch !isLive de um leilão AGENDADO
+  // no modal de lance, mostrando "ainda não está ao vivo" pra um leilão que já terminou.
   isClosed?: boolean;
   userId?: string;
-  // BUG CORRIGIDO (3ª varredura): auction_events.step nunca chegava até o
-  // modal de lances — necessário para calcular o mínimo real de lance.
+  // auction_events.step nunca chegava até o modal de lances — necessário para calcular o mínimo real
+  // de lance.
   step?: number;
-  // BUG CORRIGIDO (3ª varredura): usado para filtrar a subscription do
-  // Supabase Realtime (postgres_changes) só nos lotes deste leilão.
+  // Usado para filtrar a subscription do Supabase Realtime (postgres_changes) só nos lotes deste
+  // leilão.
   auctionId?: string;
   organizador?: string;
   // Para o endereço da página de cada lote.
@@ -105,7 +101,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
           const currentBid = lot.current_bid || lot.min_bid || 0;
           const imgFilter = isClosed || isCancelled ? 'grayscale(80%) opacity(0.85)' : 'none';
           const isWinning = estaVencendo(lot, meusLances, userId);
-          // Coluna nova (auditoria de i18n, 2026-08-26/27) — fallback pra title.
+          // Coluna nova — fallback pra title.
           const lotTitle = lang === 'es' && lot.title_es ? lot.title_es : lot.title;
 
           return (
@@ -142,12 +138,10 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
 
                 <div style={{ background: 'var(--clr-bg-alt)', padding: '0.75rem', borderRadius: '6px', marginBottom: '1rem' }}>
                   <div style={{ fontSize: '0.75rem', color: '#475569', marginBottom: '0.2rem' }}>
-                    {/* BUG CORRIGIDO (validação do zero, 3ª rodada): o rótulo
-                        dependia só de isLive — um leilão cancelado (ou
-                        encerrado) que já tinha recebido lance real mostrava
-                        "LANCE INICIAL" sobre um valor que na verdade é o
-                        último lance de verdade. Depende de existir lance
-                        real, não do status do leilão. */}
+                    {/* O rótulo dependia só de isLive — um leilão cancelado (ou encerrado) que já
+                        tinha recebido lance real mostrava "LANCE INICIAL" sobre um valor que na
+                        verdade é o último lance de verdade. Depende de existir lance real, não do
+                        status do leilão. */}
                     {lot.current_bid ? (isClosed || isCancelled ? T.lastBid : T.currentBid) : T.initialBid}
                   </div>
                   <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#15803d' }}>

@@ -57,12 +57,9 @@ export async function tokenizarPagarme(publicKey: string, cartao: Cartao, erro: 
   })
   const tokData = await tokRes.json()
   if (!tokRes.ok || !tokData.id) {
-    // BUG CORRIGIDO (achado ao vivo via workflow de auditoria,
-    // 2026-09-25): tokData.message é a mensagem crua da API da Pagar.me
-    // (sem locale, tipicamente PT/EN) — vazava sem tradução pro
-    // visitante ES, diferente dos caminhos Stripe/Mercado Pago neste
-    // mesmo arquivo, que já passam locale explícito. Usa sempre o texto
-    // traduzido local, igual aos outros gateways.
+    // tokData.message é a mensagem crua da API da Pagar.me (sem locale, tipicamente PT/EN) — vazava
+    // sem tradução pro visitante ES, diferente dos caminhos Stripe/Mercado Pago neste mesmo arquivo,
+    // que já passam locale explícito. Usa sempre o texto traduzido local, igual aos outros gateways.
     throw new Error(erro)
   }
   return tokData.id

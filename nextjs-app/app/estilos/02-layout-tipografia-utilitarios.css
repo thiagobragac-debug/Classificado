@@ -6,11 +6,9 @@
   padding-inline: var(--container-px);
 }
 .section { padding-block: var(--sp-12) var(--sp-16); }
-.section--lg { padding-block: var(--sp-16) var(--sp-20); }
 
 /* ─── TYPOGRAPHY ─────────────────────────── */
 h1,h2,h3,h4,h5,h6 { font-family: var(--font-display); line-height: 1.2; font-weight: 700; }
-.text-muted    { color: var(--clr-text-muted); }
 
 /* ─── UTILITIES ──────────────────────────── */
 .sr-only {
@@ -24,5 +22,3 @@ h1,h2,h3,h4,h5,h6 { font-family: var(--font-display); line-height: 1.2; font-wei
   white-space: nowrap;
   border-width: 0;
 }
-.text-accent   { color: var(--clr-accent); }
-.text-primary  { color: var(--clr-primary-mid); }

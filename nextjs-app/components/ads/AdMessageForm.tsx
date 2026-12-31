@@ -21,6 +21,8 @@ const TRANSLATIONS = {
     rateLimited: 'Você chegou ao limite de mensagens por hora (20 no total, 8 para a mesma pessoa). Seu texto continua aqui: envie de novo em até 1 hora.',
     unavailable: 'Esta conta não está mais disponível e não recebe mensagens.',
     genericError: 'Erro ao enviar. Tente novamente.',
+    seuAnuncio: 'Este anúncio é seu. As mensagens de quem se interessar chegam em Minhas Mensagens.',
+    seuAnuncioCta: 'Abrir Minhas Mensagens',
     success: '✓ Mensagem enviada com sucesso!',
     successHint: 'O vendedor foi avisado e pode responder a qualquer momento. Acompanhe em Minhas Mensagens para não perder a resposta.',
     successCta: 'Acompanhar a resposta',
@@ -34,6 +36,8 @@ const TRANSLATIONS = {
     rateLimited: 'Llegaste al límite de mensajes por hora (20 en total, 8 para la misma persona). Tu texto sigue aquí: envíalo de nuevo en hasta 1 hora.',
     unavailable: 'Esta cuenta ya no está disponible y no recibe mensajes.',
     genericError: 'Error al enviar. Inténtalo de nuevo.',
+    seuAnuncio: 'Este anuncio es tuyo. Los mensajes de los interesados llegan a Mis Mensajes.',
+    seuAnuncioCta: 'Abrir Mis Mensajes',
     success: '✓ ¡Mensaje enviado con éxito!',
     successHint: 'Avisamos al vendedor y puede responder en cualquier momento. Sigue la conversación en Mis Mensajes para no perder la respuesta.',
     successCta: 'Seguir la respuesta',
@@ -54,30 +58,28 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
   const [msgText, setMsgText] = useState('');
   const [msgStatus, setMsgStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [msgSending, setMsgSending] = useState(false);
-  // BUG CORRIGIDO (varredura de usabilidade): a sessão só era checada dentro
-  // de sendMessage(), no clique de enviar — um visitante deslogado digitava
-  // a mensagem inteira só pra descobrir, ao clicar, que precisava logar (e
-  // perdia o texto). Agora checa ao montar e mostra um estado dedicado no
-  // lugar do textarea pra quem não está logado.
+  // A sessão só era checada dentro de sendMessage(), no clique de enviar — um visitante deslogado
+  // digitava a mensagem inteira só pra descobrir, ao clicar, que precisava logar (e perdia o texto).
+  // Agora checa ao montar e mostra um estado dedicado no lugar do textarea pra quem não está logado.
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
-
+  const [ehDono, setEhDono] = useState(false);
 
   useEffect(() => {
     let active = true;
     (async () => {
       const sb = getSupabase();
       const { data: { session } } = await sb.auth.getSession();
-      if (active) setIsLoggedIn(!!session);
+      if (!active) return;
+      setIsLoggedIn(!!session);
+      setEhDono(!!receiverId && session?.user.id === receiverId);
     })();
     return () => { active = false; };
-  }, []);
+  }, [receiverId]);
 
   const sendMessage = async () => {
     if (!msgText.trim()) return;
-    // BUG CORRIGIDO (varredura cruzada de cenários): sem receiverId
-    // (ad.user_id nulo), o clique em "Enviar Mensagem" falhava em silêncio
-    // — nenhum status de erro era mostrado, o usuário não tinha como saber
-    // por que nada aconteceu.
+    // Sem receiverId (ad.user_id nulo), o clique em "Enviar Mensagem" falhava em silêncio — nenhum
+    // status de erro era mostrado, o usuário não tinha como saber por que nada aconteceu.
     if (!receiverId) {
       setMsgStatus({ type: 'error', text: tr.genericError });
       return;
@@ -110,16 +112,16 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
 
   // id usado pelo CTA fixo mobile (app/(public)/anuncio/[id]/page.tsx) pra
   // dar scroll + foco até aqui quando o vendedor não tem WhatsApp cadastrado.
-  if (isLoggedIn === false) {
+  if (isLoggedIn === false || ehDono) {
     return (
       <div id="ad-message-form" className="msg-body" style={{ marginTop: '1rem', background: 'var(--clr-surface-alt)', padding: '1rem', borderRadius: '0.8rem' }}>
-        <p style={{ margin: 0, marginBottom: '0.75rem', color: 'var(--clr-text-muted)', fontSize: '0.9rem' }}>{tr.needLogin}</p>
+        <p style={{ margin: 0, marginBottom: '0.75rem', color: 'var(--clr-text-muted)', fontSize: '0.9rem' }}>{ehDono ? tr.seuAnuncio : tr.needLogin}</p>
         <Link
-          href={`/login?redirectTo=${encodeURIComponent(pathname || '/')}`}
+          href={ehDono ? '/painel#messages' : `/login?redirectTo=${encodeURIComponent(pathname || '/')}`}
           className="btn btn--primary"
           style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', display: 'flex', justifyContent: 'center', textDecoration: 'none' }}
         >
-          {tr.loginCta}
+          {ehDono ? tr.seuAnuncioCta : tr.loginCta}
         </Link>
       </div>
     );

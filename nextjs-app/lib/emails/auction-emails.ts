@@ -67,6 +67,27 @@ export function montarEmailMaiorLance(d: { idioma: Idioma; leilao: string; organ
   }
 }
 
+export function montarEmailCancelado(d: { idioma: Idioma; leilao: string; organizador?: string | null; contato?: string | null }) {
+  const leilao = umaLinha(d.leilao)
+  const org = d.organizador ? umaLinha(d.organizador) : ''
+  const contato = d.contato ? umaLinha(d.contato, 200) : ''
+  const lances = `${SITE_URL}/painel#bids`
+  if (d.idioma === 'es') {
+    return {
+      subject: `Remate cancelado: ${leilao}`,
+      text: ['Hola,', '', `El remate "${leilao}" fue cancelado. Tus pujas en él ya no valen y no tienes que hacer nada.`, '',
+        ...(contato ? [`Dudas con ${org || 'la casa de remates'}: ${contato}`, ''] : []),
+        `Tus pujas: ${lances}`, '', 'Tauze Class nunca pide el pago de un lote.', '', 'Tauze Class'].join('\n'),
+    }
+  }
+  return {
+    subject: `Leilão cancelado: ${leilao}`,
+    text: ['Olá,', '', `O leilão "${leilao}" foi cancelado. Seus lances nele não valem mais e você não precisa fazer nada.`, '',
+      ...(contato ? [`Dúvidas com ${org || 'a leiloeira'}: ${contato}`, ''] : []),
+      `Seus lances: ${lances}`, '', 'O Tauze Class nunca pede o pagamento de um lote.', '', 'Tauze Class'].join('\n'),
+  }
+}
+
 async function destinatario(admin: SupabaseClient, userId: string) {
   const [auth, conta, perfil] = await Promise.all([
     admin.auth.admin.getUserById(userId),
@@ -199,6 +220,57 @@ export async function avisarVencedores(auctionIds: string[]): Promise<{ enviados
   } catch (err) {
     falhas++
     console.error('[auction-emails] vencedores:', err instanceof Error ? err.message : err)
+  }
+  return { enviados, falhas }
+}
+
+/** Avisa quem deu lance em leilão cancelado: um e-mail por pessoa e leilão. Pode repetir: quem já recebeu não recebe de novo. */
+export async function avisarCancelamento(auctionIds: string[]): Promise<{ enviados: number; falhas: number }> {
+  let enviados = 0, falhas = 0
+  if (!auctionIds.length) return { enviados, falhas }
+  const admin = createAdminClient()
+  const ler = async <T>(q: PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+    const { data, error } = await q
+    if (error) throw new Error(error.message)
+    return data ?? []
+  }
+  try {
+    const leiloes = await ler(admin.from('auction_events').select('id, title, title_es, organizer, organizer_contact, organizer_site').in('id', auctionIds).eq('status', 'cancelled'))
+    for (const leilao of leiloes) {
+      const lotes = (await ler(admin.from('auction_lots').select('id').eq('auction_id', leilao.id))).map(l => l.id)
+      const pessoas = new Set<string>()
+      for (let i = 0; i < lotes.length; i += 50) {
+        for (const b of await ler(admin.from('auction_lot_bids').select('user_id').in('lot_id', lotes.slice(i, i + 50)).is('cancel_notified_at', null).limit(1000))) pessoas.add(b.user_id)
+      }
+      for (const pessoa of pessoas) {
+        const marcar = async (quando: string | null) => {
+          let n = 0
+          for (let i = 0; i < lotes.length; i += 50) {
+            const q = admin.from('auction_lot_bids').update({ cancel_notified_at: quando }).eq('user_id', pessoa).in('lot_id', lotes.slice(i, i + 50))
+            n += (await ler((quando ? q.is('cancel_notified_at', null) : q).select('id'))).length
+          }
+          return n
+        }
+        let reservado = false
+        try {
+          const { email, idioma } = await destinatario(admin, pessoa)
+          if (!email) continue
+          reservado = (await marcar(new Date().toISOString())) > 0
+          if (!reservado) continue
+          await sendEmail({ to: email, ...montarEmailCancelado({
+            idioma, leilao: (idioma === 'es' && leilao.title_es) || leilao.title, organizador: leilao.organizer, contato: leilao.organizer_contact || leilao.organizer_site,
+          }) })
+          enviados++
+        } catch (err) {
+          falhas++
+          console.error('[auction-emails] aviso de cancelamento:', err instanceof Error ? err.message : err)
+          if (reservado) await marcar(null).catch(() => {})
+        }
+      }
+    }
+  } catch (err) {
+    falhas++
+    console.error('[auction-emails] cancelamento:', err instanceof Error ? err.message : err)
   }
   return { enviados, falhas }
 }

@@ -7,6 +7,7 @@ import { Elements } from '@stripe/react-stripe-js'
 import { useAuth } from '@/components/AuthProvider'
 import { useLang } from '@/lib/idioma/lang-context'
 import { formatPrice } from '@/lib/currency'
+import { diaEmBrasilia } from '@/lib/datas/dia-brasilia'
 import { anoDoCartao, erroNoCartao } from './checkout-modal/validar-cartao'
 import { StripeCartaoForm } from './StripeCartaoForm'
 
@@ -14,7 +15,7 @@ const TEXTOS = {
   pt: {
     titulo: 'Trocar cartão', fechar: 'Fechar', carregando: 'Abrindo...',
     semCobranca: 'Nada será cobrado agora. As próximas cobranças da assinatura serão feitas no cartão novo.',
-    comAtraso: 'Há uma cobrança em atraso de {valor}. Ao confirmar, ela será feita agora no cartão novo.',
+    comAtraso: 'Há uma cobrança em atraso de {valor}. Ao confirmar, ela será feita agora no cartão novo.', valeAte: 'O pagamento é do período que já começou: o plano vale até {data}, e nesse dia vem a próxima cobrança.',
     botao: 'Salvar cartão novo', botaoAtraso: 'Trocar e pagar {valor}',
     nome: 'Nome no cartão', numero: 'Número do cartão', mes: 'Mês', ano: 'Ano', cvv: 'CVV',
     processando: 'Processando...', concluir: 'Concluir', tentarDeNovo: 'Tentar de novo', assinar: 'Ver planos',
@@ -27,7 +28,7 @@ const TEXTOS = {
   es: {
     titulo: 'Cambiar tarjeta', fechar: 'Cerrar', carregando: 'Abriendo...',
     semCobranca: 'No se cobrará nada ahora. Los próximos cobros de la suscripción se harán en la tarjeta nueva.',
-    comAtraso: 'Hay un cobro atrasado de {valor}. Al confirmar, se hará ahora en la tarjeta nueva.',
+    comAtraso: 'Hay un cobro atrasado de {valor}. Al confirmar, se hará ahora en la tarjeta nueva.', valeAte: 'El pago es del período que ya empezó: el plan vale hasta el {data}, y ese día viene el próximo cobro.',
     botao: 'Guardar tarjeta nueva', botaoAtraso: 'Cambiar y pagar {valor}',
     nome: 'Nombre en la tarjeta', numero: 'Número de la tarjeta', mes: 'Mes', ano: 'Año', cvv: 'CVV',
     processando: 'Procesando...', concluir: 'Listo', tentarDeNovo: 'Intentar de nuevo', assinar: 'Ver planes',
@@ -39,7 +40,7 @@ const TEXTOS = {
   },
 } as const
 
-type Config = { gateway: string; publicKey: string; clientSecret: string; atraso: { valor: number; moeda: string } | null }
+type Config = { gateway: string; publicKey: string; clientSecret: string; atraso: { valor: number; moeda: string; valeAte?: string } | null }
 class ErroVisivel extends Error {}
 
 const campo: React.CSSProperties = { width: '100%', padding: '12px 14px', border: '1px solid rgba(0,0,0,0.15)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box', fontSize: '1rem', color: '#1e293b' }
@@ -179,6 +180,7 @@ export default function TrocarCartaoModal({ onClose, onTrocado, onOcupado }: { o
               {config && !encerrada && (
                 <p style={{ margin: '0 0 1rem', fontSize: '.95rem', lineHeight: 1.5, ...(valor ? { background: '#fffbeb', border: '1px solid #fcd34d', color: '#78350f', borderRadius: 10, padding: '.75rem 1rem', fontWeight: 600 } : { color: '#475569' }) }}>
                   {valor ? t.comAtraso.replace('{valor}', valor) : t.semCobranca}
+                  {valor && config.atraso?.valeAte && <> {t.valeAte.replace('{data}', diaEmBrasilia(config.atraso.valeAte, lang))}</>}
                 </p>
               )}
               {erro && (

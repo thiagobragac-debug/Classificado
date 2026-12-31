@@ -10,8 +10,8 @@ import { imageUrl } from '@/lib/anuncios/storage'
 
 export interface AuctionEvent {
   id: string
-  // MIGRAÇÃO UUID→SLUG (auditoria de SEO, 2026-09-26): link do card agora
-  // sempre usa slug, nunca o id cru — ver kind abaixo pra saber qual rota.
+  // MIGRAÇÃO UUID→SLUG: link do card agora sempre usa slug, nunca o id cru — ver kind abaixo pra saber
+  // qual rota.
   slug: string
   kind: 'auction' | 'evento'
   title: string
@@ -33,30 +33,26 @@ interface EventCardProps {
 export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventCardProps) {
   const t = (key: string) => _t(key, lang)
   let day = '--';
-  // BUG CORRIGIDO (achado de usabilidade): fallback era a string literal
-  // "TBD" (inglês), único ponto não-PT/ES do produto. Agora vem do
+  // Fallback era a string literal "TBD" (inglês), único ponto não-PT/ES do produto. Agora vem do
   // dicionário PT/ES (lib/constants.ts).
   let month = t('events_date_tbd');
   let ano = '';
 
-  // GAP CORRIGIDO (auditoria completa, 2026-08-25): esta badge usava um
-  // regex próprio, mais simples que o já corrigido em page.tsx (usado só
-  // pra ordenação) — pegava a primeira palavra depois do número, sem pular
-  // conectivos como "de"/"a", então "12 de Novembro" virava "12 DE" em vez
-  // de "12 NOV". Reusa a mesma função (lib/leiloes/event-date.ts) que já lida com
-  // isso corretamente, pra badge e ordenação nunca mais divergirem.
+  // Esta badge usava um regex próprio, mais simples que o já corrigido em page.tsx (usado só pra
+  // ordenação) — pegava a primeira palavra depois do número, sem pular conectivos como "de"/"a", então
+  // "12 de Novembro" virava "12 DE" em vez de "12 NOV". Reusa a mesma função
+  // (lib/leiloes/event-date.ts) que já lida com isso corretamente, pra badge e ordenação nunca mais
+  // divergirem.
   if (ev.date) {
     const parsed = parseEventDate(ev.date);
     if (!isNaN(parsed)) {
       const dateObj = new Date(parsed);
-      // BUG CORRIGIDO (mesmo achado do leilão, 2026-09-25): getDate() usa o
-      // fuso do processo que roda o código. No servidor (Render, UTC), um
-      // evento marcado pra madrugada no fuso do Brasil (ex.: 00:30 de
-      // Brasília = 03:30 UTC do mesmo dia civil, mas o inverso também
-      // ocorre pra eventos à noite) pode cair no dia de calendário ERRADO
-      // — badge mostrando "16" quando no Brasil ainda é "15". Fixando o
-      // fuso em America/Sao_Paulo garante o dia/mês certo pro público do
-      // site, independente de onde o processo (servidor ou navegador) roda.
+      // getDate() usa o fuso do processo que roda o código. No servidor (Render, UTC), um evento
+      // marcado pra madrugada no fuso do Brasil (ex.: 00:30 de Brasília = 03:30 UTC do mesmo dia
+      // civil, mas o inverso também ocorre pra eventos à noite) pode cair no dia de calendário ERRADO
+      // — badge mostrando "16" quando no Brasil ainda é "15". Fixando o fuso em America/Sao_Paulo
+      // garante o dia/mês certo pro público do site, independente de onde o processo (servidor ou
+      // navegador) roda.
       day = dateObj.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', day: '2-digit' });
       month = dateObj.toLocaleString(lang === 'es' ? 'es-AR' : 'pt-BR', { month: 'short', timeZone: 'America/Sao_Paulo' }).replace('.', '').toUpperCase();
       ano = dateObj.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', year: 'numeric' });
@@ -79,13 +75,11 @@ export default function EventCard({ ev, lang = 'pt', encerrado = false }: EventC
           <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--clr-primary)', lineHeight: 1 }}>{day}</span>
           <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--clr-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{ano ? `${month} ${ano}` : month}</span>
         </div>}
-        {/* BUG CORRIGIDO (achado de usabilidade): nenhuma query mapeia uma
-            coluna description real (confirmado direto no banco: nem
-            `eventos` nem `auction_events` têm essa coluna) — este overlay
-            caía sempre no mesmo texto de preenchimento fixo pra TODO
-            evento, afirmando um resumo que não existe. Agora só renderiza
-            quando houver descrição de verdade (se uma coluna real for
-            adicionada e mapeada no futuro). */}
+        {/* Nenhuma query mapeia uma coluna description real (confirmado direto no banco: nem
+            `eventos` nem `auction_events` têm essa coluna) — este overlay caía sempre no mesmo
+            texto de preenchimento fixo pra TODO evento, afirmando um resumo que não existe. Agora
+            só renderiza quando houver descrição de verdade (se uma coluna real for adicionada e
+            mapeada no futuro). */}
         {ev.description && (
           <div style={{ position: 'absolute', bottom: '12px', left: '16px', right: '16px', color: 'white', fontSize: 'var(--fs-sm)', fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
             {ev.description}

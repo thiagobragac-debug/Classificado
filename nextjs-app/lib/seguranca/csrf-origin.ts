@@ -1,18 +1,13 @@
-// BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS
-// pedida pelo usuário, 2026-09-24): as rotas de mutação do admin
-// (app/api/admin/**) autenticavam só via cookie de sessão + is_admin, sem
-// nenhuma checagem de Origin/Referer — diferente de app/api/contact-seller
-// e app/api/contact, que já validam Origin contra uma allowlist como
-// proteção CSRF explícita. O risco prático já era reduzido (cookie de
-// sessão do Supabase usa sameSite: 'lax' por padrão, sem override em todo o
-// repo — bloqueia o cookie num POST cross-site clássico via <form>), mas é
-// uma camada de defesa a menos exatamente nas ações mais privilegiadas do
-// sistema (convidar e-mail arbitrário, bloquear/desbloquear usuário,
-// aprovar/rejeitar KYC, cancelar assinatura de qualquer usuário, alterar
-// chaves de gateway de pagamento). Extraído aqui (mesmo padrão já usado em
-// lib/seguranca/sanitize.ts/lib/seguranca/ip-utils.ts) em vez de copiar a allowlist em cada
-// rota — evita a mesma classe de divergência silenciosa que motivou essas
-// outras extrações.
+// As rotas de mutação do admin (app/api/admin/**) autenticavam só via cookie de sessão + is_admin, sem
+// nenhuma checagem de Origin/Referer — diferente de app/api/contact-seller e app/api/contact, que já
+// validam Origin contra uma allowlist como proteção CSRF explícita. O risco prático já era reduzido
+// (cookie de sessão do Supabase usa sameSite: 'lax' por padrão, sem override em todo o repo — bloqueia
+// o cookie num POST cross-site clássico via <form>), mas é uma camada de defesa a menos exatamente nas
+// ações mais privilegiadas do sistema (convidar e-mail arbitrário, bloquear/desbloquear usuário,
+// aprovar/rejeitar KYC, cancelar assinatura de qualquer usuário, alterar chaves de gateway de
+// pagamento). Extraído aqui (mesmo padrão já usado em
+// lib/seguranca/sanitize.ts/lib/seguranca/ip-utils.ts) em vez de copiar a allowlist em cada rota —
+// evita a mesma classe de divergência silenciosa que motivou essas outras extrações.
 const ALLOWED_ORIGINS = [
   process.env.NEXT_PUBLIC_SITE_URL,
   'https://www.tauzeclass.com.br',
@@ -46,17 +41,14 @@ const KNOWN_HOSTS = new Set(
 );
 
 /**
- * BUG CORRIGIDO (achado ao vivo, 2026-09-24): rotas que redirecionavam pra
- * `new URL(request.url).origin` mandavam o usuário pra `http://0.0.0.0:10000`
- * em produção — esse é o host:porta interno em que o processo Next escuta
- * atrás do proxy da Render, não o domínio público (login via Google OAuth e
- * logout, os dois casos reais encontrados). `x-forwarded-host`/`x-forwarded-
- * proto` são os headers que a Render de fato preenche com o domínio real que
- * o usuário acessou (só o proxy deles alcança o container, não dá pra forjar
- * de fora); validados contra os hosts conhecidos como defesa extra, com
- * NEXT_PUBLIC_SITE_URL (mesma env var já usada em isForbiddenOrigin acima)
- * como fallback seguro pros casos em que o header vem ausente/inesperado
- * (dev local, por exemplo).
+ * Rotas que redirecionavam pra `new URL(request.url).origin` mandavam o usuário pra
+ * `http://0.0.0.0:10000` em produção — esse é o host:porta interno em que o processo Next escuta
+ * atrás do proxy da Render, não o domínio público (login via Google OAuth e logout, os dois casos
+ * reais encontrados). `x-forwarded-host`/`x-forwarded- proto` são os headers que a Render de fato
+ * preenche com o domínio real que o usuário acessou (só o proxy deles alcança o container, não dá
+ * pra forjar de fora); validados contra os hosts conhecidos como defesa extra, com
+ * NEXT_PUBLIC_SITE_URL (mesma env var já usada em isForbiddenOrigin acima) como fallback seguro
+ * pros casos em que o header vem ausente/inesperado (dev local, por exemplo).
  */
 export function resolveTrustedOrigin(request: Request): string {
   const forwardedHost = request.headers.get('x-forwarded-host');

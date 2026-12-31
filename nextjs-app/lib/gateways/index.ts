@@ -16,15 +16,12 @@ import { asaasAdapter } from './asaas'
 // dois lugares, pra nunca a UI prometer um "pula o formulário" que o
 // backend não vai honrar (ou vice-versa).
 //
-// BUG CORRIGIDO (validação adversarial final): esta lista era um array
-// hardcoded mantido manualmente em paralelo à checagem REAL em
-// checkout/route.ts (`&& adapter.updateSubscriptionPlan`) — inofensivo hoje
-// porque os 4 concordam, mas divergiria em silêncio assim que alguém
-// adicionasse/removesse o método num adapter sem lembrar de atualizar
-// também esta lista. Deriva da checagem real dos 4 adapters — construir um
-// adapter é só montar o objeto de métodos (fecha sobre a chave em closure,
-// nunca a usa aqui), não faz nenhuma chamada de rede nem exige credencial
-// válida.
+// Esta lista era um array hardcoded mantido manualmente em paralelo à checagem REAL em
+// checkout/route.ts (`&& adapter.updateSubscriptionPlan`) — inofensivo hoje porque os 4 concordam, mas
+// divergiria em silêncio assim que alguém adicionasse/removesse o método num adapter sem lembrar de
+// atualizar também esta lista. Deriva da checagem real dos 4 adapters — construir um adapter é só
+// montar o objeto de métodos (fecha sobre a chave em closure, nunca a usa aqui), não faz nenhuma
+// chamada de rede nem exige credencial válida.
 const GATEWAYS_COM_TROCA_NATIVA: GatewayName[] = (['stripe', 'mercadopago', 'pagarme', 'asaas'] as const)
   .filter((name): name is GatewayName => {
     const adapter =
@@ -35,26 +32,19 @@ const GATEWAYS_COM_TROCA_NATIVA: GatewayName[] = (['stripe', 'mercadopago', 'pag
     return typeof adapter.updateSubscriptionPlan === 'function'
   })
 
-// BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-// 2026-09-24): app/api/checkout/route.ts reimplementava esta EXATA condição
-// como uma lista hardcoded própria (`gatewayName === 'stripe' || (!prorate
-// && (gatewayName === 'mercadopago' || ...))`), em vez de importar de
-// GATEWAYS_COM_TROCA_NATIVA — apesar do comentário acima já explicar
-// exatamente por que isso diverge em silêncio. Hoje as duas coincidem
-// (só é pego por um teste-espelho manual, lib/gateways/index.test.ts), mas
-// se um adapter ganhar updateSubscriptionPlan no futuro sem atualizar a
-// cópia duplicada, o downgrade cairia silenciosamente no fallback de
-// cancelar+recriar (cobrança cheia na hora) em vez de só mudar o valor da
-// próxima fatura. Extraído aqui como a ÚNICA fonte de verdade, usada tanto
-// por isNativePlanSwitchEligible (previsão) quanto diretamente por
-// checkout/route.ts (decisão real).
-// BUG CORRIGIDO (achado ao vivo no Pagar.me, 03/out/2026): a troca nativa de
-// Pagar.me/MP só altera o PREÇO do item (updateSubscriptionPlan nunca envia
-// intervalo). Premium ANUAL -> PRO MENSAL (queda de preço, sem proração) caía
-// aqui e a assinatura continuava com intervalo 'year' cobrando R$79 por ANO,
-// enquanto o banco dizia 'mensal'. Só a Stripe troca de intervalo no lugar;
-// nos demais, mudar de ciclo vai pelo cancelar-e-recriar. Asaas também troca o
-// ciclo no lugar (o PUT envia `cycle`), então segue elegível.
+// app/api/checkout/route.ts reimplementava esta EXATA condição como uma lista hardcoded própria
+// (`gatewayName === 'stripe' || (!prorate && (gatewayName === 'mercadopago' || ...))`), em vez de
+// importar de GATEWAYS_COM_TROCA_NATIVA — apesar do comentário acima já explicar exatamente por que
+// isso diverge em silêncio. Hoje as duas coincidem (só é pego por um teste-espelho manual,
+// lib/gateways/index.test.ts), mas se um adapter ganhar updateSubscriptionPlan no futuro sem atualizar
+// a cópia duplicada, o downgrade cairia silenciosamente no fallback de cancelar+recriar (cobrança
+// cheia na hora) em vez de só mudar o valor da próxima fatura. Extraído aqui como a ÚNICA fonte de
+// verdade, usada tanto por isNativePlanSwitchEligible (previsão) quanto diretamente por
+// checkout/route.ts (decisão real). A troca nativa de Pagar.me/MP só altera o PREÇO do item
+// (updateSubscriptionPlan nunca envia intervalo). Premium ANUAL -> PRO MENSAL (queda de preço, sem
+// proração) caía aqui e a assinatura continuava com intervalo 'year' cobrando R$79 por ANO, enquanto o
+// banco dizia 'mensal'. Só a Stripe troca de intervalo no lugar; nos demais, mudar de ciclo vai pelo
+// cancelar-e-recriar. Asaas também troca o ciclo no lugar (o PUT envia `cycle`), então segue elegível.
 const GATEWAYS_QUE_TROCAM_CICLO_NO_LUGAR: GatewayName[] = ['stripe', 'asaas']
 export function gatewaySuportaTrocaNativa(gatewayName: GatewayName, prorate: boolean, mudaCiclo = false): boolean {
   if (gatewayName === 'stripe') return true
@@ -68,13 +58,10 @@ export function isNativePlanSwitchEligible(params: {
   existingSubGateway: string | null | undefined
   existingSubGatewayId: string | null | undefined
   existingSubPrice: number | null | undefined
-  // BUG CORRIGIDO (achado ao vivo, teste completo de pagamento, 2026-09-01):
-  // esta função decide se o CheckoutModal pula a coleta de cartão/endereço
-  // (troca nativa) — mas não olhava pra moeda. Uma assinatura Stripe fica
-  // travada na moeda da 1ª cobrança (a API rejeita items[0][price_data] com
-  // moeda diferente da já estabelecida, confirmado ao vivo); ver o mesmo
-  // achado espelhado em app/api/checkout/route.ts, que precisa concordar
-  // exatamente com esta previsão.
+  // Esta função decide se o CheckoutModal pula a coleta de cartão/endereço (troca nativa) — mas não
+  // olhava pra moeda. Uma assinatura Stripe fica travada na moeda da 1ª cobrança (a API rejeita
+  // items[0][price_data] com moeda diferente da já estabelecida, confirmado ao vivo); ver o mesmo
+  // achado espelhado em app/api/checkout/route.ts, que precisa concordar exatamente com esta previsão.
   existingSubCurrency: string | null | undefined
   existingSubBillingCycle?: string | null
   targetBillingCycle?: string | null

@@ -1,25 +1,22 @@
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { NextResponse, after } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
 import { telefoneParaWhatsApp } from '@/lib/contas/telefone-whatsapp'
-import { avisarVencedores, lancesVencedores } from '@/lib/emails/auction-emails'
+import { avisarCancelamento, avisarVencedores, lancesVencedores } from '@/lib/emails/auction-emails'
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 // Quem deu o maior lance em cada lote de leilões ENCERRADOS.
 //  acao "contatos": nome, e-mail e telefone, para repassar à leiloeira.
+//  acao "cancelado": e-mail a todos que deram lance em leilão cancelado.
 //  acao "avisar":   e-mail para cada um (quem já recebeu não recebe de novo).
 export async function POST(request: Request) {
   if (isForbiddenOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  const { data: caller } = await supabase.from('user_secrets').select('is_admin').eq('id', user.id).single()
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+  const { erro, supabase } = await exigirAdmin()
+  if (erro) return erro
 
   const body = await lerJsonLimitado(request).catch(() => null) as { acao?: unknown; auctionIds?: unknown } | null
   const ids = body?.auctionIds
@@ -29,6 +26,10 @@ export async function POST(request: Request) {
 
   if (body?.acao === 'avisar') {
     after(() => avisarVencedores(ids))
+    return NextResponse.json({ ok: true }, { status: 202 })
+  }
+  if (body?.acao === 'cancelado') {
+    after(() => avisarCancelamento(ids))
     return NextResponse.json({ ok: true }, { status: 202 })
   }
   if (body?.acao !== 'contatos') return NextResponse.json({ error: '`acao` inválida' }, { status: 400 })

@@ -20,14 +20,11 @@ const MAX_BYTES = 4096;
 const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
 
 export async function POST(request: NextRequest) {
-  // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): único endpoint
-  // público não autenticado do projeto sem NENHUM teto de volume — um
-  // script podia martelar POST aqui indefinidamente, gerando ruído/custo no
-  // agregador de log sem limite algum. Mesmo padrão fail-open de
-  // app/api/contact/route.ts (sem IP confiável não dá pra distinguir
-  // clientes — travaria o reporte de erro pra todo mundo); limite mais
-  // folgado porque um error boundary real pode disparar mais de uma vez em
-  // rajada.
+  // Único endpoint público não autenticado do projeto sem NENHUM teto de volume — um script podia
+  // martelar POST aqui indefinidamente, gerando ruído/custo no agregador de log sem limite algum.
+  // Mesmo padrão fail-open de app/api/contact/route.ts (sem IP confiável não dá pra distinguir
+  // clientes — travaria o reporte de erro pra todo mundo); limite mais folgado porque um error
+  // boundary real pode disparar mais de uma vez em rajada.
   const ip = resolverIpConfiavel(request.headers);
   if (ip) {
     const permitido = await dentroDoLimiteFallback({

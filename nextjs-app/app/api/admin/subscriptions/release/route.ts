@@ -1,22 +1,12 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { flattenOne } from '@/lib/supabase'
 import { enviarSemBloquear, idiomaPorPais, montarEmailLiberacao } from '@/lib/emails/subscription-emails'
 
 // Quem desistiu duas vezes em 12 meses espera a decisão da equipe (lib/contas/desistencias-repetidas.ts).
-async function exigirAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { erro: NextResponse.json({ error: 'Não autenticado' }, { status: 401 }), supabase }
-  const { data: caller } = await supabase.from('user_secrets').select('is_admin').eq('id', user.id).single()
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }), supabase }
-  return { erro: null, supabase }
-}
-
 type Pessoa = { name: string | null; user_secrets: { email: string | null } | { email: string | null }[] | null }
 
 export async function GET() {

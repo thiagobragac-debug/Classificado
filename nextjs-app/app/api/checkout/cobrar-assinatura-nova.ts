@@ -36,13 +36,12 @@ export async function cobrarAssinaturaNova({ supabase, adapter, gatewayName, gat
   try {
     result = await adapter.createSubscription({ ...gatewayPlan, ...(credito ? { primeiraCobranca: credito.ate.toISOString() } : {}) }, gatewayUser, paymentData, phantomSub.id)
   } catch (gatewayError) {
-    // F12 (auditoria 12/out/2026): só uma recusa DEFINITIVA (o gateway respondeu e
-    // rejeitou) apaga a linha-âncora. Num erro AMBÍGUO (timeout/5xx/rede) o
-    // gateway pode ter criado e COBRADO a assinatura mesmo sem resposta: apagar a
-    // linha deixava o webhook sem onde casar (404 por dias), o cliente cobrado
-    // todo mês sem plano e sem linha para o reaper cancelar. Mantém 'pending':
-    // o webhook (externalReference = id desta linha) ativa se houve cobrança, e
-    // o reaper expira/cancela se não houve. O cupom é devolvido como antes.
+    // F12: só uma recusa DEFINITIVA (o gateway respondeu e rejeitou) apaga a linha-âncora. Num erro
+    // AMBÍGUO (timeout/5xx/rede) o gateway pode ter criado e COBRADO a assinatura mesmo sem resposta:
+    // apagar a linha deixava o webhook sem onde casar (404 por dias), o cliente cobrado todo mês sem
+    // plano e sem linha para o reaper cancelar. Mantém 'pending': o webhook (externalReference = id
+    // desta linha) ativa se houve cobrança, e o reaper expira/cancela se não houve. O cupom é
+    // devolvido como antes.
     if ((gatewayError as { declined?: boolean } | undefined)?.declined === true) {
       await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
     } else {
@@ -58,12 +57,10 @@ export async function cobrarAssinaturaNova({ supabase, adapter, gatewayName, gat
     if (appliedCoupon && (gatewayError as { declined?: boolean } | undefined)?.declined === true) {
       await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
     }
-    // BUG CORRIGIDO (validação do zero, 3ª rodada): antes este catch dava
-    // `throw gatewayError`, que caía no catch externo lá embaixo e
-    // devolvia gatewayError.message CRU pro cliente — mesma classe de
-    // vazamento já corrigida no bloco de troca de plano, mas nunca
-    // replicada aqui (o caminho de assinatura nova). Loga o detalhe
-    // completo só no servidor; devolve mensagem genérica.
+    // Antes este catch dava `throw gatewayError`, que caía no catch externo lá embaixo e devolvia
+    // gatewayError.message CRU pro cliente — mesma classe de vazamento já corrigida no bloco de troca
+    // de plano, mas nunca replicada aqui (o caminho de assinatura nova). Loga o detalhe completo só no
+    // servidor; devolve mensagem genérica.
     console.error('[Checkout] Gateway error creating subscription:', (gatewayError as Error).message)
     // Recusa DEFINITIVA (o gateway respondeu e rejeitou): 402 -- o modal gera
     // um checkoutId novo, porque as chaves de idempotência são por checkoutId e

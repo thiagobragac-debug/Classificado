@@ -11,6 +11,7 @@ import { assinaturaParaTrocarCartao, cobrancaEnviada, vencidaAindaCobravel } fro
 import { formatPrice } from '@/lib/currency';
 import { somarCiclo } from '@/lib/datas/somar-meses';
 import { diaEmBrasilia } from '@/lib/datas/dia-brasilia';
+import { desceDeNivel, sobeDeNivel } from '@/lib/pricing/diferenca-de-plano';
 import styles from '../painel.module.css';
 import { assinaturaADevolver, contratacao, fimDoPrazoDeDesistencia } from '@/lib/contas/desistencia';
 import { TRANSLATIONS } from './assinatura-textos'
@@ -50,21 +51,17 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
   // "Produtor PRO") em cada linha do histórico de assinaturas, sem
   // disparar uma query por linha.
   const [planNameEsByPt, setPlanNameEsByPt] = useState<Record<string, string>>({});
-  // BUG CORRIGIDO (validação adversarial final): "Continuar pagamento"
-  // linkava pra /planos pelada — subscriptions só guarda o NOME do plano
-  // (sub.plan), não o plan_id, então o cliente tinha que adivinhar e
-  // reescolher manualmente o mesmo plano/ciclo de novo. /planos?plan_id=X
-  // já existe e funciona (PricingClientUI.tsx reabre o checkout sozinho
-  // pra esse plano — mesmo mecanismo usado no redirect pós-login). Busca
-  // também o id de cada plano nesta mesma query, sem round-trip extra.
+  // "Continuar pagamento" linkava pra /planos pelada — subscriptions só guarda o NOME do plano
+  // (sub.plan), não o plan_id, então o cliente tinha que adivinhar e reescolher manualmente o mesmo
+  // plano/ciclo de novo. /planos?plan_id=X já existe e funciona (PricingClientUI.tsx reabre o checkout
+  // sozinho pra esse plano — mesmo mecanismo usado no redirect pós-login). Busca também o id de cada
+  // plano nesta mesma query, sem round-trip extra.
   const [planIdByName, setPlanIdByName] = useState<Record<string, string>>({});
   useEffect(() => {
     let cancelled = false;
-    // BUG CORRIGIDO (validação adversarial final): sem .limit(), mais um
-    // caso de query sem teto que agora roda em toda visita a /painel (ver
-    // comentário do getMyFavorites em lib/supabase.ts). Sem filtro por
-    // is_active de propósito — precisa achar também planos JÁ descontinuados
-    // que aparecem no histórico de assinaturas antigas.
+    // Sem .limit(), mais um caso de query sem teto que agora roda em toda visita a /painel (ver
+    // comentário do getMyFavorites em lib/supabase.ts). Sem filtro por is_active de propósito —
+    // precisa achar também planos JÁ descontinuados que aparecem no histórico de assinaturas antigas.
     getSupabase().from('plans').select('id, name, name_es').limit(200).then((res: { data: { id: string; name: string; name_es: string | null }[] | null }) => {
       if (cancelled || !res.data) return;
       const nameMap: Record<string, string> = {};
@@ -82,10 +79,8 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
   const planDesc = lang === 'es' && planI18n?.description_es ? planI18n.description_es : planMeta.desc;
 
   const handleCancelSubscription = async () => {
-    // BUG CORRIGIDO (achado de usabilidade): confirm() nativo usa o
-    // idioma do sistema operacional, não o PT/ES do site — MyAdsTab.tsx
-    // já usa o useConfirm() estilizado (ConfirmProvider) pro mesmo tipo
-    // de ação destrutiva.
+    // confirm() nativo usa o idioma do sistema operacional, não o PT/ES do site — MyAdsTab.tsx já usa
+    // o useConfirm() estilizado (ConfirmProvider) pro mesmo tipo de ação destrutiva.
     if (!(await confirm(t.confirmCancel, t.confirmTitle))) return;
 
     setIsCancelling(true);
@@ -109,13 +104,11 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
       setCancelMessage({ type: 'success', text: data.message || t.cancelSuccess });
       void recarregar();
     } catch(err) {
-      // BUG CORRIGIDO (validação adversarial final): todo `throw new
-      // Error(...)` acima já usa texto traduzido (t.sessionExpired,
-      // data.error vindo da API já localizada por getRequestLang(), ou
-      // t.cancelError) — mas uma falha de REDE de verdade (offline, DNS,
-      // CORS) faz o próprio fetch() lançar um TypeError nativo do
-      // navegador ("Failed to fetch"), sempre em inglês, que caía direto
-      // no mesmo err.message e vazava pro banner.
+      // Todo `throw new Error(...)` acima já usa texto traduzido (t.sessionExpired, data.error vindo
+      // da API já localizada por getRequestLang(), ou t.cancelError) — mas uma falha de REDE de
+      // verdade (offline, DNS, CORS) faz o próprio fetch() lançar um TypeError nativo do navegador
+      // ("Failed to fetch"), sempre em inglês, que caía direto no mesmo err.message e vazava pro
+      // banner.
       const msg = err instanceof TypeError ? t.unexpectedError : ((err as Error).message || t.unexpectedError);
       setCancelMessage({ type: 'error', text: msg });
     } finally {
@@ -167,13 +160,10 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
   const viva = billing.find((s: LinhaAssinatura) => ['active', 'past_due'].includes(s.status));
   const podeCancelar = viva ? !viva.cancel_at_period_end : billing.some(vencidaAindaCobravel) || (plan !== 'free' && isLoading);
 
-  // BUG CORRIGIDO (validação adversarial final): 'switch_applied' é o
-  // marcador terminal deixado pelo lock de checkout depois de uma troca
-  // nativa de plano (ver app/api/checkout/route.ts) — a linha que
-  // continua realmente ativa é outra (a assinatura original, atualizada
-  // em lugar). Incluir 'switch_applied' aqui duplicava a linha "Ativa"
-  // nesta aba. Mesmo filtro já usado em lib/supabase-panel.ts e
-  // app/api/admin/subscriptions/route.ts.
+  // 'switch_applied' é o marcador terminal deixado pelo lock de checkout depois de uma troca nativa de
+  // plano (ver app/api/checkout/route.ts) — a linha que continua realmente ativa é outra (a assinatura
+  // original, atualizada em lugar). Incluir 'switch_applied' aqui duplicava a linha "Ativa" nesta aba.
+  // Mesmo filtro já usado em lib/supabase-panel.ts e app/api/admin/subscriptions/route.ts.
   const approvedStatuses = ['active'];
   const filtered = billing.filter((sub: LinhaAssinatura) => {
     if (filter === 'approved') return approvedStatuses.includes(sub.status);
@@ -228,7 +218,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
           )}
           <Link href="/planos" style={{ display: 'inline-flex', alignItems: 'center', gap: '.5rem', padding: '.7rem 1.4rem', borderRadius: '.75rem', background: 'linear-gradient(135deg,var(--clr-accent),var(--clr-accent-dark))', color: '#fff', fontWeight: 800, fontSize: '.9rem', textDecoration: 'none', boxShadow: '0 4px 15px rgba(245,158,11,.4)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            {t.upgrade}
+            {sobeDeNivel('premium', plan) ? t.upgrade : t.trocarPlano}
           </Link>
         </div>
       </div>
@@ -272,14 +262,10 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
               const d = diaEmBrasilia(sub.created_at, lang);
               const planName = localizedPlanName(sub.plan || t.subscription);
               const cycleLabel = sub.billing_cycle === 'annual' ? t.cycleAnnual : t.cycleMonthly;
-              // BUG CORRIGIDO (revalidação do zero da auditoria de i18n):
-              // símbolo/formatação de moeda reimplementados manualmente em
-              // vez de delegar pra lib/currency.ts, único lugar do app com
-              // essa lógica.
-              // BUG CORRIGIDO (achado ao vivo, 2026-09-01): sub.currency
-              // agora existe (ver supabase/migrations/20260901120100) —
-              // assinatura internacional em USD mostrava "R$" porque isto
-              // ignorava a moeda real e sempre assumia BRL.
+              // símbolo/formatação de moeda reimplementados manualmente em vez de delegar pra
+              // lib/currency.ts, único lugar do app com essa lógica. sub.currency agora existe (ver
+              // supabase/migrations/20260901120100) — assinatura internacional em USD mostrava "R$"
+              // porque isto ignorava a moeda real e sempre assumia BRL.
               const amount = sub.price ? formatPrice(parseFloat(sub.price), sub.currency || 'BRL', lang) : '—';
               // Assinatura que renova sozinha: a data é a da próxima cobrança, não a do fim.
               const renova = isApproved && !sub.cancel_at_period_end && !!sub.gateway_subscription_id;
@@ -319,7 +305,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
                           .replace('{data}', diaEmBrasilia(sub.credit_until, lang))}
                       </div>
                     )}
-                    {isApproved && !sub.cancel_at_period_end && sub.gateway_subscription_id && sub.current_period_end && Number(sub.paid_price) > Number(sub.price) && (
+                    {isApproved && !sub.cancel_at_period_end && sub.gateway_subscription_id && sub.current_period_end && desceDeNivel(sub.plan, user?.profile?.plan) && !(sub.credit_until && new Date(sub.current_period_end) <= new Date(sub.credit_until)) && (
                       <div style={{ fontSize: '.78rem', color: '#065f46', fontWeight: 600, marginTop: '.2rem' }}>
                         {t.downgradeNote.replace('{valor}', amount).replace('{data}', diaEmBrasilia(sub.current_period_end, lang))}
                       </div>

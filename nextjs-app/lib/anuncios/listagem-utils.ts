@@ -73,14 +73,11 @@ export const getCategoryName = cache(async (categoryId: string) => {
   }
 });
 
-// LENTIDÃO CORRIGIDA (auditoria 2026-12-24): esta função ia ao Postgres a
-// cada render de /listagem, /categoria/[slug] e /vendedor/[slug] (cliente
-// de cookie, sem cache) pra buscar exatamente a mesma lista que o layout
-// público já tem em cache de 1h via getServerCategories() — uma ida
-// Render(Virginia)→Supabase(São Paulo) a mais por clique em "Anúncios", e
-// em /categoria ela bloqueava a página inteira antes do <Suspense>.
-// Categorias são dado público e igual pra todo visitante; reaproveita o
-// mesmo cache.
+// LENTIDÃO Esta função ia ao Postgres a cada render de /listagem, /categoria/[slug] e /vendedor/[slug]
+// (cliente de cookie, sem cache) pra buscar exatamente a mesma lista que o layout público já tem em
+// cache de 1h via getServerCategories() — uma ida Render(Virginia)→Supabase(São Paulo) a mais por
+// clique em "Anúncios", e em /categoria ela bloqueava a página inteira antes do <Suspense>. Categorias
+// são dado público e igual pra todo visitante; reaproveita o mesmo cache.
 export const getAllCategories = cache(async () => {
   try {
     return await getServerCategories();

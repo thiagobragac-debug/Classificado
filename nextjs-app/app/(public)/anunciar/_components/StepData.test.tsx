@@ -8,16 +8,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { StepData } from './StepData';
 import { createAnuncioSchema, AnuncioFormValues } from './schema';
 
-// StepData.tsx é o passo mais complexo do wizard de anúncio — 3 efeitos
-// coordenados (fetch de categorias, fetch de subcategorias dependente da
-// categoria, resync de <select> não-controlado depois que as options
-// chegam) e uma regra de validação com exceção (categoria sem nenhuma
-// subcategoria cadastrada ainda deixa avançar). Cada um desses já foi um
-// bug real documentado no próprio arquivo (comentários "GAP CORRIGIDO"/
-// "BUG CORRIGIDO"), nunca coberto por teste automatizado (achado numa
-// revisão de cobertura, 2026-09-26) — só por teste manual/E2E, que não
-// pega o caminho de "categoria sem subcategoria" nem a corrida entre o
-// reset() do rascunho e o efeito de troca de categoria.
+// StepData.tsx é o passo mais complexo do wizard de anúncio — 3 efeitos coordenados (fetch de
+// categorias, fetch de subcategorias dependente da categoria, resync de <select> não-controlado depois
+// que as options chegam) e uma regra de validação com exceção (categoria sem nenhuma subcategoria
+// cadastrada ainda deixa avançar). Cada um desses já foi um bug real documentado no próprio arquivo
+// (comentários "GAP CORRIGIDO"/ "BUG CORRIGIDO"), nunca coberto por teste automatizado — só por teste
+// manual/E2E, que não pega o caminho de "categoria sem subcategoria" nem a corrida entre o reset() do
+// rascunho e o efeito de troca de categoria.
 
 vi.mock('@/components/RichTextEditor', () => ({
   default: ({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) => (

@@ -6,11 +6,10 @@ export function formatarValor(valor: number, currency: string, lang: 'pt' | 'es'
   }
 }
 
-// BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem de erro desta
-// rota (cupom, "já tem este plano", gateway não configurado, falha de
-// pagamento, etc.) voltava em português regardless do idioma ativo — e
-// CheckoutModal.tsx sempre prefere data.error à sua própria tradução local,
-// então o usuário via erro em português no momento mais crítico do checkout.
+// Toda mensagem de erro desta rota (cupom, "já tem este plano", gateway não configurado, falha de
+// pagamento, etc.) voltava em português regardless do idioma ativo — e CheckoutModal.tsx sempre
+// prefere data.error à sua própria tradução local, então o usuário via erro em português no momento
+// mais crítico do checkout.
 export const ERRORS = {
   pt: {
     checkoutIdRequired: 'checkoutId é obrigatório',

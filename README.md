@@ -11,7 +11,6 @@ feita pelo site é a dos planos de anúncio.
 | Pasta | O que é | Situação |
 |---|---|---|
 | `nextjs-app/` | O site (Next.js + Supabase). É aqui que quase todo o trabalho acontece. | Em produção |
-| `i18n-export/` | Saída da extração de textos para tradução (`nextjs-app/scripts/extract-i18n.mjs`). | Apoio |
 | `.github/workflows/` | Verificações automáticas a cada envio (tipos, testes, build, telas). | Ativo |
 
 Os aplicativos `mobile/` (Capacitor) e `app-android/` (Kotlin) foram retirados em 30/12/2026 e serão retomados em
@@ -24,7 +23,8 @@ Veja [nextjs-app/README.md](nextjs-app/README.md).
 ## Branches e publicação
 
 - `main`: o que está em produção. O Render publica sozinho a cada envio para ela.
-- `staging`: onde as mudanças são preparadas e testadas antes de irem para a `main`.
+- `fix/...`: um ramo por conjunto de correções, testado antes de ir para a `main`. O antigo
+  ramo `staging` está parado.
 - Mudança no banco entra como arquivo em `nextjs-app/supabase/migrations/` e é
   aplicada à mão no Supabase antes da publicação do código que depende dela.
 

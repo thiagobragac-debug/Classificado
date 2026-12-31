@@ -38,10 +38,9 @@ const TRANSLATIONS = {
   }
 };
 
-// BUG CORRIGIDO (validação do zero, rodada 6): símbolo de moeda via
-// Intl.NumberFormat variava com o locale de exibição — es-AR não tem
-// símbolo de BRL no CLDR, mostrava "BRL 160.000,00" cru em vez de "R$
-// 160.000,00" em /listagem para usuários em espanhol (ver lib/currency.ts).
+// Símbolo de moeda via Intl.NumberFormat variava com o locale de exibição — es-AR não tem símbolo de
+// BRL no CLDR, mostrava "BRL 160.000,00" cru em vez de "R$ 160.000,00" em /listagem para usuários em
+// espanhol (ver lib/currency.ts).
 function fmtPrice(price: number, currency = 'BRL', lang = 'pt') {
   return formatPrecoAnuncio(price, currency, lang === 'es' ? 'es' : 'pt');
 }
@@ -66,14 +65,11 @@ interface AdCardProps {
   priority?: boolean;
 }
 
-// BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-// 2026-09-24): sem memo, favoritar UM card (mudança de state em AdsGrid)
-// forçava a re-renderização dos até 24 AdCard/AppImage da grade inteira —
-// comportamento padrão do React quando o componente filho não é memoizado,
-// independente de os props terem mudado. Combinado com a correção ao lado
-// (AdsGrid.tsx: onToggleFav agora é a mesma referência de função estável em
-// vez de uma closure nova por render), a comparação rasa do memo passa a
-// bloquear de verdade os cards que não mudaram.
+// Sem memo, favoritar UM card (mudança de state em AdsGrid) forçava a re-renderização dos até 24
+// AdCard/AppImage da grade inteira — comportamento padrão do React quando o componente filho não é
+// memoizado, independente de os props terem mudado. Combinado com a correção ao lado (AdsGrid.tsx:
+// onToggleFav agora é a mesma referência de função estável em vez de uma closure nova por render), a
+// comparação rasa do memo passa a bloquear de verdade os cards que não mudaram.
 function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: AdCardProps) {
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const title = lang === 'es' ? (ad.title_es || ad.title_pt) : ad.title_pt;
@@ -101,13 +97,11 @@ function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: 
           alt={title} 
           fill
           style={{ objectFit: 'cover' }}
-          // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): o valor antigo
-          // ("...50vw, 33vw") dizia ao navegador que o card ocupa 1/3 da tela
-          // — num monitor de 1920px ele pedia a variante de 640px (1920px em
-          // tela retina) pra um card que, pela grade de AdsGrid (colunas de
-          // no mínimo 240px ao lado da barra de filtros), nunca passa de
-          // ~360px. São 24 fotos por página, todas redimensionadas pelo sharp
-          // dentro do mesmo processo pequeno que atende o site.
+          // LENTIDÃO O valor antigo ("...50vw, 33vw") dizia ao navegador que o card ocupa 1/3 da tela
+          // — num monitor de 1920px ele pedia a variante de 640px (1920px em tela retina) pra um card
+          // que, pela grade de AdsGrid (colunas de no mínimo 240px ao lado da barra de filtros), nunca
+          // passa de ~360px. São 24 fotos por página, todas redimensionadas pelo sharp dentro do mesmo
+          // processo pequeno que atende o site.
           sizes="(max-width: 540px) 100vw, (max-width: 900px) 50vw, 360px"
           priority={priority}
           unoptimized={imgSrc === SEM_FOTO}

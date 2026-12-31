@@ -4,8 +4,7 @@ import { useAdsFilters } from '@/lib/hooks/useAdsFilters';
 import { useLang } from '@/lib/idioma/lang-context';
 import Link from 'next/link';
 
-// GAP CORRIGIDO (auditoria de usabilidade): só mostrava "Página N", sem
-// total nem forma de o usuário saber se está perto do fim da lista.
+// Só mostrava "Página N", sem total nem forma de o usuário saber se está perto do fim da lista.
 const TRANSLATIONS = {
   pt: { pageOf: (page: number, total: number) => `Página ${page} de ${total}` },
   es: { pageOf: (page: number, total: number) => `Página ${page} de ${total}` },

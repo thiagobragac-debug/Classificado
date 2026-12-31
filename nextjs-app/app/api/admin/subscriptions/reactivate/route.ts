@@ -1,44 +1,23 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
 import type { GatewayName } from '@/lib/gateways'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
-// BUG ALTO CORRIGIDO (reteste do site, 2026-08-25): o botão "Reativar" de
-// app/(admin)/admin/assinaturas/page.tsx escrevia profiles.subscription_status
-// direto do cliente (anon key) — mas a migration 20260824190000 (restrição de
-// colunas privilegiadas de profiles) não incluiu subscription_status na lista
-// de colunas que o próprio usuário pode gravar, e "admin" aqui ainda é só o
-// role Postgres `authenticated`, sem privilégio extra algum a nível de banco.
-// A escrita falhava sempre com 42501 (permission denied), o erro nunca era
-// checado, e o toast "Assinatura reativada." aparecia mesmo assim — deixando
-// profiles.subscription_status desincronizado de subscriptions.status pra
-// sempre. Espelha o mesmo padrão já usado em .../cancel/route.ts: só uma
-// rota de servidor com service_role pode escrever essa coluna.
-async function exigirAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { erro: NextResponse.json({ error: 'Não autenticado' }, { status: 401 }), supabase: null }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }), supabase: null }
-  }
-  return { erro: null, supabase }
-}
-
+// BUG ALTO O botão "Reativar" de app/(admin)/admin/assinaturas/page.tsx escrevia
+// profiles.subscription_status direto do cliente (anon key) — mas a migration 20260824190000
+// (restrição de colunas privilegiadas de profiles) não incluiu subscription_status na lista de colunas
+// que o próprio usuário pode gravar, e "admin" aqui ainda é só o role Postgres `authenticated`, sem
+// privilégio extra algum a nível de banco. A escrita falhava sempre com 42501 (permission denied), o
+// erro nunca era checado, e o toast "Assinatura reativada." aparecia mesmo assim — deixando
+// profiles.subscription_status desincronizado de subscriptions.status pra sempre. Espelha o mesmo
+// padrão já usado em .../cancel/route.ts: só uma rota de servidor com service_role pode escrever essa
+// coluna.
 export async function POST(request: Request) {
   try {
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/
-    // RLS, 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts.
+    // Ver comentário em lib/seguranca/csrf-origin.ts.
     if (isForbiddenOrigin(request)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
@@ -61,21 +40,17 @@ export async function POST(request: Request) {
     if (subError) return NextResponse.json({ error: subError.message }, { status: 500 })
     if (!sub) return NextResponse.json({ error: 'Assinatura não encontrada' }, { status: 404 })
 
-    // BUG CORRIGIDO (achado ao vivo, teste de estresse completo, 2026-09-01):
-    // esta rota só existe pra desfazer um cancelamento AINDA dentro do
-    // período já pago (cancel_at_period_end=true, mas profiles.plan_id/
-    // plan_expires_at e user_secrets.plan continuam intocados até o período
-    // acabar de verdade — só então enforce_plan_expiration os limpa). Ela
-    // nunca restaurou plan_id/plan_expires_at/user_secrets.plan porque não
-    // precisava — mas se o período já tiver terminado (seja porque o status
-    // já virou 'expired', seja porque ainda está 'cancelled' mas o usuário
-    // dono ainda não visitou /painel pra a checagem lazy rodar), reativar só
-    // os campos de status produz um estado inconsistente: usuário "ativo"
-    // sem plano nenhum atribuído, e o gateway já está cancelado/deletado pra
-    // sempre do lado de lá (não tem cobrança nenhuma acontecendo por trás).
-    // Bloqueia esse caso explicitamente em vez de produzir silenciosamente
-    // um "ativo" fantasma — reativar uma assinatura de verdade expirada
-    // exige um checkout novo, não um flip de status.
+    // Esta rota só existe pra desfazer um cancelamento AINDA dentro do período já pago
+    // (cancel_at_period_end=true, mas profiles.plan_id/plan_expires_at e user_secrets.plan continuam
+    // intocados até o período acabar de verdade — só então enforce_plan_expiration os limpa). Ela
+    // nunca restaurou plan_id/plan_expires_at/user_secrets.plan porque não precisava — mas se o
+    // período já tiver terminado (seja porque o status já virou 'expired', seja porque ainda está
+    // 'cancelled' mas o usuário dono ainda não visitou /painel pra a checagem lazy rodar), reativar só
+    // os campos de status produz um estado inconsistente: usuário "ativo" sem plano nenhum atribuído,
+    // e o gateway já está cancelado/deletado pra sempre do lado de lá (não tem cobrança nenhuma
+    // acontecendo por trás). Bloqueia esse caso explicitamente em vez de produzir silenciosamente um
+    // "ativo" fantasma — reativar uma assinatura de verdade expirada exige um checkout novo, não um
+    // flip de status.
     const periodoJaTerminou = sub.current_period_end ? new Date(sub.current_period_end) < new Date() : false
     if (sub.status === 'expired' || periodoJaTerminou) {
       return NextResponse.json({
@@ -114,9 +89,8 @@ export async function POST(request: Request) {
       .eq('id', sub.user_id)
     if (updateProfileErr) return NextResponse.json({ error: updateProfileErr.message }, { status: 500 })
 
-    // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-    // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
-    if (supabase) await logAdminAction(supabase, 'subscription_reactivate', 'subscription', sub.id, { userId: sub.user_id })
+    // Ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
+    await logAdminAction(supabase, 'subscription_reactivate', 'subscription', sub.id, { userId: sub.user_id })
 
     return NextResponse.json({ success: true })
   } catch (err) {

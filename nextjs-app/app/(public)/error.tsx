@@ -5,10 +5,8 @@ import Link from 'next/link';
 import { logError } from '@/lib/monitoring';
 import { useLang } from '@/lib/idioma/lang-context';
 
-// BUG CORRIGIDO (revalidação do zero da auditoria de i18n): error boundary
-// global de app/(public) inteiro hardcoded em português, sem useLang() em
-// lugar nenhum — qualquer erro de renderização em qualquer página do site
-// mostrava essa tela sempre em PT.
+// Error boundary global de app/(public) inteiro hardcoded em português, sem useLang() em lugar nenhum
+// — qualquer erro de renderização em qualquer página do site mostrava essa tela sempre em PT.
 const TRANSLATIONS = {
   pt: {
     title: 'Ops! Algo não saiu como esperado.',

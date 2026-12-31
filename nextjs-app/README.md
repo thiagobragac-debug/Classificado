@@ -1,7 +1,8 @@
 # Tauze Class: o site
 
 Next.js (App Router, saída `standalone`) + Supabase (banco, login, arquivos).
-Pagamento dos planos por Pagar.me e Stripe. Hospedado no Render.
+Pagamento dos planos por Pagar.me (Brasil) e Stripe (exterior). Asaas e Mercado Pago estão no
+código como reserva, desligados. Hospedado no Render.
 
 > A versão do Next.js usada aqui tem mudanças em relação às anteriores.
 > Antes de mexer em código, leia `AGENTS.md`.
@@ -44,7 +45,10 @@ gravadas pelo painel de administração e ficam no banco.
 | `components/` | Componentes de tela reaproveitados |
 | `app/estilos/` | Estilos globais por assunto; a ordem está em `app/globals.css` |
 | `lib/` | O que é comum a tudo: Supabase, textos, moeda, avisos de tela |
-| `lib/gateways/` | Pagamento: operadoras, webhooks, cobrança |
+| `lib/gateways/` | Pagamento: operadoras, webhooks, cobrança, troca de plano |
+| `lib/pricing/` | Preço, promoção, cupom e diferença entre planos |
+| `lib/dados/`, `lib/services/` | Leituras e gravações do banco (navegador e servidor) |
+| `lib/datas/`, `lib/telas/` | Datas de Brasília e somas de mês; comportamento comum das telas |
 | `lib/anuncios/`, `lib/leiloes/`, `lib/contas/` | Regras de cada assunto |
 | `lib/emails/` | Montagem e envio dos e-mails |
 | `lib/seguranca/` | Acesso, limites de uso, limpeza de textos e endereços |

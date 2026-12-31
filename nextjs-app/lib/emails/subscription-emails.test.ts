@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { montarEmailAviso, montarEmailConfirmacao, montarEmailAvisoRenovacao, idiomaPorPais } from './subscription-emails';
 
-// F11 (auditoria 12/out/2026): e-mails transacionais da assinatura. Estes testes
-// travam o que o cliente é informado: valor cobrado agora, valor e data da próxima
-// cobrança, e que o desconto é SÓ do 1º ciclo.
+// F11: e-mails transacionais da assinatura. Estes testes travam o que o cliente é informado: valor
+// cobrado agora, valor e data da próxima cobrança, e que o desconto é SÓ do 1º ciclo.
 
 describe('idiomaPorPais', () => {
   it('Brasil, vazio e desconhecidos => pt; países hispânicos => es (case-insensitive)', () => {

@@ -1,26 +1,10 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 
 // Alimenta o bloco "Uso de Recursos" em /admin (app/(admin)/admin/page.tsx) —
 // números reais de tamanho de banco/storage, direto do Postgres/Supabase
 // Storage, via as duas funções da migration 20260907231500_admin_uso_recursos.
-async function exigirAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { erro: NextResponse.json({ error: 'Não autenticado' }, { status: 401 }) }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }) }
-  return { erro: null }
-}
-
 type UsoDoBanco = { total_bytes?: number; total_rows?: number; tables?: unknown[] }
 
 export async function GET() {

@@ -67,14 +67,14 @@ describe('calcularPrecoComMaiorDesconto — BUG CORRIGIDO: promotional_price (de
 });
 
 describe('calcularPrecoComMaiorDesconto — cupom + promoção automática nunca se somam', () => {
-  it('cupom pior que a promo: a promo vence', () => {
+  it('cupom pior no total de 12 meses: a promo vence', () => {
     const r = calcularPrecoComMaiorDesconto({
       basePrice: 79,
       fullPrice: 79,
       promoAtiva: true,
       planElegivel: true,
       useUsd: false,
-      coupon: { discountType: 'percentage', discountValue: 10 }, // 10% off = 71.10, pior que os 50% da promo
+      coupon: { discountType: 'percentage', discountValue: 3 }, // 12 x 76,63 = 919,56, contra 39,50 + 11 x 79 = 908,50
     });
     expect(r).toEqual({ finalPrice: 39.5, promoVenceu: true, cupomTemEfeito: true });
   });
@@ -91,7 +91,13 @@ describe('calcularPrecoComMaiorDesconto — cupom + promoção automática nunca
     expect(r).toEqual({ finalPrice: 23.7, promoVenceu: false, cupomTemEfeito: true });
   });
 
-  it('empate exato: a promoção vence (é reversível por design, cupom não é)', () => {
+  it('cupom de 40% em todos os meses vence 50% só no 1º; no anual (uma cobrança) vence a promo', () => {
+    const base = { basePrice: 79, fullPrice: 79, promoAtiva: true, planElegivel: true, useUsd: false, coupon: { discountType: 'percentage' as const, discountValue: 40 } };
+    expect(calcularPrecoComMaiorDesconto(base)).toEqual({ finalPrice: 47.4, promoVenceu: false, cupomTemEfeito: true });
+    expect(calcularPrecoComMaiorDesconto({ ...base, basePrice: 758.4, fullPrice: 758.4, anual: true })).toEqual({ finalPrice: 379.2, promoVenceu: true, cupomTemEfeito: true });
+  });
+
+  it('mesmo preço no 1º mês: o cupom vence, porque vale também nos seguintes', () => {
     const r = calcularPrecoComMaiorDesconto({
       basePrice: 79,
       fullPrice: 79,
@@ -100,7 +106,7 @@ describe('calcularPrecoComMaiorDesconto — cupom + promoção automática nunca
       useUsd: false,
       coupon: { discountType: 'percentage', discountValue: 50 }, // exatamente 50% também
     });
-    expect(r).toEqual({ finalPrice: 39.5, promoVenceu: true, cupomTemEfeito: true });
+    expect(r).toEqual({ finalPrice: 39.5, promoVenceu: false, cupomTemEfeito: true });
   });
 
   it('cupom fixo em BRL, sem promo ativa', () => {

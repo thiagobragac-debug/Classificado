@@ -25,12 +25,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const startTime = Date.now()
-  // BUG CORRIGIDO (varredura de segurança): usava a anon key pra ler o
-  // anúncio — depois que profiles.phone_whatsapp foi revogado do papel
-  // "anon" (vazamento crítico corrigido nesta mesma varredura), essa query
-  // não conseguiria mais ler o telefone nem pra chave full_access. A
-  // autorização de quem pode ver o quê já é 100% da aplicação (permissão
-  // da chave, checada abaixo) — service_role é o client certo aqui.
+  // Usava a anon key pra ler o anúncio — depois que profiles.phone_whatsapp foi revogado do papel
+  // "anon" (vazamento crítico corrigido nesta mesma varredura), essa query não conseguiria mais ler o
+  // telefone nem pra chave full_access. A autorização de quem pode ver o quê já é 100% da aplicação
+  // (permissão da chave, checada abaixo) — service_role é o client certo aqui.
   const supabase = getServiceClient()
 
   // 1. Authenticate
@@ -64,27 +62,19 @@ export async function GET(
     return apiError('Invalid ad ID format. Expected a UUID.', 400)
   }
 
-  // 5. Query
-  // BUG CORRIGIDO (varredura de segurança, vazamento de dados): incluía
-  // phone_whatsapp pra QUALQUER chave com read_ads — o próprio endpoint de
-  // listagem (GET /api/v1/ads) e /api/v1/users já tratam telefone como
-  // campo restrito a full_access; este era o único que vazava sem essa
-  // checagem.
-  // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): uma chave marcada
-  // "sandbox" no painel admin lia os MESMOS dados reais de produção que uma
-  // chave de produção — o rótulo "sandbox" só bloqueava escrita (POST),
-  // nunca leitura de campo sensível. Telefone real de vendedor não deveria
-  // sair por uma chave que o parceiro trata como ambiente de teste.
+  // 5. Query Incluía phone_whatsapp pra QUALQUER chave com read_ads — o próprio endpoint de listagem
+  // (GET /api/v1/ads) e /api/v1/users já tratam telefone como campo restrito a full_access; este era o
+  // único que vazava sem essa checagem. Uma chave marcada "sandbox" no painel admin lia os MESMOS
+  // dados reais de produção que uma chave de produção — o rótulo "sandbox" só bloqueava escrita
+  // (POST), nunca leitura de campo sensível. Telefone real de vendedor não deveria sair por uma chave
+  // que o parceiro trata como ambiente de teste.
   const isFullAccess = hasPermission(apiKey, 'full_access') && apiKey.environment !== 'sandbox'
-  // BUG CORRIGIDO (fechamento pré-produção): phone_whatsapp mudou de
-  // profiles pra user_secrets (migration 20260829130000, RLS self-only) —
-  // service_role ignora RLS, então só o embed precisa acompanhar a coluna.
-  // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): esta rota usa
-  // service_role (bypassa RLS) e só filtrava status='active' — a RLS pública
-  // que esconde anúncio de vendedor bloqueado ("Active ads are viewable by
-  // everyone", NOT EXISTS user_secrets.is_blocked) nunca se aplicava aqui.
-  // is_blocked sempre embutido (independe de full_access) só pra checar e
-  // descartar abaixo — nunca sai na resposta.
+  // phone_whatsapp mudou de profiles pra user_secrets (migration 20260829130000, RLS self-only) —
+  // service_role ignora RLS, então só o embed precisa acompanhar a coluna. Esta rota usa service_role
+  // (bypassa RLS) e só filtrava status='active' — a RLS pública que esconde anúncio de vendedor
+  // bloqueado ("Active ads are viewable by everyone", NOT EXISTS user_secrets.is_blocked) nunca se
+  // aplicava aqui. is_blocked sempre embutido (independe de full_access) só pra checar e descartar
+  // abaixo — nunca sai na resposta.
   const profileFields = isFullAccess
     ? 'id, name, avatar_url, verified, user_secrets(phone_whatsapp, is_blocked)'
     : 'id, name, avatar_url, verified, user_secrets(is_blocked)'

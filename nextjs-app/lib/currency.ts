@@ -1,19 +1,15 @@
 import { normalizeCountry } from '@/lib/local/geo-utils';
 
-// BUG CORRIGIDO (validação do zero, rodada 6): a reescrita de i18n de
-// 2026-08-26/27 trocou o mapa estático de símbolos (BRL→'R$', etc.) por
-// Intl.NumberFormat(locale, {style:'currency'}).formatToParts()/.format(),
-// variando o locale por idioma de exibição (es-AR para espanhol). O
-// problema: símbolo de moeda não é uma tradução — é uma convenção
-// internacional fixa. es-AR não tem símbolo de BRL nos dados CLDR (BRL não é
-// a moeda local da Argentina), então o Intl cai pro próprio código ISO como
-// "símbolo": um usuário vendo a página em espanhol via literalmente "BRL
-// 160.000,00" em vez de "R$ 160.000,00" em TODA página que mostra preço —
-// achado independentemente em /planos, /listagem e /leiloes. O símbolo agora
-// vem de um mapa fixo (igual o que já existia certo em FavoritesTab.tsx/
-// MyAdsTab.tsx antes da reescrita) — só a formatação do NÚMERO (separador
-// decimal/milhar) continua variando por idioma via Intl, que é o único eixo
-// em que isso realmente muda entre pt-BR e es.
+// A reescrita de i18n de 2026-08-26/27 trocou o mapa estático de símbolos (BRL→'R$', etc.) por
+// Intl.NumberFormat(locale, {style:'currency'}).formatToParts()/.format(), variando o locale por
+// idioma de exibição (es-AR para espanhol). O problema: símbolo de moeda não é uma tradução — é uma
+// convenção internacional fixa. es-AR não tem símbolo de BRL nos dados CLDR (BRL não é a moeda local
+// da Argentina), então o Intl cai pro próprio código ISO como "símbolo": um usuário vendo a página em
+// espanhol via literalmente "BRL 160.000,00" em vez de "R$ 160.000,00" em TODA página que mostra preço
+// — achado independentemente em /planos, /listagem e /leiloes. O símbolo agora vem de um mapa fixo
+// (igual o que já existia certo em FavoritesTab.tsx/MyAdsTab.tsx antes da reescrita) — só a formatação
+// do NÚMERO (separador decimal/milhar) continua variando por idioma via Intl, que é o único eixo em
+// que isso realmente muda entre pt-BR e es.
 const CURRENCY_SYMBOLS: Record<string, string> = {
   BRL: 'R$',
   USD: 'US$',

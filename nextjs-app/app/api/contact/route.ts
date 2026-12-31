@@ -23,16 +23,13 @@ function isNonEmptyString(v: unknown, maxLen: number): v is string {
 type CorpoDoContato = { name?: unknown; email?: unknown; phone?: unknown; subject?: unknown; message?: unknown; lang?: unknown }
 
 export async function POST(request: NextRequest) {
-  // BUG CORRIGIDO (achado ao vivo em produção, 2026-09-25): a allowlist
-  // própria desta rota (agora removida) esquecia 'https://www.tauzeclass.com.br'
-  // — só tinha o domínio sem www. Como o site real roda em www.tauzeclass.com.br
-  // (confirmado ao vivo: todo curl/navegação desta sessão), TODA submissão
-  // real do formulário Fale Conosco vinha sendo rejeitada com 403, mostrando
-  // só "Erro ao enviar. Tente novamente em instantes." sem indicar a causa
-  // real (não era transitório, tentar de novo nunca funcionava). Trocado
-  // pelo utilitário compartilhado lib/seguranca/csrf-origin.ts, que já tem a allowlist
-  // certa (com e sem www) e foi criado exatamente pra evitar essa classe de
-  // divergência silenciosa entre rotas.
+  // A allowlist própria desta rota (agora removida) esquecia 'https://www.tauzeclass.com.br' — só
+  // tinha o domínio sem www. Como o site real roda em www.tauzeclass.com.br, TODA submissão real do
+  // formulário Fale Conosco vinha sendo rejeitada com 403, mostrando só "Erro ao enviar. Tente
+  // novamente em instantes." sem indicar a causa real (não era transitório, tentar de novo nunca
+  // funcionava). Trocado pelo utilitário compartilhado lib/seguranca/csrf-origin.ts, que já tem a
+  // allowlist certa (com e sem www) e foi criado exatamente pra evitar essa classe de divergência
+  // silenciosa entre rotas.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
@@ -66,18 +63,15 @@ export async function POST(request: NextRequest) {
   // Rate limit por IP (não há user_id — visitante pode estar deslogado).
   // Mesmo padrão de components/ads/AdMessageForm.tsx / AdReportModal.tsx.
   //
-  // BUG CORRIGIDO (validação adversarial final): sem header confiável de IP,
-  // `contact_form_${null}` colapsava todo cliente nessa situação num único
-  // balde — um visitante sem esses headers travava o formulário pra todos os
-  // outros na mesma situação. Sem IP pra distinguir, não dá pra limitar por
-  // IP; falha aberta (mesma filosofia do rate limit de login em proxy.ts).
+  // Sem header confiável de IP, `contact_form_${null}` colapsava todo cliente nessa situação num único
+  // balde — um visitante sem esses headers travava o formulário pra todos os outros na mesma situação.
+  // Sem IP pra distinguir, não dá pra limitar por IP; falha aberta (mesma filosofia do rate limit de
+  // login em proxy.ts).
   if (ip) {
-    // BUG CORRIGIDO (validação adversarial final): rate limit por endereço
-    // IPv6 completo é ineficaz — um /64 inteiro é alocado por cliente em
-    // provedores residenciais/móveis, e o sufixo rotaciona fácil (privacy
-    // extensions do navegador, ou de propósito por um script), permitindo
-    // gerar baldes praticamente infinitos a partir da mesma conexão.
-    // ipParaRateLimit trunca no prefixo /64 (ver lib/seguranca/ip-utils.ts).
+    // Rate limit por endereço IPv6 completo é ineficaz — um /64 inteiro é alocado por cliente em
+    // provedores residenciais/móveis, e o sufixo rotaciona fácil (privacy extensions do navegador, ou
+    // de propósito por um script), permitindo gerar baldes praticamente infinitos a partir da mesma
+    // conexão. ipParaRateLimit trunca no prefixo /64 (ver lib/seguranca/ip-utils.ts).
     const permitido = await dentroDoLimiteFallback({
       bucket: `contact_form_${ipParaRateLimit(ip)}`,
       limit: 3,

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { sendEmail, EmailNaoConfiguradoError } from '@/lib/emails/send-email'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
@@ -11,29 +10,13 @@ import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 // não dá pra usar esta rota como relay pra endereço arbitrário) e grava a
 // resposta em contact_messages (histórico consultável, não só "marcado como
 // respondida" — ver migration 20260907230000).
-async function exigirAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { erro: NextResponse.json({ error: 'Não autenticado' }, { status: 401 }), userId: null }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) return { erro: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }), userId: null }
-  return { erro: null, userId: user.id }
-}
-
 export async function POST(request: Request) {
-  // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
-  // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts.
+  // Ver comentário em lib/seguranca/csrf-origin.ts.
   if (isForbiddenOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { erro, userId } = await exigirAdmin()
+  const { erro, user } = await exigirAdmin()
   if (erro) return erro
 
   let body: { id?: unknown; reply?: unknown }
@@ -75,7 +58,7 @@ export async function POST(request: Request) {
   const agora = new Date().toISOString()
   const { error: updateError } = await admin
     .from('contact_messages')
-    .update({ admin_reply: reply, replied_at: agora, replied_by: userId, status: 'resolved', resolved_at: agora })
+    .update({ admin_reply: reply, replied_at: agora, replied_by: user.id, status: 'resolved', resolved_at: agora })
     .eq('id', id)
 
   if (updateError) {

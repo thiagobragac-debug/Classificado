@@ -9,10 +9,9 @@ export const TRANSLATIONS = {
     annualSuffix: '(Anual)',
     perMonth: '/mês',
     perYear: '/ano',
-    // F10 (auditoria 12/out/2026): última tela antes de pagar precisa dizer que o
-    // desconto é SÓ do 1º ciclo e quanto/quando será a cobrança seguinte (CDC arts.
-    // 6º III e 31; Decreto 7.962/13 art. 4º). Sem isto o '/mês' ao lado do valor
-    // promocional afirmava recorrência de R$74,50 e a renovação vinha +100%.
+    // F10: última tela antes de pagar precisa dizer que o desconto é SÓ do 1º ciclo e quanto/quando
+    // será a cobrança seguinte (CDC arts. 6º III e 31; Decreto 7.962/13 art. 4º). Sem isto o '/mês' ao
+    // lado do valor promocional afirmava recorrência de R$74,50 e a renovação vinha +100%.
     promoUsadaNoDocumento: 'Este CPF ou CNPJ já usou a promoção de 50%. O valor abaixo é o preço normal do plano.',
     promoDisclosureMonthly: '🔥 50% OFF só no 1º mês. A partir de {data}, a cobrança passa a ser de {valor} /mês, automaticamente. Cancele quando quiser em Painel › Assinatura.',
     promoDisclosureAnnual: '🔥 50% OFF só no 1º ano. A partir de {data}, a cobrança passa a ser de {valor} /ano, automaticamente. Cancele quando quiser em Painel › Assinatura.',
@@ -42,7 +41,8 @@ export const TRANSLATIONS = {
     couponInvalid: 'Cupom inválido ou inativo.',
     couponError: 'Erro ao validar cupom.',
     couponPending: 'Você digitou um cupom e não aplicou. Toque em "Aplicar" para ver o desconto, ou apague o código.',
-    couponPromoMelhor: 'A promoção de 50% já dá um desconto maior, e os dois não se somam. Vale a promoção, e seu cupom não será gasto.',
+    couponPromoMelhor: 'A promoção de 50% sai mais barata que o cupom, e os dois não se somam. Vale a promoção, e seu cupom não será gasto.',
+    couponMelhorQuePromo: 'Com o cupom você paga {valor} por mês, em todos os meses. Sem ele, valeria a promoção: {promo} no 1º mês e {cheio} por mês depois. Para usar a promoção, remova o cupom.',
     couponRecurring: 'O desconto vale para este pagamento e para todas as renovações deste plano.',
     couponNotApplicableCurrency: 'Este cupom não se aplica a cobranças em dólar — o preço final não terá desconto.',
     billingIntro: 'Precisamos de alguns dados extras para emitir sua fatura.',
@@ -127,7 +127,8 @@ export const TRANSLATIONS = {
     couponInvalid: 'Cupón inválido o inactivo.',
     couponError: 'Error al validar el cupón.',
     couponPending: 'Escribiste un cupón y no lo aplicaste. Toca "Aplicar" para ver el descuento, o borra el código.',
-    couponPromoMelhor: 'La promoción del 50% ya da un descuento mayor, y no se suman. Vale la promoción, y tu cupón no se gastará.',
+    couponPromoMelhor: 'La promoción del 50% sale más barata que el cupón, y no se suman. Vale la promoción, y tu cupón no se gastará.',
+    couponMelhorQuePromo: 'Con el cupón pagas {valor} por mes, todos los meses. Sin él, valdría la promoción: {promo} el 1.er mes y {cheio} por mes después. Para usar la promoción, quita el cupón.',
     couponRecurring: 'El descuento vale para este pago y para todas las renovaciones de este plan.',
     couponNotApplicableCurrency: 'Este cupón no se aplica a cobros en dólares — el precio final no tendrá descuento.',
     billingIntro: 'Necesitamos algunos datos adicionales para emitir tu factura.',

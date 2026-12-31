@@ -6,11 +6,10 @@ import { dataBrasilISO } from './data-brasil'
 type ConsultaAsaas = { status?: string; deleted?: boolean }
 
 export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'production'): GatewayAdapter {
-  // BUG CORRIGIDO: a doc atual de autenticação da Asaas lista
-  // https://api-sandbox.asaas.com/v3 como base do sandbox — mesmo padrão de
-  // host da produção (api.asaas.com/v3), só trocando o subdomínio. O host
-  // antigo (sandbox.asaas.com/api/v3, com /api/ no path) ainda responde hoje,
-  // mas não consta na documentação atual e pode ser desativado sem aviso.
+  // A doc atual de autenticação da Asaas lista https://api-sandbox.asaas.com/v3 como base do sandbox —
+  // mesmo padrão de host da produção (api.asaas.com/v3), só trocando o subdomínio. O host antigo
+  // (sandbox.asaas.com/api/v3, com /api/no path) ainda responde hoje, mas não consta na documentação
+  // atual e pode ser desativado sem aviso.
   const baseUrl = environment === 'sandbox'
     ? 'https://api-sandbox.asaas.com/v3'
     : 'https://api.asaas.com/v3'
@@ -25,38 +24,29 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
 
   // Buscar cliente existente antes de criar.
   //
-  // BUG CRÍTICO CORRIGIDO: a ordem era criar primeiro e só buscar se a
-  // criação retornasse 400/409. A doc oficial ("Criando um cliente")
-  // afirma o oposto — a Asaas PERMITE clientes duplicados, e o fluxo
-  // recomendado é buscar antes de criar. Na prática, repetir POST
-  // /customers para o mesmo CPF tende a responder 200 com um id NOVO, não
-  // um erro — então o branch de fallback quase nunca era alcançado para o
-  // caso em que foi escrito, e cada nova tentativa de checkout fora da
-  // janela de lock de 15s (app/api/checkout/route.ts) criava um cliente
-  // Asaas duplicado.
+  // A ordem era criar primeiro e só buscar se a criação retornasse 400/409. A doc oficial ("Criando um
+  // cliente") afirma o oposto — a Asaas PERMITE clientes duplicados, e o fluxo recomendado é buscar
+  // antes de criar. Na prática, repetir POST /customers para o mesmo CPF tende a responder 200 com um
+  // id NOVO, não um erro — então o branch de fallback quase nunca era alcançado para o caso em que foi
+  // escrito, e cada nova tentativa de checkout fora da janela de lock de 15s
+  // (app/api/checkout/route.ts) criava um cliente Asaas duplicado.
   //
   // Compartilhada entre createSubscription e tokenizeCard: o token de cartão
   // da Asaas é amarrado a um customer ("armazenado por cliente, não pode ser
   // usado em transações de outros clientes"), então os dois fluxos precisam
   // resolver para o MESMO customerId de um mesmo usuário.
   async function findOrCreateCustomer(user: GatewayUser, docClean: string): Promise<string> {
-    // BUG CORRIGIDO (achado ao vivo, revalidação pós-correções, 2026-09-01):
-    // esta busca não tinha ordenação explícita — em uso normal
-    // findOrCreateCustomer é idempotente e só existe 1 customer por
-    // externalReference, então não importava. Mas se um POST /customers
-    // anterior tiver tido sucesso do lado da Asaas e a resposta se perdido
-    // por timeout/erro de rede antes do app processar (retry subsequente
-    // cria um SEGUNDO customer com o MESMO externalReference), qual dos
-    // dois volta primeiro passa a depender da ordenação padrão não
-    // documentada da API — reproduzido ao vivo: o mais novo voltou primeiro
-    // e não tinha o token de cartão que tokenizeCard já tinha amarrado ao
-    // mais antigo, fazendo o checkout falhar com "CreditCardToken não
-    // encontrado" de forma não-determinística. `&sort=dateCreated&order=asc`
-    // fixa a escolha no MAIS ANTIGO sempre — não elimina a duplicidade em si
-    // (isso exigiria um índice de unicidade do lado da Asaas, fora do nosso
-    // controle), mas garante que tokenizeCard e createSubscription/
-    // updateSubscriptionPlan, cada um com sua própria chamada a esta
-    // função, sempre concordem em QUAL dos dois usar.
+    // Esta busca não tinha ordenação explícita — em uso normal findOrCreateCustomer é idempotente e só
+    // existe 1 customer por externalReference, então não importava. Mas se um POST /customers anterior
+    // tiver tido sucesso do lado da Asaas e a resposta se perdido por timeout/erro de rede antes do
+    // app processar (retry subsequente cria um SEGUNDO customer com o MESMO externalReference), qual
+    // dos dois volta primeiro passa a depender da ordenação padrão não documentada da API —
+    // reproduzido ao vivo: o mais novo voltou primeiro e não tinha o token de cartão que tokenizeCard
+    // já tinha amarrado ao mais antigo, fazendo o checkout falhar com "CreditCardToken não encontrado"
+    // de forma não-determinística. `&sort=dateCreated&order=asc` fixa a escolha no MAIS ANTIGO sempre
+    // — não elimina a duplicidade em si (isso exigiria um índice de unicidade do lado da Asaas, fora
+    // do nosso controle), mas garante que tokenizeCard e createSubscription/updateSubscriptionPlan,
+    // cada um com sua própria chamada a esta função, sempre concordem em QUAL dos dois usar.
     const findByRefRes = await fetch(`${baseUrl}/customers?externalReference=${encodeURIComponent(user.id)}&limit=1&sort=dateCreated&order=asc`, { headers })
     if (findByRefRes.ok) {
       const findByRefData = await findByRefRes.json()
@@ -64,23 +54,17 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       if (found) return found
     }
 
-    // BUG CORRIGIDO (achado ao vivo, teste de estresse completo, 2026-09-01):
-    // reaproveitar o customer achado por CPF sem checar o dono deixava dois
-    // usuários de APP diferentes (CPF digitado errado, CPF de terceiro, ou
-    // simples coincidência) serem mesclados silenciosamente no MESMO
-    // customer da Asaas — histórico de cobrança e token de cartão
-    // tokenizado passavam a ser compartilhados entre contas sem relação
-    // nenhuma. Reproduzido ao vivo: 4+ usuários de app com UUIDs/e-mails
-    // totalmente distintos caindo no mesmo customer só por reusarem o
-    // mesmo CPF de teste. Só reaproveita o customer achado por CPF se ele
-    // não tiver dono (externalReference vazio — cliente legado, criado
-    // antes desta correção existir) OU se o dono já for o PRÓPRIO usuário
-    // atual (mesmo user.id — não achou na 1ª busca por algum motivo
-    // transitório, ex. índice não propagado ainda). Fora isso, cria um
-    // customer NOVO pra este usuário — aceita ter 2 registros de customer
-    // pra um mesmo CPF real na Asaas (inofensivo, a Asaas permite CPF
-    // duplicado por design), o que é bem menos grave que misturar a
-    // identidade de cobrança de duas contas de app diferentes.
+    // Reaproveitar o customer achado por CPF sem checar o dono deixava dois usuários de APP diferentes
+    // (CPF digitado errado, CPF de terceiro, ou simples coincidência) serem mesclados silenciosamente
+    // no MESMO customer da Asaas — histórico de cobrança e token de cartão tokenizado passavam a ser
+    // compartilhados entre contas sem relação nenhuma. Reproduzido ao vivo: 4+ usuários de app com
+    // UUIDs/e-mails totalmente distintos caindo no mesmo customer só por reusarem o mesmo CPF de
+    // teste. Só reaproveita o customer achado por CPF se ele não tiver dono (externalReference vazio —
+    // cliente legado, criado antes desta correção existir) OU se o dono já for o PRÓPRIO usuário atual
+    // (mesmo user.id — não achou na 1ª busca por algum motivo transitório, ex. índice não propagado
+    // ainda). Fora isso, cria um customer NOVO pra este usuário — aceita ter 2 registros de customer
+    // pra um mesmo CPF real na Asaas (inofensivo, a Asaas permite CPF duplicado por design), o que é
+    // bem menos grave que misturar a identidade de cobrança de duas contas de app diferentes.
     const findByDocRes = await fetch(`${baseUrl}/customers?cpfCnpj=${docClean}&limit=1`, { headers })
     if (findByDocRes.ok) {
       const findByDocData = await findByDocRes.json()
@@ -184,11 +168,10 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       const value = plan.price
       const cycle = plan.billingCycle === 'annual' ? 'YEARLY' : 'MONTHLY'
 
-      // F17 (auditoria 12/out/2026): a data tem que ser a de BRASÍLIA, não a do
-      // servidor (UTC no Render). Entre 21h e 24h de Brasília o fuso do servidor
-      // já devolvia o dia seguinte: a 1ª cobrança deixava de ser imediata, o
-      // checkout respondia sucesso, a linha ficava 'pending' e o retry do usuário
-      // criava uma 2ª assinatura (cobrança dupla no dia seguinte).
+      // F17: a data tem que ser a de BRASÍLIA, não a do servidor (UTC no Render). Entre 21h e 24h de
+      // Brasília o fuso do servidor já devolvia o dia seguinte: a 1ª cobrança deixava de ser imediata,
+      // o checkout respondia sucesso, a linha ficava 'pending' e o retry do usuário criava uma 2ª
+      // assinatura (cobrança dupla no dia seguinte).
       const nextDueDateStr = dataBrasilISO()
 
       let phoneClean = (paymentData.phone || '11999999999').replace(/\D/g, '')
@@ -219,17 +202,13 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
             }
           }
 
-      // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-      // esta chamada não tinha nenhuma proteção de idempotência — diferente
-      // de stripe.ts/pagarme.ts (Idempotency-Key) e de findOrCreateCustomer
-      // acima nesta mesma função (busca antes de criar). A Asaas não
-      // documenta um header genérico de idempotência (ao contrário da
-      // Stripe), então a proteção aqui segue o MESMO padrão já usado pra
-      // customer: busca por externalReference antes de criar. Sem isso, se
-      // a resposta HTTP se perder DEPOIS da Asaas já ter processado e
-      // cobrado o cartão (cycle CREDIT_CARD cobra na criação), o catch em
-      // app/api/checkout/route.ts libera o lock local e um retry cria uma
-      // SEGUNDA assinatura real, cobrando o cliente de novo.
+      // Esta chamada não tinha nenhuma proteção de idempotência — diferente de stripe.ts/pagarme.ts
+      // (Idempotency-Key) e de findOrCreateCustomer acima nesta mesma função (busca antes de criar). A
+      // Asaas não documenta um header genérico de idempotência (ao contrário da Stripe), então a
+      // proteção aqui segue o MESMO padrão já usado pra customer: busca por externalReference antes de
+      // criar. Sem isso, se a resposta HTTP se perder DEPOIS da Asaas já ter processado e cobrado o
+      // cartão (cycle CREDIT_CARD cobra na criação), o catch em app/api/checkout/route.ts libera o
+      // lock local e um retry cria uma SEGUNDA assinatura real, cobrando o cliente de novo.
       const findSubRes = await fetch(`${baseUrl}/subscriptions?customer=${customerId}&externalReference=${encodeURIComponent(subscriptionId)}&limit=1&sort=dateCreated&order=asc`, { headers })
       if (findSubRes.ok) {
         const findSubData = await findSubRes.json()
@@ -250,21 +229,18 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
           cycle,
           description: plan.name,
           externalReference: subscriptionId,
-          // BUG CRÍTICO CORRIGIDO: remoteIp está no array `required` do schema
-          // oficial de POST /v3/subscriptions com cartão — sem ele, a Asaas
-          // rejeitava toda criação de assinatura por cartão.
+          // remoteIp está no array `required` do schema oficial de POST /v3/subscriptions com cartão —
+          // sem ele, a Asaas rejeitava toda criação de assinatura por cartão.
           remoteIp: paymentData.ip,
           ...cardFields,
         })
       })
 
       if (!subRes.ok) {
-        // BUG CORRIGIDO (revisão de 2026-12-24): os outros 3 gateways já
-        // sinalizam recusa definitiva (4xx) com GatewayDeclinedError, que faz
-        // o checkout apagar a tentativa pendente e deixar o cliente tentar de
-        // novo na hora. Aqui saía um Error comum: a tentativa ficava presa
-        // como 'pending' e toda nova tentativa (mesmo com outro cartão)
-        // respondia 'processamento em andamento' por até 60 minutos.
+        // Os outros 3 gateways já sinalizam recusa definitiva (4xx) com GatewayDeclinedError, que faz
+        // o checkout apagar a tentativa pendente e deixar o cliente tentar de novo na hora. Aqui saía
+        // um Error comum: a tentativa ficava presa como 'pending' e toda nova tentativa (mesmo com
+        // outro cartão) respondia 'processamento em andamento' por até 60 minutos.
         const detalhe = `Asaas erro na assinatura: ${await subRes.text()}`
         throw recusadoPeloGateway(subRes.status) ? new GatewayDeclinedError(detalhe) : new Error(detalhe)
       }
@@ -307,14 +283,12 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
           type = 'subscription.activated'  // webhook handler will handle both activate and renew
         }
       }
-      // BUG CRÍTICO CORRIGIDO: 'PAYMENT_REJECTED' não existe na lista oficial
-      // de eventos de cobrança da Asaas — metade desta condição era código
-      // morto. Os eventos reais de recusa de cobrança recorrente em cartão
-      // são PAYMENT_CREDIT_CARD_CAPTURE_REFUSED (recusa na captura) e
-      // PAYMENT_REPROVED_BY_RISK_ANALYSIS (reprovado em análise de risco
-      // manual); nenhum dos dois era tratado, então uma recusa de cobrança
-      // ficava em 'unknown' e o usuário continuava com o plano ativo até a
-      // Asaas eventualmente marcar a cobrança como PAYMENT_OVERDUE.
+      // 'PAYMENT_REJECTED' não existe na lista oficial de eventos de cobrança da Asaas — metade desta
+      // condição era código morto. Os eventos reais de recusa de cobrança recorrente em cartão são
+      // PAYMENT_CREDIT_CARD_CAPTURE_REFUSED (recusa na captura) e PAYMENT_REPROVED_BY_RISK_ANALYSIS
+      // (reprovado em análise de risco manual); nenhum dos dois era tratado, então uma recusa de
+      // cobrança ficava em 'unknown' e o usuário continuava com o plano ativo até a Asaas
+      // eventualmente marcar a cobrança como PAYMENT_OVERDUE.
       if (
         event.event === 'PAYMENT_OVERDUE' ||
         event.event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' ||
@@ -333,16 +307,13 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       const gatewaySubscriptionId = event.payment?.subscription || event.subscription?.id
       const dataPagamento = event.payment?.confirmedDate || event.payment?.clientPaymentDate || event.payment?.dueDate
 
-      // MITIGAÇÃO (achado ao vivo, teste de estresse completo, 2026-09-01):
-      // a Asaas só oferece um token estático pra autenticar webhook —
-      // confirmado na documentação pública deles, sem HMAC sobre o corpo e
-      // sem proteção de timestamp/replay (bem diferente de Stripe/Mercado
-      // Pago, que assinam o payload). Isso significa que qualquer requisição
-      // que conheça o token consegue enviar QUALQUER payload de evento pra
-      // QUALQUER subscription_id, mesmo de outro usuário — demonstrado ao
-      // vivo nesta mesma sessão (um evento SUBSCRIPTION_DELETED forjado
-      // cancelou de verdade a assinatura de um usuário sem relação nenhuma
-      // com quem enviou a requisição).
+      // MITIGAÇÃO: a Asaas só oferece um token estático pra autenticar webhook — confirmado na
+      // documentação pública deles, sem HMAC sobre o corpo e sem proteção de timestamp/replay (bem
+      // diferente de Stripe/Mercado Pago, que assinam o payload). Isso significa que qualquer
+      // requisição que conheça o token consegue enviar QUALQUER payload de evento pra QUALQUER
+      // subscription_id, mesmo de outro usuário — demonstrado ao vivo nesta mesma sessão (um evento
+      // SUBSCRIPTION_DELETED forjado cancelou de verdade a assinatura de um usuário sem relação
+      // nenhuma com quem enviou a requisição).
       //
       // TENTATIVA 1 (revertida): rejeitar o evento (throw) se uma conferência
       // de volta na API real da Asaas não corroborasse o que o evento
@@ -453,29 +424,24 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
         method: 'DELETE',
         headers,
       })
-      // Mesma correção idempotente aplicada nos 4 adapters (achado ao vivo,
-      // 2026-09-01, ver comentário equivalente em stripe.ts): se o gateway já
-      // não tem essa assinatura, o objetivo (parar de cobrar) já está
-      // cumprido — trata 404 como sucesso em vez de travar o cancelamento.
+      // Mesma correção idempotente aplicada nos 4 adapters: se o gateway já não tem essa assinatura, o
+      // objetivo (parar de cobrar) já está cumprido — trata 404 como sucesso em vez de travar o
+      // cancelamento.
       if (!response.ok && response.status !== 404) {
         throw new Error(`Asaas cancel error: ${await response.text()}`)
       }
     },
 
-    // BUG CORRIGIDO (validação do zero, rodada 6): antes deste método não
-    // existir, TODA troca de plano na Asaas caía no fallback de
-    // app/api/checkout/route.ts (cancela a antiga, cria uma nova, cobrando o
-    // preço cheio na hora) — inclusive em DOWNGRADE, contradizendo a
-    // promessa do FAQ de /planos ("downgrade só muda no próximo ciclo, nada
-    // é cobrado agora"). A Asaas documenta PUT /v3/subscriptions/{id} pra
-    // atualizar `value`/`cycle`/`description` de uma assinatura já
-    // existente — isso NÃO gera cobrança imediata, só muda o valor da
-    // PRÓXIMA fatura (a data de vencimento em curso não é alterada). Como a
-    // Asaas não tem conceito de proração, não dá pra cobrar a diferença de
-    // upgrade na hora como a Stripe faz — o parâmetro `prorate` é ignorado
-    // aqui de propósito (ver a condição em checkout/route.ts que só chama
-    // este caminho pra DOWNGRADE nesta gateway, mantendo upgrade no fallback
-    // de cancelar+recriar, que já cobra na hora).
+    // Antes deste método não existir, TODA troca de plano na Asaas caía no fallback de
+    // app/api/checkout/route.ts (cancela a antiga, cria uma nova, cobrando o preço cheio na hora) —
+    // inclusive em DOWNGRADE, contradizendo a promessa do FAQ de /planos ("downgrade só muda no
+    // próximo ciclo, nada é cobrado agora"). A Asaas documenta PUT /v3/subscriptions/{id} pra
+    // atualizar `value`/`cycle`/`description` de uma assinatura já existente — isso NÃO gera cobrança
+    // imediata, só muda o valor da PRÓXIMA fatura (a data de vencimento em curso não é alterada). Como
+    // a Asaas não tem conceito de proração, não dá pra cobrar a diferença de upgrade na hora como a
+    // Stripe faz — o parâmetro `prorate` é ignorado aqui de propósito (ver a condição em
+    // checkout/route.ts que só chama este caminho pra DOWNGRADE nesta gateway, mantendo upgrade no
+    // fallback de cancelar+recriar, que já cobra na hora).
     async updateSubscriptionPlan(gatewaySubscriptionId, plan) {
       const cycle = plan.billingCycle === 'annual' ? 'YEARLY' : 'MONTHLY'
       const response = await fetch(`${baseUrl}/subscriptions/${gatewaySubscriptionId}`, {
@@ -485,13 +451,10 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
           value: plan.price,
           cycle,
           description: plan.name,
-          // F04 (auditoria 12/out/2026, documentação oficial "Atualizar assinatura
-          // existente"): por padrão a alteração vale só para cobranças FUTURAS; a
-          // cobrança do próximo ciclo costuma já estar gerada e PENDING quando o
-          // reajuste da promoção (e o downgrade) roda -- sem esta flag ela saía
-          // ainda a 50% e o banco já dizia "reajustado" (perda de R$39,50 no PRO e
-          // R$74,50 no Premium, sem nenhum retry porque promo_first_cycle_pending
-          // já era false).
+          // F04: por padrão a alteração vale só para cobranças FUTURAS; a cobrança do próximo ciclo
+          // costuma já estar gerada e PENDING quando o reajuste da promoção (e o downgrade) roda --
+          // sem esta flag ela saía ainda a 50% e o banco já dizia "reajustado" (perda de R$39,50 no
+          // PRO e R$74,50 no Premium, sem nenhum retry porque promo_first_cycle_pending já era false).
           updatePendingPayments: true,
         }),
       })
@@ -500,30 +463,21 @@ export function asaasAdapter(apiKey: string, environment: 'sandbox' | 'productio
       }
       const updated = await response.json()
 
-      // BUG CORRIGIDO (retomada da verificação independente, 2ª rodada de
-      // revisão adversarial, confirmado ao vivo 2x no sandbox real): o
-      // `nextDueDate` retornado pela própria assinatura está sistematicamente
-      // UM CICLO DE COBRANÇA À FRENTE da fatura que de fato está pendente e
-      // "governando" o período atual — não muda mesmo enquanto essa fatura
-      // continua pendente, e nem quando ela é paga. Usar `nextDueDate` direto
-      // como currentPeriodEnd faz plan_expires_at/current_period_end ficarem
-      // um ciclo além do vencimento real; se a fatura de downgrade (preço
-      // antigo) não for paga, o webhook de PAYMENT_OVERDUE compara contra
-      // esse valor inflado e não rebaixa o acesso na hora certa — o cliente
-      // fica com acesso pago por um ciclo inteiro extra sem pagar. Busca a
-      // fatura PENDING de verdade desta assinatura e usa o `dueDate` dela;
-      // só cai pro `nextDueDate` da assinatura (comportamento antigo) se por
-      // algum motivo não houver nenhuma fatura pendente encontrada.
-      // BUG CORRIGIDO (achado ao vivo, teste de estresse completo, 2026-09-01):
-      // `new Date("YYYY-MM-DDT00:00:00")` sem offset é interpretado no
-      // timezone LOCAL DO PROCESSO Node, não em Brasília — só dava o
-      // resultado certo porque a máquina de dev roda em America/Sao_Paulo.
-      // Num deploy com TZ=UTC (comum em host cloud, inclusive Vercel), a
-      // mesma linha gravaria current_period_end/plan_expires_at 3h mais
-      // cedo (meia-noite em Brasília = 03:00 UTC). Todas as datas que a
-      // Asaas devolve (nextDueDate, dueDate) são calendário brasileiro —
-      // fixa o offset explícito, mesmo padrão já usado em
-      // app/(admin)/admin/cupons/page.tsx pra valid_until.
+      // O `nextDueDate` retornado pela própria assinatura está sistematicamente UM CICLO DE COBRANÇA À
+      // FRENTE da fatura que de fato está pendente e "governando" o período atual — não muda mesmo
+      // enquanto essa fatura continua pendente, e nem quando ela é paga. Usar `nextDueDate` direto
+      // como currentPeriodEnd faz plan_expires_at/current_period_end ficarem um ciclo além do
+      // vencimento real; se a fatura de downgrade (preço antigo) não for paga, o webhook de
+      // PAYMENT_OVERDUE compara contra esse valor inflado e não rebaixa o acesso na hora certa — o
+      // cliente fica com acesso pago por um ciclo inteiro extra sem pagar. Busca a fatura PENDING de
+      // verdade desta assinatura e usa o `dueDate` dela; só cai pro `nextDueDate` da assinatura
+      // (comportamento antigo) se por algum motivo não houver nenhuma fatura pendente encontrada. `new
+      // Date("YYYY-MM-DDT00:00:00")` sem offset é interpretado no timezone LOCAL DO PROCESSO Node, não
+      // em Brasília — só dava o resultado certo porque a máquina de dev roda em America/Sao_Paulo. Num
+      // deploy com TZ=UTC (comum em host cloud, inclusive Vercel), a mesma linha gravaria
+      // current_period_end/plan_expires_at 3h mais cedo (meia-noite em Brasília = 03:00 UTC). Todas as
+      // datas que a Asaas devolve (nextDueDate, dueDate) são calendário brasileiro — fixa o offset
+      // explícito, mesmo padrão já usado em app/(admin)/admin/cupons/page.tsx pra valid_until.
       let currentPeriodEnd = updated.nextDueDate ? new Date(`${updated.nextDueDate}T00:00:00-03:00`).toISOString() : undefined
       try {
         const paymentsRes = await fetch(`${baseUrl}/payments?subscription=${gatewaySubscriptionId}&status=PENDING&limit=1`, { headers })

@@ -9,6 +9,7 @@ import { useLang } from '@/lib/idioma/lang-context'
 import { showToast } from '@/lib/toast'
 import { STATE_OPTIONS, acharEstado } from '@/lib/local/estados'
 import { normalizeCountry } from '@/lib/local/geo-utils'
+import { acharCidade, carregarCidades } from '@/lib/local/cidades-br'
 
 // Strings exclusivas deste passo do wizard — padrão local de TRANSLATIONS,
 // igual components/ads/AdsSidebar.tsx. Os `value` dos países permanecem em
@@ -31,6 +32,7 @@ const TRANSLATIONS = {
     selectCountryFirst: 'Selecione o país primeiro',
     cityLabel: 'Cidade',
     cityPh: 'Ex: Campo Grande',
+    cityNotInState: (cidade: string, estado: string) => `"${cidade}" não está na lista de cidades de ${estado}. Confira a cidade ou troque o estado.`,
     back: 'Voltar',
     nextStep: 'Próximo Passo',
     locationError: 'Não foi possível detectar sua localização automaticamente. Preencha os campos manualmente.',
@@ -51,6 +53,7 @@ const TRANSLATIONS = {
     selectCountryFirst: 'Selecciona el país primero',
     cityLabel: 'Ciudad',
     cityPh: 'Ej: Campo Grande',
+    cityNotInState: (cidade: string, estado: string) => `"${cidade}" no está en la lista de ciudades de ${estado}. Revisa la ciudad o cambia el estado.`,
     back: 'Volver',
     nextStep: 'Siguiente Paso',
     locationError: 'No se pudo detectar tu ubicación automáticamente. Completa los campos manualmente.',
@@ -64,13 +67,37 @@ interface StepLocationProps {
 
 export function StepLocation({ onNext, onPrev }: StepLocationProps) {
   const methods = useFormContext<AnuncioFormValues>()
-  const { register, trigger, setValue, getValues, setFocus, watch, formState: { errors } } = methods
+  const { register, trigger, setValue, getValues, setFocus, setError, clearErrors, watch, formState: { errors } } = methods
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const [isLocating, setIsLocating] = useState(false)
 
   const pais = watch('pais') as string | undefined
   const stateOptions = (pais && STATE_OPTIONS[pais]) || []
+  const estado = watch('estado') as string | undefined
+
+  // Só o Brasil tem lista de cidades; se ela não carregar, o campo segue livre.
+  const [cidades, setCidades] = useState<string[]>([])
+  useEffect(() => {
+    let vivo = true
+    setCidades([])
+    if (pais === 'Brasil' && estado) void carregarCidades(estado).then(lista => { if (vivo) setCidades(lista ?? []) })
+    return () => { vivo = false }
+  }, [pais, estado])
+
+  const cidadeConfere = async () => {
+    const [p, uf, cidade] = getValues(['pais', 'estado', 'cidade'])
+    const lista = p === 'Brasil' ? await carregarCidades(uf) : null
+    // O Distrito Federal tem só Brasília na lista, e as cidades-satélite são usadas no dia a dia.
+    if (!lista || lista.length === 1) return true
+    const oficial = acharCidade(lista, cidade)
+    if (!oficial) {
+      setError('cidade', { type: 'lista', message: tr.cityNotInState(cidade.trim(), uf) })
+      return false
+    }
+    if (oficial !== cidade) setValue('cidade', oficial)
+    return true
+  }
 
   // Zera o estado (e a cidade, que depende dele) quando o país muda DEPOIS
   // do mount — mesmo padrão do efeito de categoria em StepData.tsx. No
@@ -104,16 +131,13 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
     setIsLocating(true)
     const lerCampos = () => getValues(['pais', 'estado', 'cidade']).join('|')
     const camposNoClique = lerCampos()
-    // BUG CORRIGIDO (achado ao vivo pelo usuário, plano cascata+raio):
-    // pos.coords.latitude/longitude (e o par lat/long que ipapi.co também
-    // devolve) eram lidos só pra montar a URL do Nominatim e depois
-    // descartados — nunca chegavam a ser gravados no anúncio. Sem
-    // coordenada nenhuma, a busca por raio em KM (lib/services/ads.service.ts)
-    // não tem como incluir este anúncio, mesmo o vendedor tendo usado
-    // "Usar minha localização". Best-effort: se o provedor não devolver
-    // lat/lng válidos, o anúncio publica normalmente do mesmo jeito.
+    // pos.coords.latitude/longitude (e o par lat/long que ipapi.co também devolve) eram lidos só pra
+    // montar a URL do Nominatim e depois descartados — nunca chegavam a ser gravados no anúncio. Sem
+    // coordenada nenhuma, a busca por raio em KM (lib/services/ads.service.ts) não tem como incluir
+    // este anúncio, mesmo o vendedor tendo usado "Usar minha localização". Best-effort: se o provedor
+    // não devolver lat/lng válidos, o anúncio publica normalmente do mesmo jeito.
     const setLocationData = (country: string, state: string, city: string, lat?: number, lng?: number) => {
-      // BUGS CORRIGIDOS (revisão de 2026-12-24):
+      // BUGS CORRIGIDOS:
       //  - quando o país detectado era diferente do que estava no formulário
       //    (vendedor na Argentina/Uruguai/Paraguai, padrão = Brasil), o efeito
       //    de troca de país logo acima zerava o estado e a cidade que este
@@ -157,10 +181,9 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
       } catch(e) {
         console.warn("Could not fetch location via IP", e)
         setIsLocating(false)
-        // GAP CORRIGIDO (achado de usabilidade #4): esta é a última tentativa
-        // da cascata (GPS -> OSM -> IP) — se ela falhar, nenhuma localização
-        // foi preenchida e o usuário não tinha nenhum feedback, além do
-        // console.warn invisível pra ele.
+        // Esta é a última tentativa da cascata (GPS -> OSM -> IP) — se ela falhar, nenhuma localização
+        // foi preenchida e o usuário não tinha nenhum feedback, além do console.warn invisível pra
+        // ele.
         showToast(tr.locationError, 'error')
       }
     }
@@ -186,14 +209,13 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
 
   const handleNext = async () => {
     const fields = ['pais', 'estado', 'cidade'] as const
-    const isStepValid = await trigger(fields)
+    const isStepValid = await trigger(fields) && await cidadeConfere()
     if (isStepValid) {
       onNext()
     } else {
-      // GAP CORRIGIDO (achado de usabilidade #2): rolar só até o topo do
-      // form não ajuda quando o campo inválido já está visível mas sem
-      // foco (ou quando o form é mais alto que a viewport) — o usuário
-      // não sabia qual campo corrigir. Foca o primeiro campo com erro.
+      // Rolar só até o topo do form não ajuda quando o campo inválido já está visível mas sem foco (ou
+      // quando o form é mais alto que a viewport) — o usuário não sabia qual campo corrigir. Foca o
+      // primeiro campo com erro.
       const firstInvalid = fields.find((f) => methods.getFieldState(f).invalid)
       if (firstInvalid) {
         setFocus(firstInvalid)
@@ -242,7 +264,7 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
         </div>
         <div>
           <label htmlFor="step-estado" className={styles.inputLabel}>{tr.stateLabel} <span>*</span></label>
-          <select id="step-estado" className={styles.formInput} disabled={!pais} {...register('estado', { onChange: limparCoordenadas })}>
+          <select id="step-estado" className={styles.formInput} disabled={!pais} {...register('estado', { onChange: () => { limparCoordenadas(); clearErrors('cidade') } })}>
             <option value="">{pais ? tr.selectPlaceholder : tr.selectCountryFirst}</option>
             {stateOptions.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
@@ -250,8 +272,9 @@ export function StepLocation({ onNext, onPrev }: StepLocationProps) {
         </div>
         <div>
           <label htmlFor="step-cidade" className={styles.inputLabel}>{tr.cityLabel} <span>*</span></label>
-          <input id="step-cidade" type="text" className={styles.formInput} placeholder={tr.cityPh} {...register('cidade', { onChange: limparCoordenadas })} />
-          {errors.cidade && <span className={styles.errorText}>{errors.cidade.message}</span>}
+          <input id="step-cidade" type="text" list="step-cidades" autoComplete="off" className={styles.formInput} placeholder={tr.cityPh} {...register('cidade', { onChange: limparCoordenadas })} />
+          <datalist id="step-cidades">{cidades.map(c => <option key={c} value={c} />)}</datalist>
+          {errors.cidade && <span role="alert" className={styles.errorText}>{errors.cidade.message}</span>}
         </div>
       </div>
 

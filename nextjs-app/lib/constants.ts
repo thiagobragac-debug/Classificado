@@ -84,14 +84,12 @@ export const I18N = {
     err_phone: 'Telefone inválido.',
     err_cep: 'CEP inválido.',
 
-    // Eventos (achado do teste completo do site, 2026-08-24: página inteira
-    // ficava fixa em português mesmo com ES selecionado)
+    // Eventos
     events_title: 'Agenda de Eventos',
     events_subtitle: 'Descubra as maiores feiras, exposições e congressos do Agronegócio.',
     events_highlights: 'Próximos eventos',
-    // GAP CORRIGIDO (achado de usabilidade): fallback do badge de data era a
-    // string literal "TBD" (inglês) quando parseEventDate não conseguia
-    // extrair dia/mês — único ponto não-PT/ES do produto. Ver EventCard.tsx.
+    // Fallback do badge de data era a string literal "TBD" (inglês) quando parseEventDate não
+    // conseguia extrair dia/mês — único ponto não-PT/ES do produto. Ver EventCard.tsx.
     events_date_tbd: 'A definir', events_past: 'Já realizados', events_ended: 'Encerrado',
     events_none_upcoming: 'Nenhum evento futuro na agenda no momento.',
     events_badge_auction: 'Leilão', events_badge_fair: 'Evento',

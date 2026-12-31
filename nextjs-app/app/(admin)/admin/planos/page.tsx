@@ -6,13 +6,13 @@ import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
-// BUG CORRIGIDO (achado ao vivo removendo "Suporte VIP 24/7" do Premium):
-// /planos (público) usa ISR por tempo (`next: { revalidate: 3600 }`) e esta
-// tela salva direto no Supabase — sem isto, qualquer edição de plano ficava
-// até 1h sem aparecer pro público. Fire-and-forget: se falhar, o pior caso é
-// voltar ao comportamento antigo (espera a revalidação natural), não vale
-// bloquear o salvamento nem mostrar erro pro admin por causa disso.
+// /planos (público) usa ISR por tempo (`next: { revalidate: 3600 }`) e esta tela salva direto no
+// Supabase — sem isto, qualquer edição de plano ficava até 1h sem aparecer pro público.
+// Fire-and-forget: se falhar, o pior caso é voltar ao comportamento antigo (espera a revalidação
+// natural), não vale bloquear o salvamento nem mostrar erro pro admin por causa disso.
 function revalidatePlanosPublico() {
   fetch('/api/admin/revalidate-planos', { method: 'POST' }).catch(() => {})
 }
@@ -42,10 +42,9 @@ export default function AdminPlanos() {
 
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 planos de uma vez e paginava
-  // em memória. Agora a paginação roda de verdade no servidor via .range(),
-  // e os KPIs (total/ativos/inativos/preço médio) vêm de uma contagem
-  // global separada, não do array já paginado.
+  // A tela carregava até 1.500 planos de uma vez e paginava em memória. Agora a paginação roda de
+  // verdade no servidor via .range(), e os KPIs (total/ativos/inativos/preço médio) vêm de uma
+  // contagem global separada, não do array já paginado.
   const [totalPlans, setTotalPlans] = useState(0)
   const [counts, setCounts] = useState({ ativos: 0, inativos: 0, mediaPreco: 'R$ 0,00' })
 
@@ -60,33 +59,26 @@ export default function AdminPlanos() {
     description: '',
     price: 0,
     promotional_price: '' as number | string,
-    // GAP CORRIGIDO (achado ao vivo, 2026-09-01): Stripe cobrava todo
-    // usuário internacional em BRL (convertido pela bandeira do cartão dele,
-    // sem preço "nativo"). Preço em USD opcional por plano — quando
-    // preenchido, /api/checkout passa a cobrar esse valor de tabela em vez
-    // de BRL pra quem não é do Brasil. Vazio preserva o comportamento
-    // antigo (cobra BRL). Nunca é conversão automática pela cotação do dia
-    // — decisão explícita do usuário: assinatura recorrente não pode mudar
-    // de valor a cada renovação.
+    // Stripe cobrava todo usuário internacional em BRL (convertido pela bandeira do cartão dele, sem
+    // preço "nativo"). Preço em USD opcional por plano — quando preenchido, /api/checkout passa a
+    // cobrar esse valor de tabela em vez de BRL pra quem não é do Brasil. Vazio preserva o
+    // comportamento antigo (cobra BRL). Nunca é conversão automática pela cotação do dia — decisão
+    // explícita do usuário: assinatura recorrente não pode mudar de valor a cada renovação.
     price_usd: '' as number | string,
     promotional_price_usd: '' as number | string,
     is_active: true,
     max_ads: 15,
     max_photos: 15,
     highlight_count: 2,
-    // GAP CORRIGIDO (validação de 2026-08-26): has_video/has_banner são
-    // aplicados de verdade no banco desde 25/08
-    // (enforce_ad_media_plan_limits/enforce_profile_banner_plan_limit) e
-    // vendidos publicamente em /planos — não havia como o admin mudar
-    // isso pela UI, só via SQL direto.
+    // has_video/has_banner são aplicados de verdade no banco desde 25/08
+    // (enforce_ad_media_plan_limits/enforce_profile_banner_plan_limit) e vendidos publicamente em
+    // /planos — não havia como o admin mudar isso pela UI, só via SQL direto.
     has_video: false,
     has_banner: false,
     features: [''],
-    // GAP CORRIGIDO (achado ao vivo pelo usuário): plans.features_es já
-    // existe no banco e /planos (público) já lê essa coluna pra quem
-    // navega em espanhol (com fallback pra features/pt se vazia) — mas
-    // este formulário nunca teve campo pra editá-la, só a versão em
-    // português.
+    // plans.features_es já existe no banco e /planos (público) já lê essa coluna pra quem navega em
+    // espanhol (com fallback pra features/pt se vazia) — mas este formulário nunca teve campo pra
+    // editá-la, só a versão em português.
     features_es: ['']
   })
 
@@ -109,8 +101,8 @@ export default function AdminPlanos() {
       setPlans(data)
       if (count !== null) setTotalPlans(count)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum plano
-      // encontrado" sem nenhum aviso — indistinguível de base vazia.
+      // Falha aqui deixava a tela em "Nenhum plano encontrado" sem nenhum aviso — indistinguível de
+      // base vazia.
       showToast('Erro ao carregar planos: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -195,9 +187,8 @@ export default function AdminPlanos() {
     if (!isFinite(form.price) || form.price < 0) return showToast('Preço padrão inválido', 'error')
 
     const promoValue = form.promotional_price === '' ? null : Number(form.promotional_price)
-    // BUG CORRIGIDO: sem esta checagem, um preço promocional maior que o
-    // preço cheio salvava normalmente e exibia "de R$ X por R$ Y" com Y > X
-    // tanto na tabela do admin quanto em /planos (público).
+    // Sem esta checagem, um preço promocional maior que o preço cheio salvava normalmente e exibia "de
+    // R$ X por R$ Y" com Y > X tanto na tabela do admin quanto em /planos (público).
     if (promoValue !== null && (!isFinite(promoValue) || promoValue < 0)) return showToast('Preço promocional inválido', 'error')
     if (promoValue !== null && promoValue >= form.price) return showToast('O preço promocional deve ser menor que o preço padrão', 'error')
 
@@ -249,9 +240,8 @@ export default function AdminPlanos() {
         showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     } else {
-      // BUG CORRIGIDO: `plans.length` agora é só o tamanho da PÁGINA atual
-      // (paginação real), não o total — usava isso pra calcular o próximo
-      // sort_order.
+      // `plans.length` agora é só o tamanho da PÁGINA atual (paginação real), não o total — usava isso
+      // pra calcular o próximo sort_order.
       const { data, error } = await supabase.from('plans').insert({ ...payload, sort_order: totalPlans + 1 }).select().single()
       if (!error && data) {
         setIsModalOpen(false)
@@ -272,7 +262,6 @@ export default function AdminPlanos() {
   const { ativos, inativos, mediaPreco } = counts
   const total = totalPlans
 
-  const totalPages = Math.ceil(totalPlans / pageSize)
 
   return (
     <>
@@ -319,7 +308,7 @@ export default function AdminPlanos() {
               {loading ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Carregando planos...</td></tr>
               ) : plans.length === 0 ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Nenhum plano encontrado.</td></tr>
+                <LinhaVazia colunas={6} texto="Nenhum plano cadastrado." />
               ) : plans.map(p => (
                 <tr key={p.id}>
                   <td>
@@ -364,49 +353,7 @@ export default function AdminPlanos() {
             </tbody>
           </table>
         </div>
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalPlans === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalPlans)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalPlans}</strong> itens
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: totalPages }).map((_, i) => {
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalPlans} onMudar={setCurrentPage} />
       </div>
 
       {isModalOpen && (
@@ -461,11 +408,9 @@ export default function AdminPlanos() {
                 </div>
               </div>
 
-              {/* GAP CORRIGIDO (achado ao vivo, 2026-09-01): preço internacional
-                  fixo em USD, cobrado pela Stripe pra usuário não-nacional em vez
-                  de converter o BRL pela cotação do dia (ruim pra assinatura
-                  recorrente). Vazio = mantém cobrança em BRL pra todo mundo,
-                  igual antes desta opção existir. */}
+              {/* Preço internacional fixo em USD, cobrado pela Stripe pra usuário não-nacional em
+                  vez de converter o BRL pela cotação do dia (ruim pra assinatura recorrente). Vazio
+                  = mantém cobrança em BRL pra todo mundo, igual antes desta opção existir. */}
               <div className="adm-field" style={{ marginTop: '4px' }}>
                 <label>Preço Internacional (USD)</label>
                 <div style={{ fontSize: '0.78rem', color: 'var(--adm-text-muted)', marginBottom: '6px' }}>
@@ -526,10 +471,9 @@ export default function AdminPlanos() {
 
               <button className="adm-btn adm-btn--outline" style={{ marginTop: '10px', width: '100%', justifyContent: 'center' }} onClick={() => addFeature('features')}>+ Adicionar Regra</button>
 
-              {/* GAP CORRIGIDO (achado ao vivo pelo usuário): não existia campo
-                  pra editar plans.features_es — quem via /planos em espanhol
-                  ficava preso no que uma migration/script gravou uma vez,
-                  sem jeito de atualizar pelo admin. */}
+              {/* Não existia campo pra editar plans.features_es — quem via /planos em espanhol
+                  ficava preso no que uma migration/script gravou uma vez, sem jeito de atualizar
+                  pelo admin. */}
               <h4 style={{ margin: '24px 0 10px', fontSize: '1rem', color: 'var(--adm-text)' }}>Benefícios do plano, em espanhol</h4>
               <p style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginBottom: '12px' }}>Os mesmos benefícios, para quem vê o site em espanhol. Se ficar vazio, a página em espanhol mostra os textos em português.</p>
 

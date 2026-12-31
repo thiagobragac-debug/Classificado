@@ -1,21 +1,18 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { flattenOne } from '@/lib/supabase'
 
 // Lista usuários para o admin (Gerenciar Usuários).
 //
-// BUG CORRIGIDO: a página fazia essa consulta direto do browser com
-// getSupabase() (cliente anon, sujeito a RLS). A RLS de user_secrets só
-// libera auth.uid() = id — ou seja, o admin só via o PRÓPRIO user_secrets,
-// e o join `user_secrets(is_blocked, plan, email)` vinha `null` para
-// qualquer outro usuário. Resultado real: "Assinantes" sempre mostrava 0 e
-// nenhum usuário real (fora o próprio admin) jamais tinha seu plano/status
-// de bloqueio exibidos corretamente, mesmo com assinaturas pagas de
-// verdade no banco. Mesmo motivo pelo qual /api/admin/block-user já existe
-// como rota de servidor em vez de escrita direta do browser.
+// A página fazia essa consulta direto do browser com getSupabase() (cliente anon, sujeito a RLS). A
+// RLS de user_secrets só libera auth.uid() = id — ou seja, o admin só via o PRÓPRIO user_secrets, e o
+// join `user_secrets(is_blocked, plan, email)` vinha `null` para qualquer outro usuário. Resultado
+// real: "Assinantes" sempre mostrava 0 e nenhum usuário real (fora o próprio admin) jamais tinha seu
+// plano/status de bloqueio exibidos corretamente, mesmo com assinaturas pagas de verdade no banco.
+// Mesmo motivo pelo qual /api/admin/block-user já existe como rota de servidor em vez de escrita
+// direta do browser.
 function planLabel(raw: string | null | undefined) {
   const p = (raw || '').toLowerCase()
   if (p === 'premium') return 'Premium'
@@ -31,28 +28,13 @@ type LinhaPerfil = {
 }
 
 export async function GET(request: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  }
+  const { erro, supabase } = await exigirAdmin()
+  if (erro) return erro
 
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
-
-  // BUG CORRIGIDO: a rota trazia até 1.500 perfis de uma vez e a página
-  // filtrava/paginava tudo em memória — acima disso, usuários mais antigos
-  // somem da lista em silêncio. Agora busca/filtro/paginação rodam de
-  // verdade no servidor via .range(); `export=true` ignora a paginação
-  // (usado só pelo botão "Exportar CSV", que precisa de todos os
-  // resultados filtrados, não só da página atual).
+  // A rota trazia até 1.500 perfis de uma vez e a página filtrava/paginava tudo em memória — acima
+  // disso, usuários mais antigos somem da lista em silêncio. Agora busca/filtro/paginação rodam de
+  // verdade no servidor via .range(); `export=true` ignora a paginação (usado só pelo botão "Exportar
+  // CSV", que precisa de todos os resultados filtrados, não só da página atual).
   const url = new URL(request.url)
 
   // KPIs do topo da tela: contagens globais, não afetadas pelo filtro/busca
@@ -82,11 +64,18 @@ export async function GET(request: Request) {
 
   const admin = createAdminClient()
 
-  // BUG CORRIGIDO (2026-12-25): status/plano/e-mail vivem em user_secrets e nome/
-  // país em profiles. O filtro buscava os IDs de um lado e os mandava na URL da
-  // outra consulta: o PostgREST corta em 1000 linhas sem avisar e a URL estoura
-  // bem antes disso, então com volume os filtros perdiam gente ou davam erro.
-  // Agora o banco filtra as duas tabelas juntas e devolve só os IDs da página.
+  // Busca de /admin/anuncios: só os identificadores de quem bate com o texto.
+  if (url.searchParams.get('ids') === 'true') {
+    if (!search) return NextResponse.json({ ids: [] })
+    const { data, error } = await admin.rpc('admin_filtrar_usuarios', { p_busca: search, p_status: '', p_pais: '', p_plano: '', p_limite: 500, p_inicio: 0 })
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ ids: ((data || []) as { id: string }[]).map(l => l.id) })
+  }
+
+  // status/plano/e-mail vivem em user_secrets e nome/país em profiles. O filtro buscava os IDs de um
+  // lado e os mandava na URL da outra consulta: o PostgREST corta em 1000 linhas sem avisar e a URL
+  // estoura bem antes disso, então com volume os filtros perdiam gente ou davam erro. Agora o banco
+  // filtra as duas tabelas juntas e devolve só os IDs da página.
   const POR_LOTE = 200
   async function buscarLote(limite: number, inicio: number) {
     const { data: ids, error: idsErr } = await admin.rpc('admin_filtrar_usuarios', {
@@ -129,8 +118,7 @@ export async function GET(request: Request) {
     is_blocked: flattenOne(u.user_secrets)?.is_blocked,
     plan: planLabel(flattenOne(u.user_secrets)?.plan),
     email: flattenOne(u.user_secrets)?.email,
-    // BUG CORRIGIDO (fechamento pré-produção): phone_whatsapp mudou de
-    // profiles pra user_secrets (ver migration 20260829130000).
+    // phone_whatsapp mudou de profiles pra user_secrets (ver migration 20260829130000).
     phone_whatsapp: flattenOne(u.user_secrets)?.phone_whatsapp,
     ads_count: Array.isArray(u.ads) ? u.ads[0]?.count : (u.ads?.count || 0),
     user_secrets: undefined,

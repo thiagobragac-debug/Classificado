@@ -27,32 +27,23 @@ const STRIPE_CONNECT = ['https://api.stripe.com', 'https://m.stripe.com', 'https
 
 const MP_SCRIPT = ['https://sdk.mercadopago.com', 'https://http2.mlstatic.com'];
 const MP_FRAME = ['https://*.mercadopago.com', 'https://*.mercadolibre.com'];
-// GAP DE INTEGRAÇÃO CORRIGIDO (auditoria completa, 2026-08-25): depois de
-// liberar o script inline de bootstrap do Brick (ver isCheckoutRoute em
-// buildCsp), ele passou a rodar e disparar chamadas de fingerprinting
-// antifraude (device fingerprint / cookie de sessão) pra esses domínios —
-// bloqueadas por connect-src/img-src, deixando o Brick sem inicializar do
+// Depois de liberar o script inline de bootstrap do Brick (ver isCheckoutRoute em buildCsp), ele
+// passou a rodar e disparar chamadas de fingerprinting antifraude (device fingerprint /cookie de
+// sessão) pra esses domínios — bloqueadas por connect-src/img-src, deixando o Brick sem inicializar do
 // mesmo jeito, só que num ponto mais adiante do fluxo.
 const MP_ANTIFRAUDE = ['https://*.mercadolibre.com', 'https://*.mercadolivre.com'];
-// BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): faltava
-// http2.mlstatic.com aqui. O Brick de cartão (@mercadopago/sdk-react) busca
-// seu JSON de i18n desse host via fetch() no navegador — sem ele em
-// connect-src, o browser bloqueia a chamada por CSP e o Bricks.create()
-// falha silenciosamente, deixando a tela de checkout sem NENHUM campo de
-// cartão. mlstatic já estava liberado em script-src e img-src, só faltava
-// aqui — checkout por cartão via Mercado Pago (gateway nacional ativo) não
-// funcionava para nenhum usuário real até esta correção.
+// Faltava http2.mlstatic.com aqui. O Brick de cartão (@mercadopago/sdk-react) busca seu JSON de i18n
+// desse host via fetch() no navegador — sem ele em connect-src, o browser bloqueia a chamada por CSP e
+// o Bricks.create() falha silenciosamente, deixando a tela de checkout sem NENHUM campo de cartão.
+// mlstatic já estava liberado em script-src e img-src, só faltava aqui — checkout por cartão via
+// Mercado Pago (gateway nacional ativo) não funcionava para nenhum usuário real até esta correção.
 const MP_CONNECT = ['https://api.mercadopago.com', 'https://api.mercadolibre.com', 'https://events.mercadopago.com', 'https://http2.mlstatic.com', ...MP_ANTIFRAUDE];
 
-// BUG CRÍTICO CORRIGIDO (achado testando o formulário novo da Pagar.me no
-// navegador real, 2026-09-02 — mesma classe do bug do MP_CONNECT acima, só
-// que pra Pagar.me): CheckoutModal.tsx::handlePagarmeCardSubmit tokeniza o
-// cartão chamando api.pagar.me DIRETO do navegador (só com a public_key,
-// nunca a secret — ver comentário em pagarme.ts). Sem este host em
-// connect-src, o fetch() era bloqueado pelo próprio CSP do site antes de
-// sair — "Failed to fetch" pro usuário, sem nenhuma chamada de rede chegando
-// a sair do browser. Reproduzido ao vivo: console mostrava o bloqueio de CSP
-// explicitamente ("Refused to connect... violates the document's Content
+// CheckoutModal.tsx::handlePagarmeCardSubmit tokeniza o cartão chamando api.pagar.me DIRETO do
+// navegador (só com a public_key, nunca a secret — ver comentário em pagarme.ts). Sem este host em
+// connect-src, o fetch() era bloqueado pelo próprio CSP do site antes de sair — "Failed to fetch" pro
+// usuário, sem nenhuma chamada de rede chegando a sair do browser. Reproduzido ao vivo: console
+// mostrava o bloqueio de CSP explicitamente ("Refused to connect... violates the document's Content
 // Security Policy").
 const PAGARME_CONNECT = ['https://api.pagar.me'];
 
@@ -74,25 +65,19 @@ const GOOGLE_IDENTITY = ['https://accounts.google.com'];
 // (connect-src) — mesmo padrão dos outros SDKs de terceiro acima.
 const TURNSTILE = ['https://challenges.cloudflare.com'];
 
-// AdSense (components/AdBanner.tsx) — só entra em ação quando o admin
-// configura Client ID + slot em /admin/configuracoes → Publicidade, mas o
-// CSP precisa liberar os domínios do Google Ads SEMPRE (não dá pra
-// condicionar a diretiva de CSP à configuração de um platform_setting,
-// que só é lido no cliente). Confirmado ao vivo, mesma classe de bug já
-// documentada acima pros outros gateways (Stripe/MP/Pagar.me): sem os
-// hosts liberados aqui, o próprio script principal do AdSense
-// (pagead2.googlesyndication.com/pagead/js/adsbygoogle.js) já é bloqueado
-// pelo CSP antes de sair, mesmo com Client ID/slot corretos — "Refused to
-// load the script... violates... script-src". doubleclick.net e
-// tpc.googlesyndication.com renderizam o creative do anúncio em si dentro
-// de um <iframe>; ep2.adtrafficquality.google é o script mais novo de
-// verificação antifraude que o próprio AdSense injeta.
-// BUG CORRIGIDO (achado ao vivo, 2ª rodada de teste): o script de
-// verificação antifraude do próprio AdSense chamou "ep1.adtrafficquality.
-// google" — subdomínio numerado diferente do que a documentação leva a
-// supor (só viram "ep2" nos exemplos). Usa curinga (*.adtrafficquality.
-// google) em vez de listar um número fixo — Google não documenta
-// publicamente quantos existem nem garante que o número usado é estável.
+// AdSense (components/AdBanner.tsx) — só entra em ação quando o admin configura Client ID + slot em
+// /admin/configuracoes → Publicidade, mas o CSP precisa liberar os domínios do Google Ads SEMPRE (não
+// dá pra condicionar a diretiva de CSP à configuração de um platform_setting, que só é lido no
+// cliente). Confirmado ao vivo, mesma classe de bug já documentada acima pros outros gateways
+// (Stripe/MP/Pagar.me): sem os hosts liberados aqui, o próprio script principal do AdSense
+// (pagead2.googlesyndication.com/pagead/js/adsbygoogle.js) já é bloqueado pelo CSP antes de sair,
+// mesmo com Client ID/slot corretos — "Refused to load the script... violates... script-src".
+// doubleclick.net e tpc.googlesyndication.com renderizam o creative do anúncio em si dentro de um
+// <iframe>; ep2.adtrafficquality.google é o script mais novo de verificação antifraude que o próprio
+// AdSense injeta. O script de verificação antifraude do próprio AdSense chamou "ep1.adtrafficquality.
+// google" — subdomínio numerado diferente do que a documentação leva a supor (só viram "ep2" nos
+// exemplos). Usa curinga (*.adtrafficquality. google) em vez de listar um número fixo — Google não
+// documenta publicamente quantos existem nem garante que o número usado é estável.
 const ADSENSE_SCRIPT = ['https://pagead2.googlesyndication.com', 'https://*.adtrafficquality.google'];
 const ADSENSE_FRAME = ['https://googleads.g.doubleclick.net', 'https://tpc.googlesyndication.com', 'https://www.google.com', 'https://*.adtrafficquality.google'];
 const ADSENSE_CONNECT = ['https://pagead2.googlesyndication.com', 'https://googleads.g.doubleclick.net', 'https://*.adtrafficquality.google'];
@@ -121,17 +106,14 @@ export function buildCsp(nonce: string, pathname: string): string {
 
   const directive = (name: string, values: string[]) => `${name} ${values.join(' ')}`;
 
-  // GAP DE INTEGRAÇÃO CORRIGIDO (auditoria completa, 2026-08-25): o Card
-  // Payment Brick do Mercado Pago (usado só nesta rota, via CheckoutModal)
-  // injeta um <script> inline PRÓPRIO durante a inicialização (bootstrap de
-  // cookie/Storage Access API — os campos de cartão em si já rodam isolados
-  // num iframe da própria Mercado Pago, com o CSP deles, não o nosso) sem
-  // carregar o nonce por requisição desta página. É uma lacuna reconhecida
-  // e não resolvida do SDK deles (sem workaround oficial, confirmado na
-  // documentação e no repositório deles) — e não dá pra usar um hash
-  // fixo no lugar do nonce: o conteúdo desse script muda a cada sessão
-  // (mesmo tamanho, hash diferente em cada carregamento, confirmado ao
-  // vivo), então 'sha256-...' nunca bateria pro próximo usuário.
+  // O Card Payment Brick do Mercado Pago (usado só nesta rota, via CheckoutModal) injeta um <script>
+  // inline PRÓPRIO durante a inicialização (bootstrap de cookie/Storage Access API — os campos de
+  // cartão em si já rodam isolados num iframe da própria Mercado Pago, com o CSP deles, não o nosso)
+  // sem carregar o nonce por requisição desta página. É uma lacuna reconhecida e não resolvida do SDK
+  // deles (sem workaround oficial, confirmado na documentação e no repositório deles) — e não dá pra
+  // usar um hash fixo no lugar do nonce: o conteúdo desse script muda a cada sessão (mesmo tamanho,
+  // hash diferente em cada carregamento, confirmado ao vivo), então 'sha256-...' nunca bateria pro
+  // próximo usuário.
   //
   // Correção: só NESTA rota, o script-src abre mão do nonce (permitindo
   // 'unsafe-inline') — o resto do site inteiro continua exatamente com a
@@ -158,14 +140,11 @@ export function buildCsp(nonce: string, pathname: string): string {
       ...GOOGLE_IDENTITY,
       ...TURNSTILE,
       ...ADSENSE_SCRIPT,
-      // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance,
-      // 2026-09-24): img-src e connect-src já liberavam googletagmanager.com
-      // pro beacon/fetch do GA4 (ver comentários abaixo), mas faltava aqui —
-      // o próprio <script src="https://www.googletagmanager.com/gtag/js?...">
-      // é bloqueado por script-src, independente do nonce (nonce só cobre
-      // script inline, não o host de um script externo). Console mostrava
-      // "Refused to load the script... violates... script-src" e o GA4 nunca
-      // chegava a carregar.
+      // img-src e connect-src já liberavam googletagmanager.com pro beacon/fetch do GA4 (ver
+      // comentários abaixo), mas faltava aqui — o próprio <script
+      // src="https://www.googletagmanager.com/gtag/js?..."> é bloqueado por script-src, independente
+      // do nonce (nonce só cobre script inline, não o host de um script externo). Console mostrava
+      // "Refused to load the script... violates... script-src" e o GA4 nunca chegava a carregar.
       'https://www.googletagmanager.com',
       // Turbopack / React Refresh precisam de eval apenas em desenvolvimento
       ...(isProd ? [] : [`'unsafe-eval'`]),
@@ -191,13 +170,9 @@ export function buildCsp(nonce: string, pathname: string): string {
       'https://http2.mlstatic.com',
       ...MP_ANTIFRAUDE,
       ...ADSENSE_IMG,
-      // BUG CORRIGIDO (achado ao vivo testando o GA4 com Measurement ID
-      // real pela 1ª vez — NEXT_PUBLIC_GA_MEASUREMENT_ID nunca tinha sido
-      // configurado até agora, então este bloqueio nunca tinha aparecido).
-      // gtag.js usa um beacon de imagem (googletagmanager.com/td?...) como
-      // parte do rastreamento, além do fetch/sendBeacon já coberto por
-      // connect-src — são diretivas de CSP diferentes; liberar só
-      // connect-src (já feito) não bastava, o <img> do beacon continuava
+      // BUG CORRIGIDO. gtag.js usa um beacon de imagem (googletagmanager.com/td?...) como parte do
+      // rastreamento, além do fetch/sendBeacon já coberto por connect-src — são diretivas de CSP
+      // diferentes; liberar só connect-src (já feito) não bastava, o <img> do beacon continuava
       // bloqueado e o evento se perdia, sem erro visível pro usuário.
       'https://www.googletagmanager.com',
     ]),
@@ -213,6 +188,7 @@ export function buildCsp(nonce: string, pathname: string): string {
       'https://ipapi.co',                     // useGeoLocation
       'https://viacep.com.br',                // autocompletar CEP (ProfileTab)
       'https://nominatim.openstreetmap.org',  // geocodificação reversa (StepLocation)
+      'https://servicodados.ibge.gov.br',     // cidades de cada estado (StepLocation)
       ...STRIPE_CONNECT,
       ...MP_CONNECT,
       ...PAGARME_CONNECT,
@@ -220,13 +196,11 @@ export function buildCsp(nonce: string, pathname: string): string {
       ...TURNSTILE,
       ...ADSENSE_CONNECT,
       ...ADSENSE_TELEMETRY,
-      // BUG CORRIGIDO (auditoria de SEO, 2ª rodada): GA4 (app/(public)/
-      // layout.tsx, carregado só se NEXT_PUBLIC_GA_MEASUREMENT_ID existir)
-      // usa nonce pra passar em script-src, mas o beacon de medição em si
-      // é um fetch/sendBeacon — isso é connect-src, o nonce não cobre.
-      // Sem esses hosts aqui, o script carregaria mas todo evento seria
-      // bloqueado em silêncio pelo CSP assim que alguém configurar a env
-      // var, dando a falsa impressão de que o analytics "não funciona".
+      // GA4 (app/(public)/layout.tsx, carregado só se NEXT_PUBLIC_GA_MEASUREMENT_ID existir) usa nonce
+      // pra passar em script-src, mas o beacon de medição em si é um fetch/sendBeacon — isso é
+      // connect-src, o nonce não cobre. Sem esses hosts aqui, o script carregaria mas todo evento
+      // seria bloqueado em silêncio pelo CSP assim que alguém configurar a env var, dando a falsa
+      // impressão de que o analytics "não funciona".
       'https://www.google-analytics.com',
       'https://analytics.google.com',
       'https://www.googletagmanager.com',

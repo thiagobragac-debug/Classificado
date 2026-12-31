@@ -25,12 +25,9 @@ export function useLotesAoVivo({ lots, isLive, userId, auctionId }: { lots: LotD
   const router = useRouter();
   const { lang } = useLang();
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
-  // BUG CORRIGIDO (3ª varredura): a página é Server Component (ISR de 30s) —
-  // sem estado local aqui, current_bid só atualizavam com um F5
-  // manual ou com o router.refresh() disparado por quem acabou de dar
-  // lance. Um espectador com a aba aberta não via lances de OUTROS
-  // usuários (confirmado ao vivo: aba travada no valor antigo enquanto
-  // outro lance real avançava em outra sessão).
+  // A página é Server Component (ISR de 30s) — sem estado local aqui, current_bid só atualizavam com
+  // um F5 manual ou com o router.refresh() disparado por quem acabou de dar lance. Um espectador com a
+  // aba aberta não via lances de OUTROS usuários.
   const [lotsState, setLotsState] = useState<LotData[]>(() => [...lots].sort(compararLotes));
 
   // Quem deu cada lance não é público (2026-12-26): a pessoa só enxerga os

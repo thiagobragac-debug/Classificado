@@ -6,6 +6,7 @@ import { ImagePlus, X, Loader2, Video, Lock } from 'lucide-react'
 import styles from '../page.module.css'
 import { AnuncioFormValues } from './schema'
 import type { useEnvioDeMidia } from './useEnvioDeMidia'
+import { ConviteParaEntrar } from './ConviteParaEntrar'
 import { uploadAdImage, uploadAdVideo, getSupabase, getSession } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
@@ -16,6 +17,8 @@ interface StepPhotosProps {
   envio: ReturnType<typeof useEnvioDeMidia>;
   /** Editando um anúncio que está publicado: salvar tira ele do ar até a revisão. */
   jaNoAr?: boolean
+  /** Presente só para quem está sem conta: a foto se perderia, então convida a entrar. */
+  aoPedirConta?: (destino: 'entrar' | 'criar') => void
   onPrev: () => void;
   isSubmitting: boolean;
 }
@@ -111,11 +114,9 @@ const TRANSLATIONS = {
   },
 } as const
 
-// GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): o limite de
-// fotos era um "6" fixo no código, igual pra todo mundo — Grátis (vendido
-// como 5) ganhava 1 a mais, PRO (15) e Premium (30) recebiam bem menos do
-// que pagavam. Busca o valor real do plano do usuário, mesma fonte que o
-// trigger enforce_ad_media_plan_limits usa no banco (o teto real).
+// O limite de fotos era um "6" fixo no código, igual pra todo mundo — Grátis (vendido como 5) ganhava
+// 1 a mais, PRO (15) e Premium (30) recebiam bem menos do que pagavam. Busca o valor real do plano do
+// usuário, mesma fonte que o trigger enforce_ad_media_plan_limits usa no banco (o teto real).
 function usePlanMediaLimits(lang: Lang) {
   const [limits, setLimits] = useState<{ maxPhotos: number; hasVideo: boolean; loaded: boolean }>({ maxPhotos: 5, hasVideo: false, loaded: false })
 
@@ -142,13 +143,11 @@ function usePlanMediaLimits(lang: Lang) {
       if (planRow) {
         setLimits({ maxPhotos: planRow.max_photos, hasVideo: planRow.has_video, loaded: true })
       } else {
-        // BUG CORRIGIDO (validação de 2026-08-26): se as duas consultas
-        // falhassem (rede/RLS/timeout), `loaded` nunca virava true e o
-        // componente travava pra sempre no fallback do plano Grátis (5
-        // fotos, sem vídeo) — um usuário PRO/Premium via os limites
-        // errados sem nenhum aviso. Se o usuário TEM plano pago
-        // (secrets.plan_id preenchido) e mesmo assim a busca falhou,
-        // avisa explicitamente em vez de mentir com o valor do Grátis.
+        // Se as duas consultas falhassem (rede/RLS/timeout), `loaded` nunca virava true e o componente
+        // travava pra sempre no fallback do plano Grátis (5 fotos, sem vídeo) — um usuário PRO/Premium
+        // via os limites errados sem nenhum aviso. Se o usuário TEM plano pago (secrets.plan_id
+        // preenchido) e mesmo assim a busca falhou, avisa explicitamente em vez de mentir com o valor
+        // do Grátis.
         console.error('[StepPhotos] Falha ao buscar limites do plano:', lookupErr?.message)
         if (secrets?.plan_id) {
           showToast(TRANSLATIONS[lang].planLimitsWarning, 'warning')
@@ -170,7 +169,7 @@ function usePlanMediaLimits(lang: Lang) {
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024 // 10 MB, antes da compressão
 
-export function StepPhotos({ onPrev, isSubmitting, jaNoAr, envio }: StepPhotosProps) {
+export function StepPhotos({ onPrev, isSubmitting, jaNoAr, envio, aoPedirConta }: StepPhotosProps) {
   const { setValue, watch, getValues, formState: { errors } } = useFormContext<AnuncioFormValues>()
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
@@ -239,13 +238,10 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr, envio }: StepPhotosPr
   // falha ou remoção) e limpar o input esvazia o FileList original.
   const handleFiles = async (files: FileList | File[] | null) => {
     if (!files) return
-    // BUG CORRIGIDO (varredura cruzada de cenários): "Progressive Profiling"
-    // deixa visitante deslogado chegar até o Passo 3 (Fotos), mas o upload
-    // não tinha guarda de sessão — uploadAdImage() lança um Error cru em
-    // inglês ("Not authenticated") que o catch abaixo concatenava direto no
-    // toast localizado, misturando idiomas. Checa a sessão ANTES de tentar
-    // qualquer upload, com um aviso traduzido em vez de deixar a chamada de
-    // rede falhar.
+    // "Progressive Profiling" deixa visitante deslogado chegar até o Passo 3 (Fotos), mas o upload não
+    // tinha guarda de sessão — uploadAdImage() lança um Error cru em inglês ("Not authenticated") que
+    // o catch abaixo concatenava direto no toast localizado, misturando idiomas. Checa a sessão ANTES
+    // de tentar qualquer upload, com um aviso traduzido em vez de deixar a chamada de rede falhar.
     const session = await getSession()
     if (!session) {
       showToast(tr.loginRequiredForMedia, 'error')
@@ -282,14 +278,11 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr, envio }: StepPhotosPr
             }
           }
         } catch (err) {
-          // BUG CORRIGIDO (validação adversarial final): a sessão só era
-          // checada UMA VEZ antes do loop — se expirasse no meio de um lote
-          // grande, uploadAdImage() lança "Not authenticated" (cru, em
-          // inglês) pra cada arquivo restante, concatenado direto num toast
-          // localizado. Detecta esse caso específico e para o lote (tentar
-          // os arquivos restantes só geraria a mesma falha em sequência);
-          // qualquer outro erro usa mensagem genérica traduzida, sem vazar
-          // o texto técnico.
+          // A sessão só era checada UMA VEZ antes do loop — se expirasse no meio de um lote grande,
+          // uploadAdImage() lança "Not authenticated" (cru, em inglês) pra cada arquivo restante,
+          // concatenado direto num toast localizado. Detecta esse caso específico e para o lote
+          // (tentar os arquivos restantes só geraria a mesma falha em sequência); qualquer outro erro
+          // usa mensagem genérica traduzida, sem vazar o texto técnico.
           if ((err as Error)?.message === 'Not authenticated') {
             showToast(tr.loginRequiredForMedia, 'error')
             setUploadingCount(0)
@@ -389,12 +382,23 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr, envio }: StepPhotosPr
     }
   }
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): uploadingVideo nunca
-  // entrava em isBusy — clicar em "Publicar Anúncio" enquanto um vídeo
-  // ainda estava subindo submetia o formulário com o valor ANTERIOR (quase
-  // sempre vazio) do campo video, perdendo o upload em andamento sem
-  // nenhum aviso.
+  // uploadingVideo nunca entrava em isBusy — clicar em "Publicar Anúncio" enquanto um vídeo ainda
+  // estava subindo submetia o formulário com o valor ANTERIOR (quase sempre vazio) do campo video,
+  // perdendo o upload em andamento sem nenhum aviso.
   const isBusy = uploadingCount > 0 || uploadingVideo || isSubmitting;
+
+  if (aoPedirConta) return (
+    <div className={styles.formSection}>
+      <div className={styles.formSectionHeader}>
+        <div className={styles.sectionIcon}><ImagePlus size={24} /></div>
+        <div><h2>{tr.header}</h2></div>
+      </div>
+      <ConviteParaEntrar etapa="fotos" aoIr={aoPedirConta} />
+      <div className={styles.wizardActions}>
+        <button type="button" className={`${styles.btnOutline} btn--lg`} onClick={onPrev}>{tr.back}</button>
+      </div>
+    </div>
+  )
 
   return (
     <div className={styles.formSection}>

@@ -1,11 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
 
-// Esqueleto de carregamento usado pelos loading.tsx de /painel, /planos e
-// /anunciar (auditoria de lentidão, 2026-12-24). Antes, ao clicar nessas
-// abas a tela ANTIGA ficava parada até o servidor terminar de montar a nova
-// (só a barrinha de 3px do NavigationProgress se mexia) — a sensação era de
-// clique ignorado. Com um loading.tsx o Next troca de tela no instante do
-// clique e mostra isto enquanto os dados chegam.
+// Esqueleto de carregamento usado pelos loading.tsx de /painel, /planos e /anunciar. Antes, ao clicar
+// nessas abas a tela ANTIGA ficava parada até o servidor terminar de montar a nova (só a barrinha de
+// 3px do NavigationProgress se mexia) — a sensação era de clique ignorado. Com um loading.tsx o Next
+// troca de tela no instante do clique e mostra isto enquanto os dados chegam.
 //
 // NÃO criar loading.tsx em rotas que usam notFound()/permanentRedirect()
 // (anuncio/[slug], categoria/[slug], vendedor/[slug], eventos/[slug],

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase-server'
-import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
+import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { flattenOne } from '@/lib/supabase'
 
@@ -11,32 +10,16 @@ type LinhaPedido = { profiles: { user_secrets: Segredos | Segredos[] | null } | 
 
 // Lista solicitações de verificação (KYC) para o admin.
 //
-// BUG CORRIGIDO (fechamento pré-produção): a página fazia essa consulta
-// direto do browser com getSupabase() (cliente anon/authenticated),
-// embutindo profiles(phone_whatsapp) no embed. Isso funcionava só porque
-// phone_whatsapp ainda tinha SELECT concedido a `authenticated` em profiles
-// — exatamente o vazamento fechado pela migration 20260829130000 (telefone
-// mudou pra user_secrets, RLS self-only). Com a coluna migrada, esta consulta
-// pararia de trazer o telefone (ou falharia) para o admin. Mesmo padrão já
-// usado por /api/admin/users e /api/admin/subscriptions: dado sensível
-// cruzando usuários só sai por rota de servidor com service_role, depois de
-// checar is_admin.
+// A página fazia essa consulta direto do browser com getSupabase() (cliente anon/authenticated),
+// embutindo profiles(phone_whatsapp) no embed. Isso funcionava só porque phone_whatsapp ainda tinha
+// SELECT concedido a `authenticated` em profiles — exatamente o vazamento fechado pela migration
+// 20260829130000 (telefone mudou pra user_secrets, RLS self-only). Com a coluna migrada, esta consulta
+// pararia de trazer o telefone (ou falharia) para o admin. Mesmo padrão já usado por /api/admin/users
+// e /api/admin/subscriptions: dado sensível cruzando usuários só sai por rota de servidor com
+// service_role, depois de checar is_admin.
 export async function GET(request: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-  }
-
-  const { data: caller } = await supabase
-    .from('user_secrets')
-    .select('is_admin')
-    .eq('id', user.id)
-    .single()
-
-  if (!caller?.is_admin || !(await sessaoComDuasEtapas(supabase))) {
-    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
-  }
+  const { erro } = await exigirAdmin()
+  if (erro) return erro
 
   const { searchParams } = new URL(request.url)
   const page = Math.max(1, parseInt(searchParams.get('page') || '1'))

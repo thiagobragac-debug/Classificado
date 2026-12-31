@@ -6,7 +6,7 @@ import { comMiniaturas } from '@/lib/anuncios/ad-image-variants'
 // Arquiva anúncios parados há mais de 180 dias, até 50 por dia. A regra e a
 // proteção das conversas estão em arquivar_anuncios_antigos() (migration
 // 20261226120000); aqui só se apagam as fotos e os vídeos que ficaram sem uso.
-// Chamada por .github/workflows/daily-cron.yml.
+// Chamada todo dia pelo banco (tabela rotinas_diarias).
 export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret) {

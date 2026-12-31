@@ -50,14 +50,12 @@ export async function createClient() {
     SUPABASE_ANON,
     {
       global: { fetch: renovacao.fetch },
-      // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): sem cookieOptions,
-      // o cookie de sessão usa o DEFAULT_COOKIE_OPTIONS da própria lib
-      // (@supabase/ssr/dist/main/utils/constants.js), que não seta `secure`.
-      // HSTS com preload (lib/seguranca/security-headers.ts) já reduz bastante o risco,
-      // mas é uma camada independente — sem `secure`, o cookie sairia em
-      // texto claro numa conexão HTTP não protegida (ex.: primeiro acesso de
-      // um dispositivo cujo navegador ainda não tem o domínio na lista de
-      // preload). Só desliga em dev (localhost roda em http://).
+      // Sem cookieOptions, o cookie de sessão usa o DEFAULT_COOKIE_OPTIONS da própria lib
+      // (@supabase/ssr/dist/main/utils/constants.js), que não seta `secure`. HSTS com preload
+      // (lib/seguranca/security-headers.ts) já reduz bastante o risco, mas é uma camada independente —
+      // sem `secure`, o cookie sairia em texto claro numa conexão HTTP não protegida (ex.: primeiro
+      // acesso de um dispositivo cujo navegador ainda não tem o domínio na lista de preload). Só
+      // desliga em dev (localhost roda em http://).
       cookieOptions: { secure: process.env.NODE_ENV === 'production' },
       cookies: {
         getAll() {
@@ -121,14 +119,12 @@ export const getServerPlatformStats = cachedPublic(async () => {
   const today = new Date().toISOString();
   const [adsResult, usersResult, bovinosResult, maquinasResult, auctionsResult, imoveisResult, cidadesResult, paisesResult] = await Promise.all([
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active'),
-    // select('id', ...): profiles.is_admin/is_blocked deixaram de ter grant
-    // público (achado de segurança 2026-08-24) — select('*') quebra até num
-    // count com head:true.
+    // select('id', ...): profiles.is_admin/is_blocked deixaram de ter grant público — select('*')
+    // quebra até num count com head:true.
     supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('verified', true),
-    // BUG CORRIGIDO (teste completo do site, 2026-08-24): category_id real
-    // dos anúncios usa o prefixo 'cat-' (ex: 'cat-bovinos', 'cat-maquinas' —
-    // ver tabela categories.id). Sem o prefixo, estas duas contagens sempre
-    // davam 0, mesmo com anúncios reais ativos nessas categorias.
+    // category_id real dos anúncios usa o prefixo 'cat-' (ex: 'cat-bovinos', 'cat-maquinas' — ver
+    // tabela categories.id). Sem o prefixo, estas duas contagens sempre davam 0, mesmo com anúncios
+    // reais ativos nessas categorias.
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active').eq('category_id', 'cat-bovinos'),
     supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'active').eq('category_id', 'cat-maquinas'),
     supabase.from('auction_events').select('*', { count: 'exact', head: true }).in('status', ['scheduled', 'live']).gte('date', today),
@@ -249,11 +245,9 @@ async function getUpcomingEventsUncached(city?: string, state?: string, country?
     .select('id, slug, title, title_es, date, image, location_str, location_str_es, link')
     .limit(50);
 
-  // Normalizar e mesclar
-  // MIGRAÇÃO UUID→SLUG (auditoria de SEO, 2026-09-26): `kind` (era `type`,
-  // renomeado pra bater com a prop já usada por EventCard/AuctionEvent) +
-  // `slug` — o link do card na home agora usa a mesma URL canônica da
-  // listagem/detalhe (/leiloes/{slug} ou /eventos/{slug}), nunca o id cru.
+  // Normalizar e mesclar MIGRAÇÃO UUID→SLUG: `kind` (era `type`, renomeado pra bater com a prop já
+  // usada por EventCard/AuctionEvent) + `slug` — o link do card na home agora usa a mesma URL canônica
+  // da listagem/detalhe (/leiloes/{slug} ou /eventos/{slug}), nunca o id cru.
   const normalizedAuctions = (auctionsData || []).map(a => ({
     id: a.id,
     slug: a.slug,
@@ -288,16 +282,13 @@ async function getUpcomingEventsUncached(city?: string, state?: string, country?
 
   const merged = [...normalizedAuctions, ...normalizedEventos];
 
-  // BUG CORRIGIDO (mesma cascata do /listagem, aplicada automaticamente na
-  // home): igual às RPCs get_localized_* (rankeiam por cidade/estado/país
-  // sem NUNCA excluir — só CASE...ORDER BY), eventos/feiras locais sobem
-  // pro topo quando a cidade/estado do visitante bate com `location_str`,
-  // mas nada é descartado. O resto (leilões, sem coluna de localização, e
-  // feiras de outros lugares) disputa só pela data: um leilão de 2030 não
-  // passa na frente de uma feira do mês que vem. Sem isso a seção "Próximos
-  // Eventos" já nunca ficava vazia por localização (city/state/country
-  // eram parâmetros mortos, nunca usados) — só não priorizava o que é
-  // local, ao contrário das outras 3 seções da home.
+  // Igual às RPCs get_localized_* (rankeiam por cidade/estado/país sem NUNCA excluir — só CASE...ORDER
+  // BY), eventos/feiras locais sobem pro topo quando a cidade/estado do visitante bate com
+  // `location_str`, mas nada é descartado. O resto (leilões, sem coluna de localização, e feiras de
+  // outros lugares) disputa só pela data: um leilão de 2030 não passa na frente de uma feira do mês
+  // que vem. Sem isso a seção "Próximos Eventos" já nunca ficava vazia por localização
+  // (city/state/country eram parâmetros mortos, nunca usados) — só não priorizava o que é local, ao
+  // contrário das outras 3 seções da home.
   const norm = (s?: string | null) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const nCity = norm(city);
   const nState = norm(state);
@@ -320,13 +311,11 @@ async function getUpcomingEventsUncached(city?: string, state?: string, country?
   return merged.slice(0, limit);
 }
 
-// BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24): lido em
-// TODA página pública (app/(public)/layout.tsx, pro <script> de verificação
-// do AdSense no <head>) sem cache nenhum — um valor que praticamente nunca
-// muda gerava uma query real ao Postgres a cada request. Tag
-// 'platform-settings' é invalidada em app/api/admin/settings/route.ts
-// (POST) assim que o admin salva qualquer configuração, então uma troca real
-// do client ID propaga na hora em vez de esperar os 3600s do revalidate.
+// Lido em TODA página pública (app/(public)/layout.tsx, pro <script> de verificação do AdSense no
+// <head>) sem cache nenhum — um valor que praticamente nunca muda gerava uma query real ao Postgres a
+// cada request. Tag 'platform-settings' é invalidada em app/api/admin/settings/route.ts (POST) assim
+// que o admin salva qualquer configuração, então uma troca real do client ID propaga na hora em vez de
+// esperar os 3600s do revalidate.
 export const getServerAdsenseClientId = unstable_cache(
   async () => {
     const { data } = await createAdminClient()

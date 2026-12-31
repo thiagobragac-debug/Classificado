@@ -8,6 +8,8 @@ import { showToast } from '@/lib/toast'
 import { contemParaOr } from '../_lib/listagem'
 import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
 type MensagemContato = {
   id: string
@@ -30,10 +32,9 @@ export default function AdminMensagensContato() {
   const [sendingReplyId, setSendingReplyId] = useState<string | null>(null)
 
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 mensagens de uma vez e
-  // filtrava/paginava em memória — acima disso, mensagens mais antigas
-  // (inclusive pendentes) somem da lista em silêncio, sem nenhum aviso.
-  // Agora busca/filtro/paginação rodam de verdade no servidor via .range().
+  // A tela carregava até 1.500 mensagens de uma vez e filtrava/paginava em memória — acima disso,
+  // mensagens mais antigas (inclusive pendentes) somem da lista em silêncio, sem nenhum aviso. Agora
+  // busca/filtro/paginação rodam de verdade no servidor via .range().
   const [totalFiltered, setTotalFiltered] = useState(0)
 
   const [search, setSearch] = useState('')
@@ -103,9 +104,8 @@ export default function AdminMensagensContato() {
     const { data, error } = await supabase.from('contact_messages').update(updates).eq('id', id).select()
     if (!error && data && data.length > 0) {
       showToast(status === 'resolved' ? 'Mensagem marcada como respondida.' : 'Mensagem reaberta.', 'success')
-      // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
-      // local deixava a mensagem visível mesmo depois de deixar de bater
-      // com o filtro de status atual. Recarrega de verdade.
+      // Com filtro/paginação real de servidor, um patch só local deixava a mensagem visível mesmo
+      // depois de deixar de bater com o filtro de status atual. Recarrega de verdade.
       loadMessages()
       loadCounts()
     } else if (!error) {
@@ -139,7 +139,6 @@ export default function AdminMensagensContato() {
     setSendingReplyId(null)
   }
 
-  const totalPages = Math.ceil(totalFiltered / pageSize)
 
   return (
     <>
@@ -189,7 +188,7 @@ export default function AdminMensagensContato() {
               {loading ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
               ) : messages.length === 0 ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Nenhuma mensagem encontrada.</td></tr>
+                <LinhaVazia colunas={6} texto="Nenhuma mensagem recebida." filtrado={!!search || !!statusFilter} onLimpar={() => { setSearch(''); setStatusFilter('') }} />
               ) : messages.map(msg => (
                 <React.Fragment key={msg.id}>
                   <tr style={{ cursor: 'pointer' }} onClick={() => setExpandedId(expandedId === msg.id ? null : msg.id)}>
@@ -270,37 +269,7 @@ export default function AdminMensagensContato() {
           </table>
         </div>
 
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-          <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-            Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalFiltered)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> itens
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            <button
-              className="adm-btn adm-btn--outline adm-btn--sm"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-            >
-              Anterior
-            </button>
-            {Array.from({ length: totalPages }).map((_, i) => (
-              <button
-                key={i}
-                className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                onClick={() => setCurrentPage(i + 1)}
-              >
-                {i + 1}
-              </button>
-            ))}
-            <button
-              className="adm-btn adm-btn--outline adm-btn--sm"
-              disabled={currentPage === totalPages || totalPages === 0}
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-            >
-              Próxima
-            </button>
-          </div>
-        </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalFiltered} onMudar={setCurrentPage} />
       </div>
     </>
   )

@@ -121,13 +121,11 @@ export default function VerificacaoClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [])
 
-  // BUG CORRIGIDO (achado de teste E2E ao vivo, 2026-09-01): nenhuma chamada
-  // aqui tinha tratamento de erro — se getSession()/select() falhasse (rede
-  // instável, Supabase fora do ar), a promise rejeitava sem catch e o
-  // componente ficava preso em "Carregando dados de identidade..." pra
-  // sempre, sem nenhum aviso pro usuário. Mesmo padrão de try/catch com
-  // estado de erro dedicado já usado em admin/verificacoes/page.tsx
-  // (loadRequests) pro mesmo tipo de falha.
+  // Nenhuma chamada aqui tinha tratamento de erro — se getSession()/select() falhasse (rede instável,
+  // Supabase fora do ar), a promise rejeitava sem catch e o componente ficava preso em "Carregando
+  // dados de identidade..." pra sempre, sem nenhum aviso pro usuário. Mesmo padrão de try/catch com
+  // estado de erro dedicado já usado em admin/verificacoes/page.tsx (loadRequests) pro mesmo tipo de
+  // falha.
   async function checkUser() {
     setLoading(true)
     setLoadError(false)
@@ -140,10 +138,9 @@ export default function VerificacaoClient() {
         return
       }
 
-      // Busca profile e verifica o status
-      // select('*') quebrava aqui: is_admin/is_blocked deixaram de ter grant
-      // público (achado de segurança 2026-08-24) e um select com * exige
-      // acesso a toda coluna, mesmo que o valor nunca seja usado no render.
+      // Busca profile e verifica o status select('*') quebrava aqui: is_admin/is_blocked deixaram de
+      // ter grant público e um select com * exige acesso a toda coluna, mesmo que o valor nunca seja
+      // usado no render.
       const [{ data: profile, error: profileError }, { data: kycStatus, error: kycError }] = await Promise.all([
         supabase.from('profiles').select('id, name, verified, country').eq('id', session.user.id).single(),
         supabase.rpc('meu_kyc_status'),
@@ -184,11 +181,9 @@ export default function VerificacaoClient() {
   // para o fluxo que existe de verdade: o envio manual de documentos, revisado
   // por um humano no painel administrativo.
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): os 3 <input type="file">
-  // abaixo não tinham nenhuma validação de tipo/tamanho antes de aceitar o
-  // arquivo — um PDF ou uma foto de 40MB só falhava lá na frente, no
-  // upload pro Supabase Storage, com um erro cru em inglês concatenado
-  // dentro do toast já traduzido (`t.sendError + err.message`).
+  // Os 3 <input type="file"> abaixo não tinham nenhuma validação de tipo/tamanho antes de aceitar o
+  // arquivo — um PDF ou uma foto de 40MB só falhava lá na frente, no upload pro Supabase Storage, com
+  // um erro cru em inglês concatenado dentro do toast já traduzido (`t.sendError + err.message`).
   const validateFile = (file: File): boolean => {
     if (!file.type.startsWith('image/')) {
       showToast(t.fileTypeError, 'error')
@@ -235,12 +230,10 @@ export default function VerificacaoClient() {
       const uploadFile = async (file: File, suffix: string) => {
         const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
         const path = `${session.user.id}/${Date.now()}_${suffix}.${ext}`
-        // BUG CORRIGIDO: faltava cacheControl — caía no default de ~1h do
-        // Supabase Storage, diferente dos demais uploads do projeto (1 ano).
-        // Sem risco de privacidade: o objeto só é lido via signed URL de
-        // curta duração gerada por um admin autorizado (/api/admin/kyc-url),
-        // nunca por URL pública — cachear os bytes imutáveis por mais tempo
-        // não muda quem consegue acessá-los.
+        // Faltava cacheControl — caía no default de ~1h do Supabase Storage, diferente dos demais
+        // uploads do projeto (1 ano). Sem risco de privacidade: o objeto só é lido via signed URL de
+        // curta duração gerada por um admin autorizado (/api/admin/kyc-url), nunca por URL pública —
+        // cachear os bytes imutáveis por mais tempo não muda quem consegue acessá-los.
         const { error } = await supabase.storage.from('kyc-docs').upload(path, file, { cacheControl: '31536000', upsert: false })
         if (error) throw error
         return path

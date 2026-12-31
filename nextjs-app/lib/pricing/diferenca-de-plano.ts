@@ -30,3 +30,11 @@ export const nivelDoPlano = (nome: string | null | undefined): 'free' | 'pro' | 
 }
 /** O plano `novo` libera menos do que o que a pessoa já tem? */
 export const desceDeNivel = (novo: string, atual: string | null | undefined) => NIVEL[nivelDoPlano(novo)] < NIVEL[nivelDoPlano(atual)]
+/** O plano `novo` libera mais do que o que a pessoa já tem? */
+export const sobeDeNivel = (novo: string, atual: string | null | undefined) => NIVEL[nivelDoPlano(novo)] > NIVEL[nivelDoPlano(atual)]
+/**
+ * Desistiu da descida marcada: a assinatura já aponta para o plano menor, mas o maior segue em uso e pago
+ * até o fim do ciclo. Voltar só devolve o preço das próximas cobranças; nada é cobrado agora.
+ */
+export const voltaAoPlanoEmUso = (novo: string, daAssinatura: string, emUso: string | null | undefined) =>
+  sobeDeNivel(novo, daAssinatura) && !sobeDeNivel(novo, emUso)

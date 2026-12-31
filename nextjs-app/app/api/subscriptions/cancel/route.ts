@@ -16,11 +16,10 @@ import { DIAS_CANCELAR_VENCIDA } from '@/lib/contas/assinatura-vencida'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 
-// BUG CORRIGIDO (auditoria de i18n, achados de cliente): toda resposta desta
-// rota (erro/sucesso) era hardcoded, a maioria em português e algumas em
-// inglês — nunca lia tc_lang. BillingTab.tsx e PricingClientUI.tsx exibem
-// data.message/data.error direto num alert/toast, então o texto cru sempre
-// aparecia pro usuário final. Mesmo padrão já aplicado em checkout/*.
+// Toda resposta desta rota (erro/sucesso) era hardcoded, a maioria em português e algumas em inglês —
+// nunca lia tc_lang. BillingTab.tsx e PricingClientUI.tsx exibem data.message/data.error direto num
+// alert/toast, então o texto cru sempre aparecia pro usuário final. Mesmo padrão já aplicado em
+// checkout/*.
 const ERRORS = {
   pt: {
     missingAuth: 'Cabeçalho de autorização ausente.',
@@ -76,8 +75,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.unauthorized }, { status: 401 })
     }
 
-    // BUG CORRIGIDO (teste de estresse full-system, 2026-08-31): esta rota
-    // não tinha rate limit, diferente dos demais irmãos de checkout/subscriptions.
+    // Esta rota não tinha rate limit, diferente dos demais irmãos de checkout/subscriptions.
     const permitido = await dentroDoLimiteFallback({
       bucket: `subscriptions_cancel_${user.id}`,
       limit: 10,
@@ -87,16 +85,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.tooManyAttempts }, { status: 429 })
     }
 
-    // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial):
-    // incluir 'pending' puro (sem checar gateway_subscription_id) tinha um
-    // bug MAIS GRAVE do que o que resolvia — reproduzido ao vivo. Todo
-    // checkout em voo grava um LOCK FANTASMA nesta mesma tabela
-    // (app/api/checkout/route.ts, status:'pending', gateway_subscription_id
-    // null, created_at=agora — ver comentário lá). Uma assinatura 'pending'
-    // só é elegível aqui se JÁ tiver gateway_subscription_id — ou seja, se
-    // realmente chegou a existir no gateway e só está esperando o webhook
-    // de confirmação, não se é um lock ainda em voo ou órfão de um
-    // checkout que nunca completou.
+    // Incluir 'pending' puro (sem checar gateway_subscription_id) tinha um bug MAIS GRAVE do que o que
+    // resolvia — reproduzido ao vivo. Todo checkout em voo grava um LOCK FANTASMA nesta mesma tabela
+    // (app/api/checkout/route.ts, status:'pending', gateway_subscription_id null, created_at=agora —
+    // ver comentário lá). Uma assinatura 'pending' só é elegível aqui se JÁ tiver
+    // gateway_subscription_id — ou seja, se realmente chegou a existir no gateway e só está esperando
+    // o webhook de confirmação, não se é um lock ainda em voo ou órfão de um checkout que nunca
+    // completou.
     //
     // BUG CORRIGIDO #2 (2ª rodada de revisão adversarial, achado
     // independente confirmado): mesmo excluindo o lock fantasma, uma única
@@ -170,11 +165,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.noActiveSub }, { status: 404 })
     }
 
-    // BUG CORRIGIDO (validação do zero, rodada 6): assinaturas criadas via
-    // cupom de 100% de desconto nunca têm gateway_subscription_id (não existe
-    // cobrança nenhuma pra cancelar num gateway) — isso bloqueava o
-    // autocancelamento delas pra sempre com "Contate o suporte". Sem gateway
-    // associado, o cancelamento é só local — pula direto pro UPDATE abaixo.
+    // Assinaturas criadas via cupom de 100% de desconto nunca têm gateway_subscription_id (não existe
+    // cobrança nenhuma pra cancelar num gateway) — isso bloqueava o autocancelamento delas pra sempre
+    // com "Contate o suporte". Sem gateway associado, o cancelamento é só local — pula direto pro
+    // UPDATE abaixo.
     let idCancelado = sub.gateway_subscription_id
     if (sub.gateway_subscription_id || precisaProcurar(sub)) {
       const settings = await getSettings(supabase)
@@ -211,23 +205,19 @@ export async function POST(req: Request) {
         idCancelado = await idNaOperadora(adapter, sub)
         if (idCancelado) await adapter.cancelSubscription(idCancelado)
       } catch (gatewayErr) {
-        // BUG CORRIGIDO (validação do zero, 3ª rodada): o corpo cru do erro do
-        // gateway (ex.: request_log_url e account id da Stripe) vazava pro
-        // cliente via o catch externo — mesma classe já corrigida em
-        // checkout/route.ts, replicada aqui.
+        // O corpo cru do erro do gateway (ex.: request_log_url e account id da Stripe) vazava pro
+        // cliente via o catch externo — mesma classe já corrigida em checkout/route.ts, replicada
+        // aqui.
         console.error('[Cancel Subscription] Gateway error:', (gatewayErr as Error).message)
         return NextResponse.json({ error: tx.cancelFailed }, { status: 502 })
       }
     }
 
-    // --- Update local DB ---
-    // BUG CORRIGIDO (validação do zero, rodada 6): o UPDATE não checava se o
-    // status ainda era o mesmo lido no SELECT do topo — uma troca de plano
-    // concorrente (app/api/checkout/route.ts) podia ter mudado a linha nesse
-    // meio-tempo. Condicionar com .eq('status', sub.status) fecha essa janela
-    // TOCTOU: se zero linhas forem afetadas, o gateway já foi cancelado de
-    // verdade (não faz sentido dizer que a operação falhou), mas o estado
-    // local pode precisar de revisão manual — loga como erro real.
+    // --- Update local DB --- O UPDATE não checava se o status ainda era o mesmo lido no SELECT do
+    // topo — uma troca de plano concorrente (app/api/checkout/route.ts) podia ter mudado a linha nesse
+    // meio-tempo. Condicionar com .eq('status', sub.status) fecha essa janela TOCTOU: se zero linhas
+    // forem afetadas, o gateway já foi cancelado de verdade (não faz sentido dizer que a operação
+    // falhou), mas o estado local pode precisar de revisão manual — loga como erro real.
     const now = new Date().toISOString()
     const gravarCancelamento = () => supabase
       .from('subscriptions')
@@ -235,12 +225,10 @@ export async function POST(req: Request) {
         status: 'cancelled',
         gateway_subscription_id: idCancelado,
         cancel_at_period_end: true,
-        // BUG MÉDIO CORRIGIDO (revisão adversarial, 27/set/2026): sem isto,
-        // reativar esta assinatura (admin/subscriptions/reactivate) dentro
-        // do 1o ciclo promocional herdava promo_first_cycle_pending=true e
-        // promo_full_price -- o reajuste automático então tentava cobrar o
-        // preço cheio de uma assinatura que o cliente nunca soube que
-        // estava "pendente", num momento arbitrário no futuro.
+        // BUG MÉDIO Sem isto, reativar esta assinatura (admin/subscriptions/reactivate) dentro do 1o
+        // ciclo promocional herdava promo_first_cycle_pending=true e promo_full_price -- o reajuste
+        // automático então tentava cobrar o preço cheio de uma assinatura que o cliente nunca soube
+        // que estava "pendente", num momento arbitrário no futuro.
         promo_first_cycle_pending: false,
         promo_full_price: null,
         updated_at: now,
@@ -259,17 +247,14 @@ export async function POST(req: Request) {
     }
 
     if (!cancelResult || cancelResult.length === 0) {
-      // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
-      // guarda detectava a corrida (0 linhas afetadas) mas o código seguia
-      // escrevendo profiles.subscription_status='cancelled' de qualquer
-      // jeito, incondicionalmente, alguns milissegundos depois. Detectar a
-      // corrida sem impedir a escrita seguinte não protege nada — agora, se
-      // o cancelamento no gateway já aconteceu de verdade mas o UPDATE local
-      // não pegou a linha esperada, ainda respondemos sucesso (o gateway já
-      // foi cancelado, não tem como dizer "falhou" pro usuário), mas SEM
-      // sobrescrever profiles/user_secrets — o estado real da assinatura
-      // (o que quer que outra operação concorrente tenha gravado) prevalece,
-      // e fica só o log para revisão manual.
+      // A guarda detectava a corrida (0 linhas afetadas) mas o código seguia escrevendo
+      // profiles.subscription_status='cancelled' de qualquer jeito, incondicionalmente, alguns
+      // milissegundos depois. Detectar a corrida sem impedir a escrita seguinte não protege nada —
+      // agora, se o cancelamento no gateway já aconteceu de verdade mas o UPDATE local não pegou a
+      // linha esperada, ainda respondemos sucesso (o gateway já foi cancelado, não tem como dizer
+      // "falhou" pro usuário), mas SEM sobrescrever profiles/user_secrets — o estado real da
+      // assinatura (o que quer que outra operação concorrente tenha gravado) prevalece, e fica só o
+      // log para revisão manual.
       console.error(`[Cancel Subscription] Assinatura ${sub.id} já cancelada no gateway, mas o status local mudou entre a leitura e a escrita (esperado '${sub.status}') — revisão manual necessária, profiles NÃO sobrescrito.`)
       return NextResponse.json({ success: true, message: tx.cancelSuccess })
     }

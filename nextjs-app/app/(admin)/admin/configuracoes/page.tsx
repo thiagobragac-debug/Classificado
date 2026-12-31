@@ -19,12 +19,10 @@ import { type Settings, TABS } from '@/app/(admin)/admin/configuracoes/campos'
 export default function AdminConfiguracoes() {
   const [activeTab, setActiveTab] = useState('brand')
   const [settings, setSettings] = useState<Settings>({})
-  // BUG CORRIGIDO (achado de usabilidade): formulário longo (várias abas,
-  // incluindo segredos de gateway de pagamento) sem nenhum aviso de
-  // alterações pendentes — fechar a aba ou trocar de página perdia tudo em
-  // silêncio. `initialSettings` guarda o snapshot carregado do servidor
-  // para comparação; mesmo padrão de proteção contra fechamento acidental
-  // já usado no wizard de anúncio (AnunciarWizard.tsx).
+  // Formulário longo (várias abas, incluindo segredos de gateway de pagamento) sem nenhum aviso de
+  // alterações pendentes — fechar a aba ou trocar de página perdia tudo em silêncio. `initialSettings`
+  // guarda o snapshot carregado do servidor para comparação; mesmo padrão de proteção contra
+  // fechamento acidental já usado no wizard de anúncio (AnunciarWizard.tsx).
   const [initialSettings, setInitialSettings] = useState<Settings>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)

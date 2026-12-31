@@ -99,12 +99,10 @@ export function createAnuncioSchema(lang: Lang = 'pt') {
     // (enforce_ad_media_plan_limits) e refletido na UI do StepPhotos, que
     // busca o valor real em vez de confiar num número fixo.
     fotos: z.array(z.string().url(m.fotoUrl)).max(30, m.fotoMax),
-    // BUG CORRIGIDO (verificação ao vivo, 2026-08-25): .url() sozinho rejeita
-    // string vazia — como o valor padrão do campo é '' (nenhum vídeo
-    // escolhido ainda), a validação do formulário inteiro falhava sempre,
-    // pra qualquer usuário, mesmo sem nunca tocar no campo de vídeo. O botão
-    // "Publicar Anúncio" ficava mudo (sem toast, sem navegação) porque o
-    // react-hook-form nunca considerava o formulário válido.
+    // .url() sozinho rejeita string vazia — como o valor padrão do campo é '' (nenhum vídeo escolhido
+    // ainda), a validação do formulário inteiro falhava sempre, pra qualquer usuário, mesmo sem nunca
+    // tocar no campo de vídeo. O botão "Publicar Anúncio" ficava mudo (sem toast, sem navegação)
+    // porque o react-hook-form nunca considerava o formulário válido.
     video: z.union([z.literal(''), z.string().url(m.videoUrl)]).nullable().optional(),
     // Ficha do animal (lib/anuncios/ficha-animal.ts): tudo opcional, só valida o preenchido.
     ficha: z.record(z.string(), z.any()).optional().superRefine((ficha, ctx) => {

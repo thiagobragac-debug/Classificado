@@ -7,20 +7,15 @@ import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 
-// BUG CORRIGIDO (validação do zero, rodada 6): toda mensagem desta rota
-// voltava em português regardless do idioma ativo (tc_lang) — o
-// CheckoutModal sempre prefere data.error (quando presente) à sua própria
-// tradução local, então um usuário em espanhol via erro de cupom em
-// português no momento mais crítico do checkout.
-// BUG CORRIGIDO (auditoria de segurança, 2026-08-31): as 3 mensagens
-// distintas (invalidOrInactive/expired/usageLimitReached) formavam um
-// oráculo — qualquer autenticado descobria se um código específico EXISTE e
-// em que estado está, sem precisar resgatá-lo (útil pra enumerar cupons
-// privados/de referência). Colapsadas numa única mensagem genérica, mesmo
-// padrão que app/api/checkout/route.ts (couponInvalid) já usa pra todo
-// cupom que não pode ser aplicado — a validação que de fato cobra permanece
-// 100% correta e inalterada, só a mensagem de preview deixou de diferenciar
-// os 3 casos.
+// Toda mensagem desta rota voltava em português regardless do idioma ativo (tc_lang) — o CheckoutModal
+// sempre prefere data.error (quando presente) à sua própria tradução local, então um usuário em
+// espanhol via erro de cupom em português no momento mais crítico do checkout. As 3 mensagens
+// distintas (invalidOrInactive/expired/usageLimitReached) formavam um oráculo — qualquer autenticado
+// descobria se um código específico EXISTE e em que estado está, sem precisar resgatá-lo (útil pra
+// enumerar cupons privados/de referência). Colapsadas numa única mensagem genérica, mesmo padrão que
+// app/api/checkout/route.ts (couponInvalid) já usa pra todo cupom que não pode ser aplicado — a
+// validação que de fato cobra permanece 100% correta e inalterada, só a mensagem de preview deixou de
+// diferenciar os 3 casos.
 const ERRORS = {
   pt: {
     codeRequired: 'Código obrigatório.',
@@ -42,21 +37,15 @@ const ERRORS = {
   },
 } as const
 
-// Preview de cupom pro CheckoutModal ("Aplicar cupom"): antes lia a tabela
-// `coupons` direto com a anon key — parou de funcionar quando a RLS de
-// coupons virou admin-only (revisão de regras de negócio, 2026-08-25: a
-// mesma tabela permitia SELECT/INSERT/UPDATE/DELETE pra qualquer
-// autenticado, incluindo criar o próprio cupom de 100% off). A validação
-// que de fato vale (a que cobra) já era 100% server-side em
-// app/api/checkout/route.ts — esta rota só repete essa checagem pra dar o
-// preview visual, sem nunca expor `id`/`usage_count`/`max_uses` da tabela.
+// Preview de cupom pro CheckoutModal ("Aplicar cupom"): antes lia a tabela `coupons` direto com a anon
+// key — parou de funcionar quando a RLS de coupons virou admin-only. A validação que de fato vale (a
+// que cobra) já era 100% server-side em app/api/checkout/route.ts — esta rota só repete essa checagem
+// pra dar o preview visual, sem nunca expor `id`/`usage_count`/`max_uses` da tabela.
 //
-// GAP CORRIGIDO (3ª varredura de pré-lançamento): esta rota ia direto de
-// req.json() pra uma query com createAdminClient() (service role, ignora
-// RLS) sem autenticação nem rate limit — 25 requisições seguidas em
-// sequência, todas 200, permitindo enumerar/testar códigos de cupom sem
-// limite. proxy.ts só cobre /login e /auth (~linhas 224-245), nada de
-// /api/* — cada rota precisa da própria proteção.
+// Esta rota ia direto de req.json() pra uma query com createAdminClient() (service role, ignora RLS)
+// sem autenticação nem rate limit — 25 requisições seguidas em sequência, todas 200, permitindo
+// enumerar/testar códigos de cupom sem limite. proxy.ts só cobre /login e /auth (~linhas 224-245),
+// nada de /api/* — cada rota precisa da própria proteção.
 //
 // Mesmo padrão de auth+rate limit de app/api/checkout/route.ts
 // (check_rate_limit, RPC com janela no Postgres), mas com uma diferença

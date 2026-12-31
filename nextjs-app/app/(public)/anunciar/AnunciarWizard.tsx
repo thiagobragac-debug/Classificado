@@ -18,6 +18,7 @@ import { useLang } from '@/lib/idioma/lang-context'
 import styles from './page.module.css'
 import { createAnuncioSchema, AnuncioFormValues, InsertAdDTO } from './_components/schema'
 import { StepData } from './_components/StepData'
+import { ConviteParaEntrar } from './_components/ConviteParaEntrar'
 import { especieDaCategoria, fichaParaFormulario, limparFicha } from '@/lib/anuncios/ficha-animal'
 
 // Lazy load steps that are not immediately visible
@@ -70,6 +71,8 @@ interface AnunciarWizardProps {
   initialData: RascunhoAnuncio | null; // Ad data if editing or existing draft
   userProfile: { country?: string | null; state?: string | null; city?: string | null } | null; // User profile for default location
   isEditMode: boolean;
+  /** O servidor não encontrou sessão ao abrir a página. */
+  visitante?: boolean;
 }
 
 // Strings exclusivas deste wizard (sem equivalente no dicionário global
@@ -145,7 +148,7 @@ const TRANSLATIONS = {
   },
 } as const
 
-export function AnunciarWizard({ initialData, userProfile, isEditMode }: AnunciarWizardProps) {
+export function AnunciarWizard({ initialData, userProfile, isEditMode, visitante = false }: AnunciarWizardProps) {
   const router = useRouter()
   const { t, lang } = useLang()
   const tr = TRANSLATIONS[lang]
@@ -179,13 +182,11 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const jaEnviadoRef = useRef(false)
   const avisouLimiteRef = useRef(false)
 
-  // BUG CORRIGIDO (achado em auditoria de imagens): guarda o que está DE FATO
-  // persistido no banco agora — atualizado depois de cada save bem-sucedido
-  // (autosave de rascunho OU submit final), não só uma vez no mount. Sem
-  // isso, uma foto removida durante o autosave (ex.: usuário edita um
-  // rascunho ao longo de vários dias, tira uma foto no meio do caminho)
-  // nunca tinha seu objeto limpo do Storage — só o diff no submit final
-  // cobria o caso mais raro de editar um anúncio já publicado de uma vez só.
+  // Guarda o que está DE FATO persistido no banco agora — atualizado depois de cada save bem-sucedido
+  // (autosave de rascunho OU submit final), não só uma vez no mount. Sem isso, uma foto removida
+  // durante o autosave (ex.: usuário edita um rascunho ao longo de vários dias, tira uma foto no meio
+  // do caminho) nunca tinha seu objeto limpo do Storage — só o diff no submit final cobria o caso mais
+  // raro de editar um anúncio já publicado de uma vez só.
   const persistedImagesRef = useRef<string[]>(initialData?.images || [])
   const persistedVideoRef = useRef<string | null>(initialData?.video_url || null)
 
@@ -246,12 +247,27 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     noAparelhoRef.current = true
   }
 
+  // Conferido a cada etapa: a pessoa pode ter entrado (ou saído) em outra aba.
+  const [semSessao, setSemSessao] = useState(visitante)
   useEffect(() => {
     void import('@/lib/supabase')
       .then(({ getSupabase }) => getSupabase().auth.getSession())
-      .then(({ data }) => { contaRef.current ??= data.session?.user?.id })
+      .then(({ data }) => {
+        contaRef.current ??= data.session?.user?.id
+        setSemSessao(!data.session)
+      })
       .catch(() => {})
-  }, [])
+  }, [currentStep])
+  // Alteração de anúncio já enviado não vira rascunho: ali vale o aviso do envio (sessaoFim).
+  const convidarParaEntrar = semSessao && !(isEditMode && initialData?.status !== 'draft')
+
+  const irParaConta = (destino: 'entrar' | 'criar') => {
+    // O salvamento automático espera 1,5 s: guarda agora o que está na tela.
+    if (draftTimer.current) clearTimeout(draftTimer.current)
+    if (isDirty) guardarNoAparelho(preparePayload(getValues(), 'draft'))
+    enviadoRef.current = true
+    router.push(`/login?${destino === 'criar' ? 'mode=register&' : ''}redirectTo=/anunciar`)
+  }
 
   // Os erros aparecem ao tocar em "Próximo"; corrigido o campo, o aviso some na hora.
   useEffect(() => {
@@ -513,12 +529,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             showToast(e instanceof RascunhoDeOutraConta ? tr.otherAccount : tr.alreadySent, 'error')
             return
           }
-          // GAP CORRIGIDO (achado de usabilidade #3): a mensagem crua do
-          // Supabase/Postgrest (às vezes em inglês, sem nenhuma ação
-          // sugerida) era guardada em `saveStatus` e renderizada direto pro
-          // usuário. Ela só vai pro console agora; a UI mostra uma mensagem
-          // traduzida e genérica (tr.saveError), com o status sinalizado
-          // apenas como 'error'.
+          // A mensagem crua do Supabase/Postgrest (às vezes em inglês, sem nenhuma ação sugerida) era
+          // guardada em `saveStatus` e renderizada direto pro usuário. Ela só vai pro console agora; a
+          // UI mostra uma mensagem traduzida e genérica (tr.saveError), com o status sinalizado apenas
+          // como 'error'.
           console.error("Erro ao salvar rascunho em background", e)
           setSaveStatus('error')
           const limite = /(em analise|novos por dia) atingido/.exec((e as Error).message || '')?.[1]
@@ -557,11 +571,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       title_pt: data.titulo,
       description: data.descricao,
       category_id: finalCategoryId,
-      // BUG CORRIGIDO (revisão de código): subcategoria é opcional em várias
-      // categorias — o form guarda '' quando nada foi escolhido, mas
-      // subcategory_id é FK em `subcategories.id`; '' não é um UUID válido e
-      // o insert falhava (23503) sempre que o rascunho era salvo/enviado sem
-      // subcategoria selecionada.
+      // Subcategoria é opcional em várias categorias — o form guarda '' quando nada foi escolhido, mas
+      // subcategory_id é FK em `subcategories.id`; '' não é um UUID válido e o insert falhava (23503)
+      // sempre que o rascunho era salvo/enviado sem subcategoria selecionada.
       subcategory_id: finalSubcategoryId || null,
       purpose: data.finalidade || null,
       price: parsedPrice,
@@ -585,11 +597,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     // Foto é opcional, mas o anúncio saía sem nenhuma e sem aviso.
     if ((data.fotos || []).length === 0 && !(await confirm(tr.noPhotoConfirm, tr.noPhotoTitle))) return
     setIsSubmitting(true)
-    // BUG CORRIGIDO (revisão de 2026-12-24): quem enviava o anúncio menos de
-    // 1,5s depois da última alteração (subir foto, trocar a capa) tinha o
-    // envio desfeito — o salvamento automático ainda agendado rodava depois e
-    // regravava status 'draft' por cima do 'pending'. O anúncio nunca chegava
-    // à moderação e aparecia como 'Pendente' no painel.
+    // Quem enviava o anúncio menos de 1,5s depois da última alteração (subir foto, trocar a capa)
+    // tinha o envio desfeito — o salvamento automático ainda agendado rodava depois e regravava status
+    // 'draft' por cima do 'pending'. O anúncio nunca chegava à moderação e aparecia como 'Pendente' no
+    // painel.
     submittingRef.current = true
     if (draftTimer.current) clearTimeout(draftTimer.current)
 
@@ -623,13 +634,11 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
         await createAd(payload)
       }
 
-      // BUG CORRIGIDO (achado em auditoria de imagens): fotos/vídeo
-      // removidos ou substituídos nunca eram limpos do Storage — só
-      // desapareciam do array `images`/campo `video_url`, ficando órfãos pra
-      // sempre. Mesmo helper que o autosave de rascunho já usa (ver
-      // cleanupRemovedMedia acima) — compara contra o que estava DE FATO
-      // persistido, cobrindo tanto editar um anúncio publicado de uma vez
-      // quanto remover algo entre dois autosaves de um mesmo rascunho.
+      // fotos/vídeo removidos ou substituídos nunca eram limpos do Storage — só desapareciam do array
+      // `images`/campo `video_url`, ficando órfãos pra sempre. Mesmo helper que o autosave de rascunho
+      // já usa (ver cleanupRemovedMedia acima) — compara contra o que estava DE FATO persistido,
+      // cobrindo tanto editar um anúncio publicado de uma vez quanto remover algo entre dois autosaves
+      // de um mesmo rascunho.
       await cleanupRemovedMedia(payload.images, payload.video_url ?? null)
 
       localStorage.removeItem('tc_draft_ad')
@@ -637,13 +646,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       showToast(tr.submitSuccess, 'success')
       router.push('/painel?success=1')
     } catch (err) {
-      // BUG CORRIGIDO (teste de estresse final, 2026-09-02): err.message cru
-      // (pode ser um erro do Postgrest/Supabase, ex. violação de RLS ou de
-      // constraint) ia direto pra tela — mesma classe de vazamento já
-      // fechada em várias rotas de API deste projeto (ver ERRORS em
-      // app/api/checkout/route.ts), nunca replicada aqui no submit final do
-      // wizard. Loga o detalhe só no console; mostra sempre a mensagem
-      // genérica traduzida pro usuário.
+      // err.message cru (pode ser um erro do Postgrest/Supabase, ex. violação de RLS ou de constraint)
+      // ia direto pra tela — mesma classe de vazamento já fechada em várias rotas de API deste projeto
+      // (ver ERRORS em app/api/checkout/route.ts), nunca replicada aqui no submit final do wizard.
+      // Loga o detalhe só no console; mostra sempre a mensagem genérica traduzida pro usuário.
       console.error('[AnunciarWizard] Erro ao publicar anúncio:', (err as Error).message)
       // Limites do plano (gatilho enforce_ad_media_plan_limits): dizer o que fazer.
       const limiteFotos = /permite ate (\d+) fotos/.exec((err as Error)?.message || '')
@@ -790,6 +796,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             {saveStatus === 'error' && <>{tr.saveError}</>}
           </div>
 
+          {convidarParaEntrar && currentStep < 3 && <ConviteParaEntrar etapa="dados" aoIr={irParaConta} />}
+
           {avisoRascunho && (
             <div role="status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem 1rem', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', borderRadius: '.75rem', padding: '.85rem 1rem', marginBottom: '1rem', fontSize: '.92rem' }}>
               <span style={{ flex: '1 1 240px', overflowWrap: 'anywhere' }}><strong>{tr.draftNotice(initialData?.title_pt || '')}</strong> {tr.startOverHint}</span>
@@ -813,7 +821,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
                 )}
                 {currentStep === 3 && (
                   <m.div key="step3" custom={direction} variants={stepVariants} initial="initial" animate="in" exit="out" transition={{ duration: 0.3 }}>
-                    <StepPhotos envio={envio} onPrev={() => navigateToStep(2)} isSubmitting={isSubmitting} jaNoAr={isEditMode && initialData?.status === 'active'} />
+                    <StepPhotos envio={envio} aoPedirConta={convidarParaEntrar ? irParaConta : undefined} onPrev={() => navigateToStep(2)} isSubmitting={isSubmitting} jaNoAr={isEditMode && initialData?.status === 'active'} />
                   </m.div>
                 )}
               </AnimatePresence>

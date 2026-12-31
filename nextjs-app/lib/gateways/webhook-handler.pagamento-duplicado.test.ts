@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// F02 (auditoria 12/out/2026) no HANDLER real: eventos DIFERENTES (event ids
-// distintos) que descrevem o MESMO pagamento não podem estender o período de novo.
-// Reproduzido ao vivo antes da correção: 1 pagamento = 31 -> 61 -> 92 dias de acesso.
-// Antes não existia nenhum teste de processPaymentWebhook (770 linhas).
+// F02 no HANDLER real: eventos DIFERENTES (event ids distintos) que descrevem o MESMO pagamento não
+// podem estender o período de novo. Reproduzido ao vivo antes da correção: 1 pagamento = 31 -> 61 ->
+// 92 dias de acesso. Antes não existia nenhum teste de processPaymentWebhook (770 linhas).
 
 const estado = {
   eventos: new Set<string>(),

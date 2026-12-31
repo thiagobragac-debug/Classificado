@@ -1,18 +1,5 @@
 /* ─── EVENTOS CSS ─────────────────────── */
 
-.location-prompt { background: white; border: 1px solid var(--clr-border); border-radius: 16px; padding: 3rem; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.04); }
-.location-prompt-content { max-width: 500px; margin: 0 auto; }
-.location-prompt h3 { font-family: var(--font-heading); font-size: 1.5rem; color: var(--clr-text); margin-bottom: 0.5rem; }
-.location-prompt p { color: var(--clr-text-light); margin-bottom: 2rem; line-height: 1.5; }
-.location-actions { display: flex; flex-direction: column; gap: 1rem; align-items: center; }
-@media (min-width: 600px) { .location-actions { flex-direction: row; justify-content: center; } }
-
-.location-banner { background: var(--clr-primary-pale); border: 1px solid #bbf7d0; border-radius: 12px; padding: 1rem 1.5rem; display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
-.location-banner svg { color: var(--clr-primary); flex-shrink: 0; }
-.location-banner-text { flex: 1; }
-.location-banner-text h3 { color: #15803D; font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
-.location-banner-text p { color: var(--clr-primary); font-size: 0.85rem; margin: 0; }
-
 .events-section { margin-bottom: 0; }
 .section-title { font-family: var(--font-heading); font-size: 1.75rem; color: var(--clr-text); margin-bottom: 1.5rem; position: relative; padding-left: 1rem; }
 .section-title::before { content: ''; position: absolute; left: 0; top: 0.25rem; bottom: 0.25rem; width: 4px; background: var(--clr-primary); border-radius: 2px; }
@@ -21,28 +8,11 @@
 
 .event-card { background: white; border-radius: 16px; overflow: hidden; border: 1px solid var(--clr-border); transition: transform 0.3s, box-shadow 0.3s; cursor: pointer; display: flex; flex-direction: column; will-change: transform, box-shadow; }
 .event-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(0,0,0,0.08); border-color: var(--clr-primary-soft); }
-.event-card-img { width: 100%; height: 200px; object-fit: cover; border-bottom: 1px solid var(--clr-border); }
 .event-card-body { padding: 1.5rem; flex: 1; display: flex; flex-direction: column; }
 .event-card-tag { align-self: flex-start; background: #FEF3C7; color: #D97706; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.5px; }
 .event-card-title { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 700; color: var(--clr-text); margin-bottom: 0.5rem; }
 .event-card-info { display: flex; align-items: center; gap: 0.5rem; color: var(--clr-text-light); font-size: 0.9rem; margin-bottom: 0.5rem; }
 .event-card-info svg { width: 16px; height: 16px; color: var(--clr-primary); flex-shrink: 0; }
-.event-dist-badge { margin-top: auto; padding-top: 1rem; border-top: 1px dashed var(--clr-border); display: flex; align-items: center; justify-content: space-between; }
-.dist-text { font-weight: 600; color: var(--clr-primary-mid); font-size: 0.85rem; background: var(--clr-primary-pale); padding: 4px 10px; border-radius: 6px; }
-
-.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 9999; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; padding: 1rem; }
-.modal-overlay.active { opacity: 1; pointer-events: auto; }
-.event-modal-box { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.4); width: 100%; max-width: 600px; border-radius: 20px; overflow: hidden; position: relative; transform: translateY(20px); transition: transform 0.3s; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); }
-.modal-overlay.active .event-modal-box { transform: translateY(0); }
-.modal-close { position: absolute; top: 1rem; right: 1rem; background: rgba(0,0,0,0.5); color: white; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10; transition: background 0.2s; }
-.modal-close:hover { background: black; }
-.modal-cover { width: 100%; height: 250px; object-fit: cover; }
-.modal-body-content { padding: 2rem; overflow-y: auto; }
-.modal-title { font-family: var(--font-heading); font-size: 1.8rem; font-weight: 800; color: var(--clr-text); margin-bottom: 1rem; }
-.modal-meta { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem; }
-.modal-meta-item { display: flex; align-items: center; gap: 0.75rem; color: var(--clr-text); font-size: 1rem; }
-.modal-meta-item svg { color: var(--clr-primary); width: 20px; height: 20px; flex-shrink: 0; }
-.modal-actions { display: flex; gap: 1rem; margin-top: 2rem; border-top: 1px solid var(--clr-border); padding-top: 1.5rem; }
 
 /* ============================================
    ANÚNCIO DETALHE — anuncio.css
@@ -84,7 +54,6 @@
    em 16:9 (193px numa coluna de 343px) sozinho já ficava menor que os
    400px reais do carrossel; com overflow:hidden, cortava a foto quase
    inteira, sobrando só uma tira dela visível no fundo da caixa. */
-.gallery-main { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; background: var(--clr-surface-alt); display: block; }
 .gallery-nav-btn {
   position: absolute; top: 50%; transform: translateY(-50%);
   background: rgba(255,255,255,0.9); border: none; border-radius: 50%;
@@ -96,18 +65,6 @@
 .gallery-nav-btn.prev { left: 1rem; }
 .gallery-nav-btn.next { right: 1rem; }
 .gallery-nav-btn.visible { display: flex; }
-.gallery-thumbs {
-  display: flex; gap: 1rem; overflow-x: auto;
-  padding-bottom: 0.5rem; scrollbar-width: none;
-}
-.gallery-thumbs::-webkit-scrollbar { display: none; }
-.gallery-thumbs img {
-  width: 80px; height: 80px; object-fit: cover;
-  border-radius: 0.8rem; cursor: pointer;
-  border: 3px solid transparent; transition: all 0.2s;
-  background: #fff; flex-shrink: 0;
-}
-.gallery-thumbs img.active { border-color: var(--clr-primary); }
 
 /* DETAILS SECTION */
 .details-section { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--clr-border); }
@@ -194,47 +151,17 @@
 .seller-name { font-weight: 700; color: var(--clr-text); font-size: 1.05rem; }
 .seller-member { font-size: 0.85rem; color: var(--clr-text-light); margin-top: 0.2rem; }
 .seller-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
-.seller-badge {
-  font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 2rem; font-weight: 600;
-  background: var(--clr-primary-extra); color: var(--clr-primary);
-}
-.seller-badge.email { background: #EFF6FF; color: #2563EB; }
-.seller-badge.phone { background: #F0FDF4; color: #15803D; }
-.seller-badge.verified { background: #EFF6FF; color: #1D4ED8; }
-.seller-stars { font-size: 0.9rem; color: #F59E0B; margin-top: 0.3rem; }
 
 /* ACTION COLUMN */
 .action-column { display: flex; flex-direction: column; gap: 1rem; }
-.btn-whatsapp-large {
-  display: flex; align-items: center; justify-content: center; gap: 0.8rem;
-  width: 100%; padding: 1.1rem; border-radius: 1rem;
-  background: #25D366; color: #052e16; font-weight: 700; font-size: 1.1rem;
-  text-decoration: none; transition: all 0.2s; border: none; cursor: pointer;
-  box-shadow: 0 4px 15px rgba(37,211,102,0.2);
-}
-.btn-whatsapp-large:hover { background: #20BA56; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(37,211,102,0.3); }
-.btn-secondary-large {
-  display: flex; align-items: center; justify-content: center; gap: 0.8rem;
-  width: 100%; padding: 1.1rem; border-radius: 1rem;
-  background: transparent; color: var(--clr-primary-mid); font-weight: 700; font-size: 1.1rem;
-  border: 2px solid var(--clr-primary-mid); cursor: pointer; transition: all 0.2s;
-}
 
 /* DISCREET ACTIONS */
 .discreet-actions-row {
   display: flex; flex-wrap: wrap; justify-content: space-around; align-items: center;
   padding: 0.5rem 0; border-top: 1px solid var(--clr-border);
 }
-.discreet-btn {
-  background: none; border: none; cursor: pointer; font-size: 0.85rem;
-  color: var(--clr-text-muted); display: flex; align-items: center; gap: 0.4rem;
-  padding: 0.5rem; border-radius: 0.5rem; transition: all 0.2s;
-}
-.discreet-btn:hover { color: var(--clr-text); background: var(--clr-surface-alt); }
-.discreet-btn.saved { color: #EF4444; }
 
 /* MESSAGE FORM */
-.msg-section { display: flex; flex-direction: column; gap: 0.75rem; }
 .msg-body { display: flex; flex-direction: column; gap: 0.75rem; }
 .msg-textarea {
   width: 100%; min-height: 100px; padding: 0.9rem;
@@ -278,11 +205,7 @@
 .report-reason-btn.selected { border-color: var(--clr-primary); background: var(--clr-primary-extra); color: var(--clr-primary); font-weight: 600; }
 
 /* SKELETON — anuncio */
-.anuncio-skeleton { animation: pulse 1.5s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-.skel-gallery { width: 100%; aspect-ratio: 16/9; background: var(--clr-surface-alt); border-radius: 1.5rem; }
-.skel-panel { background: var(--clr-surface-alt); border-radius: 1.5rem; height: 480px; }
-.skel-line { background: var(--clr-surface-alt); border-radius: 0.5rem; margin-bottom: 1rem; }
 
 @media (max-width: 992px) {
   .product-grid { grid-template-columns: 1fr; gap: 2rem; }
@@ -293,7 +216,6 @@
 @media (max-width: 480px) {
   .product-info-panel { padding: 1.5rem; }
   .seller-card-mini { padding: 1rem; }
-  .gallery-thumbs img { width: 60px; height: 60px; }
 }
 
 /* ============================================================
@@ -342,15 +264,4 @@
   width: 100% !important;
   overflow: hidden !important;
   border-radius: 1.5rem;
-}
-
-/* Img preenche o wrapper sem aspect-ratio proprio */
-.gallery-main {
-  position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  aspect-ratio: auto !important;
-  object-fit: cover !important;
-  display: block !important;
 }

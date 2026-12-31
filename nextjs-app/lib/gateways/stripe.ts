@@ -94,13 +94,11 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
 
       // 3. Create a Product for this subscription's price_data.
       //
-      // BUG CRÍTICO CORRIGIDO: o código enviava
-      // items[0][price_data][product_data][name], mas price_data.product_data
-      // não existe na API de Subscriptions — só em Checkout Sessions. O único
-      // campo que a Subscriptions API aceita ali é price_data.product
-      // (obrigatório), o ID de um Product já existente. Sem ele, TODO
-      // POST /v1/subscriptions falhava por parâmetro obrigatório ausente —
-      // nenhuma assinatura via Stripe conseguia ser criada.
+      // O código enviava items[0][price_data][product_data][name], mas price_data.product_data não
+      // existe na API de Subscriptions — só em Checkout Sessions. O único campo que a Subscriptions
+      // API aceita ali é price_data.product (obrigatório), o ID de um Product já existente. Sem ele,
+      // TODO POST /v1/subscriptions falhava por parâmetro obrigatório ausente — nenhuma assinatura via
+      // Stripe conseguia ser criada.
       //
       // Um Product não pode ser pré-criado por plano porque o preço final
       // varia por checkout (cupom de desconto é aplicado em
@@ -126,14 +124,11 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       // 4. Create Subscription
       const subParams = new URLSearchParams()
       subParams.append('customer', customer.id)
-      // BUG CORRIGIDO (achado ao vivo, 2026-09-01): moeda vinha hardcoded em
-      // 'brl' — todo cliente internacional era cobrado em Real, convertido
-      // pela bandeira do cartão dele na taxa/spread dela, sem preço
-      // "nativo" nenhum. plan.currency vem de app/api/checkout/route.ts,
-      // que escolhe price_usd (cadastrado no admin, ver
-      // app/(admin)/admin/planos/page.tsx) quando o gateway é Stripe e o
-      // usuário é internacional; cai pra 'brl' quando price_usd não está
-      // configurado (comportamento antigo preservado).
+      // Moeda vinha hardcoded em 'brl' — todo cliente internacional era cobrado em Real, convertido
+      // pela bandeira do cartão dele na taxa/spread dela, sem preço "nativo" nenhum. plan.currency vem
+      // de app/api/checkout/route.ts, que escolhe price_usd (cadastrado no admin, ver
+      // app/(admin)/admin/planos/page.tsx) quando o gateway é Stripe e o usuário é internacional; cai
+      // pra 'brl' quando price_usd não está configurado (comportamento antigo preservado).
       subParams.append('items[0][price_data][currency]', (plan.currency || 'brl').toLowerCase())
       subParams.append('items[0][price_data][product]', product.id)
       subParams.append('items[0][price_data][recurring][interval]', plan.billingCycle === 'annual' ? 'year' : 'month')
@@ -144,33 +139,26 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       subParams.append('metadata[plan_id]', plan.id)
       subParams.append('metadata[billing_cycle]', plan.billingCycle)
       subParams.append('metadata[subscription_id]', subscriptionId)
-      // BUG CRÍTICO CORRIGIDO (achado ao vivo, 03/out/2026): sem isto o
-      // padrão da Stripe é allow_incomplete -- um cartão que anexa mas é
-      // recusado na 1ª cobrança (ou que exige 3DS) devolvia HTTP 200 com a
-      // assinatura 'incomplete', e o checkout respondia sucesso a um cliente
-      // que nunca pagou (linha local 'pending' para sempre, cupom gasto).
-      // error_if_incomplete faz a Stripe responder 402 e NÃO criar a
-      // assinatura quando a 1ª fatura não pode ser paga.
+      // Sem isto o padrão da Stripe é allow_incomplete -- um cartão que anexa mas é recusado na 1ª
+      // cobrança (ou que exige 3DS) devolvia HTTP 200 com a assinatura 'incomplete', e o checkout
+      // respondia sucesso a um cliente que nunca pagou (linha local 'pending' para sempre, cupom
+      // gasto). error_if_incomplete faz a Stripe responder 402 e NÃO criar a assinatura quando a 1ª
+      // fatura não pode ser paga.
       subParams.append('payment_behavior', 'error_if_incomplete')
       if (plan.primeiraCobranca) subParams.append('trial_end', String(Math.floor(new Date(plan.primeiraCobranca).getTime() / 1000)))
 
-      // BUG CORRIGIDO (achado ao vivo, teste completo de pagamento, 2026-09-01):
-      // a chave era `user+plano+token`, sem nenhum identificador por
-      // TENTATIVA — diferente de Customer/Product logo acima, que já usam
-      // `subscriptionId` (o checkoutId, único por abertura do modal/retry
-      // genuíno da mesma tentativa). Reassinar o MESMO plano com o mesmo
-      // PaymentMethod depois de cancelar (ou o fallback de troca de
-      // gateway/moeda escolhendo de novo um plano já tentado antes) reusava
-      // essa mesma chave: se os parâmetros da nova tentativa divergiam
-      // (moeda, por ex.), a Stripe recusava com idempotency_error;
-      // reproduzido ao vivo. Se fossem idênticos, a Stripe devolveria a
-      // resposta em CACHE da tentativa anterior — risco pior, de mascarar
-      // uma cobrança nova como sucesso sem cobrar de verdade. Mesma classe
-      // de bug já corrigida em updateSubscriptionPlan (nonce por tentativa
-      // via checkoutId) — nunca replicada aqui. `subscriptionId` sozinho já
-      // é suficiente: um retry genuíno da MESMA tentativa (conexão caiu,
-      // client reenvia) reusa o mesmo checkoutId e continua idempotente; uma
-      // tentativa nova sempre tem um checkoutId novo.
+      // A chave era `user+plano+token`, sem nenhum identificador por TENTATIVA — diferente de
+      // Customer/Product logo acima, que já usam `subscriptionId` (o checkoutId, único por abertura do
+      // modal/retry genuíno da mesma tentativa). Reassinar o MESMO plano com o mesmo PaymentMethod
+      // depois de cancelar (ou o fallback de troca de gateway/moeda escolhendo de novo um plano já
+      // tentado antes) reusava essa mesma chave: se os parâmetros da nova tentativa divergiam (moeda,
+      // por ex.), a Stripe recusava com idempotency_error; reproduzido ao vivo. Se fossem idênticos, a
+      // Stripe devolveria a resposta em CACHE da tentativa anterior — risco pior, de mascarar uma
+      // cobrança nova como sucesso sem cobrar de verdade. Mesma classe de bug já corrigida em
+      // updateSubscriptionPlan (nonce por tentativa via checkoutId) — nunca replicada aqui.
+      // `subscriptionId` sozinho já é suficiente: um retry genuíno da MESMA tentativa (conexão caiu,
+      // client reenvia) reusa o mesmo checkoutId e continua idempotente; uma tentativa nova sempre tem
+      // um checkoutId novo.
       const idempotencyKey = `stripe_sub_${subscriptionId}`
 
       const response = await fetch('https://api.stripe.com/v1/subscriptions', {
@@ -282,10 +270,9 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
       // Stripe responder 402 e NÃO aplicar a mudança.
       if (prorate) updateParams.append('payment_behavior', 'error_if_incomplete')
       updateParams.append('metadata[plan_id]', plan.id)
-      // BUG CORRIGIDO (validação de 2026-08-26, 3ª rodada): faltava sincronizar
-      // metadata[billing_cycle] aqui — createSubscription já grava isso na
-      // criação, mas trocar de ciclo (mensal↔anual) via update deixava o
-      // metadata da Stripe com o valor da criação original.
+      // Faltava sincronizar metadata[billing_cycle] aqui — createSubscription já grava isso na
+      // criação, mas trocar de ciclo (mensal↔anual) via update deixava o metadata da Stripe com o
+      // valor da criação original.
       updateParams.append('metadata[billing_cycle]', plan.billingCycle)
 
       const updateRes = await fetch(`https://api.stripe.com/v1/subscriptions/${gatewaySubscriptionId}`, {
@@ -305,14 +292,12 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         throw recusadoPeloGateway(updateRes.status) ? new GatewayDeclinedError(detalhe) : new Error(detalhe)
       }
       const updated = await updateRes.json()
-      // BUG CORRIGIDO (validação do zero, 4ª rodada): a "correção" da 3ª
-      // rodada lia updated.current_period_end (nível raiz do objeto
-      // Subscription) — mas nesta versão de API da Stripe (a mesma migração
-      // "basil e além" que este arquivo já trata para invoice.subscription
-      // em validateWebhook) esse campo não existe mais na raiz, só em
-      // items.data[0].current_period_end. Confirmado ao vivo, 5x de forma
-      // independente: o campo lido era sempre undefined, current_period_end
-      // nunca sincronizava de verdade — a correção era um no-op silencioso.
+      // A "correção" da 3ª rodada lia updated.current_period_end (nível raiz do objeto Subscription) —
+      // mas nesta versão de API da Stripe (a mesma migração "basil e além" que este arquivo já trata
+      // para invoice.subscription em validateWebhook) esse campo não existe mais na raiz, só em
+      // items.data[0].current_period_end. Confirmado ao vivo, 5x de forma independente: o campo lido
+      // era sempre undefined, current_period_end nunca sincronizava de verdade — a correção era um
+      // no-op silencioso.
       const currentPeriodEndRaw = updated.items?.data?.[0]?.current_period_end
       const currentPeriodEnd = currentPeriodEndRaw
         ? new Date(currentPeriodEndRaw * 1000).toISOString()
@@ -352,10 +337,10 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
 
       const payload = `${parts.t}.${body}`
       const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('hex')
-      // F85 (auditoria 12/out/2026): durante a rotação do segredo de webhook a Stripe
-      // envia VÁRIAS assinaturas v1 no mesmo cabeçalho (uma por segredo ativo). O
-      // reduce acima guardava só a última, então um evento legítimo assinado pelo
-      // segredo antigo-ainda-válido era rejeitado. Aceita se QUALQUER v1 conferir.
+      // F85: durante a rotação do segredo de webhook a Stripe envia VÁRIAS assinaturas v1 no mesmo
+      // cabeçalho (uma por segredo ativo). O reduce acima guardava só a última, então um evento
+      // legítimo assinado pelo segredo antigo-ainda-válido era rejeitado. Aceita se QUALQUER v1
+      // conferir.
       const assinaturasV1 = sigHeader.split(',').map(p => p.trim()).filter(p => p.startsWith('v1=')).map(p => p.slice(3))
       if (!assinaturasV1.some(v1 => assinaturaConfere(expectedSig, v1))) {
         throw new Error('Invalid Stripe signature')
@@ -408,17 +393,13 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         } else if (billingReason === 'subscription_cycle') {
           type = 'subscription.renewed'
         } else if (billingReason === 'subscription_update') {
-          // BUG CORRIGIDO (validação de 2026-08-26, 3ª rodada): a fatura de
-          // proração de uma troca de plano nativa (upgrade,
-          // proration_behavior=always_invoice) caía aqui como 'unknown' e
-          // era ignorada — o checkout já aplicava o entitlement do plano
-          // novo na hora, sem esperar essa fatura ser paga de verdade. Se o
-          // pagamento da proração falhasse depois (cartão recusado), nada
-          // revertia o acesso (o safety-net de payment.failed só age se o
-          // período já tiver vencido, o que nunca é o caso no meio do
-          // ciclo). Agora o checkout NÃO aplica mais o entitlement na hora
-          // para troca nativa — só este evento (confirmação de pagamento
-          // real da proração) libera o plano novo.
+          // A fatura de proração de uma troca de plano nativa (upgrade,
+          // proration_behavior=always_invoice) caía aqui como 'unknown' e era ignorada — o checkout já
+          // aplicava o entitlement do plano novo na hora, sem esperar essa fatura ser paga de verdade.
+          // Se o pagamento da proração falhasse depois (cartão recusado), nada revertia o acesso (o
+          // safety-net de payment.failed só age se o período já tiver vencido, o que nunca é o caso no
+          // meio do ciclo). Agora o checkout NÃO aplica mais o entitlement na hora para troca nativa —
+          // só este evento (confirmação de pagamento real da proração) libera o plano novo.
           type = 'subscription.plan_changed'
         } else {
           type = 'unknown'
@@ -440,15 +421,13 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         type = 'payment.failed'
       }
 
-      // BUG CRÍTICO CORRIGIDO: a partir da versão de API "basil" (2025-03-31)
-      // da Stripe, o campo invoice.subscription foi descontinuado — o ID da
-      // assinatura passou para invoice.parent.subscription_details.subscription
-      // (só quando invoice.parent.type === 'subscription_details'). Como
-      // nenhuma chamada aqui fixa Stripe-Version, a conta usa a versão padrão
-      // (atual, pós-basil), então obj.subscription é sempre undefined para
-      // eventos de invoice — o fallback para obj.id pegava o ID da FATURA
-      // (in_xxx) em vez da ASSINATURA (sub_xxx), e a busca em
-      // app/api/webhooks/payments/route.ts nunca encontrava a assinatura.
+      // A partir da versão de API "basil" (2025-03-31) da Stripe, o campo invoice.subscription foi
+      // descontinuado — o ID da assinatura passou para
+      // invoice.parent.subscription_details.subscription (só quando invoice.parent.type ===
+      // 'subscription_details'). Como nenhuma chamada aqui fixa Stripe-Version, a conta usa a versão
+      // padrão (atual, pós-basil), então obj.subscription é sempre undefined para eventos de invoice —
+      // o fallback para obj.id pegava o ID da FATURA (in_xxx) em vez da ASSINATURA (sub_xxx), e a
+      // busca em app/api/webhooks/payments/route.ts nunca encontrava a assinatura.
       const subscriptionDetails = obj.parent?.type === 'subscription_details' ? obj.parent.subscription_details : null
       const gatewaySubscriptionId = subscriptionDetails?.subscription || obj.subscription || obj.id
       const invoiceMetadata = subscriptionDetails?.metadata || obj.metadata
@@ -466,14 +445,12 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         userEmail: obj.customer_email || obj.customer_details?.email,
         externalReference: obj.client_reference_id || invoiceMetadata?.subscription_id || invoiceMetadata?.user_id,
         metadata: invoiceMetadata,
-        // BUG CORRIGIDO (validação do zero, 4ª rodada): invoice.payment_failed
-        // não checava billing_reason — uma fatura de proração recusada (troca
-        // de plano) marcava profiles.subscription_status='past_due' como se a
-        // assinatura REGULAR do cliente (que continua em dia) tivesse falhado.
+        // invoice.payment_failed não checava billing_reason — uma fatura de proração recusada (troca
+        // de plano) marcava profiles.subscription_status='past_due' como se a assinatura REGULAR do
+        // cliente (que continua em dia) tivesse falhado.
         billingReason: obj.billing_reason,
-        // BUG CORRIGIDO (validação do zero, 4ª rodada): base para o webhook
-        // conseguir descartar um evento subscription.plan_changed entregue
-        // fora de ordem (a Stripe não garante ordem de entrega).
+        // Base para o webhook conseguir descartar um evento subscription.plan_changed entregue fora de
+        // ordem (a Stripe não garante ordem de entrega).
         eventCreatedAt: event.created,
         raw: event
       }
@@ -614,40 +591,32 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
     },
 
     async cancelSubscription(gatewaySubscriptionId) {
-      // BUG CORRIGIDO (validação adversarial final): cancel_at_period_end=true
-      // mantinha a assinatura ATIVA na Stripe até o fim do período — os
-      // outros 3 gateways (Mercado Pago, Pagar.me, Asaas) cancelam DE VEZ,
-      // imediatamente, no lado deles. Nosso app já garante "acesso até o fim
-      // do período pago" sozinho, só com profiles.plan_expires_at (ver
-      // app/api/subscriptions/cancel/route.ts — "Do NOT downgrade plan to
-      // 'free' yet"), então a Stripe não precisa continuar tecnicamente
-      // ativa pra essa promessa valer. Deixá-la assim criava uma segunda
-      // fonte de verdade divergente da nossa: o botão "Reativar" do admin
-      // (app/api/admin/subscriptions/reactivate/route.ts) só flipa o status
-      // LOCAL, sem chamar gateway nenhum — "funcionava" pra Stripe só
-      // porque a assinatura de lá ainda existia por baixo, mas reativaria
-      // uma assinatura já genuinamente morta nos outros 3 gateways, sem
-      // cobrança futura nenhuma de verdade. DELETE cancela na hora, igual
-      // aos outros — o evento customer.subscription.deleted já mapeia para
-      // 'subscription.cancelled' (ver validateWebhook acima), que o webhook
-      // já trata com a mesma lógica de carência por current_period_end.
+      // cancel_at_period_end=true mantinha a assinatura ATIVA na Stripe até o fim do período — os
+      // outros 3 gateways (Mercado Pago, Pagar.me, Asaas) cancelam DE VEZ, imediatamente, no lado
+      // deles. Nosso app já garante "acesso até o fim do período pago" sozinho, só com
+      // profiles.plan_expires_at (ver app/api/subscriptions/cancel/route.ts — "Do NOT downgrade plan
+      // to 'free' yet"), então a Stripe não precisa continuar tecnicamente ativa pra essa promessa
+      // valer. Deixá-la assim criava uma segunda fonte de verdade divergente da nossa: o botão
+      // "Reativar" do admin (app/api/admin/subscriptions/reactivate/route.ts) só flipa o status LOCAL,
+      // sem chamar gateway nenhum — "funcionava" pra Stripe só porque a assinatura de lá ainda existia
+      // por baixo, mas reativaria uma assinatura já genuinamente morta nos outros 3 gateways, sem
+      // cobrança futura nenhuma de verdade. DELETE cancela na hora, igual aos outros — o evento
+      // customer.subscription.deleted já mapeia para 'subscription.cancelled' (ver validateWebhook
+      // acima), que o webhook já trata com a mesma lógica de carência por current_period_end.
       const response = await fetch(`https://api.stripe.com/v1/subscriptions/${gatewaySubscriptionId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${secretKey}`,
         },
       })
-      // BUG CORRIGIDO (achado ao vivo, teste completo de pagamento,
-      // 2026-09-01): reativar uma assinatura (admin) só flipa o status LOCAL,
-      // sem recriar nada no gateway (ver app/api/admin/subscriptions/
-      // reactivate/route.ts) — o gateway_subscription_id continua apontando
-      // pra uma assinatura já deletada de vez por este mesmo DELETE. Uma
-      // segunda tentativa de cancelar reproduzia 404 resource_missing (Stripe
-      // confirma: um segundo DELETE na mesma subscription responde 404, não
-      // 200 idempotente) e as rotas de cancelamento abortavam com 502,
-      // travando a assinatura em 'active' pra sempre, sem nenhum caminho de
-      // saída via API. Se o gateway já não tem essa assinatura, o objetivo
-      // (parar de cobrar) já está cumprido — trata como sucesso.
+      // Reativar uma assinatura (admin) só flipa o status LOCAL, sem recriar nada no gateway (ver
+      // app/api/admin/subscriptions/reactivate/route.ts) — o gateway_subscription_id continua
+      // apontando pra uma assinatura já deletada de vez por este mesmo DELETE. Uma segunda tentativa
+      // de cancelar reproduzia 404 resource_missing (Stripe confirma: um segundo DELETE na mesma
+      // subscription responde 404, não 200 idempotente) e as rotas de cancelamento abortavam com 502,
+      // travando a assinatura em 'active' pra sempre, sem nenhum caminho de saída via API. Se o
+      // gateway já não tem essa assinatura, o objetivo (parar de cobrar) já está cumprido — trata como
+      // sucesso.
       if (!response.ok && response.status !== 404) {
         throw new Error(`Stripe cancel error: ${await response.text()}`)
       }

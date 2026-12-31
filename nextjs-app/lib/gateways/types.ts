@@ -17,13 +17,12 @@ export class GatewayDeclinedError extends Error {
   }
 }
 
-// F46 (auditoria 12/out/2026): "todo 4xx é recusa definitiva do cartão" era largo
-// demais. 401/403 (credencial inválida/sem permissão), 404 (recurso inexistente),
-// 408 (timeout), 409 (conflito/idempotência em andamento -- ambíguo: a 1ª tentativa
-// ainda pode concluir) e 429 (rate limit) NÃO dizem nada sobre o cartão: tratá-los
-// como recusa mostrava "pagamento recusado" ao cliente por culpa nossa (chave
-// errada) e rotacionava o checkoutId no meio de uma tentativa possivelmente ainda
-// em curso. Esses viram erro AMBÍGUO (502, mesmo checkoutId, linha mantida).
+// F46: "todo 4xx é recusa definitiva do cartão" era largo demais. 401/403 (credencial inválida/sem
+// permissão), 404 (recurso inexistente), 408 (timeout), 409 (conflito/idempotência em andamento --
+// ambíguo: a 1ª tentativa ainda pode concluir) e 429 (rate limit) NÃO dizem nada sobre o cartão:
+// tratá-los como recusa mostrava "pagamento recusado" ao cliente por culpa nossa (chave errada) e
+// rotacionava o checkoutId no meio de uma tentativa possivelmente ainda em curso. Esses viram erro
+// AMBÍGUO (502, mesmo checkoutId, linha mantida).
 const STATUS_4XX_NAO_DEFINITIVOS = new Set([401, 403, 404, 408, 409, 429])
 export function recusadoPeloGateway(httpStatus: number): boolean {
   return httpStatus >= 400 && httpStatus < 500 && !STATUS_4XX_NAO_DEFINITIVOS.has(httpStatus)
@@ -201,27 +200,20 @@ export interface GatewayAdapter {
     phone: string | undefined,
     ip: string
   ): Promise<string>
-  // Só a Stripe implementa: troca o preço de uma assinatura JÁ EXISTENTE
-  // (em vez de criar uma nova) via items[].price_data na mesma chamada de
-  // update, usando o suporte nativo de proration da própria Stripe.
-  // `prorate=true` (upgrade) cobra a diferença proporcional agora
-  // (proration_behavior=always_invoice); `prorate=false` (downgrade) só
-  // aplica o preço novo na próxima fatura, sem cobrar nem creditar nada
-  // agora (proration_behavior=none) — exatamente as duas promessas do FAQ
-  // de /planos ("upgrade cobra pro-rata"/"downgrade muda no próximo
-  // ciclo"). Os demais gateways não têm essa API pronta — teriam que
-  // simular na mão, então não implementam este método; o checkout cai de
-  // volta no caminho de cancelar a antiga e criar uma nova.
-  // BUG CORRIGIDO (validação de 2026-08-26): as chaves de idempotência
-  // originais eram determinísticas só em (subscriptionId, plan.id,
-  // prorate) — repetir uma combinação já usada antes na mesma assinatura
-  // (ex.: PRO→Premium→PRO de novo no mesmo dia) fazia a Stripe devolver a
-  // resposta antiga em cache, sem aplicar a troca real, enquanto o banco
-  // gravava sucesso. `idempotencyNonce` precisa ser único por TENTATIVA
-  // de troca (não por combinação de plano) — o checkoutId que o
-  // CheckoutModal já gera por abertura do modal serve exatamente pra
-  // isso: mesmo valor num duplo-clique acidental (dedupe correto),
-  // valor novo numa tentativa genuinamente nova.
+  // Só a Stripe implementa: troca o preço de uma assinatura JÁ EXISTENTE (em vez de criar uma nova)
+  // via items[].price_data na mesma chamada de update, usando o suporte nativo de proration da própria
+  // Stripe. `prorate=true` (upgrade) cobra a diferença proporcional agora
+  // (proration_behavior=always_invoice); `prorate=false` (downgrade) só aplica o preço novo na próxima
+  // fatura, sem cobrar nem creditar nada agora (proration_behavior=none) — exatamente as duas
+  // promessas do FAQ de /planos ("upgrade cobra pro-rata"/"downgrade muda no próximo ciclo"). Os
+  // demais gateways não têm essa API pronta — teriam que simular na mão, então não implementam este
+  // método; o checkout cai de volta no caminho de cancelar a antiga e criar uma nova. As chaves de
+  // idempotência originais eram determinísticas só em (subscriptionId, plan.id, prorate) — repetir uma
+  // combinação já usada antes na mesma assinatura (ex.: PRO→Premium→PRO de novo no mesmo dia) fazia a
+  // Stripe devolver a resposta antiga em cache, sem aplicar a troca real, enquanto o banco gravava
+  // sucesso. `idempotencyNonce` precisa ser único por TENTATIVA de troca (não por combinação de plano)
+  // — o checkoutId que o CheckoutModal já gera por abertura do modal serve exatamente pra isso: mesmo
+  // valor num duplo-clique acidental (dedupe correto), valor novo numa tentativa genuinamente nova.
   updateSubscriptionPlan?(
     gatewaySubscriptionId: string,
     plan: GatewayPlan,
@@ -239,11 +231,10 @@ export interface GatewayAdapter {
   // Quanto sairia do cartão agora se a assinatura mudasse para este plano. Só consulta. null = não deu para saber.
   previsaoDaTroca?(gatewaySubscriptionId: string, plan: Pick<GatewayPlan, 'price' | 'billingCycle' | 'currency'>): Promise<number | null>
 
-  // F13/F04 (auditoria 12/out/2026): lê no gateway o valor RECORRENTE vigente da
-  // assinatura (na unidade principal: reais/dólares, não centavos). Usado pelo
-  // reajuste da promoção para CONFERIR o efeito do PUT em vez de confiar só no HTTP
-  // 200 -- um PUT aceito mas sem efeito deixava o banco dizendo "reajustado"
-  // enquanto o cliente seguia pagando 50%. null = não foi possível ler (não
-  // bloqueia o reajuste; só a divergência CONFIRMADA o faz).
+  // F13/F04: lê no gateway o valor RECORRENTE vigente da assinatura (na unidade principal:
+  // reais/dólares, não centavos). Usado pelo reajuste da promoção para CONFERIR o efeito do PUT em vez
+  // de confiar só no HTTP 200 -- um PUT aceito mas sem efeito deixava o banco dizendo "reajustado"
+  // enquanto o cliente seguia pagando 50%. null = não foi possível ler (não bloqueia o reajuste; só a
+  // divergência CONFIRMADA o faz).
   getSubscriptionPrice?(gatewaySubscriptionId: string): Promise<number | null>
 }

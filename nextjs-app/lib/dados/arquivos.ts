@@ -1,15 +1,12 @@
 import { getSupabase } from '@/lib/dados/cliente'
 import { getSession } from '@/lib/dados/conta'
 
-// BUG CORRIGIDO (auditoria de segurança, 2026-08-30): a extensão vinha direto
-// de `file.name` (controlado pelo cliente — dá pra construir um File com
-// qualquer `name` via JS) sem sanitização, ao contrário do fluxo de KYC
-// (VerificacaoClient.tsx), que já normaliza. Sem isso, um nome de arquivo sem
-// nenhum '.' faz `.split('.').pop()` devolver o nome inteiro como "extensão"
-// — incluindo `/` ou `..` — compondo o path final do objeto de storage com
-// segmentos não previstos. Mesma sanitização do fluxo de KYC, agora
-// centralizada para os demais pontos de upload (ad-images, ad-videos,
-// profile-banners, banners do admin).
+// A extensão vinha direto de `file.name` (controlado pelo cliente — dá pra construir um File com
+// qualquer `name` via JS) sem sanitização, ao contrário do fluxo de KYC (VerificacaoClient.tsx), que
+// já normaliza. Sem isso, um nome de arquivo sem nenhum '.' faz `.split('.').pop()` devolver o nome
+// inteiro como "extensão" — incluindo `/` ou `..` — compondo o path final do objeto de storage com
+// segmentos não previstos. Mesma sanitização do fluxo de KYC, agora centralizada para os demais pontos
+// de upload (ad-images, ad-videos, profile-banners, banners do admin).
 export function safeFileExt(fileName: string, fallback = 'jpg'): string {
   const raw = fileName.split('.').pop() || fallback;
   return raw.toLowerCase().replace(/[^a-z0-9]/g, '') || fallback;
@@ -57,12 +54,10 @@ export async function uploadAdImage(file: File, folder = 'draft', aoAvancar?: (p
   return url ?? null;
 }
 
-// BUG CORRIGIDO (achado em auditoria de imagens): remover uma foto no
-// wizard (ou trocar a galeria inteira ao editar um anúncio) só tirava a URL
-// do array `images` — o objeto já enviado ao bucket nunca era apagado,
-// ficando órfão pra sempre. Best-effort de propósito (chamador não deve
-// travar o fluxo principal por causa disso): filtra só URLs que são de fato
-// deste bucket (nunca tenta apagar uma URL externa) antes de chamar remove().
+// Remover uma foto no wizard (ou trocar a galeria inteira ao editar um anúncio) só tirava a URL do
+// array `images` — o objeto já enviado ao bucket nunca era apagado, ficando órfão pra sempre.
+// Best-effort de propósito (chamador não deve travar o fluxo principal por causa disso): filtra só
+// URLs que são de fato deste bucket (nunca tenta apagar uma URL externa) antes de chamar remove().
 export async function deleteAdImages(urls: string[]): Promise<void> {
   const paths = urls
     .map(url => url.split('/ad-images/')[1])
@@ -83,11 +78,9 @@ export async function uploadAdVideo(file: File, folder = 'draft'): Promise<strin
   const session = await getSession();
   if (!session) throw new Error('Not authenticated');
 
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // upload direto do client pro Storage, sem rota de API no meio — nenhum
-  // rate limit existia (loop em console do navegador consumia storage/
-  // egress sem teto). Mesmo padrão já usado em rpc_check_message_rate_limit
-  // (RPC amarra o bucket ao próprio auth.uid(), não aceita bucket livre).
+  // Upload direto do client pro Storage, sem rota de API no meio — nenhum rate limit existia (loop em
+  // console do navegador consumia storage/egress sem teto). Mesmo padrão já usado em
+  // rpc_check_message_rate_limit (RPC amarra o bucket ao próprio auth.uid(), não aceita bucket livre).
   const { data: dentroDoLimite, error: rateLimitError } = await getSupabase().rpc('rpc_check_video_upload_rate_limit');
   if (rateLimitError) {
     console.warn('[uploadAdVideo] rpc_check_video_upload_rate_limit falhou, seguindo sem pré-check client-side:', rateLimitError.message);
@@ -109,9 +102,8 @@ export async function uploadAdVideo(file: File, folder = 'draft'): Promise<strin
   return publicUrl;
 }
 
-// BUG CORRIGIDO: mesmo problema de deleteAdImages, só que pro vídeo do
-// anúncio (bucket ad-videos) — trocar ou remover o vídeo nunca limpava o
-// arquivo anterior.
+// Mesmo problema de deleteAdImages, só que pro vídeo do anúncio (bucket ad-videos) — trocar ou remover
+// o vídeo nunca limpava o arquivo anterior.
 export async function deleteAdVideo(url: string | null | undefined): Promise<void> {
   const path = url?.split('/ad-videos/')[1];
   if (!path) return;

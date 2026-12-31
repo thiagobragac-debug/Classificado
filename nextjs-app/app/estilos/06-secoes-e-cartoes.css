@@ -72,7 +72,6 @@
 
 /* ─── AD CARDS ────────────────────────────── */
 .ads-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-4); }
-.ads-grid--compact { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--sp-3); }
 
 .ad-card {
   background: white; border-radius: var(--r-xl); overflow: hidden;
@@ -266,6 +265,3 @@
   min-width: 0;
 }
 .country-card:hover { border-color: var(--clr-primary-soft); box-shadow: var(--shadow-md); transform: translateY(-2px); }
-.country-flag { font-size: 2rem; margin-bottom: var(--sp-2); }
-.country-name { font-weight: 700; font-size: var(--fs-base); color: var(--clr-text); }
-.country-ads { font-size: var(--fs-xs); color: var(--clr-text-muted); font-weight: 500; margin-top: 2px; }

@@ -1,15 +1,13 @@
 import { MetadataRoute } from 'next';
 import { getAllSitemapEntries, SITEMAP_CHUNK_SIZE } from '@/lib/sitemap-data';
 
-// BUG CORRIGIDO (auditoria de SEO, 2026-09-08): antes este arquivo montava
-// TUDO (hoje 1.283 URLs) num array só, devolvido inteiro como /sitemap.xml.
-// Funciona bem abaixo do limite do Google (50.000 URLs OU 50MB por arquivo),
-// mas nada aqui paginava — um catálogo bem maior no futuro estouraria esse
-// limite silenciosamente. generateSitemaps() decide QUANTOS arquivos existem
-// agora (calculado a partir do total real, não um número fixo), e a função
-// default abaixo devolve só a fatia pedida — infraestrutura testada agora
-// (com poucos dados, fácil de comparar antes/depois) em vez de description
-// deixada pra quando o catálogo já estiver grande e sob pressão.
+// Antes este arquivo montava TUDO (hoje 1.283 URLs) num array só, devolvido inteiro como /sitemap.xml.
+// Funciona bem abaixo do limite do Google (50.000 URLs OU 50MB por arquivo), mas nada aqui paginava —
+// um catálogo bem maior no futuro estouraria esse limite silenciosamente. generateSitemaps() decide
+// QUANTOS arquivos existem agora (calculado a partir do total real, não um número fixo), e a função
+// default abaixo devolve só a fatia pedida — infraestrutura testada agora (com poucos dados, fácil de
+// comparar antes/depois) em vez de description deixada pra quando o catálogo já estiver grande e sob
+// pressão.
 //
 // IMPORTANTE (versão do Next — ver node_modules/next/dist/docs/.../
 // generate-sitemaps.md desta versão, 16.3.2): a partir da v16, o `id`

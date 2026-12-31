@@ -14,8 +14,7 @@ const TRANSLATIONS = {
   }
 };
 
-// BUG CORRIGIDO (plano cascata+raio): não sobrevive a NaN/undefined
-// silenciosamente — vira '' (ausência), nunca "0" (Golfo da Guiné).
+// Não sobrevive a NaN/undefined silenciosamente — vira '' (ausência), nunca "0" (Golfo da Guiné).
 function coordToParam(n: number | null | undefined): string {
   return typeof n === 'number' && Number.isFinite(n) ? String(n) : '';
 }
@@ -34,39 +33,30 @@ export function useAutoGeo(
   lang?: string
 ) {
   const T = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
-  // BUG CORRIGIDO (propagação de idioma na geolocalização): lang não era repassado pro hook.
+  // Lang não era repassado pro hook.
   const { geo, loading: geoLoading } = useGeoLocation(lang);
   const geoAppliedRef = useRef(false);
   // Guarda exatamente o que o auto-geo aplicou, pra distinguir de uma
   // mudança manual do usuário (ver efeito de sincronização abaixo).
   const autoAppliedRef = useRef<{ pais: string; estado: string; cidade: string } | null>(null);
-  // BUG CORRIGIDO (revalidação do zero da auditoria de i18n): doGeoFill e
-  // advanceGeoLevel setam autoAppliedRef.current com os valores NOVOS de
-  // forma síncrona, mas a atualização real de pais/estado/cidade (props,
-  // vindos de useSearchParams() via applyFilters -> router.push) é
-  // assíncrona. Na janela entre as duas coisas, o efeito de sincronização
-  // abaixo via pais/estado/cidade (ainda com os valores ANTIGOS) diferindo
-  // de autoAppliedRef.current (já com os valores NOVOS) e concluía —
-  // errado — que o usuário tinha mudado algo manualmente, apagando
-  // geoLabel/autoAppliedRef ANTES da URL sequer terminar de atualizar. Como
-  // geoAppliedRef.current já ficava true, o efeito principal nunca rodava
-  // de novo pra re-setar o rótulo — o texto traduzido "Perto de você — X"/
-  // "Cerca de ti — X" nunca chegava a aparecer de verdade, mesmo com o
-  // filtro aplicado corretamente. Esta ref marca "acabei de aplicar, ainda
-  // esperando a URL confirmar" — enquanto pendente, o efeito de
-  // sincronização só CONFIRMA (limpa a pendência) quando os props baterem
-  // com o que foi aplicado, sem nunca tratar o descompasso transitório como
-  // mudança manual.
+  // doGeoFill e advanceGeoLevel setam autoAppliedRef.current com os valores NOVOS de forma síncrona,
+  // mas a atualização real de pais/estado/cidade (props, vindos de useSearchParams() via applyFilters
+  // -> router.push) é assíncrona. Na janela entre as duas coisas, o efeito de sincronização abaixo via
+  // pais/estado/cidade (ainda com os valores ANTIGOS) diferindo de autoAppliedRef.current (já com os
+  // valores NOVOS) e concluía — errado — que o usuário tinha mudado algo manualmente, apagando
+  // geoLabel/autoAppliedRef ANTES da URL sequer terminar de atualizar. Como geoAppliedRef.current já
+  // ficava true, o efeito principal nunca rodava de novo pra re-setar o rótulo — o texto traduzido
+  // "Perto de você — X"/ "Cerca de ti — X" nunca chegava a aparecer de verdade, mesmo com o filtro
+  // aplicado corretamente. Esta ref marca "acabei de aplicar, ainda esperando a URL confirmar" —
+  // enquanto pendente, o efeito de sincronização só CONFIRMA (limpa a pendência) quando os props
+  // baterem com o que foi aplicado, sem nunca tratar o descompasso transitório como mudança manual.
   const autoApplyPendingRef = useRef(false);
-  // BUG CORRIGIDO (revisão do processo de filtro cascata, 2026-08-27): ao
-  // limpar todo o filtro de localização (seja pelo último passo da cascata
-  // "Remover filtro de <país>", seja por "Limpar Todos"), a URL fica sem
-  // pais/estado/cidade — mas `geo` (detectado via IP/GPS em useGeoLocation,
-  // guardado em memória desde o mount) continua preenchido, e o efeito
-  // abaixo interpretava a ausência de filtro manual como "usuário ainda não
-  // escolheu localização" e reaplicava a mesma geo automaticamente. Este
-  // ref marca que o usuário limpou intencionalmente, suprimindo a
-  // reaplicação pro resto do ciclo de vida deste componente.
+  // Ao limpar todo o filtro de localização (seja pelo último passo da cascata "Remover filtro de
+  // <país>", seja por "Limpar Todos"), a URL fica sem pais/estado/cidade — mas `geo` (detectado via
+  // IP/GPS em useGeoLocation, guardado em memória desde o mount) continua preenchido, e o efeito
+  // abaixo interpretava a ausência de filtro manual como "usuário ainda não escolheu localização" e
+  // reaplicava a mesma geo automaticamente. Este ref marca que o usuário limpou intencionalmente,
+  // suprimindo a reaplicação pro resto do ciclo de vida deste componente.
   const suppressedRef = useRef(false);
   // O que veio do cookie (initialGeo) no momento em que foi pintado — usado
   // só pra conferir, quando a detecção do navegador terminar, se o cookie
@@ -77,13 +67,11 @@ export function useAutoGeo(
   const [geoLevel, setGeoLevel] = useState<'radius'|'city'|'state'|'country'|null>(null);
   const [geoReady, setGeoReady] = useState(false);
 
-  // BUG CORRIGIDO (varredura completa de filtros pedida pelo usuário): um
-  // link compartilhado só com lat/lng/raio (ex.: alguém manda "olha esse
-  // raio de busca perto de X", sem país/estado/cidade explícitos na URL)
-  // não contava como localização manual — assim que `geo` (auto-detectada
-  // via IP/GPS de quem ABRE o link) resolvia, doGeoFill() sobrescrevia
-  // silenciosamente lat/lng/raio do link pela localização de quem clicou,
-  // sem o visitante perceber que a busca já tinha mudado de lugar.
+  // Um link compartilhado só com lat/lng/raio (ex.: alguém manda "olha esse raio de busca perto de X",
+  // sem país/estado/cidade explícitos na URL) não contava como localização manual — assim que `geo`
+  // (auto-detectada via IP/GPS de quem ABRE o link) resolvia, doGeoFill() sobrescrevia silenciosamente
+  // lat/lng/raio do link pela localização de quem clicou, sem o visitante perceber que a busca já
+  // tinha mudado de lugar.
   const hasSpecificManualLoc = !!(searchParams.get('pais') || searchParams.get('estado') || searchParams.get('cidade') || searchParams.get('lat') || searchParams.get('lng') || searchParams.get('raio'));
 
   // Aplica a região detectada no navegador (IP/GPS) como filtro automático:
@@ -94,11 +82,9 @@ export function useAutoGeo(
     const newPais = f.pais;
     const newEstado = f.estado;
     const newCidade = f.cidade;
-    // BUG CORRIGIDO (plano cascata+raio): geo.lat/lng (GPS ou IP-geo, ver
-    // lib/hooks/useGeoLocation.ts/geoip.ts) nunca eram repassados pro filtro —
-    // sem eles, a busca por raio em KM (lib/services/ads.service.ts) não
-    // tem como saber onde o visitante está, mesmo quando a fonte de
-    // localização tinha coordenada disponível.
+    // geo.lat/lng (GPS ou IP-geo, ver lib/hooks/useGeoLocation.ts/geoip.ts) nunca eram repassados pro
+    // filtro — sem eles, a busca por raio em KM (lib/services/ads.service.ts) não tem como saber onde
+    // o visitante está, mesmo quando a fonte de localização tinha coordenada disponível.
     const newLat = coordToParam(f.lat);
     const newLng = coordToParam(f.lng);
     const temCoordenadas = !!newLat && !!newLng;
@@ -124,14 +110,12 @@ export function useAutoGeo(
     // usuário o tenha limpado antes nesta sessão (ver writeGeoCookie).
     writeGeoCookie(detected, { force: true });
 
-    // LENTIDÃO CORRIGIDA (medido ao vivo em produção, 2026-12-24): aqui
-    // havia setPais()/setEstado()/setCidade() antes deste applyFilters().
-    // Cada um desses setters JÁ É um applyFilters → router.push (ver
-    // lib/hooks/useAdsFilters.ts), então todo clique em "Anúncios" gerava 5 renders
-    // completos da listagem no servidor (1 inicial + ?pais → +estado →
-    // +cidade → +lat/lng), 4 deles jogados fora, e 4 entradas a mais no
-    // histórico (era preciso apertar Voltar 5 vezes). Agora é uma troca só,
-    // com replace (região automática não deve criar entrada no histórico).
+    // LENTIDÃO Aqui havia setPais()/setEstado()/setCidade() antes deste applyFilters(). Cada um desses
+    // setters JÁ É um applyFilters → router.push (ver lib/hooks/useAdsFilters.ts), então todo clique
+    // em "Anúncios" gerava 5 renders completos da listagem no servidor (1 inicial + ?pais → +estado →
+    // +cidade → +lat/lng), 4 deles jogados fora, e 4 entradas a mais no histórico (era preciso apertar
+    // Voltar 5 vezes). Agora é uma troca só, com replace (região automática não deve criar entrada no
+    // histórico).
     applyFilters({ pais: newPais, estado: newEstado, cidade: newCidade, lat: newLat, lng: newLng }, { replace: true });
     setGeoReady(true);
   }, [applyFilters, T]);
@@ -219,14 +203,12 @@ export function useAutoGeo(
     applyDetectedGeo(geo);
   }, [geo, geoLoading, hasSpecificManualLoc, disabled, applyDetectedGeo]);
 
-  // BUG CORRIGIDO (reteste do site, 2026-08-25): o chip "Perto de você — X"
-  // ficava preso no valor autodetectado mesmo depois do usuário trocar
-  // manualmente país/estado/cidade nos selects do filtro de Localização —
-  // a URL e os resultados ficavam certos, só o chip visível é que mentia.
-  // Sempre que pais/estado/cidade atuais não baterem mais com o que o
-  // auto-geo de fato aplicou, o rótulo deixa de ser válido — limpamos aqui
-  // pra getActiveFilters() (ActiveFiltersList.tsx) cair no branch de
-  // localização MANUAL (que já existe e mostra o valor certo).
+  // O chip "Perto de você — X" ficava preso no valor autodetectado mesmo depois do usuário trocar
+  // manualmente país/estado/cidade nos selects do filtro de Localização — a URL e os resultados
+  // ficavam certos, só o chip visível é que mentia. Sempre que pais/estado/cidade atuais não baterem
+  // mais com o que o auto-geo de fato aplicou, o rótulo deixa de ser válido — limpamos aqui pra
+  // getActiveFilters() (ActiveFiltersList.tsx) cair no branch de localização MANUAL (que já existe e
+  // mostra o valor certo).
   useEffect(() => {
     if (!geoLabel || !autoAppliedRef.current) return;
     const auto = autoAppliedRef.current;
@@ -262,12 +244,10 @@ export function useAutoGeo(
 
   const advanceGeoLevel = useCallback(() => {
     if (geoLevel === 'radius') {
-      // BUG CORRIGIDO (plano cascata+raio): raio colapsa direto pra estado
-      // num clique só (não dois) — diferente do nível 'city' (texto), que
-      // some com CADA nível decrescente virando uma etapa própria, o "raio"
-      // já representa 2 tentativas internas (100km/300km, ver
-      // getAdsListagemComFallbackGeografico); pedir 2 cliques pra sair dele
-      // pareceria quebrado pro usuário.
+      // Raio colapsa direto pra estado num clique só (não dois) — diferente do nível 'city' (texto),
+      // que some com CADA nível decrescente virando uma etapa própria, o "raio" já representa 2
+      // tentativas internas (100km/300km, ver getAdsListagemComFallbackGeografico); pedir 2 cliques
+      // pra sair dele pareceria quebrado pro usuário.
       setGeoLevel('state');
       setGeoLabel(estado ? T.yourState(estado) : null);
       autoAppliedRef.current = { pais, estado, cidade: '' };

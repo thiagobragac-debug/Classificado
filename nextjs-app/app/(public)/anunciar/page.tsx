@@ -12,14 +12,12 @@ export const dynamic = 'force-dynamic';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// BUG CORRIGIDO (auditoria de SEO): esta página não declarava `generateMetadata`
-// nem `metadata` — herdava TUDO do layout raiz (app/(public)/layout.tsx),
-// inclusive `alternates.canonical` apontando pra HOME. Resultado confirmado ao
-// vivo: o Google via /anunciar (o funil principal de captação de vendedores)
-// como uma cópia não-canônica da home, e nunca indexava a página própria.
-// Mesmo padrão de generateMetadata condicional já usado em app/(public)/planos.
-// Modo edição (?id=) exige login e mostra dados pessoais do formulário — não é
-// conteúdo, então recebe só noindex, sem OG/canonical elaborados.
+// Esta página não declarava `generateMetadata` nem `metadata` — herdava TUDO do layout raiz
+// (app/(public)/layout.tsx), inclusive `alternates.canonical` apontando pra HOME. Resultado confirmado
+// ao vivo: o Google via /anunciar (o funil principal de captação de vendedores) como uma cópia
+// não-canônica da home, e nunca indexava a página própria. Mesmo padrão de generateMetadata
+// condicional já usado em app/(public)/planos. Modo edição (?id=) exige login e mostra dados pessoais
+// do formulário — não é conteúdo, então recebe só noindex, sem OG/canonical elaborados.
 const METADATA_TRANSLATIONS = {
   pt: {
     editTitle: 'Editar Anúncio',
@@ -98,9 +96,8 @@ export default async function AnunciarPage({
   let initialData = null;
   let isEditMode = false;
 
-  // LENTIDÃO CORRIGIDA (auditoria 2026-12-24): pra usuário logado o perfil
-  // era buscado só DEPOIS do anúncio/rascunho — duas idas ao banco em fila
-  // que não dependem uma da outra. Agora partem juntas.
+  // LENTIDÃO Pra usuário logado o perfil era buscado só DEPOIS do anúncio/rascunho — duas idas ao
+  // banco em fila que não dependem uma da outra. Agora partem juntas.
   type ProfileLoc = { country?: string | null; state?: string | null; city?: string | null };
   let userProfile: ProfileLoc | null = null;
   const fetchProfile = (userId: string) =>
@@ -179,6 +176,7 @@ export default async function AnunciarPage({
       initialData={initialData}
       userProfile={userProfile}
       isEditMode={isEditMode}
+      visitante={!user}
     />
   );
 }

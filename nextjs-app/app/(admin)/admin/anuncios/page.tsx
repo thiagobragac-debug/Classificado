@@ -8,12 +8,14 @@ import { getSupabase } from '@/lib/supabase'
 import { imageUrl } from '@/lib/anuncios/storage'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
-import { getCurrencySymbol } from '@/lib/currency'
 import { baixarCsv, montarCsv } from '../_lib/csv'
 import { buscarTudo, contemParaOr, emLotes } from '../_lib/listagem'
 import AnuncioDetalheModal from '../_components/AnuncioDetalheModal'
 import RecusaModal from '../_components/RecusaModal'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
+import { precoDoAnuncio } from '../_lib/preco'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
 const STATUS_LABEL: Record<string, string> = {
   active: 'Ativo', pending: 'Pendente', rejected: 'Rejeitado', paused: 'Pausado', expired: 'Expirado', draft: 'Rascunho', deleted: 'Excluído',
@@ -63,10 +65,9 @@ export default function AdminAnuncios() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
 
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 anúncios de uma vez e
-  // filtrava/paginava em memória — acima disso, anúncios mais antigos
-  // (inclusive pendentes) somem da lista em silêncio. Agora busca/filtro/
-  // paginação rodam de verdade no servidor via .range().
+  // A tela carregava até 1.500 anúncios de uma vez e filtrava/paginava em memória — acima disso,
+  // anúncios mais antigos (inclusive pendentes) somem da lista em silêncio. Agora
+  // busca/filtro/paginação rodam de verdade no servidor via .range().
   const [totalFiltered, setTotalFiltered] = useState(0)
 
   const [categories, setCategories] = useState<{ id: string; name_pt: string }[]>([])
@@ -95,17 +96,26 @@ export default function AdminAnuncios() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter, categoryFilter, countryFilter])
 
+  // Falha aqui deixa a busca só pelo título, com aviso.
+  async function vendedoresDaBusca(texto: string): Promise<string[]> {
+    try {
+      const res = await fetch('/api/admin/users?' + new URLSearchParams({ ids: 'true', search: texto }))
+      if (!res.ok) throw new Error()
+      return (await res.json()).ids
+    } catch {
+      showToast('Não foi possível procurar por vendedor agora. A lista mostra só o que bate com o título.', 'warning')
+      return []
+    }
+  }
+
   // Filtros da tela, usados pela lista e pela exportação.
   async function montarFiltro() {
-    const supabase = getSupabase()
-    // Busca cruza duas tabelas (título do anúncio, nome do vendedor) — o
-    // PostgREST não faz OR entre colunas de tabelas diferentes numa query
-    // só, então resolvemos os IDs de vendedor que batem primeiro (mesma
-    // técnica já usada em /admin/denuncias e /admin/usuarios).
+    // O PostgREST não faz OR entre colunas de tabelas diferentes: os vendedores
+    // que batem são resolvidos antes. E-mail e telefone só o servidor pode ler,
+    // por isso a busca é a mesma de /admin/usuarios.
     let busca = ''
     if (debouncedSearch) {
-      const { data: sellerMatch } = await supabase.from('profiles').select('id').ilike('name', `%${debouncedSearch}%`).limit(500)
-      const sellerIds = (sellerMatch || []).map((p: { id: string }) => p.id)
+      const sellerIds = await vendedoresDaBusca(debouncedSearch)
       const orParts = [`title_pt.ilike.${contemParaOr(debouncedSearch)}`]
       if (sellerIds.length) orParts.push(`user_id.in.(${sellerIds.join(',')})`)
       busca = orParts.join(',')
@@ -135,8 +145,8 @@ export default function AdminAnuncios() {
       void loadAvisos(data.map((a: { id: string }) => a.id))
       if (count !== null) setTotalFiltered(count)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "0 anúncios" sem
-      // nenhum aviso — indistinguível de base realmente vazia.
+      // Falha aqui deixava a tela em "0 anúncios" sem nenhum aviso — indistinguível de base realmente
+      // vazia.
       showToast('Erro ao carregar anúncios: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -246,6 +256,7 @@ export default function AdminAnuncios() {
       const situacao = anuncio.status !== 'pending' ? ` Situação atual: ${STATUS_LABEL[anuncio.status] || anuncio.status}.` : ''
       if (!(await confirm(`"${anuncio.title_pt || 'Sem título'}" vai aparecer no site para todos.${situacao}${limite}`, 'Aprovar e publicar?'))) return
     }
+    if (newStatus === 'paused' && !(await confirm(`"${anuncio.title_pt || 'Sem título'}" sai do ar agora. O vendedor só volta a publicar com nova aprovação da equipe.`, 'Pausar este anúncio?'))) return
     // Rascunho ainda é do vendedor e excluído não volta, mesmo se a tela estiver velha.
     let gravar = supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus)).eq('id', adId).not('status', 'in', '(draft,deleted)')
     // O vendedor pode editar enquanto o anúncio está em análise: só publica o texto que foi lido.
@@ -253,11 +264,10 @@ export default function AdminAnuncios() {
     const { data, error } = await gravar.select('id')
     if (!error && data && data.length > 0) {
       showToast(newStatus === 'active' ? 'Anúncio aprovado!' : `Anúncio atualizado para ${STATUS_LABEL[newStatus] || newStatus}!`, 'success')
-      // BUG CORRIGIDO: com filtro/paginação real de servidor, um patch só
-      // local deixava o anúncio visível na tela mesmo depois de deixar de
-      // bater com o filtro de status atual (ex.: filtrar "Pendente" e
-      // aprovar um item — ele sumiria sozinho antes, quando a lista inteira
-      // era refiltrada em memória a cada render). Recarrega de verdade.
+      // Com filtro/paginação real de servidor, um patch só local deixava o anúncio visível na tela
+      // mesmo depois de deixar de bater com o filtro de status atual (ex.: filtrar "Pendente" e
+      // aprovar um item — ele sumiria sozinho antes, quando a lista inteira era refiltrada em memória
+      // a cada render). Recarrega de verdade.
       loadAds()
       loadCounts()
       if (newStatus === 'active') void avisarVendedores([adId], 'aprovado')
@@ -267,23 +277,24 @@ export default function AdminAnuncios() {
         : 'Nada mudou: o anúncio pode ter virado rascunho ou sido excluído.', 'error', 8000)
       loadAds()
     } else if (error.message.includes('Limite de') && error.message.includes('anuncios ativos')) {
-      // BUG CORRIGIDO (3ª varredura de pré-lançamento, 2026-08-26): a
-      // trigger enforce_ad_quota devolve uma mensagem em 1ª pessoa
-      // endereçada ao VENDEDOR ("seu plano", "faca upgrade"), mas quem lê
-      // o toast aqui é o ADMIN aprovando o anúncio — o texto cru confundia
-      // o admin, que lia como se fosse sobre o próprio plano dele.
+      // A trigger enforce_ad_quota devolve uma mensagem em 1ª pessoa endereçada ao VENDEDOR ("seu
+      // plano", "faca upgrade"), mas quem lê o toast aqui é o ADMIN aprovando o anúncio — o texto cru
+      // confundia o admin, que lia como se fosse sobre o próprio plano dele.
       showToast('Não é possível aprovar: o vendedor já atingiu o limite de anúncios ativos do plano dele. Ele precisa pausar outro anúncio ou fazer upgrade antes de aprovar este.', 'error')
     } else {
       showToast('Erro ao atualizar anúncio: ' + erroDoBanco(error), 'error')
     }
   }
 
-  // GAP CORRIGIDO (revisão de regras de negócio, 2026-08-25): esta tela
-  // nunca teve botão de destacar, apesar de plans.highlight_count ser
-  // vendido em /planos. O banco já reforça quem pode escrever (guard_ad_
-  // featured) e agora também quanto (limite de highlight_count do plano do
-  // dono) — este botão é o único caminho de UI que usa isso.
-  const handleToggleFeatured = async (adId: string, currentFeatured: boolean) => {
+  // Esta tela nunca teve botão de destacar, apesar de plans.highlight_count ser vendido em /planos. O
+  // banco já reforça quem pode escrever (guard_ad_featured) e agora também quanto (limite de
+  // highlight_count do plano do dono) — este botão é o único caminho de UI que usa isso.
+  const handleToggleFeatured = async (anuncio: Anuncio) => {
+    const adId = anuncio.id, currentFeatured = !!anuncio.featured
+    const titulo = `"${anuncio.title_pt || 'Sem título'}"`
+    if (!(await confirm(
+      currentFeatured ? `${titulo} perde o destaque e continua no ar como anúncio comum.` : `${titulo} passa a aparecer em destaque no site e conta no limite de destaques do plano do vendedor.`,
+      currentFeatured ? 'Remover o destaque?' : 'Destacar este anúncio?'))) return
     const supabase = getSupabase()
     const { data, error } = await supabase.from('ads').update({ featured: !currentFeatured }).eq('id', adId).select()
     if (!error && data && data.length > 0) {
@@ -316,13 +327,11 @@ export default function AdminAnuncios() {
       + limite,
       'Aprovar os selecionados?'))) return
 
-    // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): um único .update()
-    // com .in() é uma transação só — se qualquer anúncio do lote esbarrasse
-    // na cota de anúncios do dono (trigger enforce_ad_quota), a transação
-    // inteira abortava e NENHUM anúncio selecionado era aprovado, sem
-    // indicar qual causou o erro. Atualizando um por um, os que podem ser
-    // aprovados são aprovados, e os que falham continuam selecionados (e
-    // identificáveis) pro admin decidir o que fazer.
+    // Um único .update() com .in() é uma transação só — se qualquer anúncio do lote esbarrasse na cota
+    // de anúncios do dono (trigger enforce_ad_quota), a transação inteira abortava e NENHUM anúncio
+    // selecionado era aprovado, sem indicar qual causou o erro. Atualizando um por um, os que podem
+    // ser aprovados são aprovados, e os que falham continuam selecionados (e identificáveis) pro admin
+    // decidir o que fazer.
     const results = await Promise.all(alvo.map(async (anuncio) => {
       const { id } = anuncio
       const { data, error } = await supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus))
@@ -343,9 +352,8 @@ export default function AdminAnuncios() {
     }
 
     setSelectedIds(failed.map(r => r.id)) // mantém selecionados só os que falharam, pra inspeção
-    // BUG CORRIGIDO: mesmo motivo do handleStatusUpdate individual — recarrega
-    // de verdade em vez de só corrigir o array local, pra itens que deixaram
-    // de bater com o filtro atual sumirem da tela.
+    // Mesmo motivo do handleStatusUpdate individual — recarrega de verdade em vez de só corrigir o
+    // array local, pra itens que deixaram de bater com o filtro atual sumirem da tela.
     loadAds()
     loadCounts()
     if (newStatus === 'active') void avisarVendedores(succeededIds, 'aprovado')
@@ -380,9 +388,8 @@ export default function AdminAnuncios() {
     }
   }
 
-  // BUG CORRIGIDO: exportava só `filteredAds` (os até 1.500 já carregados na
-  // tela, filtrados em memória) — com paginação real, a tela só tem a
-  // página atual em memória. Busca de novo no servidor com os mesmos
+  // Exportava só `filteredAds` (os até 1.500 já carregados na tela, filtrados em memória) — com
+  // paginação real, a tela só tem a página atual em memória. Busca de novo no servidor com os mesmos
   // filtros, sem paginação, pra exportar TODOS os resultados filtrados.
   const handleExport = async () => {
     setExportando(true)
@@ -396,7 +403,7 @@ export default function AdminAnuncios() {
       baixarCsv('anuncios_export.csv', montarCsv(
         ['ID', 'Título', 'Vendedor', 'Categoria', 'Preço', 'País', 'Status', 'Data'],
         exportAds.map(a => [
-          a.id, a.title_pt, a.profiles?.name, categories.find(c => c.id === a.category_id)?.name_pt || a.category_id, a.price || 0, normalizeCountry(a.country) || a.country, STATUS_LABEL[a.status] || a.status,
+          a.id, a.title_pt, a.profiles?.name, categories.find(c => c.id === a.category_id)?.name_pt || a.category_id, a.price || null, normalizeCountry(a.country) || a.country, STATUS_LABEL[a.status] || a.status,
           new Date(a.created_at).toLocaleDateString('pt-BR'),
         ]),
       ))
@@ -408,7 +415,6 @@ export default function AdminAnuncios() {
   }
 
   // Pagination logic
-  const totalPages = Math.ceil(totalFiltered / pageSize)
 
   // KPIs: globais, vindos de loadCounts() — não dependem do filtro/busca atual
   const { total, ativos, pendentes, rejeitados } = counts
@@ -418,12 +424,9 @@ export default function AdminAnuncios() {
       <div className="adm-page-header" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 className="adm-page-title">Gerenciar Anúncios</h1>
-          {/* GAP CORRIGIDO (auditoria completa, 2026-08-25): o subtítulo
-              prometia "destaque" e "remova". Na época esta tela não tinha
-              nem um nem outro, só aprovar/rejeitar/pausar — texto foi
-              ajustado. Destacar foi implementado numa rodada seguinte
-              (revisão de regras de negócio, 2026-08-25) — "remova"
-              (excluir anúncio) continua não existindo nesta tela. */}
+          {/* O subtítulo prometia "destaque" e "remova". Na época esta tela não tinha nem um nem
+              outro, só aprovar/rejeitar/pausar — texto foi ajustado. Destacar foi implementado numa
+              rodada seguinte — "remova" (excluir anúncio) continua não existindo nesta tela. */}
           <p className="adm-page-sub">Aprove, rejeite, pause ou destaque anúncios do portal.</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -458,7 +461,7 @@ export default function AdminAnuncios() {
         <div className="adm-filter-bar">
           <div className="adm-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input aria-label="Buscar por título ou vendedor" type="search" className="adm-search-input" placeholder="Buscar por título ou vendedor..." value={search} onChange={e => setSearch(e.target.value)} />
+            <input aria-label="Buscar por título ou vendedor (nome, nome público, e-mail ou telefone)" type="search" className="adm-search-input" placeholder="Título, vendedor, e-mail ou telefone..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           <select aria-label="Filtrar por status" className="adm-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="">Todos os status</option>
@@ -479,6 +482,8 @@ export default function AdminAnuncios() {
             <option value="argentina">Argentina</option>
             <option value="uruguai">Uruguai</option>
             <option value="paraguai">Paraguai</option>
+            {/* "_" vale por qualquer letra: acha com e sem acento. */}
+            <option value="bol_via">Bolívia</option>
           </select>
         </div>
 
@@ -507,6 +512,12 @@ export default function AdminAnuncios() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={8} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
+              ) : ads.length === 0 ? (
+                <LinhaVazia
+                  colunas={8}
+                  filtrado={!!(search || statusFilter || categoryFilter || countryFilter)}
+                  onLimpar={() => { setSearch(''); setStatusFilter(''); setCategoryFilter(''); setCountryFilter('') }}
+                />
               ) : ads.map(ad => (
                 <tr key={ad.id} style={{ background: selectedIds.includes(ad.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
                   <td>
@@ -529,11 +540,7 @@ export default function AdminAnuncios() {
                   <td style={{ whiteSpace: 'nowrap', maxWidth: '150px', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ad.profiles?.name || 'Desconhecido'}>
                     {ad.profiles?.name || 'Desconhecido'}
                   </td>
-                  {/* BUG CORRIGIDO (aplicação de todos os achados de baixa prioridade
-                      pendentes): mostrava o código ISO cru (ex.: "ARS 160.000,00")
-                      pra qualquer anúncio não-BRL — agora usa o mesmo mapa de
-                      símbolos canônico do resto do site (lib/currency.ts). */}
-                  <td style={{ whiteSpace: 'nowrap' }}><strong>{getCurrencySymbol(ad.currency)} {Number(ad.price).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></td>
+                  <td style={{ whiteSpace: 'nowrap' }}><strong>{precoDoAnuncio(ad.price, ad.currency)}</strong></td>
                   <td style={{ whiteSpace: 'nowrap' }}>{ad.country || '-'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {ad.status === 'active' && <span className="adm-badge adm-badge--green">Ativo</span>}
@@ -559,7 +566,7 @@ export default function AdminAnuncios() {
                         <button
                           className="adm-btn adm-btn--sm adm-btn--outline"
                           style={ad.featured ? { color: 'var(--adm-amber)', borderColor: 'var(--adm-amber)' } : undefined}
-                          onClick={() => handleToggleFeatured(ad.id, !!ad.featured)}
+                          onClick={() => handleToggleFeatured(ad)}
                           title={ad.featured ? 'Remover destaque' : 'Destacar (respeita o limite do plano do vendedor)'}
                         >
                           {ad.featured ? '★ Remover' : '☆ Destacar'}
@@ -574,50 +581,7 @@ export default function AdminAnuncios() {
           </table>
         </div>
 
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalFiltered)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalFiltered}</strong> anúncios
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: totalPages }).map((_, i) => {
-                // Show max 5 page buttons to avoid overflow
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalFiltered} onMudar={setCurrentPage} nome="anúncios" />
       </div>
 
       {selectedIds.length > 0 && (

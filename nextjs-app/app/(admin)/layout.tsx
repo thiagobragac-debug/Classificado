@@ -26,9 +26,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
-    // BUG CORRIGIDO (teste completo do site, 2026-08-24): sempre mandava
-    // pro dashboard genérico (/admin) depois de logar, mesmo que o admin
-    // tivesse tentado acessar uma página específica como /admin/leiloes.
+    // Sempre mandava pro dashboard genérico (/admin) depois de logar, mesmo que o admin tivesse
+    // tentado acessar uma página específica como /admin/leiloes.
     const requestedPath = (await headers()).get('x-pathname') || '/admin'
     redirect(`/login?redirectTo=${encodeURIComponent(requestedPath)}`)
   }
@@ -64,15 +63,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect('/')
   }
 
-  // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): estas duas checagens
-  // (conta bloqueada, sessão de recuperação de senha pendente) só existiam em
-  // proxy.ts — e proxy.ts nunca roda para uma URL cuja extensão bate no
-  // regex de "arquivo estático" do matcher, incluindo colisões acidentais
-  // como /admin/leiloes/<qualquer-coisa>.png (Next.js roteia isso para esta
-  // mesma dynamic route [id]). Um admin bloqueado ou em sessão de
-  // recuperação pendente, cujo JWT ainda não expirou, continuava acessando
-  // páginas de detalhe por essa via. Reimplementadas aqui como defesa em
-  // profundidade — este layout roda sempre, independente do proxy.
+  // Estas duas checagens (conta bloqueada, sessão de recuperação de senha pendente) só existiam em
+  // proxy.ts — e proxy.ts nunca roda para uma URL cuja extensão bate no regex de "arquivo estático" do
+  // matcher, incluindo colisões acidentais como /admin/leiloes/<qualquer-coisa>.png (Next.js roteia
+  // isso para esta mesma dynamic route [id]). Um admin bloqueado ou em sessão de recuperação pendente,
+  // cujo JWT ainda não expirou, continuava acessando páginas de detalhe por essa via. Reimplementadas
+  // aqui como defesa em profundidade — este layout roda sempre, independente do proxy.
   if (secrets?.is_blocked) {
     await supabase.auth.signOut()
     redirect('/login?error=blocked')
@@ -136,6 +132,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                 <span>Denúncias</span>
               </Link>
+              <Link href="/admin/avaliacoes" className="adm-nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 6.5l1.1 2.2 2.4.35-1.75 1.7.4 2.4L12 12l-2.15 1.15.4-2.4-1.75-1.7 2.4-.35z"/></svg>
+                <span>Avaliações</span>
+              </Link>
               <Link href="/admin/mensagens-contato" className="adm-nav-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 <span>Mensagens</span>
@@ -163,10 +163,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 <span>Subcategorias</span>
               </Link>
               <Link href="/admin/cupons" className="adm-nav-item">
-                {/* BUG CORRIGIDO (validação adversarial final): este item usava o
-                    mesmo ícone de "tag" de Categorias, logo acima — os dois
-                    ficavam visualmente idênticos no menu, só distinguíveis pelo
-                    texto. Ícone de percentual, condizente com cupom de desconto. */}
+                {/* Este item usava o mesmo ícone de "tag" de Categorias, logo acima — os dois
+                    ficavam visualmente idênticos no menu, só distinguíveis pelo texto. Ícone de
+                    percentual, condizente com cupom de desconto. */}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
                 <span>Cupons</span>
               </Link>
@@ -181,6 +180,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <Link href="/admin/monitoramento" className="adm-nav-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
                 <span>Monitoramento</span>
+              </Link>
+              <Link href="/admin/registro" className="adm-nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
+                <span>Registro de ações</span>
               </Link>
               <Link href="/admin/configuracoes" className="adm-nav-item">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

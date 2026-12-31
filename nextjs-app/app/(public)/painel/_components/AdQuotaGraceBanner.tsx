@@ -130,10 +130,8 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
               checked={selected.has(ad.id)}
               onChange={() => toggle(ad.id)}
             />
-            {/* BUG CORRIGIDO (teste de estresse final, 2026-09-02): único
-                componente do fluxo de graça de downgrade que ainda mostrava
-                o título do anúncio sempre em português, mesmo com lang='es'
-                e title_es já disponível no dado. */}
+            {/* Único componente do fluxo de graça de downgrade que ainda mostrava o título do
+                anúncio sempre em português, mesmo com lang='es' e title_es já disponível no dado. */}
             <span style={{ color: '#78350f' }}>{lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt}</span>
           </label>
         ))}

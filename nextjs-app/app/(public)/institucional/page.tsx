@@ -16,15 +16,12 @@ export const revalidate = 60; // ISR - revalida a cada minuto para as páginas m
 type SearchParams = { [key: string]: string | string[] | undefined };
 type Lang = 'pt' | 'es';
 
-// BUG CORRIGIDO (auditoria i18n, 2026-08-27): a página inteira — breadcrumb,
-// título/subtítulo/conteúdo vindos do banco, mensagens de fallback e
-// generateMetadata — ficava sempre em português: nunca lia o cookie tc_lang
-// nem usava as colunas _es de institutional_pages (title_es/subtitle_es/
-// content_es/group_name_es, adicionadas na migration 20260827100000).
-// Strings novas específicas desta página ficam num dicionário local, mesmo
-// padrão já usado em components/ads/AdsSidebar.tsx, pra não poluir o
-// dicionário global de lib/constants.ts com chaves usadas só aqui; "Início"
-// já existe lá (nav_home) e é reaproveitado via _t().
+// A página inteira — breadcrumb, título/subtítulo/conteúdo vindos do banco, mensagens de fallback e
+// generateMetadata — ficava sempre em português: nunca lia o cookie tc_lang nem usava as colunas _es
+// de institutional_pages (title_es/subtitle_es/content_es/group_name_es, adicionadas na migration
+// 20260827100000). Strings novas específicas desta página ficam num dicionário local, mesmo padrão já
+// usado em components/ads/AdsSidebar.tsx, pra não poluir o dicionário global de lib/constants.ts com
+// chaves usadas só aqui; "Início" já existe lá (nav_home) e é reaproveitado via _t().
 const TRANSLATIONS = {
   pt: {
     breadcrumbInstitutional: 'Institucional',
@@ -62,12 +59,10 @@ function localize(lang: Lang, pt: string, es?: string | null): string {
   return lang === 'es' && es ? es : pt;
 }
 
-// BUG CORRIGIDO (3ª varredura pré-lançamento, 2026-08-26): faltava metadata
-// própria por página institucional — todas as 10 páginas (Termos, Privacidade,
-// Cookies, Sobre, Ajuda, API, Contato, Trabalhe Conosco, Denúncia, Imprensa)
-// herdavam o title/description genérico da home e o canonical sempre apontava
-// pra raiz (definidos no layout raiz), o que é ruim pra SEO/indexação — cada
-// uma tem conteúdo e propósito distintos.
+// Faltava metadata própria por página institucional — todas as 10 páginas (Termos, Privacidade,
+// Cookies, Sobre, Ajuda, API, Contato, Trabalhe Conosco, Denúncia, Imprensa) herdavam o
+// title/description genérico da home e o canonical sempre apontava pra raiz (definidos no layout
+// raiz), o que é ruim pra SEO/indexação — cada uma tem conteúdo e propósito distintos.
 export async function generateMetadata({
   searchParams,
 }: {
@@ -100,8 +95,7 @@ export async function generateMetadata({
         canonical: fallbackUrl,
         languages: buildHreflangAlternates(SITE_URL, path),
       },
-      // BUG CORRIGIDO (auditoria de SEO): faltava openGraph/twitter próprios
-      // — ver comentário no caso normal abaixo, mesma correção.
+      // Faltava openGraph/twitter próprios — ver comentário no caso normal abaixo, mesma correção.
       openGraph: {
         title: TRANSLATIONS[lang].fallbackTitle,
         description: TRANSLATIONS[lang].fallbackDescription,
@@ -124,12 +118,10 @@ export async function generateMetadata({
   const subtitle = localize(lang, pageData.subtitle, pageData.subtitle_es);
   const description = subtitle || `${title} — ${TRANSLATIONS[lang].siteSuffix}`;
 
-  // BUG CRÍTICO CORRIGIDO (migração de SEO): antes só declarava
-  // 'x-default' — não existia URL própria em ES pra declarar (idioma
-  // trocava só via cookie tc_lang, nunca refletido na URL). Agora
-  // /es/institucional?page=X é uma URL real e distinta (rewrite em
-  // proxy.ts, ?page= preservado), então o par hreflang completo passa a
-  // ser válido de verdade.
+  // Antes só declarava 'x-default' — não existia URL própria em ES pra declarar (idioma trocava só via
+  // cookie tc_lang, nunca refletido na URL). Agora /es/institucional?page=X é uma URL real e distinta
+  // (rewrite em proxy.ts, ?page= preservado), então o par hreflang completo passa a ser válido de
+  // verdade.
   const canonicalPath = `/institucional?page=${pageData.id}`;
   const canonicalUrl = `${SITE_URL}${localizedPath(canonicalPath, lang)}`;
 
@@ -140,14 +132,12 @@ export async function generateMetadata({
       canonical: canonicalUrl,
       languages: buildHreflangAlternates(SITE_URL, canonicalPath),
     },
-    // BUG CORRIGIDO (auditoria de SEO): página não declarava openGraph nem
-    // twitter próprios — o Next.js herdava esses campos do layout raiz
-    // (app/(public)/layout.tsx), que descrevem a HOME. Compartilhar um link
-    // direto de uma página institucional (ex.: "Termos de Uso") mostrava o
-    // título e a imagem da home, não da página real. Reaproveita
-    // title/description já calculados acima; imagem usa o mesmo fallback
-    // genérico do site (hero_farm.webp) já usado em listagem/anuncio/etc,
-    // já que não há foto própria de página institucional.
+    // Página não declarava openGraph nem twitter próprios — o Next.js herdava esses campos do layout
+    // raiz (app/(public)/layout.tsx), que descrevem a HOME. Compartilhar um link direto de uma página
+    // institucional (ex.: "Termos de Uso") mostrava o título e a imagem da home, não da página real.
+    // Reaproveita title/description já calculados acima; imagem usa o mesmo fallback genérico do site
+    // (hero_farm.webp) já usado em listagem/anuncio/etc, já que não há foto própria de página
+    // institucional.
     openGraph: {
       title,
       description,
@@ -202,24 +192,19 @@ export default async function InstitucionalPage({
   const lang = await getLocale();
 
   const supabase = await createClient();
-  // BUG CORRIGIDO (3ª varredura pré-lançamento, 2026-08-26): sem desempate,
-  // a ordenação por order_idx sozinha não é determinística entre páginas
-  // empatadas (produção tem 3 grupos de 3 páginas cada empatadas em
-  // order_idx 1/2/3). pages[0] — usado no redirect de fallback e como página
-  // padrão — dependia de uma ordem que o SQL não garante entre empates.
-  // 'id' (o slug) como segunda chave dá um resultado estável.
+  // Sem desempate, a ordenação por order_idx sozinha não é determinística entre páginas empatadas
+  // (produção tem 3 grupos de 3 páginas cada empatadas em order_idx 1/2/3). pages[0] — usado no
+  // redirect de fallback e como página padrão — dependia de uma ordem que o SQL não garante entre
+  // empates. 'id' (o slug) como segunda chave dá um resultado estável.
   const { data: pages, error: pagesError } = await supabase.from('institutional_pages').select('*').order('order_idx', { ascending: true }).order('id', { ascending: true });
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): uma falha real de fetch
-  // (rede, RLS) caía no mesmo `!pages` de "nenhuma página configurada" —
-  // indistinguível de uma falha genuína de indisponibilidade do banco.
-  // BUG CORRIGIDO (achado de usabilidade): estes dois branches retornavam só
-  // uma <div> isolada, fora do shell da página (sem breadcrumb, sem nav, sem
-  // saída) — mesmo padrão de erro já corrigido em app/(public)/eventos/
-  // page.tsx (que envolve seu próprio estado de erro no hero+breadcrumb da
-  // página normal). Agora os dois casos reaproveitam o mesmo hero com
-  // breadcrumb da renderização normal (abaixo) e oferecem "Tentar novamente"
-  // (recarrega a mesma rota) e um link de volta pra "/".
+  // Uma falha real de fetch (rede, RLS) caía no mesmo `!pages` de "nenhuma página configurada" —
+  // indistinguível de uma falha genuína de indisponibilidade do banco. Estes dois branches retornavam
+  // só uma <div> isolada, fora do shell da página (sem breadcrumb, sem nav, sem saída) — mesmo padrão
+  // de erro já corrigido em app/(public)/eventos/page.tsx (que envolve seu próprio estado de erro no
+  // hero+breadcrumb da página normal). Agora os dois casos reaproveitam o mesmo hero com breadcrumb da
+  // renderização normal (abaixo) e oferecem "Tentar novamente" (recarrega a mesma rota) e um link de
+  // volta pra "/".
   if (pagesError) {
     console.error('Erro ao carregar páginas institucionais:', pagesError.message);
     return (
@@ -276,14 +261,11 @@ export default async function InstitucionalPage({
 
   const currentPageData = pages.find(p => p.id === pageParam);
 
-  // BUG CORRIGIDO (achado durante a auditoria de SEO, fora da lista original
-  // de achados): este redirect não passava por localizedPath() — um
-  // visitante em /es/institucional?page={slug-inexistente} caía de volta em
-  // /institucional?page={pages[0].id} SEM o prefixo /es, perdendo o locale
-  // no meio da navegação. Mesma classe de bug já corrigida em outros pontos
-  // do site (ver comentários "BUG CORRIGIDO (achado na verificação
-  // pós-merge)" em proxy.ts) — todo redirect interno deve preservar o locale
-  // ativo via localizedPath().
+  // Este redirect não passava por localizedPath() — um visitante em
+  // /es/institucional?page={slug-inexistente} caía de volta em /institucional?page={pages[0].id} SEM o
+  // prefixo /es, perdendo o locale no meio da navegação. Mesma classe de bug já corrigida em outros
+  // pontos do site (ver comentários "BUG CORRIGIDO (achado na verificação pós-merge)" em proxy.ts) —
+  // todo redirect interno deve preservar o locale ativo via localizedPath().
   if (!currentPageData && pageParam !== pages[0].id) {
     redirect(localizedPath(`/institucional?page=${pages[0].id}`, lang));
   }
@@ -304,13 +286,11 @@ export default async function InstitucionalPage({
   const activeContent = localize(lang, activePage.content, activePage.content_es);
   const safeData = activeContent ? sanitizeInstitutionalHtml(activeContent) : null;
 
-  // BUG CORRIGIDO (auditoria de SEO): breadcrumb visual real já existe
-  // (Início > Institucional, ver <nav className="breadcrumb"> abaixo) mas
-  // nunca tinha o schema.org BreadcrumbList correspondente — mesmo padrão já
-  // usado em anuncio/[slug]/page.tsx e categoria/[slug]/page.tsx. Só 2 níveis
-  // (sem um item "Institucional" no meio): a seção institucional não tem uma
-  // URL de índice própria (o que a UI mostra como "Institucional" é só um
-  // rótulo, não uma página navegável) — um item de BreadcrumbList sem `item`
+  // Breadcrumb visual real já existe (Início > Institucional, ver <nav className="breadcrumb"> abaixo)
+  // mas nunca tinha o schema.org BreadcrumbList correspondente — mesmo padrão já usado em
+  // anuncio/[slug]/page.tsx e categoria/[slug]/page.tsx. Só 2 níveis (sem um item "Institucional" no
+  // meio): a seção institucional não tem uma URL de índice própria (o que a UI mostra como
+  // "Institucional" é só um rótulo, não uma página navegável) — um item de BreadcrumbList sem `item`
   // (URL) associado não agrega nada ao rich result.
   const activePageUrl = `${SITE_URL}${localizedPath(`/institucional?page=${activePage.id}`, lang)}`;
   const breadcrumbJsonLd = {

@@ -7,6 +7,8 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
 type Cupom = {
   id: string
@@ -31,13 +33,11 @@ export default function AdminCupons() {
 
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 100 cupons de uma vez e paginava em
-  // memória. Agora a paginação da TABELA roda de verdade no servidor via
-  // .range(). Os KPIs continuam vindo de uma busca separada e sem paginação
-  // (só as colunas necessárias) porque "ativo e válido" depende de comparar
-  // valid_until/usage_count com o momento atual — não dá pra fazer isso só
-  // com um count(*) no banco sem uma RPC dedicada, e cupons é uma tabela
-  // pequena e curada por admin (nunca chega perto de milhares de linhas).
+  // A tela carregava até 100 cupons de uma vez e paginava em memória. Agora a paginação da TABELA roda
+  // de verdade no servidor via .range(). Os KPIs continuam vindo de uma busca separada e sem paginação
+  // (só as colunas necessárias) porque "ativo e válido" depende de comparar valid_until/usage_count
+  // com o momento atual — não dá pra fazer isso só com um count(*) no banco sem uma RPC dedicada, e
+  // cupons é uma tabela pequena e curada por admin (nunca chega perto de milhares de linhas).
   const [totalCoupons, setTotalCoupons] = useState(0)
   const [counts, setCounts] = useState({ total: 0, ativas: 0, inativas: 0, totalUsos: 0 })
 
@@ -70,8 +70,8 @@ export default function AdminCupons() {
       setCoupons(data)
       if (count !== null) setTotalCoupons(count)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum cupom criado"
-      // sem nenhum aviso — indistinguível de base vazia.
+      // Falha aqui deixava a tela em "Nenhum cupom criado" sem nenhum aviso — indistinguível de base
+      // vazia.
       showToast('Erro ao carregar cupons: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -109,8 +109,8 @@ export default function AdminCupons() {
     } else if (!error) {
       showToast('Nenhum cupom foi alterado — verifique suas permissões.', 'error')
     } else {
-      // GAP CORRIGIDO: erro real do Supabase (rede, etc.) era engolido —
-      // a tela ficava com o status antigo sem nenhum aviso ao admin.
+      // Erro real do Supabase (rede, etc.) era engolido — a tela ficava com o status antigo sem nenhum
+      // aviso ao admin.
       showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
@@ -147,11 +147,9 @@ export default function AdminCupons() {
     setIsModalOpen(true)
   }
 
-  // GAP CORRIGIDO (reteste do site, 2026-08-25): não existia forma de
-  // editar um cupom já criado — só criar, ativar/desativar e excluir. Um
-  // erro de digitação no valor do desconto ou na data de validade só podia
-  // ser corrigido excluindo o cupom e criando outro (quebrando o link que
-  // já tivesse sido compartilhado com o código antigo).
+  // Não existia forma de editar um cupom já criado — só criar, ativar/desativar e excluir. Um erro de
+  // digitação no valor do desconto ou na data de validade só podia ser corrigido excluindo o cupom e
+  // criando outro (quebrando o link que já tivesse sido compartilhado com o código antigo).
   const openEdit = (c: Cupom) => {
     setEditingId(c.id)
     setForm({
@@ -179,18 +177,14 @@ export default function AdminCupons() {
     // Editar outro campo de um cupom já vencido continua permitido.
     if (novaValidade && novaValidade < new Date() && (!original?.valid_until || new Date(original.valid_until).getTime() !== novaValidade.getTime())) return showToast('A data de validade já passou. Escolha hoje ou uma data futura.', 'error')
     if (!isFinite(form.discount_value) || form.discount_value <= 0) return showToast('O desconto deve ser maior que zero', 'error')
-    // BUG CORRIGIDO: desconto percentual sem teto — um valor > 100 (erro de
-    // digitação ou má-fé) gera preço final NEGATIVO no checkout
-    // (app/api/checkout/route.ts), indo pro gateway de cobrança.
+    // Desconto percentual sem teto — um valor > 100 (erro de digitação ou má-fé) gera preço final
+    // NEGATIVO no checkout (app/api/checkout/route.ts), indo pro gateway de cobrança.
     if (form.discount_type === 'percentage' && form.discount_value > 100) return showToast('O desconto percentual não pode ser maior que 100%', 'error')
 
-    // GAP CORRIGIDO (RESOLVER PROBLEMA CUPOM): cupom de valor fixo era
-    // cadastrado só em R$ — numa cobrança internacional (Stripe + price_usd,
-    // ver plans.price_usd) o valor fixo simplesmente não se aplicava, sem
-    // aviso nenhum (ver comentário na migration 20260901130000). Campo
-    // opcional: sem ele, cupom fixo continua sem efeito em USD (mesmo
-    // comportamento de antes), mas agora o checkout avisa em vez de fingir
-    // que aplicou.
+    // Cupom de valor fixo era cadastrado só em R$ — numa cobrança internacional (Stripe + price_usd,
+    // ver plans.price_usd) o valor fixo simplesmente não se aplicava, sem aviso nenhum (ver comentário
+    // na migration 20260901130000). Campo opcional: sem ele, cupom fixo continua sem efeito em USD
+    // (mesmo comportamento de antes), mas agora o checkout avisa em vez de fingir que aplicou.
     const usdValue = form.discount_value_usd === '' ? null : Number(form.discount_value_usd)
     if (form.discount_type === 'fixed' && usdValue !== null && (!isFinite(usdValue) || usdValue <= 0)) {
       return showToast('O desconto em dólar deve ser maior que zero', 'error')
@@ -206,17 +200,14 @@ export default function AdminCupons() {
       // próprio percentual).
       discount_value_usd: form.discount_type === 'fixed' ? usdValue : null,
       is_active: form.is_active,
-      // BUG CORRIGIDO: new Date('2026-08-31').toISOString() é meia-noite UTC
-      // — 21h do dia 30 em Brasília (UTC-3). Um cupom "válido até 31/08"
-      // expirava ~3h antes da meia-noite real desse dia para qualquer
-      // comparação feita aqui (ver `expired` acima) ou em
-      // app/api/checkout/validate-coupon e app/api/checkout/route.ts.
-      // Offset explícito -03:00 = fim do dia em horário de Brasília.
+      // New Date('2026-08-31').toISOString() é meia-noite UTC — 21h do dia 30 em Brasília (UTC-3). Um
+      // cupom "válido até 31/08" expirava ~3h antes da meia-noite real desse dia para qualquer
+      // comparação feita aqui (ver `expired` acima) ou em app/api/checkout/validate-coupon e
+      // app/api/checkout/route.ts. Offset explícito -03:00 = fim do dia em horário de Brasília.
       valid_until: form.valid_until ? new Date(`${form.valid_until}T23:59:59-03:00`).toISOString() : null,
-      // F64 (auditoria 12/out/2026): 0 era gravado como 0, que a tela e a prévia do
-      // checkout leem como "Ilimitado" (0 é falsy) mas a RPC try_apply_coupon trata
-      // como ESGOTADO (usage_count >= 0) -- o cupom passava na prévia e falhava no
-      // pagamento. Vazio ou <= 0 vira null = ilimitado, igual ao que a tela mostra.
+      // F64: 0 era gravado como 0, que a tela e a prévia do checkout leem como "Ilimitado" (0 é falsy)
+      // mas a RPC try_apply_coupon trata como ESGOTADO (usage_count >= 0) -- o cupom passava na prévia
+      // e falhava no pagamento. Vazio ou <= 0 vira null = ilimitado, igual ao que a tela mostra.
       max_uses: form.max_uses === '' || !(Number(form.max_uses) > 0) ? null : Number(form.max_uses)
     }
 
@@ -253,7 +244,6 @@ export default function AdminCupons() {
   // KPIs: globais, vindos de loadCounts() — não dependem da página atual
   const { total, ativas, inativas, totalUsos } = counts
 
-  const totalPages = Math.ceil(totalCoupons / pageSize)
 
   return (
     <>
@@ -304,7 +294,7 @@ export default function AdminCupons() {
               {loading ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Carregando cupons...</td></tr>
               ) : coupons.length === 0 ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Nenhum cupom criado.</td></tr>
+                <LinhaVazia colunas={6} texto="Nenhum cupom criado." />
               ) : coupons.map(c => {
                 const expired = vencido(c)
                 const maxReached = esgotado(c)
@@ -348,49 +338,7 @@ export default function AdminCupons() {
           </table>
         </div>
 
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-          <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-            Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalCoupons === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalCoupons)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalCoupons}</strong> itens
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            <button 
-              className="adm-btn adm-btn--outline adm-btn--sm" 
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-            >
-              Anterior
-            </button>
-            
-            {Array.from({ length: totalPages }).map((_, i) => {
-              if (totalPages > 7) {
-                if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                  if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                  return null
-                }
-              }
-              
-              return (
-                <button 
-                  key={i} 
-                  className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                  style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                  onClick={() => setCurrentPage(i + 1)}
-                >
-                  {i + 1}
-                </button>
-              )
-            })}
-
-            <button 
-              className="adm-btn adm-btn--outline adm-btn--sm" 
-              disabled={currentPage === totalPages || totalPages === 0}
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-            >
-              Próxima
-            </button>
-          </div>
-        </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalCoupons} onMudar={setCurrentPage} />
       </div>
 
       {isModalOpen && (
@@ -421,11 +369,9 @@ export default function AdminCupons() {
               </div>
             </div>
 
-            {/* GAP CORRIGIDO (RESOLVER PROBLEMA CUPOM): cupom fixo em R$ não
-                tinha equivalente em USD — checkout internacional (Stripe +
-                plans.price_usd) simplesmente ignorava o desconto, sem
-                avisar. Campo opcional só pra tipo "fixed"; percentual já
-                funciona em qualquer moeda pelo próprio percentual. */}
+            {/* Cupom fixo em R$ não tinha equivalente em USD — checkout internacional (Stripe +
+                plans.price_usd) simplesmente ignorava o desconto, sem avisar. Campo opcional só pra
+                tipo "fixed"; percentual já funciona em qualquer moeda pelo próprio percentual. */}
             {form.discount_type === 'fixed' && (
               <div className="adm-field">
                 <label>Valor Fixo em Dólar — US$ (Opcional)</label>

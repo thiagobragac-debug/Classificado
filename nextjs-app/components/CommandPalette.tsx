@@ -2,20 +2,16 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-// BUG CORRIGIDO (achado ao vivo, auditoria de lentidão 2026-09-24): `motion`
-// completo (~30-50kb gzip) entra no bundle de TODA página do site via este
-// componente global no layout raiz, mesmo com a paleta fechada na imensa
-// maioria das visitas. LazyMotion+m é o mesmo padrão já usado em
-// components/home/RecentAdsSection.tsx/AdCardHome.tsx (~5-6kb gzip).
+// `motion` completo (~30-50kb gzip) entra no bundle de TODA página do site via este componente global
+// no layout raiz, mesmo com a paleta fechada na imensa maioria das visitas. LazyMotion+m é o mesmo
+// padrão já usado em components/home/RecentAdsSection.tsx/AdCardHome.tsx (~5-6kb gzip).
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion';
 import { useCategories } from '@/lib/categories-context';
 import { useLang } from '@/lib/idioma/lang-context';
 
-// BUG CORRIGIDO (auditoria de cobertura de i18n em todas as páginas de
-// cliente, retomada da validação "sem exceção"): a paleta de comando
-// (Ctrl+K, global, aparece pra qualquer visitante) já lia `lang` pra nomes
-// de categoria, mas todo o resto do texto (placeholder, labels de seção,
-// atalhos de teclado) ficava hardcoded em português.
+// A paleta de comando (Ctrl+K, global, aparece pra qualquer visitante) já lia `lang` pra nomes de
+// categoria, mas todo o resto do texto (placeholder, labels de seção, atalhos de teclado) ficava
+// hardcoded em português.
 const TRANSLATIONS = {
   pt: {
     searchPlaceholder: 'Buscar anúncios, categorias...',

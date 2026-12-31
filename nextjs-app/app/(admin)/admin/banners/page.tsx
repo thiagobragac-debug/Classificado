@@ -8,62 +8,25 @@ import { getSupabase, getSession, safeFileExt } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
+import { STATE_OPTIONS } from '@/lib/local/estados'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
-// GAP CORRIGIDO (achado de usabilidade #3): "Local Alvo" era texto livre pra
-// Estado/País, mas o filtro público (getBanners() em lib/supabase.ts) compara
-// com o valor normalizado vindo da geolocalização do visitante — grafias que
-// não batessem exatamente (acentuação, abreviação, digitação livre) faziam o
-// banner nunca aparecer pra ninguém. Listas fixas por país garantem que todo
-// banner novo grava um valor normalizado e consistente, mesmo espírito do
-// campo de cidade estruturado logo abaixo. Mesmo conjunto de nomes canônicos
-// usado em app/(public)/anunciar/_components/StepLocation.tsx (não
-// importado daqui de propósito: esse componente é local ao wizard público,
-// fora da área desta tela de admin).
-// BUG CORRIGIDO (achado em auditoria de imagens): diferente do wizard de
-// anúncio (StepPhotos.tsx), este upload não tinha NENHUMA validação de tipo
-// ou tamanho no cliente — só o accept="image/*" do input, que é uma dica de
-// UI e não bloqueia nada de verdade. Quem barrava era só o bucket do
-// Storage. Mesma allowlist e mesmo limite de StepPhotos.tsx, já que os dois
-// usam o bucket ad-images.
+// País e estado do banner são comparados com a localização do visitante: só valem os nomes da lista
+// usada também no cadastro de anúncio (lib/local/estados.ts). Diferente do wizard de anúncio
+// (StepPhotos.tsx), este upload não tinha NENHUMA validação de tipo ou tamanho no cliente — só o
+// accept="image/*" do input, que é uma dica de UI e não bloqueia nada de verdade. Quem barrava era só
+// o bucket do Storage. Mesma allowlist e mesmo limite de StepPhotos.tsx, já que os dois usam o bucket
+// ad-images.
 const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_BANNER_IMAGE_SIZE = 10 * 1024 * 1024 // 10 MB — mesmo limite do bucket ad-images
 
-const MERCOSUL_COUNTRIES = ['Brasil', 'Argentina', 'Uruguai', 'Paraguai', 'Bolívia']
-
-const BR_STATE_NAMES = [
-  'Acre', 'Alagoas', 'Amapá', 'Amazonas', 'Bahia', 'Ceará', 'Distrito Federal',
-  'Espírito Santo', 'Goiás', 'Maranhão', 'Mato Grosso', 'Mato Grosso do Sul',
-  'Minas Gerais', 'Pará', 'Paraíba', 'Paraná', 'Pernambuco', 'Piauí',
-  'Rio de Janeiro', 'Rio Grande do Norte', 'Rio Grande do Sul', 'Rondônia',
-  'Roraima', 'Santa Catarina', 'São Paulo', 'Sergipe', 'Tocantins',
-]
-
-const AR_PROVINCES = [
-  'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut',
-  'Ciudad Autónoma de Buenos Aires', 'Córdoba', 'Corrientes', 'Entre Ríos',
-  'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones',
-  'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz',
-  'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán',
-]
-
-const UY_DEPARTMENTS = [
-  'Artigas', 'Canelones', 'Cerro Largo', 'Colonia', 'Durazno', 'Flores',
-  'Florida', 'Lavalleja', 'Maldonado', 'Montevideo', 'Paysandú',
-  'Río Negro', 'Rivera', 'Rocha', 'Salto', 'San José', 'Soriano',
-  'Tacuarembó', 'Treinta y Tres',
-]
-
-const PY_DEPARTMENTS = [
-  'Concepción', 'San Pedro', 'Cordillera', 'Guairá', 'Caaguazú', 'Caazapá',
-  'Itapúa', 'Misiones', 'Paraguarí', 'Alto Paraná', 'Central', 'Ñeembucú',
-  'Amambay', 'Canindeyú', 'Presidente Hayes', 'Boquerón', 'Alto Paraguay',
-  'Asunción',
-]
+const MERCOSUL_COUNTRIES = Object.keys(STATE_OPTIONS)
 
 // Lista única (deduplicada — 'Misiones' e 'Río Negro' existem em mais de um
 // país) e ordenada, já que o alvo "Estado" do banner não distingue país.
 const MERCOSUL_STATES = Array.from(
-  new Set([...BR_STATE_NAMES, ...AR_PROVINCES, ...UY_DEPARTMENTS, ...PY_DEPARTMENTS])
+  new Set(Object.values(STATE_OPTIONS).flat())
 ).sort((a, b) => a.localeCompare(b, 'pt'))
 
 type Banner = {
@@ -93,9 +56,9 @@ export default function AdminBanners() {
 
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
-  // BUG CORRIGIDO: a tela carregava até 1.500 banners de uma vez e paginava
-  // em memória. Agora a paginação roda de verdade no servidor via .range(),
-  // e os KPIs vêm de contagens globais separadas, não do array já paginado.
+  // A tela carregava até 1.500 banners de uma vez e paginava em memória. Agora a paginação roda de
+  // verdade no servidor via .range(), e os KPIs vêm de contagens globais separadas, não do array já
+  // paginado.
   const [totalBanners, setTotalBanners] = useState(0)
   const [counts, setCounts] = useState({ ativos: 0, inativos: 0, globais: 0 })
 
@@ -104,13 +67,11 @@ export default function AdminBanners() {
   const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
-  // BUG CORRIGIDO (teste de estresse final, 2026-09-02): trocar a arte
-  // apagava o arquivo antigo do Storage no próprio callback de upload —
-  // antes de handleSave persistir a troca. Cancelar a edição, ou uma falha
-  // de rede no save, deixava o banner PUBLICADO apontando pra um arquivo já
-  // apagado. Agora só guarda o path antigo aqui; a remoção de verdade só
-  // acontece dentro de handleSave, depois que o novo image_url já foi
-  // confirmado gravado no banco.
+  // Trocar a arte apagava o arquivo antigo do Storage no próprio callback de upload — antes de
+  // handleSave persistir a troca. Cancelar a edição, ou uma falha de rede no save, deixava o banner
+  // PUBLICADO apontando pra um arquivo já apagado. Agora só guarda o path antigo aqui; a remoção de
+  // verdade só acontece dentro de handleSave, depois que o novo image_url já foi confirmado gravado no
+  // banco.
   const [pendingDeleteImagePath, setPendingDeleteImagePath] = useState<string | null>(null)
 
   const [form, setForm] = useState({
@@ -142,8 +103,8 @@ export default function AdminBanners() {
       setBanners(data)
       if (count !== null) setTotalBanners(count)
     } else if (error) {
-      // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum banner
-      // encontrado" sem nenhum aviso — indistinguível de base vazia.
+      // Falha aqui deixava a tela em "Nenhum banner encontrado" sem nenhum aviso — indistinguível de
+      // base vazia.
       showToast('Erro ao carregar banners: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
@@ -164,10 +125,9 @@ export default function AdminBanners() {
   const handleToggleStatus = async (id: string, currentStatus: string) => {
     const newStatus = currentStatus === 'active' ? 'inactive' : 'active'
     const supabase = getSupabase()
-    // GAP CORRIGIDO (reteste do site, 2026-08-25): update().eq() sem
-    // .select() retorna { error: null } mesmo sem alterar nenhuma linha
-    // (ex.: RLS bloqueando silenciosamente) — a UI trocava o status
-    // localmente como se tivesse funcionado, mesmo sem gravar no banco.
+    // update().eq() sem .select() retorna { error: null } mesmo sem alterar nenhuma linha (ex.: RLS
+    // bloqueando silenciosamente) — a UI trocava o status localmente como se tivesse funcionado, mesmo
+    // sem gravar no banco.
     const { data, error } = await supabase.from('banners').update({ status: newStatus }).eq('id', id).select()
     if (!error && data && data.length > 0) {
       setBanners(banners.map(b => b.id === id ? { ...b, status: newStatus } : b))
@@ -211,10 +171,9 @@ export default function AdminBanners() {
     // sempre falhava com RLS antes de chegar a mostrar erro específico.
     const fileName = `${session.user.id}/banners/${Date.now()}_${Math.random().toString(36).substring(2,7)}.${ext}`
 
-    // BUG CORRIGIDO: faltava cacheControl — caía no default de ~1h do
-    // Supabase Storage, diferente de todo outro ponto de upload do projeto
-    // (ad-images/ad-videos/profile-banners sobem com 1 ano), sem motivo
-    // pra ser diferente aqui (a arte de um banner é tão imutável quanto).
+    // Faltava cacheControl — caía no default de ~1h do Supabase Storage, diferente de todo outro ponto
+    // de upload do projeto (ad-images/ad-videos/profile-banners sobem com 1 ano), sem motivo pra ser
+    // diferente aqui (a arte de um banner é tão imutável quanto).
     const { error } = await supabase.storage.from('ad-images').upload(fileName, file, { cacheControl: '31536000', upsert: false })
     if (error) {
       showToast('Erro no upload: ' + erroDoBanco(error), 'error')
@@ -223,12 +182,10 @@ export default function AdminBanners() {
       setForm(prev => ({ ...prev, image_url: publicUrl }))
       showToast('Imagem carregada com sucesso!', 'success')
 
-      // BUG CORRIGIDO (achado em auditoria de imagens): trocar a arte de um
-      // banner nunca removia o arquivo anterior do bucket — só desreferenciava.
-      // Só remove se a URL anterior for de fato um objeto nosso (o campo
-      // também aceita colar uma URL externa manualmente — nunca tentar
-      // apagar isso). A remoção em si fica pendente até handleSave confirmar
-      // que a troca foi persistida (ver comentário de pendingDeleteImagePath).
+      // Trocar a arte de um banner nunca removia o arquivo anterior do bucket — só desreferenciava. Só
+      // remove se a URL anterior for de fato um objeto nosso (o campo também aceita colar uma URL
+      // externa manualmente — nunca tentar apagar isso). A remoção em si fica pendente até handleSave
+      // confirmar que a troca foi persistida (ver comentário de pendingDeleteImagePath).
       if (previousUrl) {
         const previousPath = previousUrl.split('/ad-images/')[1]
         if (previousPath) {
@@ -245,9 +202,8 @@ export default function AdminBanners() {
     const bannerToDelete = banners.find(b => b.id === id)
     const { data, error } = await supabase.from('banners').delete().eq('id', id).select()
     if (!error && data && data.length > 0) {
-      // BUG CORRIGIDO (achado em auditoria de imagens): excluir um banner
-      // nunca removia o arquivo do bucket, só a linha da tabela. Mesma
-      // guarda de URL externa do upload acima.
+      // Excluir um banner nunca removia o arquivo do bucket, só a linha da tabela. Mesma guarda de URL
+      // externa do upload acima.
       const imagePath = bannerToDelete?.image_url?.split('/ad-images/')[1]
       if (imagePath) {
         supabase.storage.from('ad-images').remove([imagePath]).catch(() => {})
@@ -355,7 +311,6 @@ export default function AdminBanners() {
   const { ativos, inativos, globais } = counts
   const total = totalBanners
 
-  const totalPages = Math.ceil(totalBanners / pageSize)
 
   return (
     <>
@@ -401,7 +356,7 @@ export default function AdminBanners() {
               {loading ? (
                 <tr><td colSpan={5} style={{ textAlign: 'center', padding: '20px' }}>Carregando banners...</td></tr>
               ) : banners.length === 0 ? (
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: '20px' }}>Nenhum banner encontrado.</td></tr>
+                <LinhaVazia colunas={5} texto="Nenhum banner cadastrado." />
               ) : banners.map(b => (
                 <tr key={b.id}>
                   <td>
@@ -436,49 +391,7 @@ export default function AdminBanners() {
             </tbody>
           </table>
         </div>
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-            <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-              Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalBanners === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalBanners)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalBanners}</strong> itens
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              >
-                Anterior
-              </button>
-              
-              {Array.from({ length: totalPages }).map((_, i) => {
-                if (totalPages > 7) {
-                  if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                    if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                    return null
-                  }
-                }
-                
-                return (
-                  <button 
-                    key={i} 
-                    className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                    style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    onClick={() => setCurrentPage(i + 1)}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-
-              <button 
-                className="adm-btn adm-btn--outline adm-btn--sm" 
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              >
-                Próxima
-              </button>
-            </div>
-          </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalBanners} onMudar={setCurrentPage} />
       </div>
 
       {isModalOpen && (
@@ -534,15 +447,12 @@ export default function AdminBanners() {
                     value={form.target_type}
                     onChange={e => {
                       const newType = e.target.value
-                      // GAP CORRIGIDO (achado de usabilidade #4): antes, trocar a
-                      // Abrangência limpava target_location no mesmo evento, mesmo
-                      // ao editar um banner existente — descartava o texto/seleção
-                      // já preenchidos sem nenhum aviso. Agora só limpa quando o
-                      // valor atual é realmente incompatível com o novo tipo (o
-                      // formato "Cidade|UF" indo pra um tipo que não é cidade, ou
-                      // vice-versa); nos demais casos (ex.: trocar entre País e
-                      // Estado, ou entrar/sair de Global e Mercosul) o valor
-                      // preenchido é preservado.
+                      // Antes, trocar a Abrangência limpava target_location no mesmo evento, mesmo ao
+                      // editar um banner existente — descartava o texto/seleção já preenchidos sem
+                      // nenhum aviso. Agora só limpa quando o valor atual é realmente incompatível com
+                      // o novo tipo (o formato "Cidade|UF" indo pra um tipo que não é cidade, ou
+                      // vice-versa); nos demais casos (ex.: trocar entre País e Estado, ou entrar/sair
+                      // de Global e Mercosul) o valor preenchido é preservado.
                       const isCityFormat = form.target_location.includes('|')
                       const goingToCity = newType === 'city'
                       const incompatible = form.target_location !== '' && isCityFormat !== goingToCity

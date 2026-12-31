@@ -41,11 +41,9 @@ const TRANSLATIONS = {
   },
 };
 
-// BUG CORRIGIDO (aplicação de todos os achados de baixa prioridade
-// pendentes): este componente mantinha seu próprio mapa de símbolos de
-// moeda, duplicado do canônico em lib/currency.ts — sem bug ativo hoje
-// (os valores coincidiam), mas qualquer mudança futura no mapa canônico
-// não chegaria até aqui. Agora delega pra formatPrice/getCurrencySymbol.
+// Este componente mantinha seu próprio mapa de símbolos de moeda, duplicado do canônico em
+// lib/currency.ts — sem bug ativo hoje (os valores coincidiam), mas qualquer mudança futura no mapa
+// canônico não chegaria até aqui. Agora delega pra formatPrice/getCurrencySymbol.
 function fMoney(price: number | null | undefined, currency = 'BRL', lang: 'pt' | 'es' = 'pt') {
   if (price == null) return '—';
   return formatPrice(price, currency, lang);
@@ -66,20 +64,17 @@ export function FavoritesTab() {
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [search, setSearch] = useState('');
 
-  // BUG CORRIGIDO (varredura cruzada de cenários): `error` do useSWR não
-  // era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI
-  // de "nenhum favorito salvo", indistinguível de um usuário que realmente
-  // não tem favoritos. MyAdsTab.tsx já tinha esse tratamento correto.
+  // `error` do useSWR não era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI de
+  // "nenhum favorito salvo", indistinguível de um usuário que realmente não tem favoritos.
+  // MyAdsTab.tsx já tinha esse tratamento correto.
   const { data, error, isLoading, mutate } = useSWR('myFavorites', getMyFavorites);
   const favs: Favorito[] = data?.ads ?? [];
   const foraDoAr = data?.foraDoAr ?? 0;
 
-  // BUG CORRIGIDO (validação adversarial final): rpcToggleFav é um TOGGLE,
-  // não um "remover" idempotente — um segundo clique disparado antes do
-  // primeiro `await` resolver (duplo-clique, rede lenta) chamava a RPC de
-  // novo e RE-ADICIONAVA o favorito que o primeiro clique tinha acabado de
-  // remover, enquanto a UI otimista continuava mostrando removido. Guarda
-  // por id em andamento ignora o clique duplicado.
+  // rpcToggleFav é um TOGGLE, não um "remover" idempotente — um segundo clique disparado antes do
+  // primeiro `await` resolver (duplo-clique, rede lenta) chamava a RPC de novo e RE-ADICIONAVA o
+  // favorito que o primeiro clique tinha acabado de remover, enquanto a UI otimista continuava
+  // mostrando removido. Guarda por id em andamento ignora o clique duplicado.
   const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
 
   const handleRemove = async (adId: string) => {
@@ -95,13 +90,10 @@ export function FavoritesTab() {
       mutate();
       definirFavorito(adId, false);
     } catch {
-      // BUG CORRIGIDO (validação adversarial final): `mutate()` sem
-      // argumento REVALIDA (busca de novo no servidor) — não "reverte" pro
-      // estado anterior como o comentário antigo dizia. Numa falha de rede
-      // de verdade, essa revalidação falha também, e o item ficava preso
-      // como "removido" na UI pra sempre, sem nunca ter sido removido de
-      // fato no servidor. Reverte pro snapshot local anterior, que não
-      // depende de rede nenhuma.
+      // `mutate()` sem argumento REVALIDA (busca de novo no servidor) — não "reverte" pro estado
+      // anterior como o comentário antigo dizia. Numa falha de rede de verdade, essa revalidação falha
+      // também, e o item ficava preso como "removido" na UI pra sempre, sem nunca ter sido removido de
+      // fato no servidor. Reverte pro snapshot local anterior, que não depende de rede nenhuma.
       mutate(previousFavs, false);
       showToast(t.removeError, 'error');
     } finally {
@@ -113,9 +105,8 @@ export function FavoritesTab() {
     }
   };
 
-  // BUG CORRIGIDO (auditoria i18n, 2026-08-27): mesmo bug de ordem PT/ES
-  // dos itens de MyAdsTab/MessagesTab — checa lang primeiro, com fallback
-  // pra title_pt (mesmo padrão de AdCard.tsx).
+  // Mesmo bug de ordem PT/ES dos itens de MyAdsTab/MessagesTab — checa lang primeiro, com fallback pra
+  // title_pt (mesmo padrão de AdCard.tsx).
   const adTitle = (ad: Favorito) => (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt) || '';
   const filtered = favs.filter((ad: Favorito) => !search || adTitle(ad).toLowerCase().includes(search.toLowerCase()));
 
@@ -146,10 +137,9 @@ export function FavoritesTab() {
       ) : error ? (
         <div className={styles.emptyState}>{t.loadError}</div>
       ) : filtered.length === 0 ? (
-        // BUG CORRIGIDO (achado de usabilidade): quando havia favoritos mas a
-        // busca não encontrava nenhum, aparecia o mesmo onboarding de "conta
-        // zerada" (com CTA para explorar anúncios), confuso pra quem sabe que
-        // já tem favoritos salvos — só o termo buscado não bateu com nada.
+        // Quando havia favoritos mas a busca não encontrava nenhum, aparecia o mesmo onboarding de
+        // "conta zerada" (com CTA para explorar anúncios), confuso pra quem sabe que já tem favoritos
+        // salvos — só o termo buscado não bateu com nada.
         search.trim() && favs.length > 0 ? (
           <div className={styles.emptyState} style={{ padding: '3rem 2rem', border: '1px dashed var(--clr-border)', borderRadius: '1rem', background: 'white' }}>
             <h3 className={styles.emptyStateTitle} style={{ fontSize: '1.25rem', fontWeight: 800 }}>

@@ -8,6 +8,8 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { getCurrencySymbol } from '@/lib/currency'
 import PedidosDeLiberacao from './PedidosDeLiberacao'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
+import Paginacao from '../_components/Paginacao'
+import LinhaVazia from '../_components/LinhaVazia'
 
 type Assinatura = {
   id: string
@@ -32,11 +34,9 @@ export default function AdminAssinaturas() {
   const [processingId, setProcessingId] = useState<string | null>(null)
 
   const pageSize = 15
-  // BUG CORRIGIDO (achado de usabilidade — paginação): a tela carregava até
-  // 100 assinaturas de uma vez e paginava/filtrava tudo em memória, ao
-  // contrário de telas irmãs (ex.: /admin/api-keys). Agora a paginação roda
-  // de verdade no servidor via .range(), e os KPIs vêm de contagens/soma
-  // globais separadas (loadCounts()), não do array já paginado.
+  // A tela carregava até 100 assinaturas de uma vez e paginava/filtrava tudo em memória, ao contrário
+  // de telas irmãs (ex.: /admin/api-keys). Agora a paginação roda de verdade no servidor via .range(),
+  // e os KPIs vêm de contagens/soma globais separadas (loadCounts()), não do array já paginado.
   const [totalSubscriptions, setTotalSubscriptions] = useState(0)
   const [counts, setCounts] = useState({ total: 0, ativos: 0, atrasados: 0, cancelados: 0, mrrByCurrency: {} as Record<string, number> })
 
@@ -55,11 +55,9 @@ export default function AdminAssinaturas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter])
 
-  // BUG CORRIGIDO (validação de 2026-08-26): consulta direto do browser
-  // (getSupabase(), anon key) nunca conseguia ler o e-mail de nenhum
-  // assinante além do próprio admin — RLS de user_secrets só libera
-  // auth.uid()=id. Agora passa por /api/admin/subscriptions
-  // (service_role, mesmo padrão já usado em /admin/usuarios).
+  // Consulta direto do browser (getSupabase(), anon key) nunca conseguia ler o e-mail de nenhum
+  // assinante além do próprio admin — RLS de user_secrets só libera auth.uid()=id. Agora passa por
+  // /api/admin/subscriptions (service_role, mesmo padrão já usado em /admin/usuarios).
   async function loadSubscriptions() {
     setLoading(true)
     const supabase = getSupabase()
@@ -67,9 +65,8 @@ export default function AdminAssinaturas() {
     const params = new URLSearchParams({ page: String(currentPage), pageSize: String(pageSize) })
     if (debouncedSearch) params.set('search', debouncedSearch)
     if (statusFilter !== 'Todos') params.set('status', statusFilter)
-    // BUG CORRIGIDO (revisão de 2026-12-24): o proxy limita /api/admin a 30
-    // requisições/min e responde 429 em TEXTO; res.json() lançava, a linha
-    // setLoading(false) nunca rodava e a tela ficava presa em "carregando".
+    // O proxy limita /api/admin a 30 requisições/min e responde 429 em TEXTO; res.json() lançava, a
+    // linha setLoading(false) nunca rodava e a tela ficava presa em "carregando".
     try {
       const res = await fetch('/api/admin/subscriptions?' + params.toString(), {
         headers: { Authorization: `Bearer ${session?.access_token}` },
@@ -109,17 +106,14 @@ export default function AdminAssinaturas() {
     }
   }
 
-  // BUG CRÍTICO CORRIGIDO (teste completo do site, 2026-08-24): este handler
-  // só fazia `subscriptions.update({status})` direto do cliente — nunca
-  // cancelava de verdade no gateway (continuaria cobrando/renovando lá) nem
-  // sincronizava profiles/user_secrets, então o usuário mantinha o plano
-  // pago ativo pra sempre mesmo "cancelado" aqui. Cancelar agora passa pela
-  // rota de servidor /api/admin/subscriptions/cancel (só ela tem acesso à
-  // secret key do gateway). Reativar só funciona se a cobrança ainda
-  // estiver viva no gateway; a rota confere isso antes de mudar o status.
-  // GAP CORRIGIDO: esta ação cancela de verdade no gateway (cobrança real,
-  // ver comentário da rota) e não tinha nenhuma confirmação — um clique
-  // acidental já cancelava a assinatura de um cliente de verdade.
+  // Este handler só fazia `subscriptions.update({status})` direto do cliente — nunca cancelava de
+  // verdade no gateway (continuaria cobrando/renovando lá) nem sincronizava profiles/user_secrets,
+  // então o usuário mantinha o plano pago ativo pra sempre mesmo "cancelado" aqui. Cancelar agora
+  // passa pela rota de servidor /api/admin/subscriptions/cancel (só ela tem acesso à secret key do
+  // gateway). Reativar só funciona se a cobrança ainda estiver viva no gateway; a rota confere isso
+  // antes de mudar o status. Esta ação cancela de verdade no gateway (cobrança real, ver comentário da
+  // rota) e não tinha nenhuma confirmação — um clique acidental já cancelava a assinatura de um
+  // cliente de verdade.
   const handleCancel = async (id: string) => {
     if (processingId) return
     if (!(await confirm('Cancelar esta assinatura? Isso cancela a cobrança de verdade no gateway de pagamento — não dá para desfazer. O cliente mantém o plano até o fim do período pago e, para continuar, precisa assinar de novo.'))) return
@@ -175,15 +169,13 @@ export default function AdminAssinaturas() {
 
   // KPIs: globais, vindos de loadCounts() — não dependem da página/filtro atual
   const { total, ativos, atrasados, cancelados, mrrByCurrency } = counts
-  // BUG CORRIGIDO (achado ao vivo, 2026-09-01): um card por moeda com
-  // assinatura ativa — nunca soma BRL com USD (ver mrrByCurrency em
-  // app/api/admin/subscriptions/route.ts). BRL sempre aparece primeiro
-  // mesmo com valor 0 (é o caso normal, sem assinatura internacional).
+  // Um card por moeda com assinatura ativa — nunca soma BRL com USD (ver mrrByCurrency em
+  // app/api/admin/subscriptions/route.ts). BRL sempre aparece primeiro mesmo com valor 0 (é o caso
+  // normal, sem assinatura internacional).
   const mrrCurrencies = Object.keys(mrrByCurrency).includes('BRL')
     ? Object.keys(mrrByCurrency)
     : ['BRL', ...Object.keys(mrrByCurrency)]
 
-  const totalPages = Math.ceil(totalSubscriptions / pageSize)
 
   return (
     <>
@@ -194,9 +186,8 @@ export default function AdminAssinaturas() {
 
       <PedidosDeLiberacao />
 
-      {/* BUG CORRIGIDO (reteste do site, 2026-08-25): `atrasados` já era
-          calculado mas não tinha card nenhum no grid — uma assinatura
-          past_due entrava no Total sem aparecer em nenhum indicador dedicado. */}
+      {/* `atrasados` já era calculado mas não tinha card nenhum no grid — uma assinatura past_due
+          entrava no Total sem aparecer em nenhum indicador dedicado. */}
       <div className="adm-stats-grid" style={{ marginBottom: '20px' }}>
         <div className="adm-stat-card">
           <div><div className="adm-stat-val">{total}</div><div className="adm-stat-lbl">Total</div></div>
@@ -251,7 +242,7 @@ export default function AdminAssinaturas() {
               {loading ? (
                 <tr><td colSpan={7} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
               ) : subscriptions.length === 0 ? (
-                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '20px' }}>Nenhuma assinatura encontrada.</td></tr>
+                <LinhaVazia colunas={7} texto="Nenhuma assinatura ainda." filtrado={!!search || statusFilter !== 'Todos'} onLimpar={() => { setSearch(''); setStatusFilter('Todos') }} />
               ) : subscriptions.map(sub => (
                 <tr key={sub.id}>
                   <td>
@@ -264,13 +255,10 @@ export default function AdminAssinaturas() {
                     {sub.plan !== 'Premium' && sub.plan !== 'Pro' && <span className="adm-badge">{sub.plan}</span>}
                   </td>
                   <td><span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--adm-text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#34D399' }}></div>{sub.gateway || 'Stripe'}</span></td>
-                  {/* BUG CORRIGIDO (RESOLVER PROBLEMA DESCONTO ANUAL, achado ao
-                      vivo, 2026-09-01): sub.price é o total cobrado POR
-                      CICLO (ver app/api/checkout/route.ts) — numa assinatura
-                      anual isso é o valor do ano inteiro. Sem indicar o
-                      ciclo aqui, um admin lia "R$ 948,00" e presumia
-                      cobrança mensal (mesma leitura errada que inflava o
-                      card de MRR antes do fix em /api/admin/subscriptions). */}
+                  {/* sub.price é o total cobrado POR CICLO (ver app/api/checkout/route.ts) — numa
+                      assinatura anual isso é o valor do ano inteiro. Sem indicar o ciclo aqui, um
+                      admin lia "R$ 948,00" e presumia cobrança mensal (mesma leitura errada que
+                      inflava o card de MRR antes do fix em /api/admin/subscriptions). */}
                   <td>
                     {getCurrencySymbol(sub.currency)} {Number(sub.price || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                     <span style={{ fontSize: '0.72rem', color: 'var(--adm-text-muted)' }}> /{sub.billing_cycle === 'annual' ? 'ano' : 'mês'}</span>
@@ -281,19 +269,16 @@ export default function AdminAssinaturas() {
                     {sub.status === 'cancelled' && <span className="adm-badge adm-badge--red">Cancelada</span>}
                     {!['active', 'past_due', 'cancelled'].includes(sub.status) && <span className="adm-badge">{sub.status}</span>}
                   </td>
-                  {/* BUG CORRIGIDO (validação do zero, 3ª rodada): next_billing_at
-                      nunca é escrito por nenhum caminho de código — coluna morta,
-                      "-" garantido sempre. current_period_end é a coluna real,
-                      atualizada tanto na criação/renovação quanto na troca de
-                      plano nativa. */}
+                  {/* next_billing_at nunca é escrito por nenhum caminho de código — coluna morta,
+                      "-" garantido sempre. current_period_end é a coluna real, atualizada tanto na
+                      criação/renovação quanto na troca de plano nativa. */}
                   <td>{sub.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : '-'}</td>
                   <td style={{ textAlign: 'right' }}>
                     <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                      {/* BUG CORRIGIDO (validação do zero, rodada 6): só mostrava
-                          Cancelar pra 'active'/'past_due' — uma assinatura travada em
-                          'pending' ou 'expired' (a rota /api/admin/subscriptions/cancel
-                          já aceita cancelar qualquer status != 'cancelled') ficava sem
-                          NENHUM botão de ação pro admin. */}
+                      {/* Só mostrava Cancelar pra 'active'/'past_due' — uma assinatura travada em
+                          'pending' ou 'expired' (a rota /api/admin/subscriptions/cancel já aceita
+                          cancelar qualquer status != 'cancelled') ficava sem NENHUM botão de ação
+                          pro admin. */}
                       {sub.status !== 'cancelled' && (
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} disabled={processingId === sub.id} onClick={() => handleCancel(sub.id)}>Cancelar</button>
                       )}
@@ -307,49 +292,7 @@ export default function AdminAssinaturas() {
             </tbody>
           </table>
         </div>
-        {/* PAGINATION FOOTER */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', background: 'var(--adm-surface)', borderRadius: '0 0 var(--adm-r-xl) var(--adm-r-xl)' }}>
-          <div style={{ fontSize: '14px', color: 'var(--adm-text-secondary)' }}>
-            Mostrando de <strong style={{ color: 'var(--adm-text)' }}>{totalSubscriptions === 0 ? 0 : ((currentPage - 1) * pageSize) + 1}</strong> até <strong style={{ color: 'var(--adm-text)' }}>{Math.min(currentPage * pageSize, totalSubscriptions)}</strong> de <strong style={{ color: 'var(--adm-text)' }}>{totalSubscriptions}</strong> itens
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            <button
-              className="adm-btn adm-btn--outline adm-btn--sm"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-            >
-              Anterior
-            </button>
-
-            {Array.from({ length: totalPages }).map((_, i) => {
-              if (totalPages > 7) {
-                if (i !== 0 && i !== totalPages - 1 && Math.abs(currentPage - 1 - i) > 1) {
-                  if (Math.abs(currentPage - 1 - i) === 2) return <span key={i} style={{ padding: '0 8px', color: 'var(--adm-text-secondary)' }}>...</span>
-                  return null
-                }
-              }
-
-              return (
-                <button
-                  key={i}
-                  className={`adm-btn adm-btn--sm ${currentPage === i + 1 ? 'adm-btn--primary' : 'adm-btn--outline'}`}
-                  style={{ width: '36px', height: '36px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                  onClick={() => setCurrentPage(i + 1)}
-                >
-                  {i + 1}
-                </button>
-              )
-            })}
-
-            <button
-              className="adm-btn adm-btn--outline adm-btn--sm"
-              disabled={currentPage === totalPages || totalPages === 0}
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-            >
-              Próxima
-            </button>
-          </div>
-        </div>
+        <Paginacao pagina={currentPage} porPagina={pageSize} total={totalSubscriptions} onMudar={setCurrentPage} />
       </div>
     </>
   )

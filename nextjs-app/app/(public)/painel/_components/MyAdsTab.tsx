@@ -86,11 +86,9 @@ const TRANSLATIONS = {
   },
 };
 
-// BUG CORRIGIDO (aplicação de todos os achados de baixa prioridade
-// pendentes): este componente mantinha seu próprio mapa de símbolos de
-// moeda, duplicado do canônico em lib/currency.ts — sem bug ativo hoje
-// (os valores coincidiam), mas qualquer mudança futura no mapa canônico
-// não chegaria até aqui. Agora delega pra formatPrice/getCurrencySymbol.
+// Este componente mantinha seu próprio mapa de símbolos de moeda, duplicado do canônico em
+// lib/currency.ts — sem bug ativo hoje (os valores coincidiam), mas qualquer mudança futura no mapa
+// canônico não chegaria até aqui. Agora delega pra formatPrice/getCurrencySymbol.
 function fMoney(price: number | null | undefined, currency = 'BRL', lang: 'pt' | 'es' = 'pt') {
   if (price == null) return '—';
   return formatPrice(price, currency, lang);
@@ -136,10 +134,9 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
   const total = data?.total || 0;
   const totalPages = Math.ceil(total / 12);
 
-  // GAP CORRIGIDO (teste do plano Grátis, 2026-08-25): um anúncio pendente
-  // que não pode ser aprovado por causa da cota do plano (trigger
-  // enforce_ad_quota) era visualmente idêntico a um pendente comum
-  // aguardando moderação — nada na UI explicava o motivo real.
+  // Um anúncio pendente que não pode ser aprovado por causa da cota do plano (trigger
+  // enforce_ad_quota) era visualmente idêntico a um pendente comum aguardando moderação — nada na UI
+  // explicava o motivo real.
   const atQuota = !!planMeta && !planMeta.unlimited && !!adStats && adStats.active >= planMeta.ads;
 
   const maxDestaques = planMeta?.featured ?? 0;
@@ -171,16 +168,14 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
   };
 
   const handleDelete = async (id: string) => {
-    // BUG CORRIGIDO (achado i18n): ConfirmProvider não é lang-aware, título default fixo em PT
+    // ConfirmProvider não é lang-aware, título default fixo em PT
     if (!(await confirm(t.confirmDelete, t.confirmTitle))) return;
     try {
       await deleteAd(id);
       recarregar(true);
       recontarDestaques();
-      // BUG CORRIGIDO (achado de usabilidade): a cota da sidebar
-      // (PainelClient) usa uma chave SWR própria ('adStats', userId) —
-      // sem invalidar essa chave aqui, excluir um anúncio ativo não
-      // atualizava o contador de cota até um F5.
+      // A cota da sidebar (PainelClient) usa uma chave SWR própria ('adStats', userId) — sem invalidar
+      // essa chave aqui, excluir um anúncio ativo não atualizava o contador de cota até um F5.
       mutateGlobal(['adStats', userId]);
     } catch (err) {
       showToast(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : t.deleteError, 'error');
@@ -212,12 +207,10 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       else await mutate(); // só libera o botão com a situação nova na tela
       mutateGlobal(['adStats', userId]); // Mantém a cota da sidebar em sincronia (ver handleDelete)
     } catch (err) {
-      // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): o catch descartava
-      // err.message e sempre mostrava um erro genérico — quando a reativação
-      // esbarra na cota de anúncios do plano (trigger enforce_ad_quota,
-      // P0001), esse é o ÚNICO caminho self-service que alcança esse erro, e
-      // o usuário nunca via a mensagem real explicando o motivo.
-      // BUG CORRIGIDO (achado i18n): erro cru do trigger Postgres (enforce_ad_quota) vinha sempre em PT
+      // O catch descartava err.message e sempre mostrava um erro genérico — quando a reativação
+      // esbarra na cota de anúncios do plano (trigger enforce_ad_quota, P0001), esse é o ÚNICO caminho
+      // self-service que alcança esse erro, e o usuário nunca via a mensagem real explicando o motivo.
+      // Erro cru do trigger Postgres (enforce_ad_quota) vinha sempre em PT
       const isQuotaError = (err as Error)?.message?.includes('Limite de') && (err as Error)?.message?.includes('anuncios ativos');
       const mudouAntes = /status desatualizado/.test((err as Error)?.message || '');
       showToast(isQuotaError ? t.quotaError : semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : mudouAntes ? t.toggleStale : t.toggleError, 'error');
@@ -258,11 +251,9 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       ) : error ? (
         <div className={styles.emptyState}>{t.loadError}</div>
       ) : ads.length === 0 ? (
-        // BUG CORRIGIDO (achado de usabilidade): um filtro de status
-        // específico (ex. "Pausados") sem resultados reaproveitava o mesmo
-        // onboarding de "crie seu primeiro anúncio" — enganoso pra quem já
-        // tem anúncios (só não tem nenhum NESSE status). O onboarding
-        // completo fica reservado pra quando não há filtro nenhum.
+        // Um filtro de status específico (ex. "Pausados") sem resultados reaproveitava o mesmo
+        // onboarding de "crie seu primeiro anúncio" — enganoso pra quem já tem anúncios (só não tem
+        // nenhum NESSE status). O onboarding completo fica reservado pra quando não há filtro nenhum.
         statusFilter !== 'all' ? (
           <div className={styles.emptyState} style={{ padding: '3rem 2rem', border: '1px dashed var(--clr-border)', borderRadius: '1rem', background: 'white' }}>
             <p className={styles.emptyStateDesc} style={{ fontSize: '1rem', color: 'var(--clr-text-muted)' }}>

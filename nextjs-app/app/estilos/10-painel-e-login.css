@@ -1,18 +1,9 @@
 /* --- PAINEL DO USUARIO --- */
-.dashboard-layout { display: grid; grid-template-columns: 260px 1fr; gap: 2rem; margin-bottom: 4rem; }
-.user-menu { background: white; border-radius: 1.5rem; padding: 1.5rem; box-shadow: 0 4px 20px rgba(0,0,0,0.03); }
-.user-menu-info { text-align: center; padding-bottom: 1.5rem; border-bottom: 1px solid #E2E8F0; margin-bottom: 1.5rem; }
-.user-menu-avatar { width: 80px; height: 80px; border-radius: 50%; background: var(--clr-primary); color: white; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; margin: 0 auto 1rem; }
-.user-menu-nav { display: flex; flex-direction: column; gap: 0.5rem; }
-.user-menu-nav a { display: flex; align-items: center; gap: 1rem; padding: 1rem; border-radius: 0.8rem; color: var(--clr-text); text-decoration: none; font-weight: 600; transition: all 0.2s; }
-.user-menu-nav a:hover, .user-menu-nav a.active { background: #F1F5F9; color: var(--clr-primary); }
-.user-menu-nav a svg { width: 20px; height: 20px; }
 
 @media (max-width: 992px) {
-  .product-grid, .search-layout, .login-split, .dashboard-layout { grid-template-columns: 1fr; }
+  .product-grid, .login-split { grid-template-columns: 1fr; }
   .login-banner { display: none; }
   .login-form-area { padding: 2rem; }
-  .form-grid { grid-template-columns: 1fr; }
 }
 
 /* Live Auction Indicator */
@@ -80,9 +71,6 @@
   font-size: 0.95rem;
   font-weight: 600;
 }
-.login-header { text-align: left; margin-bottom: 2rem; }
-.login-header h1 { font-size: 2.2rem; font-weight: 800; color: #111827; margin-bottom: 0.5rem; }
-.login-header p { color: #6B7280; font-size: 1.05rem; }
 
 .auth-toggle {
   display: flex;

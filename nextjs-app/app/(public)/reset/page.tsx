@@ -5,12 +5,10 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useLang } from '@/lib/idioma/lang-context'
 
-// BUG CORRIGIDO (auditoria de usabilidade): o nome da rota ("/reset") é
-// idêntico ao que qualquer usuário esperaria de uma recuperação de senha de
-// verdade, mas esta página só limpa localStorage/sessionStorage do
-// navegador e redireciona — sem nenhum texto explicando isso, quem chegasse
-// aqui por engano (ou com o redirect automático falhando por algum motivo)
-// ficava sem entender o que estava acontecendo e sem saída manual.
+// O nome da rota ("/reset") é idêntico ao que qualquer usuário esperaria de uma recuperação de senha
+// de verdade, mas esta página só limpa localStorage/sessionStorage do navegador e redireciona — sem
+// nenhum texto explicando isso, quem chegasse aqui por engano (ou com o redirect automático falhando
+// por algum motivo) ficava sem entender o que estava acontecendo e sem saída manual.
 const TRANSLATIONS = {
   pt: {
     clearing: 'Limpando cache e redirecionando...',

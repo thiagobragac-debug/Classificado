@@ -1,10 +1,8 @@
-name: Daily maintenance cron
+# Reserva, só manual: quem roda as rotinas todo dia é o próprio banco (tabela rotinas_diarias,
+# das 5h às 8h UTC). Use "Run workflow" se elas falharem. São as mesmas 8 rotas.
+name: Rotinas diárias (reserva)
 
 on:
-  schedule:
-    # Fora da hora cheia de propósito: os agendamentos do GitHub Actions em
-    # horários redondos (ex.: 0 5 * * *) sofrem os maiores atrasos/descartes.
-    - cron: '17 5 * * *'
   workflow_dispatch: {}
 
 # O token do GitHub neste job só lê o código.
@@ -13,21 +11,12 @@ permissions:
 
 jobs:
   daily-jobs:
-    name: expire-stale-subscriptions + enforce-ad-quota-deadlines + reconcile-promo-pricing + enforce-plan-expiration + archive-old-ads + notify-auction-winners
+    name: Oito rotinas diárias
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # F07 (auditoria 12/out/2026): antes cada passo tinha `continue-on-error: true`
-      # e `curl -sf` -- CRON_SECRET diferente do Render (401), env ausente (503),
-      # host trocado (404) ou 502 de cold start do Render Free deixavam o run VERDE
-      # todos os dias. Efeito direto na promoção "50% OFF": o reajuste ao preço cheio
-      # (reconcile-promo-pricing) nunca rodava e o desconto vazava para o 2º ciclo.
-      #
-      # Agora: (1) aquece o serviço (Render Free hiberna e a 1ª requisição leva ~50s);
-      # (2) cada chamada tem retry com espera; (3) valida status E corpo (o cron de
-      # reajuste responde 200 mesmo com reajustes que falharam -- o corpo diz quais);
-      # (4) os 4 jobs seguem independentes (um que falha não impede os outros), mas o
-      # job TERMINA em vermelho se qualquer um falhar, para o GitHub avisar por e-mail.
+      # Aquece o serviço (ele hiberna), repete cada chamada que falhar e confere status e corpo.
+      # Uma rotina que falha não impede as outras, mas o job termina em vermelho.
       - name: Rodar os jobs internos (falha o job se algum falhar)
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}

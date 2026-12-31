@@ -49,84 +49,13 @@
   margin-top: 2px;
 }
 
-/* Header Search */
-.header-search { flex: 1; max-width: 440px; position: relative; }
-.header-search input {
-  width: 100%; height: 38px;
-  background: var(--clr-bg-alt);
-  border: 1.5px solid var(--clr-border);
-  border-radius: var(--r-full);
-  padding: 0 var(--sp-4) 0 var(--sp-10);
-  font-size: var(--fs-sm); color: var(--clr-text);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
-  outline: none;
-}
-.header-search input::placeholder { color: var(--clr-text-light); }
-.header-search input:focus {
-  border-color: var(--clr-primary-mid);
-  background: white;
-  box-shadow: 0 0 0 3px rgba(34,197,94,.15);
-}
-.header-search .search-icon { position: absolute; left: var(--sp-3); top: 50%; transform: translateY(-50%); color: var(--clr-text-light); width: 16px; height: 16px; pointer-events: none; }
-
 /* ── Smart Autocomplete Dropdown ─────────────────────────── */
-.sac-dropdown {
-  display: none;
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  background: var(--clr-surface, #fff);
-  border: 1.5px solid var(--clr-border);
-  border-radius: 16px;
-  box-shadow: 0 16px 48px rgba(0,0,0,.14), 0 4px 12px rgba(0,0,0,.08);
-  z-index: 9999;
-  overflow: hidden;
-  animation: sacFadeIn .15s ease;
-  max-height: 380px;
-  overflow-y: auto;
-}
 @keyframes sacFadeIn {
   from { opacity: 0; transform: translateY(-6px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.sac-group-label {
-  padding: 10px 16px 4px;
-  font-size: .7rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--clr-text-light);
-}
-.sac-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  cursor: pointer;
-  transition: background .12s;
-}
-.sac-item:hover, .sac-item.sac-active {
-  background: rgba(34,197,94,.08);
-}
-.sac-emoji { font-size: 1.1rem; flex-shrink: 0; width: 24px; text-align: center; }
-.sac-text  { flex: 1; font-size: .875rem; color: var(--clr-text); }
-.sac-text mark { background: rgba(34,197,94,.25); color: inherit; border-radius: 3px; padding: 0 2px; }
-.sac-count { font-size: .72rem; color: var(--clr-text-light); white-space: nowrap; }
-.sac-go    { border-top: 1px solid var(--clr-border); margin-top: 4px; }
-.sac-go .sac-text { color: var(--clr-primary); }
 
 /* Mobile: full-width, below header */
-@media (max-width: 640px) {
-  .sac-dropdown {
-    position: fixed;
-    top: 64px;
-    left: 8px;
-    right: 8px;
-    border-radius: 16px;
-    max-height: 60vh;
-  }
-}
 
 
 /* Header Nav */
@@ -167,37 +96,6 @@
 .header-nav a[href="login.html"]::before,
 #header-avatar::before {
   display: none !important;
-}
-
-/* Oculta apenas "Planos" */
-html.is-logged-in a[href="planos.html"] {
-  display: none !important;
-}
-
-/* Transforma o link de login em Avatar via CSS imediatamente */
-html.is-logged-in .auth-wrapper a[href="login.html"] {
-  display: flex !important;
-  width: 40px; 
-  height: 40px;
-  border-radius: 50%;
-  background: var(--clr-primary, #16a34a) !important;
-  color: transparent !important; /* Esconde a palavra "Entrar" */
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  margin: 0;
-  position: relative;
-  text-decoration: none;
-  overflow: hidden;
-}
-
-/* O texto do avatar (Iniciais) */
-html.is-logged-in .auth-wrapper a[href="login.html"]::after {
-  content: var(--tc-user-ini, "U");
-  color: white;
-  position: absolute;
-  font-weight: 700;
-  font-size: .9rem;
 }
 /* Lang Toggle */
 .lang-toggle {

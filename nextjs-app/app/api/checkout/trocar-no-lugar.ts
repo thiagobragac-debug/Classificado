@@ -46,7 +46,6 @@ async function pagasSemAplicar({ supabase, adapter, existingActiveSub }: Pick<Tr
   return suspeitas.filter(p => !usadas.has(p.chave))
 }
 
-//
 // Quando dá pra trocar a MESMA assinatura na Stripe (gateway atual e
 // antigo são os dois Stripe), usa o suporte nativo de proration dela —
 // é o único gateway com essa API pronta. Upgrade cobra a diferença
@@ -59,39 +58,29 @@ async function pagasSemAplicar({ supabase, adapter, existingActiveSub }: Pick<Tr
 // diferentes, cai no caminho antigo: cancela a assinatura anterior e
 // cria uma nova.
 //
-// BUG CORRIGIDO (validação do zero, 4ª rodada): um cupom de 100% off
-// aplicado numa troca nativa entrava aqui com finalPrice=0 e
-// proration_behavior=always_invoice (upgrade) gravava unit_amount=0
-// como preço RECORRENTE PERMANENTE da assinatura na Stripe — sem
-// nenhum mecanismo de restaurar o preço depois. Confirmado ao vivo.
-// Excluir finalPrice<=0 daqui empurra pro caminho de baixo (cancela a
-// assinatura antiga de verdade + bypass local), que é o mesmo
-// tratamento que uma assinatura nova com cupom 100% já recebe.
-// BUG CORRIGIDO (validação do zero, rodada 6): Mercado Pago, Pagar.me e
-// Asaas ganharam updateSubscriptionPlan nesta rodada, mas nenhum deles
-// tem conceito de proração (não dá pra cobrar a diferença de upgrade na
-// hora como a Stripe faz) — por isso só entram aqui em DOWNGRADE
-// (!prorate). Upgrade nessas 3 gateways continua no fallback de
-// cancelar+recriar abaixo, que já cobra o preço cheio na hora (mesmo
-// comportamento de sempre, não piorou nem melhorou nesta rodada).
-// A decisão (trocaNoLugar, acima) vem de lib/gateways/index.ts, fonte única.
+// Um cupom de 100% off aplicado numa troca nativa entrava aqui com finalPrice=0 e
+// proration_behavior=always_invoice (upgrade) gravava unit_amount=0 como preço RECORRENTE PERMANENTE
+// da assinatura na Stripe — sem nenhum mecanismo de restaurar o preço depois. Confirmado ao vivo.
+// Excluir finalPrice<=0 daqui empurra pro caminho de baixo (cancela a assinatura antiga de verdade +
+// bypass local), que é o mesmo tratamento que uma assinatura nova com cupom 100% já recebe. Mercado
+// Pago, Pagar.me e Asaas ganharam updateSubscriptionPlan nesta rodada, mas nenhum deles tem conceito
+// de proração (não dá pra cobrar a diferença de upgrade na hora como a Stripe faz) — por isso só
+// entram aqui em DOWNGRADE (!prorate). Upgrade nessas 3 gateways continua no fallback de
+// cancelar+recriar abaixo, que já cobra o preço cheio na hora (mesmo comportamento de sempre, não
+// piorou nem melhorou nesta rodada). A decisão (trocaNoLugar, acima) vem de lib/gateways/index.ts,
+// fonte única.
 //
-// BUG CORRIGIDO (achado ao vivo, teste completo de pagamento, 2026-09-01):
-// uma assinatura Stripe (e o item de preço dela) fica travada na moeda da
-// 1ª cobrança — a API rejeita de verdade um items[0][price_data][currency]
-// diferente do já estabelecido ("The price specified only supports `brl`.
-// This doesn't match the expected currency: `usd`."), confirmado ao vivo
-// trocando PRO/USD -> Premium/BRL numa assinatura Stripe já existente.
-// gatewaySuportaTrocaNativa não olhava pra moeda — todo cliente
-// internacional trocando entre um plano com price_usd cadastrado e um
-// sem (ou entre dois com price_usd em moedas diferentes) caía num 502
-// determinístico ("Não foi possível trocar de plano"), preso pra sempre
-// nessa combinação até um admin igualar a moeda dos dois planos: mesmo
-// erro em toda nova tentativa, sem fallback. Quando a moeda muda, isto
-// não é mais "atualizar a mesma assinatura" — é uma assinatura NOVA (que
-// o fallback de cancelar-e-criar abaixo já sabe fazer, criando Customer/
-// Product novos na moeda certa), então basta excluir esse caso da
-// elegibilidade nativa em vez de tentar e falhar.
+// Uma assinatura Stripe (e o item de preço dela) fica travada na moeda da 1ª cobrança — a API rejeita
+// de verdade um items[0][price_data][currency] diferente do já estabelecido ("The price specified only
+// supports `brl`. This doesn't match the expected currency: `usd`."), confirmado ao vivo trocando
+// PRO/USD -> Premium/BRL numa assinatura Stripe já existente. gatewaySuportaTrocaNativa não olhava pra
+// moeda — todo cliente internacional trocando entre um plano com price_usd cadastrado e um sem (ou
+// entre dois com price_usd em moedas diferentes) caía num 502 determinístico ("Não foi possível trocar
+// de plano"), preso pra sempre nessa combinação até um admin igualar a moeda dos dois planos: mesmo
+// erro em toda nova tentativa, sem fallback. Quando a moeda muda, isto não é mais "atualizar a mesma
+// assinatura" — é uma assinatura NOVA (que o fallback de cancelar-e-criar abaixo já sabe fazer,
+// criando Customer/Product novos na moeda certa), então basta excluir esse caso da elegibilidade
+// nativa em vez de tentar e falhar.
 export async function trocarNoLugar({
   supabase, adapter, gatewayName, gatewayPlan, user, plan, cycle, currency, lang, checkoutId, tx,
   existingActiveSub, phantomSub, appliedCoupon, finalPrice, prorate, pagoNoCiclo, cobraDiferenca, diferenca,
@@ -105,9 +94,8 @@ export async function trocarNoLugar({
       }
     }
 
-    // BUG CORRIGIDO (validação de 2026-08-26): checkoutId (UUID que o
-    // CheckoutModal gera por abertura do modal) como nonce de
-    // idempotência — ver comentário em lib/gateways/types.ts.
+    // checkoutId (UUID que o CheckoutModal gera por abertura do modal) como nonce de idempotência —
+    // ver comentário em lib/gateways/types.ts.
     const idNoGateway = existingActiveSub.gateway_subscription_id!
     // O que uma tentativa anterior já cobrou é descontado desta. Sem conseguir conferir, nada é cobrado.
     let aproveitadas = diferenca > 0 ? await pagasSemAplicar({ supabase, adapter, existingActiveSub }) : []
@@ -138,20 +126,14 @@ export async function trocarNoLugar({
       return {}
     })
 
-    // BUG CORRIGIDO (validação do zero, rodada 6): condiciona o UPDATE ao
-    // status ainda ser o mesmo lido no topo desta requisição — fecha a
-    // mesma janela TOCTOU já corrigida em /api/subscriptions/cancel (um
-    // cancel concorrente rodando entre a leitura de existingActiveSub no
-    // topo desta requisição e este ponto). A chamada ao gateway já
-    // aconteceu (não dá pra desfazer de forma simples), então zero
-    // linhas afetadas aqui só vira um log — precisa de revisão manual,
-    // não bloqueia a resposta de sucesso pro usuário.
-    // BUG CORRIGIDO (achado ao vivo, varredura de segurança/
-    // confiabilidade, 2026-09-24): hardcoded pra 'active' — desde que
-    // existingActiveSub passou a incluir 'past_due' (mesma correção,
-    // ver comentário acima), esse guard sempre achava 0 linhas quando a
-    // assinatura original era 'past_due' (nunca virou 'active' antes),
-    // disparando o log de "revisão manual" numa condição normal, não
+    // Condiciona o UPDATE ao status ainda ser o mesmo lido no topo desta requisição — fecha a mesma
+    // janela TOCTOU já corrigida em /api/subscriptions/cancel (um cancel concorrente rodando entre a
+    // leitura de existingActiveSub no topo desta requisição e este ponto). A chamada ao gateway já
+    // aconteceu (não dá pra desfazer de forma simples), então zero linhas afetadas aqui só vira um log
+    // — precisa de revisão manual, não bloqueia a resposta de sucesso pro usuário. Hardcoded pra
+    // 'active' — desde que existingActiveSub passou a incluir 'past_due' (mesma correção, ver
+    // comentário acima), esse guard sempre achava 0 linhas quando a assinatura original era 'past_due'
+    // (nunca virou 'active' antes), disparando o log de "revisão manual" numa condição normal, não
     // numa corrida real. Usa o status realmente lido, não um literal.
     const { data: switchUpdateResult, error: gravarErr } = await comNovaTentativa(() => supabase.from('subscriptions').update({
       plan: plan.name,
@@ -160,35 +142,28 @@ export async function trocarNoLugar({
       billing_cycle: cycle,
       // Só a subida cobra agora; na descida o ciclo atual foi pago pelo preço antigo.
       paid_price: prorate ? finalPrice : pagoNoCiclo,
-      // BUG CORRIGIDO (validação do zero, 3ª rodada): current_period_end
-      // nunca era atualizado aqui — ficava com o valor da assinatura
-      // anterior à troca, o que é especialmente errado numa troca de
-      // CICLO (mensal↔anual), que a Stripe realinha de verdade.
+      // current_period_end nunca era atualizado aqui — ficava com o valor da assinatura anterior à
+      // troca, o que é especialmente errado numa troca de CICLO (mensal↔anual), que a Stripe realinha
+      // de verdade.
       ...(switchResult.currentPeriodEnd ? { current_period_end: switchResult.currentPeriodEnd } : {}),
-      // BUG CRÍTICO CORRIGIDO (revisão adversarial, 27/set/2026): sem
-      // isto, uma troca de plano nativa (upgrade/downgrade) dentro do 1o
-      // ciclo promocional do plano ANTIGO herdava promo_first_cycle_
-      // pending=true e promo_full_price do plano antigo — o webhook/cron
-      // de reajuste então reprecificava o plano NOVO com o preço cheio
-      // do plano ANTIGO, pra sempre (ex.: troca PRO->Premium com o
-      // desconto do PRO ainda pendente fazia o Premium ser reajustado
-      // pro preço cheio do PRO). A promoção nunca se aplica a uma troca
-      // de plano (promoAtiva já exige !isPlanSwitch, ver linha 315) —
-      // qualquer promoção pendente do plano antigo é encerrada aqui.
+      // Sem isto, uma troca de plano nativa (upgrade/downgrade) dentro do 1o ciclo promocional do
+      // plano ANTIGO herdava promo_first_cycle_pending=true e promo_full_price do plano antigo — o
+      // webhook/cron de reajuste então reprecificava o plano NOVO com o preço cheio do plano ANTIGO,
+      // pra sempre (ex.: troca PRO->Premium com o desconto do PRO ainda pendente fazia o Premium ser
+      // reajustado pro preço cheio do PRO). A promoção nunca se aplica a uma troca de plano
+      // (promoAtiva já exige !isPlanSwitch, ver linha 315) — qualquer promoção pendente do plano
+      // antigo é encerrada aqui.
       promo_first_cycle_pending: false,
       promo_full_price: null,
       updated_at: new Date().toISOString(),
     }).eq('id', existingActiveSub.id).eq('status', existingActiveSub.status).select('id'))
 
-    // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
-    // guarda abaixo detectava a corrida (0 linhas afetadas — outra
-    // operação, ex. um cancelamento concorrente, já mudou o status dessa
-    // assinatura) mas o bloco de sincronização de downgrade rodava
-    // incondicionalmente mesmo assim, sobrescrevendo profiles/
-    // user_secrets por cima do que a outra operação acabou de gravar.
-    // Detectar a corrida sem impedir a escrita seguinte não protegia
-    // nada — reproduzido em cenário de downgrade concorrente com
-    // cancelamento. Guarda agora bloqueia o bloco de entitlement inteiro.
+    // A guarda abaixo detectava a corrida (0 linhas afetadas — outra operação, ex. um cancelamento
+    // concorrente, já mudou o status dessa assinatura) mas o bloco de sincronização de downgrade
+    // rodava incondicionalmente mesmo assim, sobrescrevendo profiles/user_secrets por cima do que a
+    // outra operação acabou de gravar. Detectar a corrida sem impedir a escrita seguinte não protegia
+    // nada — reproduzido em cenário de downgrade concorrente com cancelamento. Guarda agora bloqueia o
+    // bloco de entitlement inteiro.
     const trocaAplicadaComSeguranca = !!switchUpdateResult && switchUpdateResult.length > 0
     // Sem a gravação, a compra NÃO é marcada como usada e o cliente não ouve que deu certo: a
     // nova tentativa encontra a diferença já paga (pagasSemAplicar) e não a cobra outra vez.
@@ -223,19 +198,14 @@ export async function trocarNoLugar({
       }
     }
 
-    // BUG CORRIGIDO (validação do zero, 4ª rodada — CRÍTICO): este
-    // bloco fazia DELETE do lock aqui, reabrindo a PK checkoutId pra um
-    // INSERT futuro. Um retry genuíno com o MESMO checkoutId depois do
-    // sucesso (ex.: resposta perdida por timeout, exatamente o cenário
-    // que motivou o design deste lock) passava pelo INSERT sem
-    // conflito, achava existingActiveSub.plan já igual ao alvo
-    // (isPlanSwitch=false) e caía em createSubscription — que SEMPRE
-    // cria Customer+Subscription novos e cobra na hora. Confirmado ao
-    // vivo, 3x de forma independente: segunda assinatura Stripe real
-    // criada e cobrada, assinatura original ficando ativa em paralelo.
-    // Marcar como status terminal (em vez de apagar) mantém a PK
-    // ocupada pra sempre — um retry com o mesmo checkoutId esbarra de
-    // novo no 23505, como deveria.
+    // Este bloco fazia DELETE do lock aqui, reabrindo a PK checkoutId pra um INSERT futuro. Um retry
+    // genuíno com o MESMO checkoutId depois do sucesso (ex.: resposta perdida por timeout, exatamente
+    // o cenário que motivou o design deste lock) passava pelo INSERT sem conflito, achava
+    // existingActiveSub.plan já igual ao alvo (isPlanSwitch=false) e caía em createSubscription — que
+    // SEMPRE cria Customer+Subscription novos e cobra na hora. Confirmado ao vivo, 3x de forma
+    // independente: segunda assinatura Stripe real criada e cobrada, assinatura original ficando ativa
+    // em paralelo. Marcar como status terminal (em vez de apagar) mantém a PK ocupada pra sempre — um
+    // retry com o mesmo checkoutId esbarra de novo no 23505, como deveria.
     const { error: marcaErr } = await comNovaTentativa(() => supabase.from('subscriptions').update({
       status: 'switch_applied',
       updated_at: new Date().toISOString(),
@@ -272,11 +242,9 @@ export async function trocarNoLugar({
       await supabase.rpc('revert_coupon_usage', { p_coupon_id: appliedCoupon.id, p_user_id: user.id })
     }
     await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
-    // BUG CORRIGIDO (validação de 2026-08-26): switchErr.message tinha
-    // o corpo cru da resposta de erro da Stripe concatenado direto no
-    // JSON devolvido ao cliente — incluía request_log_url (link do
-    // dashboard interno da Stripe) e o account ID do merchant. Loga o
-    // detalhe completo só no servidor; devolve mensagem genérica.
+    // switchErr.message tinha o corpo cru da resposta de erro da Stripe concatenado direto no JSON
+    // devolvido ao cliente — incluía request_log_url (link do dashboard interno da Stripe) e o account
+    // ID do merchant. Loga o detalhe completo só no servidor; devolve mensagem genérica.
     console.error('[Checkout] Failed to switch plan on existing subscription:', (switchErr as Error).message)
     // Recusa definitiva (ex.: fatura de proração recusada): 402, pro
     // modal rotacionar o checkoutId (a nonce de idempotência do update é

@@ -10,6 +10,7 @@ import { destinoDepoisDoLogin } from '@/lib/seguranca/safe-redirect'
 import { useLang } from '@/lib/idioma/lang-context'
 import { TurnstileWidget } from '@/components/TurnstileWidget'
 import { reenviarFormulario, useVerificacao } from '@/components/useVerificacao'
+import { BotaoGoogle } from './BotaoGoogle'
 
 // Cidade/UF a partir do CEP, para o perfil não nascer sem localização. Qualquer
 // falha devolve vazio: o cadastro nunca depende do ViaCEP.
@@ -42,7 +43,7 @@ interface RegisterFormProps {
   rascunho?: RascunhoCadastro
   aoDigitar?: (valores: RascunhoCadastro) => void
   onSetAlert: (msg: string, type: 'success' | 'error') => void
-  onSuccess: (email?: string) => void
+  onSuccess: (email: string) => void
 }
 
 // Mensagens de toast/resultado de submissão e aria-labels exclusivos deste
@@ -50,7 +51,9 @@ interface RegisterFormProps {
 // dicionário global I18N via t(), isso aqui cobre só o que faltava).
 const TRANSLATIONS = {
   pt: {
-    confirmEmail: 'Falta um passo: enviamos um link para o seu e-mail. Abra o e-mail e toque em "Confirmar e criar senha". Se não chegar em alguns minutos, olhe a caixa de spam.',
+    porQue: 'Pedimos o CPF ou CNPJ para identificar quem usa o site e o CEP para preencher sua cidade. O documento não aparece para outras pessoas.',
+    porQueOutro: 'Pedimos o documento para identificar quem usa o site. Ele não aparece para outras pessoas.',
+    senhaDepois: 'Você não cria a senha agora: enviamos um link para o seu e-mail e a senha é criada por ele.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT ou CI)',
     docOtherPh: 'Número do documento',
@@ -63,7 +66,9 @@ const TRANSLATIONS = {
     termsError: 'Para criar a conta, é preciso aceitar os Termos e a Política de Privacidade.',
   },
   es: {
-    confirmEmail: 'Falta un paso: enviamos un enlace a tu correo. Abre el correo y toca "Confirmar y crear contraseña". Si no llega en unos minutos, revisa el correo no deseado.',
+    porQue: 'Pedimos el CPF o CNPJ para identificar a quien usa el sitio y el CEP para completar tu ciudad. El documento no aparece para otras personas.',
+    porQueOutro: 'Pedimos el documento para identificar a quien usa el sitio. No aparece para otras personas.',
+    senhaDepois: 'No creas la contraseña ahora: te enviamos un enlace a tu correo y la contraseña se crea desde ahí.',
     country: 'País',
     docOther: 'Documento (CUIT, RUC, RUT o CI)',
     docOtherPh: 'Número de documento',
@@ -138,17 +143,14 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
       // fica sabendo pelo próprio e-mail.
       await signupWithEmail({ email: data.email, name: data.name, perfil, captchaToken: verificacao.token(), lang, destino: destinoDepoisDoLogin(searchParams) })
       onSuccess(data.email)
-      onSetAlert(tr.confirmEmail, 'success')
     } catch (err) {
-      // BUG CORRIGIDO (i18n): qualquer erro do Supabase vazava cru em inglês
-      // na UI — corrigido usando sempre a tradução local.
+      // Qualquer erro do Supabase vazava cru em inglês na UI — corrigido usando sempre a tradução
+      // local.
       //
-      // BUG CORRIGIDO (auditoria de segurança, 2026-08-31): a mensagem
-      // "este e-mail já está cadastrado" era um oráculo de enumeração de
-      // usuário — permitia testar uma lista de e-mails contra o cadastro e
-      // descobrir quais já têm conta na plataforma (útil para phishing
-      // direcionado). Login e reset de senha já usam mensagem genérica;
-      // cadastro agora segue o mesmo padrão.
+      // A mensagem "este e-mail já está cadastrado" era um oráculo de enumeração de usuário — permitia
+      // testar uma lista de e-mails contra o cadastro e descobrir quais já têm conta na plataforma
+      // (útil para phishing direcionado). Login e reset de senha já usam mensagem genérica; cadastro
+      // agora segue o mesmo padrão.
       console.error('[Register] Erro ao criar conta:', (err as Error).message)
       onSetAlert(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : tr.createError, 'error')
     } finally {
@@ -158,6 +160,8 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
   }
 
   return (
+    <>
+    <BotaoGoogle onSetAlert={onSetAlert} aoComecar={verificacao.cancelar} />
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <div className="form-group">
         <label htmlFor="reg-name" className="form-label">{t('auth_name')}</label>
@@ -199,6 +203,7 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
         <select id="reg-country" className="form-input" {...register('country')}>
           {PAISES.map(p => <option key={p.id} value={p.id}>{p[lang]}</option>)}
         </select>
+        <p style={{ fontSize: '0.82rem', lineHeight: 1.45, color: 'var(--clr-text-muted)', margin: '0.6rem 0 0' }}>{noBrasil ? tr.porQue : tr.porQueOutro}</p>
       </div>
 
       <div className="form-group">
@@ -216,13 +221,11 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
             {...register('doc')}
           />
         </div>
-        {/* BUG CORRIGIDO (usuário achou ao vivo, print do cadastro): este hint
-            repetia EXATAMENTE o mesmo texto do placeholder já visível dentro
-            do campo — redundância visual ("muito embolado"), ainda mais com
-            3 desses empilhados (doc/telefone/cep). sr-only preserva o valor
-            de acessibilidade (aria-describedby aponta pra cá; placeholder
-            some ao digitar e nem todo leitor de tela anuncia esse atributo)
-            sem duplicar o texto na tela pra quem enxerga. */}
+        {/* Este hint repetia EXATAMENTE o mesmo texto do placeholder já visível dentro do campo —
+            redundância visual ("muito embolado"), ainda mais com 3 desses empilhados
+            (doc/telefone/cep). sr-only preserva o valor de acessibilidade (aria-describedby aponta
+            pra cá; placeholder some ao digitar e nem todo leitor de tela anuncia esse atributo) sem
+            duplicar o texto na tela pra quem enxerga. */}
         <small id="reg-doc-hint" className="sr-only">{noBrasil ? '000.000.000-00' : tr.docOtherPh}</small>
         {errors.doc && <span id="reg-doc-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.doc.message}</span>}
       </div>
@@ -301,12 +304,14 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
         {errors.terms && <span id="reg-terms-error" role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', marginTop: '0.2rem', display: 'block' }}>{errors.terms.message}</span>}
       </div>
 
-      <TurnstileWidget key={verificacao.chave} {...verificacao.widget} />
+      <p style={{ fontSize: '0.88rem', lineHeight: 1.45, color: 'var(--clr-text-muted)', margin: '0 0 1rem' }}>{tr.senhaDepois}</p>
 
+      <TurnstileWidget key={verificacao.chave} {...verificacao.widget} />
 
       <button type="submit" className="btn btn--primary btn--lg" style={{ width: '100%', justifyContent: 'center', marginTop: '1.5rem' }} disabled={loading || verificacao.verificando}>
         {loading ? t('auth_register_ing') : verificacao.verificando ? t('auth_verificando') : t('auth_register_btn')}
       </button>
     </form>
+    </>
   )
 }

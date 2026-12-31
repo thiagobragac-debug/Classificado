@@ -58,10 +58,8 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       // card_token (gerado por POST /core/v5/tokens no navegador, com a
       // public_key) substitui os dados crus do cartão.
       //
-      // BUG CORRIGIDO (achado ao vivo contra o sandbox real, 2026-09-02):
-      // a doc do objeto "credit_card" (usado em pedidos/orders) diz que
-      // card_token é propriedade direta, não aninhada — mas em
-      // /subscriptions isso só vale pela metade. Testado empiricamente
+      // A doc do objeto "credit_card" (usado em pedidos/orders) diz que card_token é propriedade
+      // direta, não aninhada — mas em /subscriptions isso só vale pela metade. Testado empiricamente
       // (4 variações, cartão de teste "sucesso total" da Pagar.me
       // 4000000000000010):
       //   - card_token aninhado em `card` (como antes) -> 422, a API
@@ -90,33 +88,23 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
             billing_address: billingAddress
           }
 
-      // BUG CORRIGIDO (achado ao vivo contra o sandbox real, 2026-09-02 —
-      // primeira vez que este adapter foi testado com credenciais válidas):
-      // billing_type='exact_day' exige billing_day (dia do mês em que a
-      // cobrança recorrente acontece) — confirmado pela própria API real
-      // ("The billing_day field is required if the billing_type is equal
-      // to 'exact_day'"), toda criação de assinatura falhava com 422 sem
-      // esse campo. Usa o dia de hoje (assinatura começa e cobra todo mês
-      // no mesmo dia) — mesmo padrão de "cobra a partir de hoje" que
-      // stripe.ts/asaas.ts já usam.
-      // F14 (auditoria 12/out/2026) -- CONFIRMADO ao vivo no sandbox em 13/out:
-      // a API recusa billing_day > 28 com 422 ("must be less than or equal to
-      // 28"). Nos dias 29, 30 e 31 TODO checkout mensal falhava, e o adapter
-      // convertia o 422 em GatewayDeclinedError => "pagamento recusado" falso.
-      // Limitar a 28 também não serve: a 1ª fatura deixa de ser imediata
-      // (next_billing_at vai para o dia 28 seguinte e nada é cobrado agora).
-      // Nesses dias usa billing_type 'prepaid' (testado: cobra NA HORA e agenda a
-      // próxima para o mesmo dia do mês seguinte). O dia vem do calendário de
-      // Brasília (o servidor roda em UTC e, entre 21h e 24h BRT, já estaria no
-      // dia seguinte).
+      // billing_type='exact_day' exige billing_day (dia do mês em que a cobrança recorrente acontece)
+      // — confirmado pela própria API real ("The billing_day field is required if the billing_type is
+      // equal to 'exact_day'"), toda criação de assinatura falhava com 422 sem esse campo. Usa o dia
+      // de hoje (assinatura começa e cobra todo mês no mesmo dia) — mesmo padrão de "cobra a partir de
+      // hoje" que stripe.ts/asaas.ts já usam. F14 -- CONFIRMADO ao vivo no sandbox em 13/out: a API
+      // recusa billing_day > 28 com 422 ("must be less than or equal to 28"). Nos dias 29, 30 e 31
+      // TODO checkout mensal falhava, e o adapter convertia o 422 em GatewayDeclinedError =>
+      // "pagamento recusado" falso. Limitar a 28 também não serve: a 1ª fatura deixa de ser imediata
+      // (next_billing_at vai para o dia 28 seguinte e nada é cobrado agora). Nesses dias usa
+      // billing_type 'prepaid' (testado: cobra NA HORA e agenda a próxima para o mesmo dia do mês
+      // seguinte). O dia vem do calendário de Brasília (o servidor roda em UTC e, entre 21h e 24h BRT,
+      // já estaria no dia seguinte).
       const billingDay = diaDoMesBrasil()
-      // BUG CORRIGIDO (achado ao vivo no sandbox real, 2026-10-03): 'exact_day'
-      // só aceita interval 'month' ("The billing type exact_day allows only
-      // the 'month' as type interval") -- toda assinatura ANUAL pelo Pagar.me
-      // falhava com 502. 'prepaid' (cobra no início de cada período, sem
-      // billing_day) aceita 'year'; testado: assinatura ativa, ciclo anual
-      // faturado na hora.
-      // Com dias já pagos a assinatura nasce 'future', sem fatura, e a primeira
+      // 'exact_day' só aceita interval 'month' ("The billing type exact_day allows only the 'month' as
+      // type interval") -- toda assinatura ANUAL pelo Pagar.me falhava com 502. 'prepaid' (cobra no
+      // início de cada período, sem billing_day) aceita 'year'; testado: assinatura ativa, ciclo anual
+      // faturado na hora. Com dias já pagos a assinatura nasce 'future', sem fatura, e a primeira
       // cobrança sai em start_at (conferido na loja de teste; a hora é ignorada).
       const billingFields = plan.primeiraCobranca
         ? { billing_type: 'prepaid' as const, start_at: plan.primeiraCobranca }
@@ -165,17 +153,13 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         headers: {
           'Authorization': basicAuth,
           'Content-Type': 'application/json',
-          // CORRIGIDO (verificação contra a doc oficial, 2026-08-24): o
-          // comentário aqui afirmava que "a doc confirma suporte a este
-          // header" neste endpoint especificamente — não é bem isso. A doc
-          // de idempotência (docs.pagar.me/docs/o-que-é) documenta
-          // "Idempotency-Key" como mecanismo GERAL da API (chave expira 24h
-          // em produção, 5min em sandbox; requisição concorrente com a
-          // mesma chave devolve 409), mas as páginas de referência OpenAPI
-          // do próprio endpoint de criar assinatura não listam esse header
-          // como parâmetro. Mantido por ser uma proteção razoável e de baixo
-          // risco (evita cobrar duas vezes num retry de rede), só não é
-          // "confirmado por escrito" para /subscriptions especificamente.
+          // O comentário aqui afirmava que "a doc confirma suporte a este header" neste endpoint
+          // especificamente — não é bem isso. A doc de idempotência (docs.pagar.me/docs/o-que-é)
+          // documenta "Idempotency-Key" como mecanismo GERAL da API (chave expira 24h em produção,
+          // 5min em sandbox; requisição concorrente com a mesma chave devolve 409), mas as páginas de
+          // referência OpenAPI do próprio endpoint de criar assinatura não listam esse header como
+          // parâmetro. Mantido por ser uma proteção razoável e de baixo risco (evita cobrar duas vezes
+          // num retry de rede), só não é "confirmado por escrito" para /subscriptions especificamente.
           'Idempotency-Key': `pagarme-sub-${subscriptionId}`,
         },
         body: JSON.stringify(body)
@@ -191,14 +175,11 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
 
       const data = await response.json()
 
-      // BUG CRÍTICO CORRIGIDO (achado ao vivo no sandbox real, 2026-10-03): a
-      // Pagar.me responde HTTP 200 e CRIA a assinatura mesmo quando a 1ª
-      // cobrança é recusada -- o sinal é `status: 'failed'` no corpo (a fatura
-      // e a cobrança também ficam 'failed'). Sem esta checagem o checkout
-      // devolvia sucesso: o cliente via "assinatura ativada", a linha local
-      // ficava 'pending' sem nunca ativar e o cupom era consumido sem
-      // reversão. Tratar como falha faz a rota apagar o lock, reverter o
-      // cupom e devolver o erro amigável (mesmo caminho de qualquer recusa).
+      // A Pagar.me responde HTTP 200 e CRIA a assinatura mesmo quando a 1ª cobrança é recusada -- o
+      // sinal é `status: 'failed'` no corpo (a fatura e a cobrança também ficam 'failed'). Sem esta
+      // checagem o checkout devolvia sucesso: o cliente via "assinatura ativada", a linha local ficava
+      // 'pending' sem nunca ativar e o cupom era consumido sem reversão. Tratar como falha faz a rota
+      // apagar o lock, reverter o cupom e devolver o erro amigável (mesmo caminho de qualquer recusa).
       if (data.status === 'failed') {
         try {
           const cancel = await fetch(`https://api.pagar.me/core/v5/subscriptions/${data.id}`, {
@@ -227,16 +208,10 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
     },
     
     async validateWebhook(body, headers, secret) {
-      // RESOLVIDO (confirmado ao vivo no painel real da Pagar.me,
-      // 2026-09-02 — a rodada de 24/08 tinha varrido só a documentação
-      // pública e não achado nada; o mecanismo real só aparece na TELA de
-      // cadastro de webhook, atrás de um toggle "Habilitar autenticação",
-      // nunca documentado publicamente). Não é HMAC nenhum: é HTTP Basic
-      // Auth simples ("Usuário do Webhook" + "Senha do Webhook" na UI deles)
-      // — a Pagar.me manda `Authorization: Basic base64(usuario:senha)` na
-      // notificação. `pagarme_webhook_secret` agora guarda os dois valores
-      // juntos no formato `usuario:senha` (mesmo texto que se cola direto
-      // da UI deles, sem transformação).
+      // RESOLVIDO. Não é HMAC nenhum: é HTTP Basic Auth simples ("Usuário do Webhook" + "Senha do
+      // Webhook" na UI deles) — a Pagar.me manda `Authorization: Basic base64(usuario:senha)` na
+      // notificação. `pagarme_webhook_secret` agora guarda os dois valores juntos no formato
+      // `usuario:senha` (mesmo texto que se cola direto da UI deles, sem transformação).
       if (!secret || !secret.includes(':')) {
         throw new Error('Pagar.me webhook secret not configured (esperado usuario:senha). Rejecting webhook.')
       }
@@ -253,14 +228,12 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       let type: WebhookEvent['type'] = 'unknown'
       const dataObj = event.data || {}
 
-      // BUG CRÍTICO CORRIGIDO: para eventos charge.* (event.data = objeto
-      // Cobrança), a doc oficial confirma que Charge NÃO tem campo
-      // 'subscription' nem 'subscription_id' — só o objeto Fatura (Invoice,
-      // em event.data.invoice) tem 'subscription'. A condição antiga
-      // (`event.data?.subscription`) era sempre falsa para charge.*, então
-      // ativação/renovação via esse evento nunca era reconhecida e caía
-      // silenciosamente em 'unknown'. Só invoice.paid/invoice.payment_failed
-      // funcionavam, porque ali event.data já É o Invoice.
+      // Para eventos charge.* (event.data = objeto Cobrança), a doc oficial confirma que Charge NÃO
+      // tem campo 'subscription' nem 'subscription_id' — só o objeto Fatura (Invoice, em
+      // event.data.invoice) tem 'subscription'. A condição antiga (`event.data?.subscription`) era
+      // sempre falsa para charge.*, então ativação/renovação via esse evento nunca era reconhecida e
+      // caía silenciosamente em 'unknown'. Só invoice.paid/invoice.payment_failed funcionavam, porque
+      // ali event.data já É o Invoice.
       const subscriptionRef = dataObj.subscription || dataObj.invoice?.subscription
 
       // Pagar.me v5 real event names (lista completa de docs.pagar.me/
@@ -530,46 +503,35 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       const response = await fetch(`https://api.pagar.me/core/v5/subscriptions/${gatewaySubscriptionId}`, {
         method: 'DELETE',
         headers: { 'Authorization': basicAuth, 'Content-Type': 'application/json' },
-        // BUG CORRIGIDO: o nome documentado é 'cancel_pending_invoices', e vai
-        // no CORPO da requisição DELETE — não '?cancel_pending=true' na
-        // query string. APIs REST costumam ignorar parâmetro de query
-        // desconhecido em silêncio, então a chamada antiga "funcionava"
-        // (DELETE retornava 200) mas nunca controlava de fato esse
-        // comportamento — o resultado real dependia só do valor default
+        // O nome documentado é 'cancel_pending_invoices', e vai no CORPO da requisição DELETE — não
+        // '?cancel_pending=true' na query string. APIs REST costumam ignorar parâmetro de query
+        // desconhecido em silêncio, então a chamada antiga "funcionava" (DELETE retornava 200) mas
+        // nunca controlava de fato esse comportamento — o resultado real dependia só do valor default
         // (true) que a própria Pagar.me já usa quando o campo não é enviado.
         body: JSON.stringify({ cancel_pending_invoices: true }),
       })
 
-      // Mesma correção idempotente aplicada nos 4 adapters (achado ao vivo,
-      // 2026-09-01, ver comentário equivalente em stripe.ts): se o gateway já
-      // não tem essa assinatura, o objetivo (parar de cobrar) já está
-      // cumprido.
+      // Mesma correção idempotente aplicada nos 4 adapters: se o gateway já não tem essa assinatura, o
+      // objetivo (parar de cobrar) já está cumprido.
       //
-      // BUG CORRIGIDO (primeiro teste ao vivo real deste adapter contra o
-      // sandbox, 2026-09-02): ao contrário dos outros 3 gateways (que
-      // respondem 404 pra "assinatura já não existe"), a Pagar.me responde
-      // **412 Precondition Failed** com {"message":"This subscription is
-      // canceled."} quando a assinatura já está cancelada — reproduzido ao
-      // vivo cancelando a mesma assinatura de teste 2x seguidas. O check só
-      // com 404 (copiado dos outros adapters sem validar contra a API real
-      // desta) nunca teria pego esse caso — reativação de assinatura
-      // (admin, flip de status local) travaria aqui exatamente como o bug
-      // original (já corrigido nos outros 3) descrevia.
+      // Ao contrário dos outros 3 gateways (que respondem 404 pra "assinatura já não existe"), a
+      // Pagar.me responde **412 Precondition Failed** com {"message":"This subscription is canceled."}
+      // quando a assinatura já está cancelada — reproduzido ao vivo cancelando a mesma assinatura de
+      // teste 2x seguidas. O check só com 404 (copiado dos outros adapters sem validar contra a API
+      // real desta) nunca teria pego esse caso — reativação de assinatura (admin, flip de status
+      // local) travaria aqui exatamente como o bug original (já corrigido nos outros 3) descrevia.
       if (!response.ok && response.status !== 404 && response.status !== 412) {
         throw new Error(`Pagar.me cancel error: ${await response.text()}`)
       }
     },
 
-    // BUG CORRIGIDO (validação do zero, rodada 6): sem este método, toda
-    // troca de plano na Pagar.me caía no fallback de cancelar a assinatura
-    // antiga e criar uma nova — cobrando o preço cheio na hora, mesmo em
-    // DOWNGRADE (contradizendo o FAQ de /planos). A Pagar.me v5 documenta
-    // PATCH /core/v5/subscriptions/{id}/items/{item_id} pra atualizar o
-    // pricing_scheme de um item de assinatura já existente, sem gerar
-    // cobrança imediata — só muda o valor cobrado no PRÓXIMO ciclo. Como a
-    // Pagar.me não tem conceito de proração exposto aqui, `prorate` é
-    // ignorado de propósito (igual MP/Asaas) — checkout/route.ts só usa este
-    // caminho pra DOWNGRADE nesta gateway.
+    // Sem este método, toda troca de plano na Pagar.me caía no fallback de cancelar a assinatura
+    // antiga e criar uma nova — cobrando o preço cheio na hora, mesmo em DOWNGRADE (contradizendo o
+    // FAQ de /planos). A Pagar.me v5 documenta PATCH /core/v5/subscriptions/{id}/items/{item_id} pra
+    // atualizar o pricing_scheme de um item de assinatura já existente, sem gerar cobrança imediata —
+    // só muda o valor cobrado no PRÓXIMO ciclo. Como a Pagar.me não tem conceito de proração exposto
+    // aqui, `prorate` é ignorado de propósito (igual MP/Asaas) — checkout/route.ts só usa este caminho
+    // pra DOWNGRADE nesta gateway.
     //
     // ⚠️ NÃO TESTADO AO VIVO: as credenciais de Pagar.me configuradas neste
     // ambiente são inválidas/placeholder (achado conhecido, não é bug deste
@@ -589,11 +551,9 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         throw new Error('Pagar.me: assinatura existente sem item — não é possível trocar o preço.')
       }
 
-      // BUG CORRIGIDO (primeiro teste ao vivo real deste adapter contra o
-      // sandbox, 2026-09-02): faltava `status` no corpo — confirmado pela
-      // própria API real ("The status field is required"), toda troca de
-      // plano falhava com 422. Mantém o item ativo (não é uma pausa/
-      // cancelamento de item, só troca de preço/descrição).
+      // Faltava `status` no corpo — confirmado pela própria API real ("The status field is required"),
+      // toda troca de plano falhava com 422. Mantém o item ativo (não é uma pausa/cancelamento de
+      // item, só troca de preço/descrição).
       const patchRes = await fetch(`https://api.pagar.me/core/v5/subscriptions/${gatewaySubscriptionId}/items/${itemId}`, {
         method: 'PUT',
         headers: { 'Authorization': basicAuth, 'Content-Type': 'application/json' },

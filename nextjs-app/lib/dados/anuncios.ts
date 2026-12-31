@@ -34,8 +34,7 @@ export interface AdPayload {
 export async function createAd(payload: AdPayload) {
   const session = await getSession();
   if (!session) throw new Error('Not authenticated');
-  // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
-  // a policy de INSERT em ads agora exige e-mail confirmado (migration
+  // A policy de INSERT em ads agora exige e-mail confirmado (migration
   // 20260925231000) — sem este pré-check, o usuário via só o erro cru de
   // RLS ("new row violates row-level security policy") em vez de uma
   // mensagem que explica o motivo real.
@@ -50,13 +49,11 @@ export async function createAd(payload: AdPayload) {
   };
 
   if (safePayload.description) {
-    // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): DOMPurify.sanitize()
-    // sem config usa a allowlist DEFAULT da lib — bem mais permissiva que o
-    // necessário aqui (mantém <img>, <table>, <h1>, atributo style etc.).
-    // Hoje isso só não vira XSS porque a leitura pública (anuncio/[id]/page.tsx)
-    // re-sanitiza com allowlist restrita antes de renderizar — mas depender de
-    // um único choke point de leitura é frágil. Usa a mesma allowlist restrita
-    // do resto do projeto (lib/seguranca/sanitize.ts), escrita e leitura consistentes.
+    // DOMPurify.sanitize() sem config usa a allowlist DEFAULT da lib — bem mais permissiva que o
+    // necessário aqui (mantém <img>, <table>, <h1>, atributo style etc.). Hoje isso só não vira XSS
+    // porque a leitura pública (anuncio/[id]/page.tsx) re-sanitiza com allowlist restrita antes de
+    // renderizar — mas depender de um único choke point de leitura é frágil. Usa a mesma allowlist
+    // restrita do resto do projeto (lib/seguranca/sanitize.ts), escrita e leitura consistentes.
     const { sanitizeHtml } = await import('@/lib/seguranca/sanitize');
     safePayload.description = sanitizeHtml(safePayload.description);
   }

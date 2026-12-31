@@ -79,14 +79,11 @@ export default function AbaMarca({ logoUrl, logoPreviewError, setLogoPreviewErro
         </div>
       </FieldGroup>
 
-      {/* GAP CORRIGIDO (achado ao vivo pelo usuário): os 3 ícones
-          sociais no rodapé (Footer.tsx) foram removidos antes por
-          apontarem pra href="#" — reintroduzidos aqui, condicionados
-          a existir uma URL real configurada (ícone só aparece
-          quando preenchido, nunca mais um link morto). Chaves
-          simples em platform_settings (URL pública, não é
-          segredo) — sincronizam pro rodapé via o mesmo mecanismo
-          de localStorage que Header.tsx já usa pra tc_logo_url. */}
+      {/* Os 3 ícones sociais no rodapé (Footer.tsx) foram removidos antes por apontarem pra
+          href="#" — reintroduzidos aqui, condicionados a existir uma URL real configurada (ícone só
+          aparece quando preenchido, nunca mais um link morto). Chaves simples em platform_settings
+          (URL pública, não é segredo) — sincronizam pro rodapé via o mesmo mecanismo de
+          localStorage que Header.tsx já usa pra tc_logo_url. */}
       <p className="cfg-section-title" style={{ marginTop: '2rem' }}>Dados da empresa</p>
       <p className="cfg-hint" style={{ marginTop: '-0.5rem', marginBottom: '1rem' }}>
         Aparecem no rodapé do site, nos Termos, na Privacidade e no Contato. Só entram no ar com razão social e CNPJ válido.

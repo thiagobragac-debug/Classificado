@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { parseEventDate, eventoEncerrado, compararAgenda, ultimoDiaDoEvento } from './event-date';
+import { parseEventDate, eventoEncerrado, compararAgenda, ultimoDiaDoEvento, dataDoEvento } from './event-date';
 
-// Cobertura de regressão pros bugs documentados nos comentários de
-// event-date.ts — nenhum destes tinha teste automatizado antes (achado numa
-// revisão de cobertura de testes, 2026-09-26): cada um só foi descoberto ao
-// vivo, em produção ou em "teste de estresse final", e nada impedia uma
-// mudança futura na regex de reintroduzir o mesmo bug sem ninguém notar.
+// Cobertura de regressão pros bugs documentados nos comentários de event-date.ts — nenhum destes tinha
+// teste automatizado antes: cada um só foi descoberto ao vivo, em produção ou em "teste de estresse
+// final", e nada impedia uma mudança futura na regex de reintroduzir o mesmo bug sem ninguém notar.
 
 describe('parseEventDate', () => {
   it('parseia data ISO diretamente (auction_events.date)', () => {
@@ -23,8 +21,7 @@ describe('parseEventDate', () => {
     expect(parseEventDate('12 de Xyzembro 2026')).toBeNaN();
   });
 
-  // BUG CORRIGIDO (comentário original: \D*? não-greedy) -- com \D+ (greedy)
-  // o regex casava "ril" em vez de "Abril" e quebrava a extração do mês.
+  // Com \D+ (greedy) o regex casava "ril" em vez de "Abril" e quebrava a extração do mês.
   it('extrai o mês corretamente mesmo com conectivo "de" antes do nome (não cai no bug do \\D+ guloso)', () => {
     const t = parseEventDate('28 de Abril a 06 de Maio', 0);
     const d = new Date(t);
@@ -32,10 +29,9 @@ describe('parseEventDate', () => {
     expect(d.getDate()).toBe(28); // pega o PRIMEIRO dia do intervalo
   });
 
-  // BUG CORRIGIDO (teste de estresse final, 2026-09-02): intervalo "D1 a D2 de
-  // Mês" (mesmo mês pros dois lados) escolhia o dia de FIM em vez do de
-  // INÍCIO, porque \D*? não atravessa dígito e o regex genérico recuava até
-  // o segundo número. Regressão direta desse achado.
+  // Intervalo "D1 a D2 de Mês" (mesmo mês pros dois lados) escolhia o dia de FIM em vez do de INÍCIO,
+  // porque \D*? não atravessa dígito e o regex genérico recuava até o segundo número. Regressão direta
+  // desse achado.
   it('intervalo "D1 a D2 de Mês" (mesmo mês) pega o dia de INÍCIO, não o de fim', () => {
     const t = parseEventDate('15 a 18 de Agosto', 0);
     const d = new Date(t);
@@ -162,5 +158,17 @@ describe('formatos que o admin pode digitar', () => {
     expect(br(parseEventDate(v, em('2026-12-20')))).toBe('2026-12-28');
     expect(br(parseEventDate('15 de agosto', em('2027-01-02')))).toBe('2027-08-15');
     expect(br(parseEventDate('12 de janeiro', em('2026-12-20')))).toBe('2027-01-12');
+  });
+});
+
+describe('dataDoEvento', () => {
+  it.each([
+    ['30 ago - 7 set 2026', '30 ago - 7 sept 2026'],
+    ['28 de Abril a 06 de Maio', '28 de Abril a 06 de mayo'],
+    ['10, 11 e 12 de Março de 2027', '10, 11 y 12 de marzo de 2027'],
+    ['1 - 5 fev 2027', '1 - 5 feb 2027'],
+  ])('%s em espanhol', (pt, es) => {
+    expect(dataDoEvento(pt, 'es')).toBe(es);
+    expect(dataDoEvento(pt, 'pt')).toBe(pt);
   });
 });
