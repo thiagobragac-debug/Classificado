@@ -5,6 +5,7 @@ import { useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import { useState, useEffect, useRef } from 'react';
 import { getSupabase } from '@/lib/supabase';
 import { X, CheckCircle, AlertTriangle } from 'lucide-react';
+import { prenderTab } from '@/lib/telas/prender-tab';
 import { useLang } from '@/lib/idioma/lang-context';
 
 interface AdReportModalProps {
@@ -111,6 +112,7 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
         'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
       ) ?? null;
 
+    const anterior = document.activeElement as HTMLElement | null;
     getFocusable()?.[0]?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -118,22 +120,15 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
         handleClose();
         return;
       }
-      if (e.key !== 'Tab') return;
-      const focusable = getFocusable();
-      if (!focusable || focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey) {
-        if (document.activeElement === first) { e.preventDefault(); last.focus(); }
-      } else {
-        if (document.activeElement === last) { e.preventDefault(); first.focus(); }
-      }
+      // Contava o botão desativado como último: o Tab saía da janela.
+      prenderTab(e, containerRef.current);
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = '';
       document.removeEventListener('keydown', handleKeyDown);
+      anterior?.focus?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);

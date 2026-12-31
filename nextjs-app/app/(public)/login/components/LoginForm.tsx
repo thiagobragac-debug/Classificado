@@ -25,6 +25,8 @@ interface LoginFormProps {
 const TRANSLATIONS = {
   pt: {
     loginError: 'Erro ao fazer login.',
+    bloqueada: 'Esta conta está suspensa. Para pedir uma revisão, escreva para seguranca@tauzeclass.com.br.',
+    muitas: 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
     semConexao: 'Sem conexão com a internet. Verifique o sinal e tente de novo.',
     notConfirmed: 'Confirme seu e-mail antes de entrar: abra o link que enviamos. Não achou? Veja no spam ou peça outro abaixo.',
     resend: 'Reenviar e-mail de confirmação',
@@ -35,6 +37,8 @@ const TRANSLATIONS = {
   },
   es: {
     loginError: 'Error al iniciar sesión.',
+    bloqueada: 'Esta cuenta está suspendida. Para pedir una revisión, escribe a seguranca@tauzeclass.com.br.',
+    muitas: 'Demasiados intentos seguidos. Espera unos minutos e inténtalo de nuevo.',
     semConexao: 'Sin conexión a internet. Verifica la señal e intenta de nuevo.',
     notConfirmed: 'Confirma tu correo antes de ingresar: abre el enlace que te enviamos. ¿No lo encuentras? Revisa el correo no deseado o pide otro abajo.',
     resend: 'Reenviar correo de confirmación',
@@ -99,7 +103,11 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '', a
           // Sem rede, o navegador falha antes de o servidor responder.
           : !navigator.onLine || /failed to fetch|networkerror|load failed/i.test((err as Error).message || '')
             ? tr.semConexao
-            : tr.loginError
+            : (err as { code?: string }).code === 'user_banned'
+              ? tr.bloqueada
+              : (err as { status?: number }).status === 429
+                ? tr.muitas
+                : tr.loginError
       onSetAlert(msg, 'error')
       setLoading(false)
       verificacao.renovar()

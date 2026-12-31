@@ -5,7 +5,7 @@ import { ajustarRegiaoAoConsentimento, detectLocation } from './useGeoLocation'
 
 const CHAVE = 'user_loc_v9_pt'
 const guardado = JSON.stringify({ ts: Date.now(), loc: { city: 'Uberaba', state: 'Minas Gerais', country: 'Brasil' } })
-const limpar = (nome: string) => { document.cookie = `${nome}=; Path=/; Max-Age=0` }
+const limpar = (nome: string) => { document.cookie = `${nome}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT` }
 
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear(); limpar('tc_cookies'); limpar('user_geo_v1')

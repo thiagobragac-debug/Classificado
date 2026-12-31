@@ -16,7 +16,7 @@ const MAX_MESSAGE_LENGTH = 1000;
 const TRANSLATIONS = {
   pt: {
     placeholder: 'Olá! Tenho interesse neste anúncio e gostaria de mais informações...',
-    needLogin: 'Você precisa estar logado para enviar mensagens.',
+    needLogin: 'Entre na sua conta para enviar mensagens.',
     loginCta: 'Fazer login',
     rateLimited: 'Você chegou ao limite de mensagens por hora (20 no total, 8 para a mesma pessoa). Seu texto continua aqui: envie de novo em até 1 hora.',
     unavailable: 'Esta conta não está mais disponível e não recebe mensagens.',

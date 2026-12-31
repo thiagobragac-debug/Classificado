@@ -30,7 +30,7 @@ it('Esc na pergunta fecha só a pergunta; a janela de baixo fica', async () => {
   fireEvent.input(screen.getByLabelText('Código'), { target: { value: 'X' } })
   esc(screen.getByRole('dialog'))
   await screen.findByRole('alertdialog')
-  esc(screen.getByText('Cancelar'))
+  esc(screen.getByText('Voltar'))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   await act(async () => { await new Promise(r => setTimeout(r, 30)) })
   expect(screen.queryByRole('alertdialog')).toBeNull()

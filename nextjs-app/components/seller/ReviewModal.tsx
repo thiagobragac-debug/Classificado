@@ -14,7 +14,7 @@ const TRANSLATIONS = {
   pt: {
     selectStar: 'Selecione pelo menos 1 estrela.',
     entrar: 'Entrar para avaliar',
-    mustBeLoggedIn: 'Você precisa estar logado para avaliar.',
+    mustBeLoggedIn: 'Entre na sua conta para avaliar.',
     alreadyReviewed: 'Você já avaliou este vendedor.',
     cannotReviewSelf: 'Você não pode avaliar a si mesmo.',
     genericError: 'Erro ao enviar avaliação',

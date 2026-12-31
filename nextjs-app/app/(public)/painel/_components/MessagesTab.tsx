@@ -17,6 +17,8 @@ const TRANSLATIONS = {
     typeMessage: 'Digite sua mensagem…', send: 'Enviar',
     unavailable: 'Esta conta não está mais disponível e não recebe mensagens.',
     sendError: 'Erro ao enviar mensagem.',
+    semConexao: 'Sem conexão com a internet. A mensagem continua aqui: tente de novo quando o sinal voltar.',
+    longa: (n: number) => `${n} de 1.000 letras. Encurte a mensagem para enviar.`,
     rateLimited: 'Você chegou ao limite de mensagens por hora (20 no total, 8 para a mesma pessoa). Seu texto continua aqui: envie de novo em até 1 hora.',
     noMessages: 'Nenhuma mensagem', noConversations: 'Você ainda não tem conversas.',
     back: 'Voltar',
@@ -31,6 +33,8 @@ const TRANSLATIONS = {
     typeMessage: 'Escribe tu mensaje…', send: 'Enviar',
     unavailable: 'Esta cuenta ya no está disponible y no recibe mensajes.',
     sendError: 'Error al enviar el mensaje.',
+    semConexao: 'Sin conexión a internet. El mensaje sigue aquí: inténtalo de nuevo cuando vuelva la señal.',
+    longa: (n: number) => `${n} de 1.000 letras. Acorta el mensaje para enviarlo.`,
     rateLimited: 'Llegaste al límite de mensajes por hora (20 en total, 8 para la misma persona). Tu texto sigue aquí: envíalo de nuevo en hasta 1 hora.',
     noMessages: 'Ningún mensaje', noConversations: 'Todavía no tienes conversaciones.',
     back: 'Volver',
@@ -61,8 +65,8 @@ interface Mensagem {
   content: string;
   created_at: string;
   read_at: string | null;
-  sender?: { name?: string | null; display_name?: string | null } | null;
-  receiver?: { name?: string | null; display_name?: string | null } | null;
+  sender?: { name?: string | null } | null;
+  receiver?: { name?: string | null } | null;
   ads?: { title_pt?: string | null; title_es?: string | null; slug?: string | null; status?: string | null } | null;
 }
 
@@ -156,7 +160,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
           key,
           adId: msg.ad_id,
           otherId,
-          otherName: otherProfile?.display_name || otherProfile?.name || t.user,
+          otherName: otherProfile?.name || t.user,
           // Checava title_pt primeiro sem olhar o idioma ativo — com ES selecionado, um anúncio com
           // title_es preenchido continuava mostrando o título em português na lista de conversas.
           // Mesmo padrão de fallback já usado em AdCard.tsx (title_es só se existir, senão title_pt).
@@ -178,7 +182,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
     const txt = inputMsg.trim();
     // O ref trava na hora; o estado só valeria no próximo desenho e o Enter
     // duplo mandava duas vezes.
-    if (!txt || !activeKey || enviandoRef.current) return;
+    if (!txt || txt.length > 1000 || !activeKey || enviandoRef.current) return;
     enviandoRef.current = true;
     const chave = activeKey;
     const conv = conversations[chave];
@@ -191,7 +195,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
       setRascunhos(r => (r[chave]?.trim() === txt ? { ...r, [chave]: '' } : r));
     } catch (err) {
       const motivo = err instanceof SendMessageError ? err.reason : '';
-      showToast(motivo === 'rate_limited' ? t.rateLimited : motivo === 'receiver_unavailable' ? t.unavailable : t.sendError, 'error');
+      showToast(motivo === 'rate_limited' ? t.rateLimited : motivo === 'receiver_unavailable' ? t.unavailable : !navigator.onLine || /failed to fetch|networkerror|load failed/i.test((err as Error)?.message || '') ? t.semConexao : t.sendError, 'error');
     } finally {
       enviandoRef.current = false;
       setSending(false);
@@ -282,6 +286,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
             })}
             <div ref={fimRef} />
           </div>
+          {inputMsg.trim().length > 1000 && <p role="alert" style={{ margin: 0, padding: '.5rem 1.25rem 0', fontSize: '.85rem', color: 'var(--clr-error)' }}>{t.longa(inputMsg.trim().length)}</p>}
           <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', padding: '.75rem 1.25rem', borderTop: '1px solid var(--clr-border-light)', background: 'var(--clr-bg)' }}>
             <textarea
               value={inputMsg}
@@ -295,11 +300,11 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
             <button 
               onClick={sendMsg}
               aria-label={t.send}
-              disabled={sending || !inputMsg.trim()}
+              disabled={sending || !inputMsg.trim() || inputMsg.trim().length > 1000}
               style={{ 
                 width: 42, height: 42, borderRadius: '50%', background: 'var(--clr-primary-mid)', color: '#fff', 
                 border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', 
-                cursor: 'pointer', flexShrink: 0, opacity: (sending || !inputMsg.trim()) ? 0.6 : 1 
+                cursor: 'pointer', flexShrink: 0, opacity: (sending || !inputMsg.trim() || inputMsg.trim().length > 1000) ? 0.6 : 1 
               }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>

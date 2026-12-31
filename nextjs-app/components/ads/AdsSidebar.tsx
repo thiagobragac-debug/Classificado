@@ -77,6 +77,8 @@ export default function AdsSidebar() {
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const purposeOptions = getPurposeOptions(categoria);
   const subcategoryLabels = getSubcategoryLabels(categoria);
+  // A contagem é da categoria inteira: com outro filtro ligado, o número não batia com a lista.
+  const contagemVale = !(busca || finalidade || pais || estado || cidade || lat || precoMin || precoMax || destaque || negociavel);
   const selectedSubcategorias = subcategoria ? subcategoria.split(',') : [];
 
   // O campo de busca chamava handleSearch (-> applyFilters -> router.push) a CADA tecla digitada, sem
@@ -219,7 +221,7 @@ export default function AdsSidebar() {
           {subcategories.map(sub => (
             <label key={sub.id} className="filter-option category-option">
               <input type="checkbox" name="subcategory" value={sub.id} checked={selectedSubcategorias.includes(sub.id)} onChange={() => toggleSubcategoria(sub.id)} />
-              <span>{lang === 'es' && sub.name_es ? sub.name_es : sub.name_pt} ({subcategoryCounts[sub.id] || 0})</span>
+              <span>{lang === 'es' && sub.name_es ? sub.name_es : sub.name_pt}{contagemVale ? ` (${subcategoryCounts[sub.id] || 0})` : ''}</span>
             </label>
           ))}
         </FilterGroup>

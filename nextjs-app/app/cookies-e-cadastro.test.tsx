@@ -25,7 +25,7 @@ import { RegisterForm } from '@/app/(public)/login/components/RegisterForm';
 afterEach(cleanup);
 
 describe('aviso de cookies', () => {
-  beforeEach(() => { document.cookie = 'tc_cookies=; Max-Age=0; Path=/'; });
+  beforeEach(() => { document.cookie = 'tc_cookies=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/'; });
   const abrir = () => render(<CookieConsent adsenseClientId="ca-pub-1" gaId="G-1" escolhaInicial={lerConsentimento()} />);
 
   it('já sai no HTML do servidor para quem não escolheu, e não sai para quem escolheu', () => {

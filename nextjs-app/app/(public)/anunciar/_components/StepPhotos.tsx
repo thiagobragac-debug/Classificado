@@ -62,7 +62,7 @@ const TRANSLATIONS = {
     photoLimitError: (max: number, n: number) => `Seu plano permite ${max} ${max === 1 ? 'foto' : 'fotos'} por anúncio: ${n === 1 ? '1 ficou de fora' : `${n} ficaram de fora`}.`,
     photoTypeError: (n: number) => `${n === 1 ? 'Um arquivo não foi aceito' : `${n} arquivos não foram aceitos`}. Use fotos JPG, PNG ou WebP.`,
     photoSizeError: (name: string) => `A imagem ${name} deve ter no máximo 10 MB.`,
-    loginRequiredForMedia: 'Você precisa estar logado para enviar fotos ou vídeo. Faça login e continue de onde parou.',
+    loginRequiredForMedia: 'Entre na sua conta para enviar fotos ou vídeo e continue de onde parou.',
     photoUnreadable: (name: string) => `Não conseguimos abrir ${name}. O arquivo não é uma foto ou está com defeito. Escolha outra.`,
     storageFull: 'Sua conta chegou ao limite de fotos guardadas. Exclua anúncios antigos para enviar novas.',
     photoUploadError: (name: string) => `Erro ao fazer upload da imagem ${name}. Tente novamente.`,

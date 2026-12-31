@@ -18,6 +18,7 @@ const TEXTOS = {
     ],
     confirme: 'Para confirmar, digite o e-mail da sua conta:',
     cancelar: 'Manter minha conta', excluir: 'Excluir para sempre', excluindo: 'Excluindo...',
+    pronto: 'Sua conta foi excluída.', prontoDetalhe: 'Seus dados, anúncios e fotos foram apagados. Obrigado por ter usado o Tauze Class.', inicio: 'Ir para a página inicial',
     erros: {
       email_diferente: 'O e-mail digitado não é o desta conta.',
       entrar_de_novo: 'Por segurança, saia da conta, entre de novo e repita o pedido em até 30 minutos.',
@@ -44,6 +45,7 @@ const TEXTOS = {
     ],
     confirme: 'Para confirmar, escribe el correo de tu cuenta:',
     cancelar: 'Conservar mi cuenta', excluir: 'Eliminar para siempre', excluindo: 'Eliminando...',
+    pronto: 'Tu cuenta fue eliminada.', prontoDetalhe: 'Tus datos, anuncios y fotos se borraron. Gracias por haber usado Tauze Class.', inicio: 'Ir a la página de inicio',
     erros: {
       email_diferente: 'El correo escrito no es el de esta cuenta.',
       entrar_de_novo: 'Por seguridad, cierra la sesión, vuelve a entrar y repite el pedido en hasta 30 minutos.',
@@ -67,6 +69,7 @@ export function ExcluirMinhaConta({ email }: { email: string }) {
   const [digitado, setDigitado] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  const [excluida, setExcluida] = useState(false);
   const confere = !!email && digitado.trim().toLowerCase() === email.toLowerCase();
 
   const excluir = async (e: React.FormEvent) => {
@@ -77,9 +80,7 @@ export function ExcluirMinhaConta({ email }: { email: string }) {
     try {
       const res = await fetch('/api/account/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: digitado.trim() }) });
       if (res.ok) {
-        // A sessão já não existe no servidor: sair pode dar erro e tem de levar à página inicial mesmo assim.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarrega tudo: a sessão acabou
-        await logout().catch(() => window.location.assign('/'));
+        setExcluida(true);
         return;
       }
       const { error } = await res.json().catch(() => ({ error: '' }));
@@ -89,6 +90,18 @@ export function ExcluirMinhaConta({ email }: { email: string }) {
     }
     setEnviando(false);
   };
+
+  if (excluida) return (
+    <div role="alertdialog" aria-modal="true" aria-labelledby="conta-excluida" style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'grid', placeItems: 'center', padding: '1.5rem', background: 'var(--clr-bg)' }}>
+      <div style={{ maxWidth: 420, textAlign: 'center' }}>
+        <h2 id="conta-excluida" style={{ fontSize: '1.4rem', margin: '0 0 .5rem' }}>{t.pronto}</h2>
+        <p style={{ color: 'var(--clr-text-muted)', margin: '0 0 1.25rem' }}>{t.prontoDetalhe}</p>
+        {/* A sessão já não existe no servidor: sair pode dar erro e tem de levar à página inicial mesmo assim. */}
+        {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarrega tudo: a sessão acabou */}
+        <button type="button" autoFocus className={styles.secondaryButton} onClick={() => { void logout().catch(() => window.location.assign('/')); }}>{t.inicio}</button>
+      </div>
+    </div>
+  );
 
   return (
     <section className={styles.card} aria-labelledby="excluir-conta-titulo" style={{ marginTop: '1.5rem', padding: '1.5rem' }}>

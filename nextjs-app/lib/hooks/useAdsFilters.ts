@@ -104,9 +104,7 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
   const latestFiltersRef = useRef<AdsFilters>(filters);
   useEffect(() => { latestFiltersRef.current = filters; }, [filters]);
 
-  const getPageUrl = useCallback((p: number, overrides: Partial<AdsFilters> = {}) => {
-    const f = { ...latestFiltersRef.current, busca: buscaRaw, ...overrides, page: p };
-    latestFiltersRef.current = f;
+  const montarUrl = useCallback((f: AdsFilters, p: number, overrides: Partial<AdsFilters> = {}) => {
     const params = new URLSearchParams();
     if (f.busca) params.set('busca', f.busca);
     if (f.categoria) params.set('categoria', f.categoria);
@@ -150,7 +148,11 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
       : pathname;
 
     return `${basePath}${params.toString() ? '?' + params.toString() : ''}`;
-  }, [pathname, buscaRaw]);
+  }, [pathname]);
+
+  // Links de Anterior/Próxima: nascem do endereço que está na tela. Lidos da ref, saíam com a ordem e
+  // o preço de antes da última troca, porque ela só é atualizada depois do desenho.
+  const getPageUrl = useCallback((p: number) => montarUrl({ ...filters, busca: buscaRaw }, p), [montarUrl, filters, buscaRaw]);
 
   // `replace`: usado só pela geolocalização automática (lib/hooks/useAutoGeo.ts).
   // Uma troca de URL que o visitante não pediu não deve criar entrada no
@@ -158,12 +160,14 @@ export function useAdsFilters(initialGeo?: InitialGeo) {
   // listagem sem o filtro de região em vez de voltar pra página anterior.
   const applyFilters = useCallback((overrides: Partial<AdsFilters> = {}, opts?: { replace?: boolean }) => {
     startTransition(() => {
-      const url = getPageUrl(1, overrides);
+      const f = { ...latestFiltersRef.current, busca: buscaRaw, ...overrides, page: 1 };
+      latestFiltersRef.current = f;
+      const url = montarUrl(f, 1, overrides);
       // Com a gaveta de filtros aberta, a parada dela no histórico vira a do endereço novo.
       if (opts?.replace || janelaNoHistorico()) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
     });
-  }, [router, getPageUrl]);
+  }, [router, montarUrl, buscaRaw]);
 
   const clearFilters = useCallback(() => {
     // "Limpar" inclui a localização: sem apagar o cookie de região, o

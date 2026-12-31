@@ -3,8 +3,11 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react'
 import { useLang } from '@/lib/idioma/lang-context'
 
+type Botoes = { cancel: string; confirm: string }
+
 type ConfirmContextType = {
-  confirm: (message: string, title?: string) => Promise<boolean>
+  /** `botoes` troca o texto dos botões quando a pergunta é sobre cancelar algo. */
+  confirm: (message: string, title?: string, botoes?: Partial<Botoes>) => Promise<boolean>
 }
 
 const ConfirmContext = createContext<ConfirmContextType | undefined>(undefined)
@@ -13,7 +16,7 @@ const ConfirmContext = createContext<ConfirmContextType | undefined>(undefined)
 // qualquer chamador que não passasse um título traduzido (a maioria) mostrava "Confirmação" mesmo com
 // tc_lang=es.
 const DEFAULT_TITLE = { pt: 'Confirmação', es: 'Confirmación' } as const
-const BUTTON_LABELS = { pt: { cancel: 'Cancelar', confirm: 'Confirmar' }, es: { cancel: 'Cancelar', confirm: 'Confirmar' } } as const
+const BUTTON_LABELS = { pt: { cancel: 'Voltar', confirm: 'Confirmar' }, es: { cancel: 'Volver', confirm: 'Confirmar' } } as const
 
 export const useConfirm = () => {
   const context = useContext(ConfirmContext)
@@ -23,7 +26,7 @@ export const useConfirm = () => {
   return context
 }
 
-type PendingConfirm = { message: string; title: string; resolve: (value: boolean) => void }
+type PendingConfirm = { message: string; title: string; botoes?: Partial<Botoes>; resolve: (value: boolean) => void }
 
 export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
   const { lang } = useLang()
@@ -35,25 +38,30 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
   const current = queue[0] ?? null
   const abertasRef = useRef(new Set<string>())
 
-  const confirm = (msg: string, titleStr?: string) => {
+  const confirm = (msg: string, titleStr?: string, botoes?: Partial<Botoes>) => {
     // Clique duplo: a mesma pergunta já está na tela, e responder duas vezes faria a ação duas vezes.
     if (abertasRef.current.has(msg)) return Promise.resolve(false)
     abertasRef.current.add(msg)
     return new Promise<boolean>((responder) => {
       const resolve = (valor: boolean) => { abertasRef.current.delete(msg); responder(valor) }
-      setQueue(q => [...q, { message: msg, title: titleStr ?? DEFAULT_TITLE[lang], resolve }])
+      setQueue(q => [...q, { message: msg, title: titleStr ?? DEFAULT_TITLE[lang], botoes, resolve }])
     })
   }
 
-  const handleConfirm = () => {
-    current?.resolve(true)
+  // Toque duplo: a janela some no primeiro toque e o segundo cairia no botão que estava atrás dela.
+  const [amortecendo, setAmortecendo] = useState(false)
+  useEffect(() => {
+    if (!amortecendo) return
+    const fim = setTimeout(() => setAmortecendo(false), 400)
+    return () => clearTimeout(fim)
+  }, [amortecendo])
+  const responder = (valor: boolean) => {
+    current?.resolve(valor)
     setQueue(q => q.slice(1))
+    setAmortecendo(true)
   }
-
-  const handleCancel = () => {
-    current?.resolve(false)
-    setQueue(q => q.slice(1))
-  }
+  const handleConfirm = () => responder(true)
+  const handleCancel = () => responder(false)
 
   // Foco entra no diálogo (em Cancelar, a opção segura), fica preso nele e
   // volta para onde estava; Esc cancela.
@@ -79,6 +87,7 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
   return (
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
+      {amortecendo && !current && <div aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 99999 }} />}
       {current && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 99999,
@@ -109,7 +118,7 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
                 onMouseOver={(e) => e.currentTarget.style.background = '#F1F5F9'}
                 onMouseOut={(e) => e.currentTarget.style.background = '#F8FAFC'}
               >
-                {BUTTON_LABELS[lang].cancel}
+                {current.botoes?.cancel ?? BUTTON_LABELS[lang].cancel}
               </button>
               <button 
                 onClick={handleConfirm}
@@ -121,7 +130,7 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
                 onMouseOver={(e) => e.currentTarget.style.filter = 'brightness(1.1)'}
                 onMouseOut={(e) => e.currentTarget.style.filter = 'brightness(1)'}
               >
-                {BUTTON_LABELS[lang].confirm}
+                {current.botoes?.confirm ?? BUTTON_LABELS[lang].confirm}
               </button>
             </div>
           </div>

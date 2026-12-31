@@ -44,7 +44,7 @@ export const TEXTO_LANCE = {
     cancelledToast: 'Este leilão foi cancelado — não é possível dar lances.',
     notLiveToast: 'Este leilão ainda não está ao vivo — lances abrem quando a transmissão iniciar.',
     semTelefone: 'Para dar lances, cadastre antes o seu telefone. A leiloeira usa esse número para falar com quem vence.', cadastrarTelefone: 'Cadastrar telefone',
-    loginRequired: 'Você precisa estar logado para dar lances.',
+    loginRequired: 'Entre na sua conta para dar lances.',
     minBidToast: (amount: string) => `O lance deve ser de pelo menos ${amount}.`,
     maxBidToast: (amount: string) => `Valor muito alto. Agora o lance máximo é ${amount}. Confira se não digitou um zero a mais.`,
     emptyBid: 'Informe um valor de lance.',

@@ -142,7 +142,7 @@ export default function VerificacaoClient() {
       // ter grant público e um select com * exige acesso a toda coluna, mesmo que o valor nunca seja
       // usado no render.
       const [{ data: profile, error: profileError }, { data: kycStatus, error: kycError }] = await Promise.all([
-        supabase.from('profiles').select('id, name, verified, country').eq('id', session.user.id).single(),
+        supabase.from('profiles').select('id, verified, country').eq('id', session.user.id).single(),
         supabase.rpc('meu_kyc_status'),
       ])
       // supabase-js devolve { error } em vez de lançar: sem checar, uma falha

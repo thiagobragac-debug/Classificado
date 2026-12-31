@@ -12,13 +12,13 @@ const TRANSLATIONS = {
     title: 'Próximos Eventos & Leilões',
     subtitle: 'Acompanhe as principais feiras e remates do agronegócio',
     fullAgenda: 'Ver agenda completa',
-    loadMore: 'Carregar mais',
+    loadMore: 'Ver todos os eventos',
   },
   es: {
     title: 'Próximos Eventos y Remates',
     subtitle: 'Acompaña las principales ferias y remates del agronegocio',
     fullAgenda: 'Ver agenda completa',
-    loadMore: 'Cargar más',
+    loadMore: 'Ver todos los eventos',
   },
 };
 

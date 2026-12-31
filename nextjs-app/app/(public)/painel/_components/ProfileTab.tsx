@@ -385,17 +385,20 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
     }
   }, [user, reset]);
 
+  const cepConsultado = useRef((user.profile?.zip_code || '').replace(/\D/g, ''));
   const handleCep = async (e: React.FocusEvent<HTMLInputElement>) => {
     const cep = e.target.value.replace(/\D/g, '');
-    if (cep.length === 8 && country === 'BR') {
+    // Só passar pelo campo apagava a rua e o bairro que a pessoa tinha escrito.
+    if (cep.length === 8 && country === 'BR' && cep !== cepConsultado.current) {
+      cepConsultado.current = cep;
       try {
         const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
         const data = await res.json();
         if (!data.erro) {
-          setValue('street', data.logradouro || '');
-          setValue('neighborhood', data.bairro || '');
-          setValue('city', data.localidade || '');
-          setValue('state', data.uf || '');
+          // CEP geral de cidade pequena vem sem rua: não apaga o que já foi digitado.
+          for (const [campo, valor] of [['street', data.logradouro], ['neighborhood', data.bairro], ['city', data.localidade], ['state', data.uf]] as const) {
+            if (valor) setValue(campo, valor, { shouldDirty: true });
+          }
         }
       } catch { /* silent */ }
     }

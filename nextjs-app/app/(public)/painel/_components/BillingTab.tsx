@@ -81,7 +81,7 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
   const handleCancelSubscription = async () => {
     // confirm() nativo usa o idioma do sistema operacional, não o PT/ES do site — MyAdsTab.tsx já usa
     // o useConfirm() estilizado (ConfirmProvider) pro mesmo tipo de ação destrutiva.
-    if (!(await confirm(t.confirmCancel, t.confirmTitle))) return;
+    if (!(await confirm(t.confirmCancel, t.confirmTitle, { cancel: t.manterPlano, confirm: t.cancelarPlano }))) return;
 
     setIsCancelling(true);
     setCancelMessage(null);

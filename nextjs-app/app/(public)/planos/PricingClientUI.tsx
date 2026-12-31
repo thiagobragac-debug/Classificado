@@ -231,7 +231,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
       // acima) nunca disparava: usuário deslogado clicava em "Assinar", logava, e caía numa /planos
       // pelada, precisando escolher o plano de novo. Embutindo plan_id DENTRO do próprio valor de
       // redirect (que sobrevive ao round-trip) resolve sem precisar mudar LoginForm.tsx.
-      router.push(`/login?redirect=${encodeURIComponent(`/planos?plan_id=${plan.id}${billingCycle === 'annual' ? '&ciclo=annual' : ''}`)}`)
+      router.push(`/login?mode=register&redirect=${encodeURIComponent(`/planos?plan_id=${plan.id}${billingCycle === 'annual' ? '&ciclo=annual' : ''}`)}`)
       return
     }
 

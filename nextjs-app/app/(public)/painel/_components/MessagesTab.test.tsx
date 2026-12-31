@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest';
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import useSWR, { SWRConfig } from 'swr';
 
+const CONSULTA_MENSAGENS = readFileSync('lib/dados/mensagens.ts', 'utf8').match(/select\('\*, ads.*'\)/)![0];
 const e = vi.hoisted(() => ({ msgs: [] as any[], marcadas: [] as string[] }));
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }));
 vi.mock('@/lib/toast', () => ({ showToast: vi.fn() }));
@@ -34,11 +36,11 @@ const msg = (id: string, de: string, read_at: string | null) => ({ id, ad_id: 'a
 beforeEach(() => { e.marcadas.length = 0; e.msgs = [msg('1', 'ana', null), msg('2', 'ana', null), msg('3', 'bia', null), msg('4', 'caio', '2026-01-01')]; });
 afterEach(cleanup);
 
-it('mostra o nome público, e não o nome completo', async () => {
-  e.msgs = [{ ...msg('1', 'ana', null), sender: { name: 'Ana Maria da Silva', display_name: 'Haras Ana' } }];
+it('mostra o nome que vem do banco (nome_publico)', async () => {
+  e.msgs = [{ ...msg('1', 'ana', null), sender: { name: 'Haras Ana' } }];
   render(tela());
   expect(await screen.findByText('Haras Ana')).toBeInTheDocument();
-  expect(screen.queryByText('Ana Maria da Silva')).toBeNull();
+  expect(CONSULTA_MENSAGENS).not.toMatch(/[(,] ?(name|display_name)[,)]/); // o nome completo nem é pedido
 });
 
 describe('mensagens não lidas', () => {
