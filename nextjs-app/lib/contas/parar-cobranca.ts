@@ -1,6 +1,7 @@
 import { getSettings, type createAdminClient } from '@/lib/supabase-admin'
 import { avisarCliente } from '@/lib/emails/subscription-emails'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
+import { travarCobranca } from '@/lib/gateways/trava-de-cobranca'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { idNaOperadora, precisaProcurar } from '@/lib/gateways/id-na-operadora'
 import { vencidaAindaCobravel } from '@/lib/contas/assinatura-vencida'
@@ -16,6 +17,21 @@ export const DIAS_CONFERENCIA = 7
  * Devolve as assinaturas que NÃO puderam ser canceladas.
  */
 export async function pararCobranca(admin: ReturnType<typeof createAdminClient>, userIds: string[]): Promise<{ canceladas: number; falhas: string[] }> {
+  const travas: (() => Promise<void>)[] = []
+  try {
+    // Uma compra pela metade termina em segundos: vale esperar. Sem a trava, quem chamou avisa que não deu.
+    for (const id of new Set(userIds)) {
+      const soltar = await travarCobranca(admin, id, 8000)
+      if (!soltar) throw new Error('há uma operação de cobrança em andamento nesta conta')
+      travas.push(soltar)
+    }
+    return await pararComTrava(admin, userIds)
+  } finally {
+    await Promise.all(travas.map(soltar => soltar()))
+  }
+}
+
+async function pararComTrava(admin: ReturnType<typeof createAdminClient>, userIds: string[]): Promise<{ canceladas: number; falhas: string[] }> {
   const { data, error } = await admin
     .from('subscriptions')
     .select('id, user_id, plan, status, gateway, gateway_subscription_id, price, cancel_at_period_end, current_period_end, created_at')

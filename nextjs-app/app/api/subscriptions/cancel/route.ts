@@ -10,6 +10,7 @@ import {
   GatewayName,
 } from '@/lib/gateways'
 import { idNaOperadora, precisaProcurar } from '@/lib/gateways/id-na-operadora'
+import { travarCobranca } from '@/lib/gateways/trava-de-cobranca'
 import { cancelarPendente } from '@/lib/contas/cancelar-pendente'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { DIAS_CANCELAR_VENCIDA } from '@/lib/contas/assinatura-vencida'
@@ -26,6 +27,7 @@ const ERRORS = {
     unauthorized: 'Não autorizado.',
     tooManyAttempts: 'Muitas tentativas. Aguarde um momento.',
     fetchSubError: 'Erro ao buscar assinatura.',
+    emAndamento: 'Já há uma operação em andamento no seu plano. Aguarde um minuto, confira o seu painel e tente de novo.',
     noActiveSub: 'Nenhuma assinatura ativa encontrada.',
     stripeNotConfigured: 'Stripe não configurado.',
     mpNotConfigured: 'Mercado Pago não configurado.',
@@ -41,6 +43,7 @@ const ERRORS = {
     unauthorized: 'No autorizado.',
     tooManyAttempts: 'Demasiados intentos. Espera un momento.',
     fetchSubError: 'Error al buscar la suscripción.',
+    emAndamento: 'Ya hay una operación en curso en tu plan. Espera un minuto, revisa tu panel e inténtalo de nuevo.',
     noActiveSub: 'No se encontró ninguna suscripción activa.',
     stripeNotConfigured: 'Stripe no está configurado.',
     mpNotConfigured: 'Mercado Pago no está configurado.',
@@ -62,6 +65,7 @@ const ERRORS = {
 export async function POST(req: Request) {
   const lang = await getRequestLang()
   const tx = ERRORS[lang]
+  let soltarTrava: (() => Promise<void>) | null = null
   try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
@@ -84,6 +88,9 @@ export async function POST(req: Request) {
     if (!permitido) {
       return NextResponse.json({ error: tx.tooManyAttempts }, { status: 429 })
     }
+
+    soltarTrava = await travarCobranca(supabase, user.id)
+    if (!soltarTrava) return NextResponse.json({ error: tx.emAndamento }, { status: 409 })
 
     // Incluir 'pending' puro (sem checar gateway_subscription_id) tinha um bug MAIS GRAVE do que o que
     // resolvia — reproduzido ao vivo. Todo checkout em voo grava um LOCK FANTASMA nesta mesma tabela
@@ -269,5 +276,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error('[Cancel Subscription] Error:', err)
     return NextResponse.json({ error: tx.internal }, { status: 500 })
+  } finally {
+    await soltarTrava?.()
   }
 }

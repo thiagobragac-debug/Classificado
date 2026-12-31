@@ -66,7 +66,6 @@ const acesso = () => h.db.user_secrets[0].plan
 const falhas = () => (h.db.webhook_failures || []).map((f: any) => f.reason)
 import { pagarmeAdapter } from '@/lib/gateways/pagarme'
 const cartao = { gatewayToken: 't', billingData: { doc: '52998224725' }, billingAddress: { cep: '01310100', street: 'r', number: '1', neighborhood: 'b', city: 'c', state: 'SP' } }
-const paga = (chave: string) => ({ code: 'dif_gw', status: 'paid', metadata: { checkout_id: chave, destino: 'Premium|monthly' }, charges: [{ id: 'ch_' + chave, status: 'paid', amount: 3500 }] })
 const adaptador = { cancelSubscription: async () => {} } as any
 const evento = (gateway: any, e: any) => aplicarEventoPagamento({ supabase: createAdminClient(), gateway, adapter: adaptador, event: { eventId: 'e', gatewaySubscriptionId: 'gw', raw: {}, ...e } })
 import { pararCobranca } from '@/lib/contas/parar-cobranca'
@@ -184,10 +183,11 @@ it('duas abas subindo de plano: a diferença sai uma vez só', async () => {
   const aba2 = comprar({ planId: 'm', diferenca: 35, checkoutId: 'c2' })
   await chegou; segura = false
   const aba1 = await comprar({ planId: 'm', diferenca: 35, checkoutId: 'c1' })
-  naOperadora = [paga('c1')]; soltar()
+  soltar()
   const r2 = await corpo(await aba2); esp.mockRestore()
-  expect([aba1.status, r2, pedidos.length]).toEqual([200, [409, expect.stringContaining('Sua assinatura mudou')], 1])
-  expect(h.db.subscriptions.some((s: any) => s.id === 'c2')).toBe(false)
+  // Quem chegou primeiro conclui; a outra aba nem começa (trava-de-cobranca.ts).
+  expect([aba1.status, r2[0], pedidos.length]).toEqual([429, 200, 1])
+  expect(h.db.subscriptions.some((s: any) => s.id === 'c1')).toBe(false)
 })
 
 describe('contestação e estorno', () => {

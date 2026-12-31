@@ -38,10 +38,11 @@ export async function GET(req: Request) {
   const supabase = createAdminClient()
   const { data: subs, error } = await supabase
     .from('subscriptions')
-    .select('id, user_id, plan, billing_cycle, currency, created_at, current_period_end, promo_full_price, cancel_at_period_end, price, credit_days, credit_until, gateway_subscription_id')
+    .select('id, user_id, plan, billing_cycle, currency, created_at, current_period_end, promo_full_price, cancel_at_period_end, price, paid_price, credit_days, credit_until, gateway_subscription_id')
     .eq('status', 'active')
-    .or('promo_full_price.not.is.null,credit_until.not.is.null,billing_cycle.eq.annual')
-    .not('current_period_end', 'is', null)
+    .gt('current_period_end', new Date().toISOString())
+    .lte('current_period_end', new Date(Date.now() + JANELA_DIAS.annual * DIA_MS).toISOString())
+    .order('current_period_end', { ascending: true })
     .limit(1000)
   if (error) {
     console.error('[NotifyUpcomingRenewals] Falha ao buscar assinaturas:', error.message)
@@ -64,9 +65,11 @@ export async function GET(req: Request) {
       const comDias = emCredito(s) && !!s.gateway_subscription_id
       const primeiroFim = somarCiclo(new Date(s.created_at as string), ciclo)
       const fimDaPromo = s.promo_full_price != null && Math.abs(fim.getTime() - primeiroFim.getTime()) <= 3 * DIA_MS
+      // Pagou menos neste ciclo do que vai pagar no próximo: quem subiu de plano dentro da promoção.
+      const vaiSubir = !!s.gateway_subscription_id && s.paid_price != null && Number(s.price) > Number(s.paid_price) + 0.01
       // Anual: avisa em todas as renovações. Um valor alto cobrado sem aviso um ano
       // depois vira contestação no cartão.
-      if (!comDias && !fimDaPromo && !(ciclo === 'annual' && s.gateway_subscription_id)) continue
+      if (!comDias && !fimDaPromo && !vaiSubir && !(ciclo === 'annual' && s.gateway_subscription_id)) continue
 
       candidatos++
       const chave = `notice:renewal:${s.id}:${fim.toISOString().slice(0, 10)}`
@@ -100,7 +103,7 @@ export async function GET(req: Request) {
               plano: s.plan as string,
               ciclo,
               valorCheio: Number(fimDaPromo ? s.promo_full_price : s.price),
-              semPromo: !fimDaPromo,
+              semPromo: !fimDaPromo && !vaiSubir,
               moeda: (s.currency as string) || 'BRL',
               dataCobranca: fim,
               idioma: idiomaPorPais(perfil?.country),

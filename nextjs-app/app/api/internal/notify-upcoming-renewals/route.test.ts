@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase-admin', () => ({
     auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@teste` } } }) } },
     from: (tabela: string) => {
       const q: any = {}; let id = '';
-      for (const m of ['select', 'not', 'or']) q[m] = () => q;
+      for (const m of ['select', 'gt', 'lte', 'order']) q[m] = () => q;
       q.eq = (_c: string, v: string) => { id = v; return q; };
       q.limit = async () => ({ data: subs, error: null });
       q.maybeSingle = async () => ({ data: { country: id === 'ar' ? 'Argentina' : 'Brasil' } });
@@ -49,6 +49,12 @@ describe('aviso de renovação', () => {
     subs = [dias, { ...dias, id: 'ja-cobrada', credit_until: new Date(Date.now() - 25 * DIA).toISOString() }, { ...dias, id: 'cupom-100', gateway_subscription_id: null }];
     expect(await rodar()).toMatchObject({ candidatos: 1, enviados: 1 });
     expect(envios[0].dados).toMatchObject({ valor: 149, dias: 300, momento: 'aviso' });
+  });
+  it('quem subiu de plano na promoção é avisado do preço cheio antes da próxima cobrança', async () => {
+    const base = { ...assinatura('br'), plan: 'Premium', promo_full_price: null, price: 149, paid_price: 74.5, gateway_subscription_id: 'g' };
+    subs = [base, { ...base, id: 'mesmo-preco', paid_price: 149 }, { ...base, id: 'desceu', price: 79, paid_price: 149 }];
+    expect(await rodar()).toMatchObject({ candidatos: 1, enviados: 1 });
+    expect(envios[0].dados).toMatchObject({ valorCheio: 149, semPromo: false });
   });
   it('segunda execução não reenvia', async () => {
     await rodar();

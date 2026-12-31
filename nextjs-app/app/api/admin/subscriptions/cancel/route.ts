@@ -11,6 +11,7 @@ import {
 } from '@/lib/gateways'
 import { idNaOperadora, precisaProcurar } from '@/lib/gateways/id-na-operadora'
 import { cancelarPendente } from '@/lib/contas/cancelar-pendente'
+import { travarCobranca } from '@/lib/gateways/trava-de-cobranca'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { avisarCliente } from '@/lib/emails/subscription-emails'
@@ -23,6 +24,7 @@ import { avisarCliente } from '@/lib/emails/subscription-emails'
 // a assinatura de QUALQUER usuário. Chamar o gateway exige a secret key — por isso não dá para fazer
 // isso direto do cliente, só de uma rota de servidor.
 export async function POST(request: Request) {
+  let soltarTrava: (() => Promise<void>) | null = null
   try {
     // Ver comentário em lib/seguranca/csrf-origin.ts — rota que cancela a assinatura de QUALQUER
     // usuário chamando o gateway real.
@@ -39,6 +41,11 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient()
+    const { data: dono } = await admin.from('subscriptions').select('user_id').eq('id', subscriptionId).maybeSingle()
+    if (dono) {
+      soltarTrava = await travarCobranca(admin, dono.user_id)
+      if (!soltarTrava) return NextResponse.json({ error: 'O cliente está com uma operação em andamento no plano. Tente de novo em um minuto.' }, { status: 409 })
+    }
     const { data: lida, error: subError } = await admin
       .from('subscriptions')
       .select('id, user_id, gateway, gateway_subscription_id, status, price, created_at, plan, current_period_end')
@@ -167,5 +174,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error('[Admin Cancel Subscription] Error:', err)
     return NextResponse.json({ error: (err as Error).message || 'Erro ao cancelar assinatura.' }, { status: 500 })
+  } finally {
+    await soltarTrava?.()
   }
 }

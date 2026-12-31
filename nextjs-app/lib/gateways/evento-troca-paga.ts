@@ -3,6 +3,7 @@ import type { createAdminClient } from '@/lib/supabase-admin'
 import { logWebhookFailure } from './webhook-failure-log'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { comNovaTentativa } from './com-nova-tentativa'
+import { nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
 import type { AssinaturaRow } from './aplicar-evento'
 
 // Troca nativa de plano (upgrade com pro-rata) agora só concede o entitlement do plano novo QUANDO a
@@ -92,9 +93,7 @@ export async function aplicarTrocaPaga({ supabase, gateway, adapter, event, sub,
     if (planId) {
       const { data: planRow } = await supabase.from('plans').select('id, name').eq('id', planId).maybeSingle()
       if (planRow) {
-        let planEnum = 'free'
-        if (planRow.name.toLowerCase().includes('premium')) planEnum = 'premium'
-        else if (planRow.name.toLowerCase().includes('pro')) planEnum = 'pro'
+        const planEnum = nivelDoPlano(planRow.name)
 
         // Entre o claim atômico acima e este ponto existe um round-trip extra (o SELECT em plans logo
         // acima) — não é uma transação, cada chamada Supabase/PostgREST comita sozinha. Nessa janela

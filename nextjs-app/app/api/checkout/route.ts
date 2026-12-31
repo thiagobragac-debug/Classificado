@@ -13,6 +13,8 @@ import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo 
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { buscarCredito, emCredito, gratisPorCupom, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
 import { precisaProcurar } from '@/lib/gateways/id-na-operadora'
+import { travarCobranca } from '@/lib/gateways/trava-de-cobranca'
+import { renovacaoJaCobrada } from '@/lib/gateways/renovacao-ja-cobrada'
 import { desceDeNivel, diferencaDePlano, fracaoRestante, renovacaoEmCurso, sobeDeNivel, voltaAoPlanoEmUso } from '@/lib/pricing/diferenca-de-plano'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
@@ -33,6 +35,7 @@ const TOLERANCIA_PRECO = 0.011
 export async function POST(req: Request) {
   const lang = await getRequestLang()
   const tx = ERRORS[lang]
+  let soltarTrava: (() => Promise<void>) | null = null
   try {
     const body = await lerJsonLimitado(req)
     // finalPrice = valor que o CLIENTE exibiu (CheckoutModal envia). Nunca é usado
@@ -96,6 +99,10 @@ export async function POST(req: Request) {
     const { data: conta, error: contaErr } = await supabase.from('user_secrets').select('is_blocked').eq('id', user.id).maybeSingle()
     if (contaErr) throw new Error(`falha ao ler a conta: ${contaErr.message}`)
     if (conta?.is_blocked) return NextResponse.json({ error: tx.contaBloqueada }, { status: 403 })
+
+    // Daqui em diante, nada mais mexe no dinheiro desta pessoa até a resposta sair.
+    soltarTrava = await travarCobranca(supabase, user.id)
+    if (!soltarTrava) return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
 
     // --- Fetch plan (real table name: 'plans') ---
     const { data: plan, error: planError } = await supabase
@@ -228,6 +235,7 @@ export async function POST(req: Request) {
     // --- Build adapter with keys from DB ---
     const adapter = operadoraDaCompra(gatewayName, settings, tx)
     if (adapter instanceof NextResponse) return adapter
+    if (isPlanSwitch && await renovacaoJaCobrada(settings, existingActiveSub)) return NextResponse.json({ error: tx.renewalInProgress }, { status: 409 })
     // Operadora que cobra na hora tiraria os dias grátis que faltam: só dá para assinar quando acabarem.
     if (continuaGratis && !isPlanSwitch && !adapter.adiaPrimeiraCobranca) return NextResponse.json({ error: tx.alreadyHasPlan }, { status: 409 })
 
@@ -416,11 +424,12 @@ export async function POST(req: Request) {
         if (perfilErr) throw new Error(`falha ao ler a validade do plano: ${perfilErr.message}`)
         if (!perfil?.plan_expires_at || new Date(perfil.plan_expires_at).getTime() > Date.now()) return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
       }
-      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: promoNaSubida ? Math.min(basePrice, fullPrice * 0.5) : basePrice, semSubir: !sobeDeNivel(plan.name, acesso?.plan), continuaGratis: continuaGratis && finalPrice > 0 }, existingActiveSub?.id)
+      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: subida?.promoVenceu ? Math.min(basePrice, fullPrice * 0.5) : basePrice, semSubir: !sobeDeNivel(plan.name, acesso?.plan), continuaGratis: continuaGratis && finalPrice > 0 }, existingActiveSub?.id)
     }
     // A tela prometeu cobrar só numa data; cobrar antes dela exige nova confirmação.
     // Folga de 36 h: a data é arredondada para o dia.
-    if (typeof primeiraCobrancaExibida === 'string' && finalPrice > 0 && !trocaNoLugar) {
+    // Trocar no lugar, subindo, cobra hoje: quem viu uma data futura também precisa confirmar de novo.
+    if (typeof primeiraCobrancaExibida === 'string' && finalPrice > 0 && (!trocaNoLugar || prorate)) {
       const prometida = new Date(primeiraCobrancaExibida).getTime()
       if (prometida > (credito?.ate.getTime() ?? Date.now()) + 36 * 3600 * 1000) {
         return NextResponse.json({ error: tx.creditChanged, code: 'price_changed', finalPrice, currency }, { status: 409 })
@@ -518,5 +527,7 @@ export async function POST(req: Request) {
     // conter detalhe interno de gateway/banco) pro cliente.
     console.error('[Checkout] Error:', err)
     return NextResponse.json({ error: tx.internal }, { status: 500 })
+  } finally {
+    await soltarTrava?.()
   }
 }

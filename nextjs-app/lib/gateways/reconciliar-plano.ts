@@ -1,6 +1,7 @@
 import type { createAdminClient } from '@/lib/supabase-admin'
 import { reavaliarCotaAnuncios } from './ad-quota-grace'
 import { logWebhookFailure } from './webhook-failure-log'
+import { nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
 
 const NIVEL: Record<string, number> = { free: 0, pro: 1, premium: 2 }
 const HORA = 3600000
@@ -36,8 +37,7 @@ export async function reconciliarPlanos(supabase: ReturnType<typeof createAdminC
     const e = secrets.error || perfis.error
     if (e) throw new Error(`falha ao ler planos: ${e.message}`)
     for (const s of grupo) {
-      const nome = String(s.plan).toLowerCase()
-      const pago = nome.includes('premium') ? 'premium' : nome.includes('pro') ? 'pro' : 'free'
+      const pago = nivelDoPlano(s.plan)
       const sec = secrets.data?.find(x => x.id === s.user_id)
       const perfil = perfis.data?.find(x => x.id === s.user_id)
       if (!sec || !perfil || pago === 'free') continue

@@ -25,8 +25,11 @@ export function diferencaDePlano(precoNovo: number, pago: number, fracao: number
 
 const NIVEL: Record<string, number> = { free: 0, pro: 1, premium: 2 }
 export const nivelDoPlano = (nome: string | null | undefined): 'free' | 'pro' | 'premium' => {
-  const n = String(nome || '').toLowerCase()
-  return n.includes('premium') ? 'premium' : n.includes('pro') ? 'pro' : 'free'
+  const n = String(nome || '').trim().toLowerCase()
+  if (n.includes('premium')) return 'premium'
+  // Só plano pago chega aqui por nome. Um nome novo ("Ouro") virava "free": a pessoa pagava, não
+  // recebia, e o plano dela nunca vencia.
+  return !n || n === 'free' || /\bgr[aá]tis\b/.test(n) || n.includes('gratuito') ? 'free' : 'pro'
 }
 /** O plano `novo` libera menos do que o que a pessoa já tem? */
 export const desceDeNivel = (novo: string, atual: string | null | undefined) => NIVEL[nivelDoPlano(novo)] < NIVEL[nivelDoPlano(atual)]

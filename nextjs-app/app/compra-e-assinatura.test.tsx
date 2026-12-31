@@ -97,13 +97,13 @@ describe('cadastro', () => {
 
 describe('diálogo de confirmação', () => {
   const Botao = ({ fim }: { fim: (v: boolean) => void }) => { const { confirm } = useConfirm(); return <button onClick={async () => fim(await confirm('Mesmo?'))}>abrir</button>; };
-  it('é anunciado como diálogo, foca Cancelar e fecha com Esc', async () => {
+  it('é anunciado como diálogo, foca Voltar e fecha com Esc', async () => {
     const fim = vi.fn();
     render(<ConfirmProvider><Botao fim={fim} /></ConfirmProvider>);
     fireEvent.click(screen.getByText('abrir'));
     const d = await screen.findByRole('alertdialog');
     expect(d).toHaveAccessibleDescription('Mesmo?');
-    expect(screen.getByText('Cancelar')).toHaveFocus();
+    expect(screen.getByText('Voltar')).toHaveFocus();
     fireEvent.keyDown(d, { key: 'Escape' });
     await waitFor(() => expect(fim).toHaveBeenCalledWith(false));
   });

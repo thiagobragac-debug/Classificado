@@ -41,6 +41,8 @@ export interface DadosConfirmacao {
   precoCheio?: number | null
   /** Data da próxima cobrança (fim do período concedido). */
   proximaCobranca?: Date | null
+  /** Valor da próxima cobrança, quando difere do que foi pago agora. */
+  proximoValor?: number | null
   idioma: Idioma
 }
 
@@ -65,7 +67,7 @@ export function montarEmailConfirmacao(d: DadosConfirmacao): { subject: string; 
         `Este valor tiene 50% de descuento y vale solo para el 1.er ${periodo}.${proxima ? ` A partir del ${proxima},` : ' En el próximo cobro,'} el cobro pasa a ser de ${formatPrice(d.precoCheio!, d.moeda, 'es')} /${periodo}, automáticamente en la misma tarjeta.`,
       )
     } else if (proxima) {
-      linhas.push(`Próximo cobro: ${proxima}.`)
+      linhas.push(`Próximo cobro: ${proxima}${d.proximoValor ? `, por ${formatPrice(d.proximoValor, d.moeda, 'es')}` : ''}.`)
     }
     linhas.push('', `Puedes ver tu suscripción, cambiar de plan o cancelar cuando quieras en: ${LINK_PAINEL()}`, '', 'Tauze Class')
     return { subject: `Suscripción ${d.plano} confirmada — Tauze Class`, text: linhas.join('\n') }
@@ -85,7 +87,7 @@ export function montarEmailConfirmacao(d: DadosConfirmacao): { subject: string; 
       `Este valor tem 50% de desconto e vale só para o 1º ${periodo}.${proxima ? ` A partir de ${proxima},` : ' Na próxima cobrança,'} a cobrança passa a ser de ${formatPrice(d.precoCheio!, d.moeda, 'pt')} /${periodo}, automaticamente no mesmo cartão.`,
     )
   } else if (proxima) {
-    linhas.push(`Próxima cobrança: ${proxima}.`)
+    linhas.push(`Próxima cobrança: ${proxima}${d.proximoValor ? `, no valor de ${formatPrice(d.proximoValor, d.moeda, 'pt')}` : ''}.`)
   }
   linhas.push('', `Você pode acompanhar sua assinatura, trocar de plano ou cancelar quando quiser em: ${LINK_PAINEL()}`, '', 'Tauze Class')
   return { subject: `Assinatura ${d.plano} confirmada — Tauze Class`, text: linhas.join('\n') }

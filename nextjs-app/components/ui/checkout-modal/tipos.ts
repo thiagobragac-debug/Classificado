@@ -34,4 +34,6 @@ export interface ConfigDoGateway {
   cobrancaHoje?: { valor: number | null, preco: number, precoAtual: number } | null
   exigeDadosBrasil?: boolean
   credito?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null
+  /** Os dias quando o cupom vale no lugar da promoção na subida. */
+  creditoComCupom?: { dias: number, planoOrigem: string, primeiraCobranca: string } | null
 }

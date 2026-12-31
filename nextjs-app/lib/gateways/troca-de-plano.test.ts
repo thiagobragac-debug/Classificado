@@ -256,3 +256,58 @@ it('descer dentro da promoção continua sem cobrar', async () => {
   expect((await previsao('p')).promoNaSubida).toBe(false)
   expect((await comprar({ planId: 'p' })).status).toBe(200); expect([pedidos.length, sub().paid_price, acesso()]).toEqual([0, 74.5, 'premium'])
 })
+
+// ─── Rodada 14 (31/12/2026) ───
+import { POST as CANCELAR } from '@/app/api/subscriptions/cancel/route'
+import { POST as DESISTIR } from '@/app/api/subscriptions/withdraw/route'
+const chamar = (rota: (r: Request) => Promise<Response>) => rota(new Request('http://localhost/x', { method: 'POST', headers: { Authorization: 'Bearer x' }, body: '{}' }))
+
+it.each([['cancelar', CANCELAR], ['desistir', DESISTIR]] as const)('subir de plano e %s em outra aba: a segunda ação espera, e a diferença paga vira plano', async (_nome, rota) => {
+  assinante('pagarme', 'pro', { gateway_subscription_id: 'gw', created_at: dias(-2) }); rede()
+  const original = globalThis.fetch; let outra: Response | undefined
+  vi.stubGlobal('fetch', async (u: string, o: any) => {
+    // A outra aba chega no pior momento: o cartão acabou de ser cobrado.
+    if (u.endsWith('/orders') && !outra) { const r = await original(u, o); outra = await chamar(rota); return r }
+    return original(u, o)
+  })
+  const r = await comprar({ planId: 'm', diferenca: 35 })
+  expect([r.status, outra!.status, acesso(), sub().status, sub().plan]).toEqual([200, 409, 'premium', 'active', 'Premium'])
+  expect(ch.filter(c => c.startsWith('DELETE'))).toEqual([])
+  // Terminou a troca: agora a pessoa consegue cancelar.
+  expect((await chamar(CANCELAR)).status).toBe(200)
+})
+
+it('Stripe: a tela prometeu "nada hoje" e a promoção foi desligada: pede nova confirmação', async () => {
+  assinante('stripe', 'pro', { price: 39.5, paid_price: 39.5, promo_full_price: 79, gateway_subscription_id: 'gw' }); rede()
+  h.settings.promo_primeiro_ciclo_ativo = '1'
+  expect((await previsao('m')).credito).toBeTruthy()
+  h.settings.promo_primeiro_ciclo_ativo = '0'; ch = []
+  const r = await comprar({ planId: 'm', finalPrice: 149, displayCurrency: 'BRL', primeiraCobranca: dias(15) })
+  expect([r.status, (await r.json()).code, sub().plan]).toEqual([409, 'price_changed', 'Produtor PRO'])
+  expect(ch).toEqual([])
+})
+
+it('Stripe: cupom no lugar da promoção não ganha também os dias pela metade do preço', async () => {
+  assinante('stripe', 'pro', { price: 39.5, paid_price: 39.5, promo_full_price: 79, gateway_subscription_id: 'gw' }); rede()
+  h.settings.promo_primeiro_ciclo_ativo = '1'
+  const c = await previsao('m')
+  expect(c.credito.dias).toBeGreaterThan(c.creditoComCupom.dias)
+  const tela = (coupon: any) => montarResumo({ plan: h.db.plans[2], planName: 'Premium', billingCycle: 'monthly', gatewayConfig: c, coupon, isNativePlanSwitch: false, lang: 'pt', t: TRANSLATIONS.pt as any })
+  expect(tela(null).credito).toEqual(c.credito)
+  expect(tela({ code: 'X', discount_type: 'percentage', discount_value: 60 }).credito).toEqual(c.creditoComCupom)
+})
+
+it('renovação já cobrada na Pagar.me e aviso a caminho: espera, em vez de somar um mês a mais', async () => {
+  assinante('pagarme', 'pro', { gateway_subscription_id: 'gw', current_period_end: dias(0.5) }); rede()
+  const original = globalThis.fetch
+  vi.stubGlobal('fetch', async (u: string, o: any) => u.includes('/invoices?')
+    ? new Response(JSON.stringify({ data: [{ id: 'in2', status: 'paid', subscription: { id: 'gw' }, charge: { paid_at: dias(-0.1) } }] })) : original(u, o))
+  expect((await previsao('m')).error).toMatch(/renovação/)
+  const r = await comprar({ planId: 'm', diferenca: 35 })
+  expect([r.status, sub().plan, pedidos.length]).toEqual([409, 'Produtor PRO', 0])
+})
+
+it('plano pago com nome novo libera o acesso pago (não vira Grátis)', () => {
+  expect(['Ouro', 'Produtor PRO', 'Premium', 'Grátis', 'Gratuito', 'Produtor Grátis', 'free', '', null].map(nivelDoPlano)).toEqual(['pro', 'pro', 'premium', 'free', 'free', 'free', 'free', 'free', 'free'])
+})
+import { nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'

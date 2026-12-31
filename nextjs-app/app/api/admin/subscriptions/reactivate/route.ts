@@ -3,6 +3,7 @@ import { exigirAdmin } from '@/lib/seguranca/exigir-admin'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
 import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
 import type { GatewayName } from '@/lib/gateways'
+import { travarCobranca } from '@/lib/gateways/trava-de-cobranca'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
@@ -16,6 +17,7 @@ import { logAdminAction } from '@/lib/seguranca/admin-audit'
 // padrão já usado em .../cancel/route.ts: só uma rota de servidor com service_role pode escrever essa
 // coluna.
 export async function POST(request: Request) {
+  let soltarTrava: (() => Promise<void>) | null = null
   try {
     // Ver comentário em lib/seguranca/csrf-origin.ts.
     if (isForbiddenOrigin(request)) {
@@ -31,6 +33,11 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient()
+    const { data: dono } = await admin.from('subscriptions').select('user_id').eq('id', subscriptionId).maybeSingle()
+    if (dono) {
+      soltarTrava = await travarCobranca(admin, dono.user_id)
+      if (!soltarTrava) return NextResponse.json({ error: 'O cliente está com uma operação em andamento no plano. Tente de novo em um minuto.' }, { status: 409 })
+    }
     const { data: sub, error: subError } = await admin
       .from('subscriptions')
       .select('id, user_id, status, current_period_end, gateway, gateway_subscription_id')
@@ -96,5 +103,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error('[Admin Reactivate Subscription] Error:', err)
     return NextResponse.json({ error: (err as Error).message || 'Erro ao reativar assinatura.' }, { status: 500 })
+  } finally {
+    await soltarTrava?.()
   }
 }

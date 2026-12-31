@@ -9,6 +9,7 @@ import { resolveCountryCode } from '@/lib/local/geoip'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { planElegivelParaPromo, promoValeNaSubida } from '@/lib/pricing/first-cycle-promo'
+import { renovacaoJaCobrada } from '@/lib/gateways/renovacao-ja-cobrada'
 import { buscarCredito, emCredito, gratisPorCupom } from '@/lib/gateways/credito'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
@@ -146,6 +147,8 @@ export async function POST(req: Request) {
     // Stripe: ela mesma cobra a diferença; aqui só se avisa. valor null = não deu para prever.
     let cobrancaHoje: { valor: number | null; preco: number; precoAtual: number } | null = null
     let credito: { dias: number; planoOrigem: string; primeiraCobranca: string } | null = null
+    // Os mesmos dias, sem a promoção: valem quando um cupom toma o lugar dela.
+    let creditoComCupom: { dias: number; planoOrigem: string; primeiraCobranca: string } | null = null
     if (planId) {
       const { data: plan } = await supabase.from('plans').select('id, name, price, promotional_price, price_usd, promotional_price_usd').eq('id', planId).eq('is_active', true).single()
 
@@ -188,7 +191,7 @@ export async function POST(req: Request) {
         if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && billingCycle === 'monthly') {
           return NextResponse.json({ error: tx.annualToMonthlyBlocked }, { status: 409 })
         }
-        if (isPlanSwitch && renovacaoEmCurso(existingActiveSub)) return NextResponse.json({ error: tx.renewalInProgress }, { status: 409 })
+        if (isPlanSwitch && (renovacaoEmCurso(existingActiveSub) || await renovacaoJaCobrada(settings, existingActiveSub))) return NextResponse.json({ error: tx.renewalInProgress }, { status: 409 })
 
         // Pelo preço de tabela: o da assinatura pode estar com a promoção do 1º ciclo.
         if (isPlanSwitch && existingActiveSub!.plan !== plan.name) {
@@ -244,13 +247,16 @@ export async function POST(req: Request) {
           const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', user.id).maybeSingle()
           if (acessoErr) throw new Error(`falha ao ler o plano em uso: ${acessoErr.message}`)
           const menor = desceDeNivel(plan.name, acesso?.plan)
-          const c = await buscarCredito(supabase, user.id, {
+          const buscar = (comPromo: boolean) => buscarCredito(supabase, user.id, {
             nome: plan.name, ciclo: billingCycle === 'annual' ? 'annual' : 'monthly', moeda: displayCurrency,
-            preco: (promoNaSubida ? Math.min(unitPrice, fullPrice * 0.5) : unitPrice) * (billingCycle === 'annual' ? 0.8 * 12 : 1),
+            preco: (comPromo ? Math.min(unitPrice!, fullPrice! * 0.5) : unitPrice!) * (billingCycle === 'annual' ? 0.8 * 12 : 1),
             semSubir: !sobeDeNivel(plan.name, acesso?.plan),
             continuaGratis: gratisPorCupom(existingActiveSub, plan.name),
           }, existingActiveSub?.id)
-          if (c) credito = { dias: c.dias, planoOrigem: c.planoOrigem, primeiraCobranca: c.ate.toISOString() }
+          const c = await buscar(promoNaSubida)
+          const paraTela = (x: typeof c) => x && { dias: x.dias, planoOrigem: x.planoOrigem, primeiraCobranca: x.ate.toISOString() }
+          credito = paraTela(c)
+          creditoComCupom = promoNaSubida ? paraTela(await buscar(false)) : credito
           if (c && menor) descidaEm = c.ate.toISOString()
         }
 
@@ -343,6 +349,7 @@ export async function POST(req: Request) {
       promoUsadaNoDocumento,
       promoNaSubida,
       credito,
+      creditoComCupom,
       planoMenor,
       descidaEm,
       diferenca: cobraDiferenca ? { pagoNoCiclo, fracao } : null,

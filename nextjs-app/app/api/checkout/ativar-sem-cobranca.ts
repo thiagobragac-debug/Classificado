@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
 import type { createAdminClient } from '@/lib/supabase-admin'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
 import type { Credito } from '@/lib/gateways/credito'
@@ -56,9 +57,7 @@ export async function ativarSemCobranca({ supabase, user, plan, cycle, credito, 
     return NextResponse.json({ error: tx.internal }, { status: 500 })
   }
 
-  let planEnum = 'free'
-  if (plan.name.toLowerCase().includes('premium')) planEnum = 'premium'
-  else if (plan.name.toLowerCase().includes('pro')) planEnum = 'pro'
+  const planEnum = nivelDoPlano(plan.name)
 
   // user_secrets.plan — não profiles.plan_id — é a fonte real de entitlement lida em produção
   // (StepPhotos.tsx, ProfileTab.tsx, PricingClientUI.tsx). A guarda acima só cobria

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { desceDeNivel } from '@/lib/pricing/diferenca-de-plano'
+import { desceDeNivel, nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { GatewayName, GatewayAdapter, WebhookEvent } from '@/lib/gateways'
 import { logWebhookFailure } from './webhook-failure-log'
@@ -550,9 +550,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
     // --- Update user's plan in profiles table ---
     if (effectiveType === 'subscription.activated' || effectiveType === 'subscription.renewed') {
       // Map subscription plan name → sub_plan enum ('free' | 'pro' | 'premium')
-      let planEnum = 'free'
-      if (sub.plan.toLowerCase().includes('premium')) planEnum = 'premium'
-      else if (sub.plan.toLowerCase().includes('pro')) planEnum = 'pro'
+      const planEnum = nivelDoPlano(sub.plan)
 
       // Lookup plan UUID from plans table
       const { data: planData, error: planErr } = await comNovaTentativa(() => supabase.from('plans').select('id').eq('name', sub.plan).maybeSingle())

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const e = vi.hoisted(() => ({ sub: null as any, consulta: null as any, gravados: [] as any[], auditoria: 0, admin: true }));
+// A trava tem teste próprio (lib/gateways/trava-de-cobranca.test.ts).
+vi.mock('@/lib/gateways/trava-de-cobranca', () => ({ travarCobranca: async () => async () => {} }))
 vi.mock('@/lib/supabase-server', () => ({ createClient: async () => ({
   auth: { getUser: async () => ({ data: { user: { id: 'adm' } } }), getClaims: async () => ({ data: { claims: { aal: 'aal2' } } }) },
   from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { is_admin: e.admin } }) }) }) }),

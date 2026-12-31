@@ -4,6 +4,8 @@ const h = vi.hoisted(() => ({
   recusa: 0, sub: null as Record<string, unknown> | null, outra: null as { id: string } | null, erroGravar: null as { message: string } | null, linhas: 1,
   gravou: [] as string[], paga: null as Record<string, unknown> | null, cancelar: vi.fn(), aviso: vi.fn(), auditoria: vi.fn(),
 }))
+// A trava tem teste próprio (lib/gateways/trava-de-cobranca.test.ts).
+vi.mock('@/lib/gateways/trava-de-cobranca', () => ({ travarCobranca: async () => async () => {} }))
 vi.mock('@/lib/seguranca/exigir-admin', () => ({ exigirAdmin: async () => h.recusa
   ? { erro: Response.json({ error: 'x' }, { status: h.recusa }), supabase: null, user: null }
   : { erro: null, supabase: {}, user: { id: 'adm' } } }))

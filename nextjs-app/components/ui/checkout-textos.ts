@@ -79,7 +79,7 @@ export const TRANSLATIONS = {
     errRequired: 'Preencha todos os campos para continuar. Falta:',
     errDocInvalid: 'CPF ou CNPJ inválido. Confira os números.',
     errPhoneInvalid: 'Telefone inválido. Inclua o DDD (ex: 11999999999).',
-    errNotLoggedIn: 'Você precisa estar logado para assinar um plano.',
+    errNotLoggedIn: 'Entre na sua conta para assinar um plano.',
     errCheckoutInit: 'Erro ao iniciar o checkout.',
     errSubscriptionFail: 'Falha ao processar assinatura.',
     errSemResposta: 'A conexão caiu antes da resposta. Antes de tentar de novo, veja em Painel > Assinatura e Faturas se o plano já foi ativado.',

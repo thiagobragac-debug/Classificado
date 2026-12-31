@@ -195,7 +195,7 @@ export async function trocarNoLugar({
         const fim = switchResult.currentPeriodEnd || existingActiveSub.current_period_end
         await enviarSemBloquear(user.email, montarEmailConfirmacao({
           plano: plan.name, ciclo: cycle, valorPago: jaPago + cobrarAgora, moeda: currency,
-          proximaCobranca: fim ? new Date(fim) : null, idioma: lang,
+          proximaCobranca: fim ? new Date(fim) : null, proximoValor: finalPrice, idioma: lang,
         }), `diferença de plano da assinatura ${existingActiveSub.id}`)
       }
     }

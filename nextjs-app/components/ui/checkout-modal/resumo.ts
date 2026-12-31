@@ -95,7 +95,7 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
   }
 
   // Dias já pagos do plano anterior: nada é cobrado hoje (com cupom de 100% não há cobrança a anunciar).
-  const credito = finalPrice > 0 ? gatewayConfig?.credito : null
+  const credito = finalPrice > 0 ? (subida && !subida.promoVenceu ? gatewayConfig?.creditoComCupom : gatewayConfig?.credito) : null
   // De graça o plano menor entraria na hora e tiraria os dias já pagos: o servidor recusa.
   const descidaTexto = gatewayConfig?.descidaEm
     ? (finalPrice <= 0 ? t.descidaCupom : t.descida).replaceAll('{data}', emData(gatewayConfig.descidaEm)).replace('{plano}', planName).replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)

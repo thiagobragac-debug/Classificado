@@ -44,15 +44,16 @@ export function usePreencherDoCadastro(userId: string | undefined, { setName, se
       try {
         const { getSupabase } = await import('@/lib/supabase')
         const sb = getSupabase()
-        const [{ data: perfil }, { data: privado }] = await Promise.all([
-          sb.from('profiles').select('name, city, state').eq('id', userId).maybeSingle(),
+        const [{ data: perfil }, { data: nome }, { data: privado }] = await Promise.all([
+          sb.from('profiles').select('city, state').eq('id', userId).maybeSingle(),
+          sb.rpc('meu_nome'),
           sb.from('user_secrets').select('document_number, zip_code, street, number, neighborhood, phone_whatsapp').eq('id', userId).maybeSingle(),
         ])
         if (cancelado) return
         const preencher = (valor: unknown, set: Campo) => {
           if (typeof valor === 'string' && valor.trim()) set(atual => atual || valor.trim())
         }
-        preencher(perfil?.name, setName)
+        preencher(nome, setName)
         preencher(perfil?.city, setCity)
         if (typeof perfil?.state === 'string' && perfil.state.trim().length === 2) preencher(perfil.state.toUpperCase(), setState)
         preencher(privado?.document_number, setDoc)

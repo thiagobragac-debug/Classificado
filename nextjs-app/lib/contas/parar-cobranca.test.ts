@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ cancelar: vi.fn(), localizar: vi.fn(), consultar: vi.fn(), avisar: vi.fn(), log: vi.fn() }))
+// A trava tem teste próprio (lib/gateways/trava-de-cobranca.test.ts).
+vi.mock('@/lib/gateways/trava-de-cobranca', () => ({ travarCobranca: async () => async () => {} }))
 vi.mock('@/lib/supabase-admin', () => ({ getSettings: async () => ({}) }))
 vi.mock('@/lib/emails/subscription-emails', () => ({ avisarCliente: m.avisar }))
 vi.mock('@/lib/gateways/montar-adapter', () => ({ montarAdapter: (_: unknown, n: string) => n === 'sem-chave' ? null : { cancelSubscription: m.cancelar, localizarAssinatura: m.localizar, consultarPagamento: m.consultar } }))
