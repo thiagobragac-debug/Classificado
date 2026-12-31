@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizeHtml, sanitizeText } from './sanitize';
+import { sanitizeHtml } from './sanitize';
 
 describe('sanitizeHtml', () => {
   it('preserva formatação básica permitida', () => {
@@ -73,22 +73,5 @@ describe('sanitizeHtml', () => {
   it('não força rel quando não há target="_blank" (não muda comportamento de link interno)', () => {
     const out = sanitizeHtml('<a href="/interno">site</a>');
     expect(out).not.toContain('rel=');
-  });
-});
-
-describe('sanitizeText', () => {
-  it('remove toda marcação, restando só o texto', () => {
-    expect(sanitizeText('<p>Olá <strong>mundo</strong></p>')).toBe('Olá mundo');
-  });
-
-  it('neutraliza script por completo', () => {
-    const out = sanitizeText('<script>alert(1)</script>texto');
-    expect(out).not.toContain('<script');
-    expect(out).toContain('texto');
-  });
-
-  it('null/undefined retornam string vazia', () => {
-    expect(sanitizeText(null)).toBe('');
-    expect(sanitizeText(undefined)).toBe('');
   });
 });

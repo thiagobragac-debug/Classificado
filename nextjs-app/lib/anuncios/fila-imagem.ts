@@ -14,6 +14,30 @@ sharp.cache(false)
 
 export class FilaCheia extends Error {}
 
+/** Soma dos arquivos lidos ao mesmo tempo. Cada um ocupa quase o dobro disso até a conversão. */
+export const MAX_BYTES_EM_ENVIO = 40 * 1024 * 1024
+/** Por conta: uma pessoa não ocupa todas as vagas. A tela envia uma foto por vez. */
+export const MAX_ENVIOS_POR_CONTA = 2
+
+const enviando = new Map<string, number>()
+let bytesEmEnvio = 0
+
+/** Reserva a vaga ANTES de ler o arquivo. Sem vaga, lança FilaCheia na hora (a tela tenta de novo). */
+export async function comVagaDeEnvio<T>(conta: string, bytes: number, tarefa: () => Promise<T>): Promise<T> {
+  const daConta = enviando.get(conta) ?? 0
+  if (bytesEmEnvio + bytes > MAX_BYTES_EM_ENVIO || daConta >= MAX_ENVIOS_POR_CONTA) throw new FilaCheia()
+  bytesEmEnvio += bytes
+  enviando.set(conta, daConta + 1)
+  try {
+    return await tarefa()
+  } finally {
+    bytesEmEnvio -= bytes
+    const resta = enviando.get(conta)! - 1
+    if (resta) enviando.set(conta, resta)
+    else enviando.delete(conta)
+  }
+}
+
 let ultima: Promise<unknown> = Promise.resolve()
 let naFila = 0
 

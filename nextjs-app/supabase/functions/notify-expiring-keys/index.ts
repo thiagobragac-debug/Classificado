@@ -1,5 +1,5 @@
 // Supabase Edge Function: notify-expiring-keys
-// Triggered daily via Supabase Cron (pg_cron) or external scheduler.
+// NÃO agendada em produção (conferido em 30/12/2026): só roda se alguém criar o agendamento abaixo.
 // Finds API keys expiring in the next 24 hours and sends email/webhook notifications.
 //
 // Deploy: supabase functions deploy notify-expiring-keys
@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
   // Verify request is from Supabase scheduler or an authorized caller
   const authHeader = req.headers.get('Authorization')
   // BUG CORRIGIDO (re-auditoria, 2026-08-30): faltava o guard `!CRON_SECRET`
-  // que data-retention-job e translate-ad já têm — sem ele, se tanto
+  // que data-retention-job já tem — sem ele, se tanto
   // EDGE_CRON_SECRET quanto SUPABASE_SERVICE_ROLE_KEY estivessem ausentes do
   // ambiente da function, CRON_SECRET viraria `undefined` e a comparação
   // passaria pra quem mandasse literalmente "Bearer undefined".

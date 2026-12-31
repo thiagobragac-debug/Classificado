@@ -1,6 +1,6 @@
 import { GatewayAdapter, WebhookEvent, GatewayDeclinedError, recusadoPeloGateway } from './types'
 import { assinaturaConfere } from './signature'
-import { diaDoMesBrasil } from './data-brasil'
+import { diaDoMesBrasil, inicioDoDiaNoBrasil } from './data-brasil'
 
 type CobrancaPagarme = { id?: string; status?: string; amount?: number; paid_at?: string; canceled_amount?: number }
 type FaturaPagarme = { id: string; status?: string; subscription?: { id?: string }; subscription_id?: string; charge?: CobrancaPagarme }
@@ -601,7 +601,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       const updated = await patchRes.json()
       return {
         gatewaySubscriptionId: updated.subscription_id || gatewaySubscriptionId,
-        currentPeriodEnd: existingSub.next_billing_at ? new Date(existingSub.next_billing_at).toISOString() : undefined,
+        currentPeriodEnd: existingSub.next_billing_at ? inicioDoDiaNoBrasil(existingSub.next_billing_at) : undefined,
       }
     },
 

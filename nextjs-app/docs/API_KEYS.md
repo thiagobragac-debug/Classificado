@@ -61,7 +61,7 @@ Painel Admin (/admin/api-keys)
   --> Gerar Chave: token (1x, nao salvo) + hash SHA-256 (salvo)
   --> Dashboard de Uso: /admin/api-keys/usage
 
-Supabase Edge Function (Cron diario 08:00)
+Supabase Edge Function (opcional, NAO agendada em producao)
   --> notify-expiring-keys
       Detecta chaves expirando em 24h
       POST para WEBHOOK_NOTIFY_URL (opcional)
@@ -470,7 +470,8 @@ Resposta 200:
 
 ### Edge Function: supabase/functions/notify-expiring-keys/index.ts
 
-Executa diariamente e detecta chaves expirando nas proximas 24h.
+NAO esta agendada em producao (conferido em 30/12/2026): hoje ninguem e avisado de chave expirando.
+Depois de publicada e agendada como abaixo, detecta chaves que expiram entre 24h e 48h.
 
 Configuracao no Supabase Dashboard:
   Edge Functions > notify-expiring-keys > Schedule

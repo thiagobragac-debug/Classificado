@@ -502,7 +502,7 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
       </div>
 
       <div className={styles.wizardActions}>
-        <button type="button" className={`${styles.btnOutline} btn--lg`} onClick={onPrev} style={{ padding: '0.8rem 2rem' }} disabled={isBusy}>{tr.back}</button>
+        <button type="button" className={`${styles.btnOutline} btn--lg`} onClick={onPrev} disabled={isBusy}>{tr.back}</button>
         <button
           type="submit"
           className="btn btn--accent btn--lg"
@@ -511,7 +511,9 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
             if (aceiteRef.current?.checked) return
             e.preventDefault()
             setFaltaAceite(true)
-            aceiteRef.current?.focus()
+            // A barra das etapas fica fixa no topo e cobria a caixa em tela pequena.
+            aceiteRef.current?.scrollIntoView({ block: 'center' })
+            aceiteRef.current?.focus({ preventScroll: true })
           }}
         >
           {isSubmitting ? tr.publishing : tr.publish}

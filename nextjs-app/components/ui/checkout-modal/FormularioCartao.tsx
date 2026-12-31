@@ -72,7 +72,7 @@ export default function FormularioCartao({
 
       <button type="submit" disabled={tokenizing || loading} style={{
         width: '100%', padding: '1rem',
-        background: (tokenizing || loading) ? '#cbd5e1' : '#10b981', color: '#ffffff',
+        background: (tokenizing || loading) ? '#cbd5e1' : '#047857', color: '#ffffff',
         border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600,
         cursor: (tokenizing || loading) ? 'not-allowed' : 'pointer', transition: 'background 200ms'
       }}>

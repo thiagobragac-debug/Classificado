@@ -34,7 +34,14 @@ const resolveProfileBySlug = cache(async (slugParam: string, lang: Lang) => {
   // 60s em vez do padrão de 1h: nome, foto e banner editados pelo vendedor (e
   // um perfil bloqueado/removido) precisam refletir logo na página pública —
   // mesmo motivo de resolveAdBySlug em anuncio/[slug]/page.tsx.
-  const sb = createAnonClient(ANUNCIO_REVALIDATE_S);
+  // Quando não acha, pergunta de novo sem cache: o perfil só fica público com o
+  // primeiro anúncio, e um "não existe" guardado antes disso ainda seria servido
+  // ao próximo visitante, mesmo dias depois.
+  return await buscarPerfil(createAnonClient(ANUNCIO_REVALIDATE_S), slugParam, lang)
+    ?? await buscarPerfil(createAnonClient(0), slugParam, lang);
+});
+
+async function buscarPerfil(sb: ReturnType<typeof createAnonClient>, slugParam: string, lang: Lang) {
   // BUG CORRIGIDO (reteste do site, 2026-08-25): faltava avatar_url/
   // banner_url — o header do vendedor sempre mostrava a inicial genérica
   // e o banner padrão, mesmo quando o vendedor tinha foto real cadastrada.
@@ -47,7 +54,7 @@ const resolveProfileBySlug = cache(async (slugParam: string, lang: Lang) => {
   }
 
   return null;
-});
+}
 
 // BUG CORRIGIDO (auditoria de SEO): og-home.jpg nunca existiu em
 // public/assets/ — og:image quebrado (404) para todo vendedor sem

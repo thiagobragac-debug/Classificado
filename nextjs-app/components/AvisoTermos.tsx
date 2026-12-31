@@ -9,7 +9,7 @@ const CHAVE = 'tc_termos_3_visto';
 const PUBLICADOS_EM = Date.parse('2026-12-28T10:24:00Z');
 const T = {
   pt: { texto: 'Atualizamos os Termos de Uso. Confira o que mudou e a data em que passam a valer.', ler: 'Ler os Termos', ok: 'Entendi' },
-  es: { texto: 'Actualizamos los Términos de Uso. Mirá qué cambió y desde qué fecha rigen.', ler: 'Leer los Términos', ok: 'Entendido' },
+  es: { texto: 'Actualizamos los Términos de Uso. Mira qué cambió y desde qué fecha rigen.', ler: 'Leer los Términos', ok: 'Entendido' },
 } as const;
 
 /** Os Termos prometem avisar mudanças com 10 dias de antecedência: aviso no painel, até ser fechado. */

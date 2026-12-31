@@ -13,6 +13,7 @@ import { stripLabelPrefix } from '@/lib/leiloes/rotulo-lote'
 import { idDoYoutube } from '@/lib/leiloes/youtube'
 import { FichaAnimal } from '@/components/animal/FichaAnimal'
 import { lanceMaximo, lanceMinimo, lanceMuitoAlto, lancesRapidos } from '@/lib/leiloes/lance-minimo'
+import { useSemTelefone } from '@/components/auctions/useSemTelefone'
 import { TEXTO_LANCE, translateBidError } from '@/components/auctions/lance-textos'
 
 export { TEXTO_LANCE } from '@/components/auctions/lance-textos'
@@ -71,6 +72,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
   // vez de "R$ 160,00" em espanhol (ver lib/currency.ts). BRL.format(x)
   // continua funcionando igual nos usos abaixo, só a implementação mudou.
   const BRL = useMemo(() => ({ format: (amount: number) => formatPrice(amount, 'BRL', lang as 'pt' | 'es') }), [lang]);
+  const semTelefone = useSemTelefone(userId);
   const [bidding, setBidding] = useState(false);
   const [pendingBid, setPendingBid] = useState<number | null>(null);
   const [manualBid, setManualBid] = useState<number | undefined>(undefined);
@@ -344,7 +346,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                       onClick={cancelBid}
                       disabled={bidding}
                       className="btn btn--outline"
-                      style={{ flex: 1, justifyContent: 'center' }}
+                      style={{ flex: 1, justifyContent: 'center', color: '#e2e8f0', borderColor: '#94a3b8' }}
                     >
                       {T.cancel}
                     </button>
@@ -374,6 +376,11 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                 <Link href={`/login?redirectTo=${encodeURIComponent(voltarPara || pathname || '/leiloes')}`} className="btn btn--accent" style={{ width: '100%', justifyContent: 'center' }}>
                   {T.loginLink}
                 </Link>
+              ) : semTelefone ? (
+                <div role="status" style={{ background: 'rgba(234,179,8,0.08)', border: '1px solid rgba(234,179,8,0.3)', borderRadius: '8px', padding: '1rem', color: '#fbbf24', fontSize: '0.9rem' }}>
+                  <p style={{ margin: '0 0 0.75rem' }}>{T.semTelefone}</p>
+                  <Link href="/painel#profile" className="btn btn--accent" style={{ width: '100%', justifyContent: 'center' }}>{T.cadastrarTelefone}</Link>
+                </div>
               ) : (
                 <>
                   <h4 style={{ marginBottom: '1rem', color: 'white', fontSize: '1rem' }}>{T.quickBids}</h4>

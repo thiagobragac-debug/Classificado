@@ -8,10 +8,11 @@ let removidos: string[] = [];
 let falharEm: (nome: string) => boolean = () => false;
 let usuario: { id: string } | null = { id: 'uid-1' };
 let bloqueado = false;
+let fila: string[] = []; // uma conta por pedido, quando os pedidos são simultâneos
 
 vi.mock('@/lib/supabase-server', () => ({
   createClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: usuario } }) },
+    auth: { getUser: async () => ({ data: { user: fila.length ? { id: fila.shift()! } : usuario } }) },
     rpc: async () => ({ data: bloqueado, error: null }),
   }),
 }));
@@ -35,6 +36,7 @@ vi.mock('@/lib/supabase-admin', () => ({
 vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
 
 import { POST } from './route';
+import { comVagaDeEnvio } from '@/lib/anuncios/fila-imagem';
 import { adThumbUrl } from '@/lib/anuncios/ad-image-variants';
 
 const foto = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: '#3a7' } }).png().toBuffer();
@@ -43,7 +45,10 @@ async function enviar(bytes: Buffer, origem = 'https://www.tauzeclass.com.br') {
   const form = new FormData();
   form.append('file', new File([new Uint8Array(bytes)], 'f.png', { type: 'image/png' }));
   form.append('folder', 'draft');
-  return POST(new Request('http://x/api/upload-ad-image', { method: 'POST', body: form, headers: { origin: origem } }) as never);
+  // O navegador sempre manda o tamanho; o Request do teste não.
+  const pedido = new Request('http://x/api/upload-ad-image', { method: 'POST', body: form, headers: { origin: origem } });
+  pedido.headers.set('content-length', String((await pedido.clone().arrayBuffer()).byteLength));
+  return POST(pedido as never);
 }
 
 describe('upload de foto de anúncio', () => {
@@ -61,6 +66,16 @@ describe('upload de foto de anúncio', () => {
     const [thumb, principal] = await Promise.all(enviados.map((e) => sharp(e.bytes).metadata()));
     expect([thumb.width, thumb.height]).toEqual([640, 480]);
     expect([principal.width, principal.height]).toEqual([1600, 1200]);
+  });
+
+  it('sem vaga responde 503 sem ler o arquivo, e volta a aceitar depois', async () => {
+    let soltar = () => {};
+    const segurar = () => comVagaDeEnvio('uid-1', 1, () => new Promise<void>((ok) => { const antes = soltar; soltar = () => { antes(); ok(); }; }));
+    const presas = [segurar(), segurar()];
+    const res = await enviar(await foto(10, 10));
+    expect([res.status, res.headers.get('retry-after')]).toEqual([503, '5']);
+    soltar(); await Promise.all(presas);
+    expect((await enviar(await foto(10, 10))).status).toBe(200);
   });
 
   it('conta bloqueada não envia foto', async () => {
@@ -88,6 +103,7 @@ describe('upload de foto de anúncio', () => {
 
   it('várias ao mesmo tempo: as que cabem na fila entram, as demais recebem 503 para tentar de novo', async () => {
     const bytes = await foto(1500, 1000);
+    fila = Array.from({ length: 12 }, (_, i) => `uid-${i}`);
     const status = (await Promise.all(Array.from({ length: 12 }, () => enviar(bytes)))).map((r) => r.status);
     expect(status.filter((s) => s === 200).length).toBeGreaterThanOrEqual(7);
     expect(status.every((s) => s === 200 || s === 503)).toBe(true);

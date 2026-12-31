@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { showToast } from '@/lib/toast'
+import { getSupabase } from '@/lib/dados/cliente'
 import { normalizeCountry } from '@/lib/local/geo-utils'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { baixarCsv, montarCsv } from '../_lib/csv'
@@ -162,6 +163,14 @@ export default function AdminUsuarios() {
       showToast('A cobrança da assinatura também foi cancelada.', 'success')
     }
     if (!res.ok) throw new Error(payload.error || 'Falha ao alterar status')
+    const comLances: string[] = payload.lancesAoVivo ?? []
+    if (comLances.length && await confirm(
+      `${comLances.length === 1 ? 'Esta conta tem lances' : `${comLances.length} destas contas têm lances`} em leilão ao vivo e ainda pode vencer. Anular tira todos esses lances e cada lote volta ao maior que sobrar. Não dá para desfazer.`,
+      'Anular os lances em leilões ao vivo?')) {
+      const r = await Promise.all(comLances.map(id => getSupabase().rpc('anular_lances_da_conta', { p_user_id: id })))
+      const falhou = r.some(x => x.error || !x.data?.success)
+      showToast(falhou ? 'Nem todos os lances foram anulados. Abra o leilão e anule pelo histórico do lote.' : 'Lances anulados.', falhou ? 'error' : 'success')
+    }
     return payload
   }
 

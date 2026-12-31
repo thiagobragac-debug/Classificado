@@ -8,6 +8,7 @@ import { ShareButton } from '@/components/ads/ShareButton';
 import { FichaAnimal } from '@/components/animal/FichaAnimal';
 import ContagemLeilao from '@/components/auctions/ContagemLeilao';
 import { GaleriaDoLote } from '@/components/auctions/GaleriaDoLote';
+import { ContatoClicavel } from '@/components/auctions/ContatoClicavel';
 import type { LotData } from '@/components/auctions/LotBiddingModal';
 import { QuadroDoLote } from '@/components/auctions/QuadroDoLote';
 import { WhatsAppLeiloeira } from '@/components/auctions/WhatsAppLeiloeira';
@@ -31,7 +32,7 @@ const TEXTO = {
     leiloes: 'Leilões', trilha: 'Você está em', inicio: 'Início',
     situacao: { live: 'Ao vivo agora', scheduled: 'Agendado', closed: 'Leilão encerrado', cancelled: 'Leilão cancelado' } as Record<string, string>,
     quando: (data: string, h: string, min: string) => `${data}, às ${Number(h)}h${min === '00' ? '' : min}`,
-    contato: (org: string, contato: string) => `Contato ${org ? `de ${org}` : 'da leiloeira'}: ${contato}`,
+    contato: (org: string) => `Contato ${org ? `de ${org}` : 'da leiloeira'}:`,
     responsabilidade: (org: string) => `O Tauze Class divulga este leilão e não é a leiloeira. O lote, o pagamento e a entrega são de responsabilidade ${org ? `de ${org}` : 'da leiloeira e do vendedor'}.`,
     site: 'Site da leiloeira:',
     sobre: 'Sobre o lote', outros: 'Outros lotes deste leilão', todos: 'Ver todos os lotes',
@@ -42,7 +43,7 @@ const TEXTO = {
     leiloes: 'Remates', trilha: 'Estás en', inicio: 'Inicio',
     situacao: { live: 'En vivo ahora', scheduled: 'Programado', closed: 'Remate finalizado', cancelled: 'Remate cancelado' } as Record<string, string>,
     quando: (data: string, h: string, min: string) => `${data}, a las ${h}:${min} h`,
-    contato: (org: string, contato: string) => `Contacto ${org ? `de ${org}` : 'de la casa de remates'}: ${contato}`,
+    contato: (org: string) => `Contacto ${org ? `de ${org}` : 'de la casa de remates'}:`,
     responsabilidade: (org: string) => `Tauze Class publica este remate y no es la casa de remates. El lote, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y del vendedor'}.`,
     site: 'Sitio web de la casa de remates:',
     sobre: 'Sobre el lote', outros: 'Otros lotes de este remate', todos: 'Ver todos los lotes',
@@ -155,7 +156,7 @@ export default async function PaginaDoLote({ params }: Props) {
               {leilao.organizer_whatsapp && <WhatsAppLeiloeira numero={leilao.organizer_whatsapp} lang={lang} assunto={`${rotulo} (${titulo})`} url={url} className={styles.botao} />}
               <ShareButton title={titulo} text={`${rotulo}, ${tituloLeilao}`} url={url} lang={lang} className={styles.botao}
                 style={{ justifyContent: 'center', gap: '0.5rem', padding: undefined, border: '1px solid #cbd5e1', color: '#0f172a', background: '#fff', fontSize: '0.95rem', fontWeight: 700 }} />
-              {!leilao.organizer_whatsapp && leilao.organizer_contact && <p className={styles.nota}>{T.contato(org, leilao.organizer_contact)}</p>}
+              {!leilao.organizer_whatsapp && leilao.organizer_contact && <p className={styles.nota}>{T.contato(org)} <ContatoClicavel texto={leilao.organizer_contact} /></p>}
               {isSafeExternalUrl(leilao.organizer_site) && <p className={styles.nota}>{T.site} <a href={leilao.organizer_site} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'underline' }}>{nomeDoSite(leilao.organizer_site)}</a></p>}
               <p className={styles.nota}>{T.responsabilidade(org)}</p>
             </QuadroDoLote>

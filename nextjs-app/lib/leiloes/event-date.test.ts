@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseEventDate, eventoEncerrado, compararAgenda } from './event-date';
+import { parseEventDate, eventoEncerrado, compararAgenda, ultimoDiaDoEvento } from './event-date';
 
 // Cobertura de regressão pros bugs documentados nos comentários de
 // event-date.ts — nenhum destes tinha teste automatizado antes (achado numa
@@ -97,7 +97,7 @@ describe('fuso e encerramento', () => {
     expect(dia('2 - 6 fev 2026')).toBe('02/02/2026');
   });
   const em = (iso: string) => new Date(iso).getTime();
-  it.each([['28 abr - 2 mai 2026', '2026-05-02T20:00:00-03:00', '2026-05-03T00:01:00-03:00'], ['15 a 18 de Agosto', '2026-08-18T23:00:00-03:00', '2026-08-19T00:01:00-03:00'], ['30 ago - 7 set 2026', '2026-09-07T12:00:00-03:00', '2026-09-08T00:01:00-03:00'], ['28 dez - 3 jan 2026', '2027-01-03T12:00:00-03:00', '2027-01-04T00:01:00-03:00']])('%s só encerra depois do último dia', (d, durante, depois) => {
+  it.each([['28 abr - 2 mai 2026', '2026-05-02T20:00:00-03:00', '2026-05-03T00:01:00-03:00'], ['15 a 18 de Agosto', '2026-08-18T23:00:00-03:00', '2026-08-19T00:01:00-03:00'], ['30 ago - 7 set 2026', '2026-09-07T12:00:00-03:00', '2026-09-08T00:01:00-03:00'], ['28 dez - 3 jan 2027', '2027-01-03T12:00:00-03:00', '2027-01-04T00:01:00-03:00']])('%s só encerra depois do último dia', (d, durante, depois) => {
     expect(eventoEncerrado(d, em(durante))).toBe(false);
     expect(eventoEncerrado(d, em(depois))).toBe(true);
   });
@@ -118,5 +118,22 @@ describe('compararAgenda', () => {
     ];
     expect(lista.sort((a, b) => compararAgenda(a, b, agora)).map(x => x.id))
       .toEqual(['ao vivo com data distante', 'feira 2027', 'leilao 2030']);
+  });
+});
+
+describe('intervalos com ano', () => {
+  const agora = Date.UTC(2026, 11, 30);
+  const dia = (t: number) => new Date(t).toISOString().slice(0, 10);
+  it.each([
+    ['30 ago 2027 a 7 set 2027', '2027-08-30', '2027-09-07'],
+    ['29 dez - 3 jan 2027', '2026-12-29', '2027-01-03'],
+    ['29 dez 2026 a 3 jan 2027', '2026-12-29', '2027-01-03'],
+    ['28 de Abril a 06 de Maio de 2027', '2027-04-28', '2027-05-06'],
+    ['25 abr - 3 mai 2026', '2026-04-25', '2026-05-03'],
+    ['15 a 18 de Agosto de 2027', '2027-08-15', '2027-08-18'],
+    ['12 de Novembro de 2027', '2027-11-12', '2027-11-12'],
+    ['28 dez a 4 jan', '2026-12-28', '2027-01-04'],
+  ])('%s', (texto, inicio, fim) => {
+    expect([dia(parseEventDate(texto, agora)), dia(ultimoDiaDoEvento(texto, agora))]).toEqual([inicio, fim]);
   });
 });

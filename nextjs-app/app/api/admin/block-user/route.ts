@@ -21,6 +21,17 @@ import { pararCobranca } from '@/lib/contas/parar-cobranca'
 //     usuário já tem em mãos continua dizendo is_blocked=false até expirar.
 //     Revogamos as sessões para matar o refresh token na hora.
 
+/** Quais destas contas têm lance em leilão ao vivo: o admin decide se anula (anular_lances_da_conta). */
+async function comLanceAoVivo(admin: ReturnType<typeof createAdminClient>, userIds: string[]): Promise<string[]> {
+  const { data: leiloes, error } = await admin.from('auction_events').select('id').eq('status', 'live')
+  const { data: lotes, error: e2 } = leiloes?.length ? await admin.from('auction_lots').select('id').in('auction_id', leiloes.map(l => l.id)) : { data: [], error: null }
+  const vivos = new Set((lotes ?? []).map(l => l.id))
+  const { data: lances, error: e3 } = vivos.size ? await admin.from('auction_lot_bids').select('user_id, lot_id').in('user_id', userIds).order('created_at', { ascending: false }).limit(1000) : { data: [], error: null }
+  const erro = error || e2 || e3
+  if (erro) console.error('[block-user] lances ao vivo não conferidos:', erro.message)
+  return [...new Set((lances ?? []).filter(l => vivos.has(l.lot_id)).map(l => l.user_id as string))]
+}
+
 export async function POST(request: Request) {
   // BUG CORRIGIDO (achado ao vivo, varredura de segurança/performance/RLS,
   // 2026-09-24): ver comentário em lib/seguranca/csrf-origin.ts — rota admin mais
@@ -147,5 +158,7 @@ export async function POST(request: Request) {
   // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.
   await logAdminAction(supabase, blocked ? 'block_user' : 'unblock_user', 'user', userIds.join(','), { userIds, ...(blocked ? { cobranca } : {}) })
 
-  return NextResponse.json({ success: true, updated: userIds.length, assinaturasCanceladas: cobranca.canceladas, cobrancaFalhou })
+  const lancesAoVivo = blocked ? await comLanceAoVivo(admin, userIds) : []
+
+  return NextResponse.json({ success: true, lancesAoVivo, updated: userIds.length, assinaturasCanceladas: cobranca.canceladas, cobrancaFalhou })
 }

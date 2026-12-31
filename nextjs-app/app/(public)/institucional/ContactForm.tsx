@@ -50,7 +50,7 @@ const TRANSLATIONS = {
     phoneLabel: 'Teléfono / WhatsApp',
     phonePh: '(00) 00000-0000',
     subjectLabel: 'Asunto *',
-    subjectPlaceholder: 'Seleccioná...',
+    subjectPlaceholder: 'Selecciona...',
     subjects: [
       'Duda sobre un anuncio',
       'Problemas con la cuenta',
@@ -61,14 +61,14 @@ const TRANSLATIONS = {
       'Otro',
     ],
     messageLabel: 'Mensaje *',
-    messagePh: 'Describí tu solicitud con el mayor detalle posible...',
+    messagePh: 'Describe tu solicitud con el mayor detalle posible...',
     submit: 'Enviar Mensaje',
     sending: 'Enviando…',
     success: '✅ ¡Mensaje enviado! Vamos a responder lo antes posible.',
-    errorGeneric: 'Error al enviar. Intentá de nuevo en unos instantes.',
-    errorRateLimit: 'Demasiados mensajes en poco tiempo. Esperá unos minutos.',
+    errorGeneric: 'Error al enviar. Intenta de nuevo en unos instantes.',
+    errorRateLimit: 'Demasiados mensajes en poco tiempo. Espera unos minutos.',
     noteLabel: 'Importante:',
-    note: 'Este formulario es para atención general. En casos de fraude o delito, registrá de inmediato una denuncia policial ante las autoridades competentes, independientemente del contacto con nosotros.',
+    note: 'Este formulario es para atención general. En casos de fraude o delito, registra de inmediato una denuncia policial ante las autoridades competentes, independientemente del contacto con nosotros.',
   },
 } as const;
 

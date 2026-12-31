@@ -23,7 +23,9 @@ const TRANSLATIONS = {
     priceRange: 'Faixa de Preço', min: 'Mínimo', max: 'Máximo', upTo: 'Até',
     offerType: 'Tipo de Oferta', onlyFeatured: 'Apenas Destaques',
     negotiable: 'Negociável', closeFilters: 'Fechar filtros',
-    searchPlaceholder: 'Buscar raça, marca...', priceShortcutsAria: 'Atalhos de preço'
+    searchPlaceholder: 'Buscar raça, marca...', priceShortcutsAria: 'Atalhos de preço',
+    verResultados: (n: number) => n === 1 ? 'Ver 1 anúncio' : `Ver ${n.toLocaleString('pt-BR')} anúncios`,
+    precoInvertido: 'O mínimo está maior que o máximo. Corrija para filtrar.'
   },
   es: {
     filters: 'Filtros', clear: 'Limpiar', search: 'Buscar anuncios...',
@@ -36,7 +38,9 @@ const TRANSLATIONS = {
     priceRange: 'Rango de Precio', min: 'Mínimo', max: 'Máximo', upTo: 'Hasta',
     offerType: 'Tipo de Oferta', onlyFeatured: 'Solo Destacados',
     negotiable: 'Negociable', closeFilters: 'Cerrar filtros',
-    searchPlaceholder: 'Buscar raza, marca...', priceShortcutsAria: 'Atajos de precio'
+    searchPlaceholder: 'Buscar raza, marca...', priceShortcutsAria: 'Atajos de precio',
+    verResultados: (n: number) => n === 1 ? 'Ver 1 anuncio' : `Ver ${n.toLocaleString('es-AR')} anuncios`,
+    precoInvertido: 'El mínimo es mayor que el máximo. Corrígelo para filtrar.'
   }
 };
 
@@ -53,9 +57,11 @@ function FilterGroup({ title, defaultOpen = false, children }: { title: string; 
   );
 }
 
+const precoInvertido = (min: string, max: string) => !!min && !!max && Number(min) > Number(max);
+
 export default function AdsSidebar() {
   const {
-    lang, categories, subcategories, subcategoryCounts, countries, states, cities,
+    total, lang, categories, subcategories, subcategoryCounts, countries, states, cities,
     hasFilters, clearFilters, applyFilters, handleSearch,
     busca, categoria, subcategoria, toggleSubcategoria, finalidade,
     pais, estado, cidade,
@@ -92,7 +98,7 @@ export default function AdsSidebar() {
   const [precoMaxInput, setPrecoMaxInput] = useState(precoMax);
   useEffect(() => { setPrecoMinInput(precoMin); }, [precoMin]);
   useEffect(() => { setPrecoMaxInput(precoMax); }, [precoMax]);
-  const debouncedPriceApply = useDebouncedCallback((min: string, max: string) => applyFilters({ precoMin: min, precoMax: max }), 500);
+  const debouncedPriceApply = useDebouncedCallback((min: string, max: string) => { if (!precoInvertido(min, max)) applyFilters({ precoMin: min, precoMax: max }); }, 500);
 
   // Mobile FAB state
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -360,11 +366,12 @@ export default function AdsSidebar() {
           <CampoValor className="price-input-clean" placeholder={t.max} aria-label={t.max} centavosFixos={false}
             value={precoMaxInput} onValueChange={v => { setPrecoMaxInput(v); debouncedPriceApply(precoMinInput, v); }} />
         </div>
+        {precoInvertido(precoMinInput, precoMaxInput) && <p role="alert" style={{ margin: '0 0 .6rem', color: '#b91c1c', fontSize: '.85rem' }}>{t.precoInvertido}</p>}
         <div className="price-shortcuts" role="group" aria-label={t.priceShortcutsAria}>
-          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '', precoMax: '5000' }); }}>{t.upTo} 5k</button>
-          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '5000', precoMax: '20000' }); }}>5k–20k</button>
-          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '20000', precoMax: '100000' }); }}>20k–100k</button>
-          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '100000', precoMax: '' }); }}>+100k</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '', precoMax: '5000' }); }}>{t.upTo} 5 mil</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '5000', precoMax: '20000' }); }}>5 a 20 mil</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '20000', precoMax: '100000' }); }}>20 a 100 mil</button>
+          <button className="price-shortcut" onClick={() => { applyFilters({ precoMin: '100000', precoMax: '' }); }}>+ de 100 mil</button>
         </div>
       </FilterGroup>
 
@@ -445,6 +452,9 @@ export default function AdsSidebar() {
         </div>
         <div className="ads-sidebar-drawer-body">
           {filterContent}
+        </div>
+        <div className="ads-sidebar-drawer-footer">
+          <button type="button" className="btn btn--primary" onClick={closeMobile}>{t.verResultados(total)}</button>
         </div>
       </div>
     </>

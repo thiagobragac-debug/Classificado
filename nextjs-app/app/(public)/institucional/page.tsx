@@ -45,7 +45,7 @@ const TRANSLATIONS = {
     fallbackTitle: 'Institucional',
     fallbackDescription: 'Términos de uso, política de privacidad, cookies y demás información institucional de Tauze Class — el clasificado más grande del agronegocio del Mercosur.',
     siteSuffix: 'Tauze Class, el clasificado más grande del agronegocio del Mercosur.',
-    loadError: 'Error al cargar las páginas institucionales. Intentá de nuevo en unos instantes.',
+    loadError: 'Error al cargar las páginas institucionales. Intenta de nuevo en unos instantes.',
     retry: 'Intentar de nuevo',
     backHome: 'Volver al inicio',
     empresaTitulo: 'Quién es responsable de este sitio', razao: 'Razón social', endereco: 'Dirección', email: 'Correo', telefone: 'Teléfono',

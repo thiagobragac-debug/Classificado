@@ -209,3 +209,5 @@ html { scroll-padding-bottom: var(--cookie-h, 0px); }
    baixas, "Entrar na Conta" e "Criar conta" ficavam atrás dele mesmo com a
    página toda rolada. */
 body { padding-bottom: var(--cookie-h, 0px); }
+.ads-sidebar-drawer-footer { flex-shrink: 0; padding: .85rem 1.25rem; border-top: 1px solid var(--clr-border-light); background: var(--clr-bg); }
+.ads-sidebar-drawer-footer .btn { width: 100%; justify-content: center; min-height: 44px; }

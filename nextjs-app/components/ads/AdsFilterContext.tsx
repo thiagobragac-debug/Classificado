@@ -7,6 +7,7 @@ import type { MoedaAnuncio } from '@/lib/currency';
 import type { AdsFilters } from '@/lib/hooks/useAdsFilters';
 
 export interface AdsFilterContextType {
+  total: number;
   lang: string;
   categories: Category[];
   subcategories: { id: string; name_pt: string; name_es?: string | null }[];

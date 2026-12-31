@@ -25,7 +25,12 @@ function formatRelativeTime(dateStr: string, lang: string): string {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h`;
   const d = Math.floor(h / 24);
-  return `${d}d`;
+  const es = lang === 'es';
+  if (d < 30) return d === 1 ? (es ? '1 día' : '1 dia') : `${d} ${es ? 'días' : 'dias'}`;
+  const meses = Math.floor(d / 30);
+  if (meses < 12) return meses === 1 ? (es ? '1 mes' : '1 mês') : `${meses} meses`;
+  const anos = Math.floor(d / 365) || 1;
+  return anos === 1 ? (es ? '1 año' : '1 ano') : `${anos} ${es ? 'años' : 'anos'}`;
 }
 
 export interface AnuncioCard {

@@ -45,7 +45,7 @@ describe('dados de cobrança', () => {
     abrir({ exigeDadosBrasil: true });
     const doc = await screen.findByLabelText('CPF/CNPJ');
     fireEvent.submit(doc.closest('form')!);
-    expect(await screen.findByText(/Preencha todos os campos/)).toBeInTheDocument();
+    expect(await screen.findByText(/Preencha todos os campos.*Falta:.*CPF\/CNPJ, Celular, CEP.*Estado\./)).toBeInTheDocument();
     expect(screen.queryByText('formulario-stripe')).toBeNull();
   });
 });

@@ -23,11 +23,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
   const title = lang === 'es' ? 'Remates Virtuales' : 'Leilões Virtuais';
   const description = lang === 'es'
-    ? 'Seguí los próximos remates virtuales de animales, máquinas e inmuebles rurales. Consultá fechas, lotes y catálogos.'
+    ? 'Sigue los próximos remates virtuales de animales, máquinas e inmuebles rurales. Consulta fechas, lotes y catálogos.'
     : 'Acompanhe os próximos leilões virtuais de animais, máquinas e imóveis rurais. Veja datas, lotes e catálogos.';
   const ogTitle = lang === 'es' ? 'Remates Virtuales | Tauze Class' : 'Leilões Virtuais | Tauze Class';
   const ogDescription = lang === 'es'
-    ? 'Seguí los próximos remates virtuales de animales, máquinas e inmuebles rurales en el Mercosur.'
+    ? 'Sigue los próximos remates virtuales de animales, máquinas e inmuebles rurales en el Mercosur.'
     : 'Acompanhe os próximos leilões virtuais de animais, máquinas e imóveis rurais no Mercosul.';
   const ogAlt = lang === 'es' ? 'Remates Agro | Tauze Class' : 'Leilões Agro | Tauze Class';
 
@@ -252,9 +252,9 @@ export default async function LeiloesPage({ searchParams }: { searchParams: Prom
       </Suspense>
 
       <p className="container" style={{ paddingBottom: '2rem', color: 'var(--clr-text-muted)' }}>
-        {lang === 'es' ? '¿Sos casa de remates u organizás remates?' : 'É leiloeira ou organiza leilões?'}{' '}
+        {lang === 'es' ? '¿Eres casa de remates u organizas remates?' : 'É leiloeira ou organiza leilões?'}{' '}
         <Link href={localizedPath('/divulgue-seu-leilao', lang)} style={{ display: 'inline-block', padding: '0.6rem 0', color: 'var(--clr-primary)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '3px' }}>
-          {lang === 'es' ? 'Publicá tu remate' : 'Divulgue seu leilão'}
+          {lang === 'es' ? 'Publica tu remate' : 'Divulgue seu leilão'}
         </Link>
       </p>
 

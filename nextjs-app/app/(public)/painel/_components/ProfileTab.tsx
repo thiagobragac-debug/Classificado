@@ -53,6 +53,7 @@ const TRANSLATIONS = {
     emailDesc: 'Verifique seu e-mail para receber notificações.',
     resendEmail: 'Reenviar e-mail',
     whatsappTitle: 'WhatsApp',
+    whatsappHint: 'Preencha o campo WhatsApp / Telefone do seu perfil e salve. Sem ele, os compradores não conseguem ligar e você não dá lances em leilões.',
     identity: 'Identidade', approved: 'Aprovado', inReview: 'Em Análise', notSent: 'Não Enviado', rejected: 'Recusada',
     rejectedDesc: 'Seus documentos foram recusados. Veja o motivo e envie de novo.', resendDocs: 'Ver motivo e reenviar',
     docLocked: 'Documento conferido na verificação. Para alterar, fale com o suporte.',
@@ -110,6 +111,7 @@ const TRANSLATIONS = {
     emailDesc: 'Verifica tu correo electrónico para recibir notificaciones.',
     resendEmail: 'Reenviar correo',
     whatsappTitle: 'WhatsApp',
+    whatsappHint: 'Completa el campo WhatsApp / Teléfono de tu perfil y guarda. Sin él, los compradores no pueden llamarte y no puedes pujar en remates.',
     identity: 'Identidad', approved: 'Aprobado', inReview: 'En Revisión', notSent: 'No Enviado', rejected: 'Rechazada',
     rejectedDesc: 'Tus documentos fueron rechazados. Mira el motivo y envíalos de nuevo.', resendDocs: 'Ver motivo y reenviar',
     docLocked: 'Documento comprobado en la verificación. Para cambiarlo, contacta al soporte.',
@@ -587,8 +589,8 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
               <div style={{ background: 'var(--clr-primary-pale)', padding: '.75rem', borderRadius: '50%' }}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--clr-primary-mid)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.25rem' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem .5rem', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.25rem' }}>
                   <h3 style={{ fontWeight: 700, margin: 0, fontSize: '1rem' }}>{t.email}</h3>
                   {user.email_confirmed_at ? (
                     <span className={`${styles.statusBadge} ${styles.statusActive}`}>{t.verified}</span>
@@ -629,8 +631,8 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
               <div style={{ background: user.profile?.phone_whatsapp ? 'var(--clr-primary-pale)' : 'var(--clr-accent-pale)', padding: '.75rem', borderRadius: '50%' }}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={user.profile?.phone_whatsapp ? 'var(--clr-primary-mid)' : 'var(--clr-accent-dark)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.25rem' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem .5rem', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.25rem' }}>
                   <h3 style={{ fontWeight: 700, margin: 0, fontSize: '1rem' }}>{t.whatsappTitle}</h3>
                   {user.profile?.phone_whatsapp ? (
                     <span className={`${styles.statusBadge} ${styles.statusActive}`}>{t.informed}</span>
@@ -638,6 +640,7 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
                     <span className={`${styles.statusBadge} ${styles.statusPending}`}>{t.pending}</span>
                   )}
                 </div>
+                {!user.profile?.phone_whatsapp && <p style={{ color: 'var(--clr-text-muted)', fontSize: '.9rem', margin: 0 }}>{t.whatsappHint}</p>}
                 {/* BUG CORRIGIDO (varredura cruzada de cenários): o botão
                     "Verificar WhatsApp" apontava pra um número fixo falso
                     (5500000000000) — clicar abria uma conversa com
@@ -652,8 +655,8 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
               <div style={{ background: (user.profile?.kyc_status === 'approved') ? 'var(--clr-primary-pale)' : '#fef2f2', padding: '.75rem', borderRadius: '50%' }}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={(user.profile?.kyc_status === 'approved') ? 'var(--clr-primary-mid)' : 'var(--clr-error)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.25rem' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem .5rem', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.25rem' }}>
                   <h3 style={{ fontWeight: 700, margin: 0, fontSize: '1rem' }}>{t.identity}</h3>
                   {(kycStatus === 'approved') ? (
                     <span className={`${styles.statusBadge} ${styles.statusActive}`}>{t.approved}</span>

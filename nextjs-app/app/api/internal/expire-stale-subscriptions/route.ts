@@ -29,16 +29,13 @@ import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 // original dela (impedir que a conta fique travada pra sempre tentando
 // assinar de novo), e serve de rede de segurança caso esta rota deixe de
 // rodar por qualquer motivo. Esta rota é o mecanismo REAL de limpeza;
-// precisa ser agendada externamente (Vercel Cron — ver vercel.json na raiz
-// do projeto) apontando pra cá.
+// quem chama é a rotina diária do banco (rotinas_diarias, via pg_cron).
 //
-// Autenticação: Vercel Cron manda 'Authorization: Bearer <CRON_SECRET>'
-// quando CRON_SECRET está configurado nas variáveis de ambiente do projeto
-// (padrão documentado da Vercel). Fail-closed: sem CRON_SECRET configurado,
+// Autenticação: 'Authorization: Bearer <CRON_SECRET>'. Fail-closed: sem CRON_SECRET configurado,
 // a rota rejeita TODA chamada — isso cancela assinaturas de verdade em
 // gateways de pagamento, não pode ficar aberta por engano.
 //
-// Vercel Cron Jobs disparam via GET (não POST) — ver vercel.json.
+// Chamada via GET.
 //
 // 2026-12-25: esta rota cancelava sem perguntar ao gateway se a cobrança já tinha
 // sido paga -- webhook perdido = cliente que pagou perdia a assinatura. E, como

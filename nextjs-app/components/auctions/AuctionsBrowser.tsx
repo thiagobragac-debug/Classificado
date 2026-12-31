@@ -85,7 +85,7 @@ const TRANSLATIONS = {
     nextAuction: 'Próximo remate',
     happeningNow: '¡El remate está sucediendo ahora!',
     upcomingAuctions: 'Próximos Remates',
-    subtitle: 'Mirá las fechas y los lotes de cada remate.',
+    subtitle: 'Mira las fechas y los lotes de cada remate.',
     searchAuctions: 'Buscar',
     searchPlaceholder: 'Raza, establecimiento o nombre',
     filterDate: 'Fecha',

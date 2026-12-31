@@ -135,3 +135,16 @@ input[type="checkbox"]:checked + .toggleSwitchSm::after { transform: translateX(
   .removeBtn { width: 44px; height: 44px; }
   .coverBtn { min-height: 44px; display: flex; align-items: center; justify-content: center; }
 }
+.wizardActions .btnOutline { padding: 0.8rem 2rem; }
+/* Celular estreito: botões e textos eram cortados e a página rolava para o lado. */
+@media (max-width: 640px) {
+  .stepProgress { background: #fff; }
+  .stepItem { padding-inline: .5rem; min-width: 0; }
+  .stepItem[aria-current] { flex: 0 0 auto; gap: .4rem; font-size: .9rem; }
+  .stepItem[aria-current] .stepLabel { display: inline; }
+  .formSectionHeader { flex-wrap: wrap; }
+  .inputLabel { font-size: 0.875rem; }
+  .wizardActions { gap: .6rem; }
+  .wizardActions > * { flex: 1 1 auto; justify-content: center; }
+  .wizardActions .btnOutline, .wizardActions > button { padding-inline: .9rem; font-size: .95rem; }
+}

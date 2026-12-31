@@ -28,7 +28,7 @@ export default function ResumoDoPlano({ resumo, gatewayConfig, planName, billing
       marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
     }}>
       <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '1.1rem' }}>
-        {t.planPrefix} {planName} {billingCycle === 'annual' && <span style={{ fontSize: '0.8em', color: '#10b981' }}>{t.annualSuffix}</span>}
+        {t.planPrefix} {planName} {billingCycle === 'annual' && <span style={{ fontSize: '0.8em', color: '#047857' }}>{t.annualSuffix}</span>}
       </div>
       <div style={{ textAlign: 'right' }}>
         {comDesconto ? (
@@ -36,12 +36,12 @@ export default function ResumoDoPlano({ resumo, gatewayConfig, planName, billing
             <div style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.9rem' }}>
               {currencySymbol} {formatCurrencyAmount(basePrice, lang)} {billingCycle === 'annual' ? t.perYear : t.perMonth}
             </div>
-            <div style={{ fontWeight: 800, color: '#10b981', fontSize: '1.3rem' }}>
+            <div style={{ fontWeight: 800, color: '#047857', fontSize: '1.3rem' }}>
               {currencySymbol} {formatCurrencyAmount(finalPrice, lang)} {billingCycle === 'annual' ? t.perYear : t.perMonth}
             </div>
           </>
         ) : (
-          <div style={{ fontWeight: 800, color: '#10b981', fontSize: '1.3rem' }}>
+          <div style={{ fontWeight: 800, color: '#047857', fontSize: '1.3rem' }}>
             {currencySymbol} {formatCurrencyAmount(finalPrice, lang)} {billingCycle === 'annual' ? t.perYear : t.perMonth}
           </div>
         )}

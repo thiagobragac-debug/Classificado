@@ -106,11 +106,6 @@ export function sanitizeInstitutionalHtml(dirty: string | null | undefined): str
   });
 }
 
-export function sanitizeText(dirty: string | null | undefined): string {
-  if (!dirty) return '';
-  return sanitizeHtmlLib(dirty, { allowedTags: [], allowedAttributes: {} });
-}
-
 // Allowlist de protocolo pra href externo vindo do banco (link de evento,
 // catálogo de leilão) — mesmo critério de components/Header.tsx::
 // sanitizeLogoUrl e components/AdBanner.tsx, centralizado aqui pra não

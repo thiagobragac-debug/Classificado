@@ -17,6 +17,7 @@ import { MOEDAS_ANUNCIO, getCurrencySymbol } from '@/lib/currency';
 import { getPurposeOptions } from '@/lib/anuncios/purposeOptions';
 import ActiveFiltersList from './ActiveFiltersList';
 import AdsGrid from './AdsGrid';
+import { lembrarLista } from './VoltarAosResultados';
 import ListagemPagination from './ListagemPagination';
 
 const TRANSLATIONS = {
@@ -67,7 +68,7 @@ const TRANSLATIONS = {
     priceRangeLabel: 'rango de precio',
     unknownFilterLabel: 'este filtro',
     emptyOverflowTitle: 'Página más allá del final de la lista',
-    emptyOverflowDesc: (total: number, totalPages: number) => `Solo encontramos ${total} anuncio${total === 1 ? '' : 's'} para estos filtros (${totalPages} página${totalPages === 1 ? '' : 's'}). Volvé a una página válida abajo.`,
+    emptyOverflowDesc: (total: number, totalPages: number) => `Solo encontramos ${total} anuncio${total === 1 ? '' : 's'} para estos filtros (${totalPages} página${totalPages === 1 ? '' : 's'}). Vuelve a una página válida abajo.`,
     emptyOverflowBackBtn: (totalPages: number) => `Volver a la página ${totalPages}`,
   }
 };
@@ -154,6 +155,8 @@ export default function AdsBrowser({
   // quando não há override explícito na URL.
   const displayCategoria = categoria || effectiveCategoria || '';
 
+  useEffect(() => { lembrarLista(); });
+
   const { countries, states, cities } = useGeoCascading(pais, estado, displayCategoria);
 
   // Subcategorias dependem só da categoria escolhida no filtro — busca direto
@@ -218,6 +221,7 @@ export default function AdsBrowser({
   const isPageOverflow = initialAds.length === 0 && initialTotal > 0 && page > totalPages;
 
   const contextValue = {
+    total: initialTotal,
     lang, categories, subcategories, subcategoryCounts,
     countries, states: states.map(s => s.id), cities,
     hasFilters, clearFilters, applyFilters, handleSearch,

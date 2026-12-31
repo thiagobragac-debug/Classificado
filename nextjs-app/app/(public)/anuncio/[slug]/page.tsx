@@ -9,6 +9,7 @@ import { unstable_cache } from 'next/cache';
 import { getLocale } from '@/lib/idioma/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
 import Link from 'next/link';
+import { VoltarAosResultados } from '@/components/ads/VoltarAosResultados';
 import { sanitizeHtml } from '@/lib/seguranca/sanitize';
 import { AdBanner } from '@/components/AdBanner';
 import { AdGallery } from '@/components/ads/AdGallery';
@@ -577,10 +578,10 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
 
             <div className="ad-breadcrumb-actions">
               <ShareButton title={adTitle} text={adDescription.replace(/<[^>]*>/g, '').substring(0, 80)} lang={lang} />
-              <Link href="/listagem" className="ad-breadcrumb-back">
+              <VoltarAosResultados lang={lang} className="ad-breadcrumb-back">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
                 {tx.backToResults}
-              </Link>
+              </VoltarAosResultados>
             </div>
           </nav>
         </div>

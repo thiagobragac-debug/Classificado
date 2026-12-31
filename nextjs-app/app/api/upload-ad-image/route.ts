@@ -3,14 +3,17 @@ import sharp from 'sharp';
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback';
-import { lerBytesLimitados } from '@/lib/seguranca/read-limited-body';
+import { EnvioLento, lerBytesLimitados } from '@/lib/seguranca/read-limited-body';
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin';
-import { cabeNaMemoria, FilaCheia, naFilaDeImagem } from '@/lib/anuncios/fila-imagem';
+import { cabeNaMemoria, comVagaDeEnvio, FilaCheia, naFilaDeImagem } from '@/lib/anuncios/fila-imagem';
 import { aplicarMarcaDagua } from '@/lib/anuncios/marca-dagua';
 import { AD_IMAGE_V2_SUFFIX, AD_IMAGE_THUMB_SUFFIX, AD_THUMB_MAX_PX } from '@/lib/anuncios/ad-image-variants';
 
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024; // 10 MB, mesmo limite de StepPhotos.tsx e do bucket ad-images
+// Uma conexão parada não segura a vaga. 10 MB em 3 minutos = 450 kbps; a tela já manda a foto reduzida.
+const PRAZO_DE_ENVIO_MS = 180_000;
+const MAX_CORPO = MAX_PHOTO_SIZE + 64 * 1024;
 const MAX_DIMENSION = 1600;
 const WEBP_QUALITY = 78;
 // Capas de leilão e de evento, enviadas pelo admin: sem marca d'água.
@@ -78,8 +81,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
   }
 
+  // Sem content-length não dá para saber: reserva o máximo.
+  const tamanho = Number(request.headers.get('content-length')) || MAX_CORPO;
+  try {
+    return await comVagaDeEnvio(user.id, Math.min(tamanho, MAX_CORPO), () => receber(request, user.id));
+  } catch (e) {
+    if (e instanceof FilaCheia) return NextResponse.json({ error: 'Busy' }, { status: 503, headers: { 'Retry-After': '5' } });
+    throw e;
+  }
+}
+
+async function receber(request: NextRequest, userId: string): Promise<NextResponse> {
   // formData() guardaria o corpo inteiro na memória antes de conferir o tamanho.
-  const corpo = await lerBytesLimitados(request, MAX_PHOTO_SIZE + 64 * 1024);
+  const corpo = await lerBytesLimitados(request, MAX_CORPO, PRAZO_DE_ENVIO_MS).catch(e => {
+    if (e instanceof EnvioLento) return undefined;
+    throw e;
+  });
+  if (corpo === undefined) return NextResponse.json({ error: 'Upload timeout' }, { status: 408 });
   if (corpo === null) {
     return NextResponse.json({ error: 'File too large' }, { status: 413 });
   }
@@ -130,7 +148,7 @@ export async function POST(request: NextRequest) {
   // Só o servidor grava em ad-images: se o vendedor pudesse enviar direto, trocaria a foto depois
   // de aprovada ou mandaria uma miniatura (a que aparece nos cards) diferente da foto conferida.
   const fotos = createAdminClient().storage.from('ad-images');
-  const base = `${user.id}/${folder}/${Date.now()}_${Math.random().toString(36).substring(2)}`;
+  const base = `${userId}/${folder}/${Date.now()}_${Math.random().toString(36).substring(2)}`;
   const opcoes = { cacheControl: '31536000', upsert: false, contentType: 'image/webp' };
 
   // Miniatura para os cards (ver lib/anuncios/ad-image-variants.ts). Sobe ANTES da

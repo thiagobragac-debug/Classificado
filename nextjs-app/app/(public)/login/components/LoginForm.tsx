@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -17,6 +17,7 @@ interface LoginFormProps {
   onSetAlert: (msg: string, type: 'success' | 'error') => void
   onNavigateToForgot: (email: string) => void
   initialEmail?: string
+  aoDigitarEmail?: (email: string) => void
 }
 
 // Mensagens de erro genéricas e aria-labels exclusivos deste formulário —
@@ -56,7 +57,7 @@ const TRANSLATIONS = {
 } as const
 
 
-export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }: LoginFormProps) {
+export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '', aoDigitarEmail }: LoginFormProps) {
   const searchParams = useSearchParams()
   const { t, lang } = useLang()
   const tr = TRANSLATIONS[lang]
@@ -80,6 +81,7 @@ export function LoginForm({ onSetAlert, onNavigateToForgot, initialEmail = '' }:
   })
 
   const emailValue = watch('email')
+  useEffect(() => { aoDigitarEmail?.(emailValue ?? '') }, [emailValue, aoDigitarEmail])
 
   const onSubmit = async (data: LoginData, e?: React.BaseSyntheticEvent) => {
     const form = e?.target as HTMLFormElement | undefined

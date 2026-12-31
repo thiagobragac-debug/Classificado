@@ -9,23 +9,29 @@ export async function lerCorpoLimitado(req: Request, maxBytes: number): Promise<
   return bytes === null ? null : new TextDecoder().decode(bytes);
 }
 
-/** Igual a lerCorpoLimitado, para corpos binários (envio de arquivo). */
-export async function lerBytesLimitados(req: Request, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null> {
+export class EnvioLento extends Error {}
+
+/** Igual a lerCorpoLimitado, para corpos binários (envio de arquivo). Com `prazoMs`, lança EnvioLento se demorar mais. */
+export async function lerBytesLimitados(req: Request, maxBytes: number, prazoMs?: number): Promise<Uint8Array<ArrayBuffer> | null> {
   if (Number(req.headers.get('content-length') ?? 0) > maxBytes) return null;
   if (!req.body) return new Uint8Array(0);
   const leitor = req.body.getReader();
   const partes: Uint8Array[] = [];
-  let total = 0;
+  let total = 0, lento = false;
+  const relogio = prazoMs ? setTimeout(() => { lento = true; leitor.cancel().catch(() => {}); }, prazoMs) : undefined;
   for (;;) {
-    const { done, value } = await leitor.read();
+    const { done, value } = await leitor.read().catch(e => { clearTimeout(relogio); throw e; });
+    if (lento) throw new EnvioLento();
     if (done) break;
     total += value.byteLength;
     if (total > maxBytes) {
+      clearTimeout(relogio);
       await leitor.cancel().catch(() => {});
       return null;
     }
     partes.push(value);
   }
+  clearTimeout(relogio);
   const tudo = new Uint8Array(total);
   let pos = 0;
   for (const p of partes) { tudo.set(p, pos); pos += p.byteLength; }

@@ -44,7 +44,7 @@ export async function conferirCompra(
     if (r.situacao === 'desconhecido') return { estado: 'duvida', motivo: r.motivo }
     if (r.situacao === 'pago' || r.situacao === 'agendada') {
       // Conta bloqueada ou excluída não recebe plano, e a pessoa não entra para cancelar.
-      const { data: conta, error } = await supabase.from('profiles').select('is_blocked').eq('id', sub.user_id).maybeSingle()
+      const { data: conta, error } = await supabase.from('user_secrets').select('is_blocked').eq('id', sub.user_id).maybeSingle()
       if (error) throw new Error(`falha ao ler a conta: ${error.message}`)
       if (conta?.is_blocked) {
         await encerrarSemConfirmacao(supabase, adapter, { ...sub, gateway, gateway_subscription_id: noGateway })

@@ -1,4 +1,3 @@
-import { consultaDeBusca } from '@/lib/anuncios/busca-texto'
 import { createServerClient } from '@supabase/ssr';
 import { createClient as createJsClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
@@ -83,54 +82,6 @@ export async function createClient() {
       },
     }
   );
-}
-
-interface FiltrosServerAds {
-  category?: string; country?: string; state?: string; city?: string; search?: string
-  preco_min?: number; preco_max?: number; featured?: boolean
-  page?: number; cursor?: number; limit?: number; status?: string; user_id?: string
-}
-
-// Server version of getAds — usa createAnonClient para dados públicos (cache eficiente)
-export async function getServerAds({
-  category, country, state, city, search, preco_min, preco_max,
-  featured, page, cursor, limit = 20, status = 'active', user_id
-}: FiltrosServerAds = {}) {
-  const supabase = createAnonClient();
-  const currentPage = cursor ? cursor : (page ? page : 1);
-  const from = (currentPage - 1) * limit;
-
-  // BUG CORRIGIDO (verificação ao vivo desta rodada): phone_whatsapp foi
-  // movida de profiles pra user_secrets (migration 20260829130000, feita em
-  // paralelo) — este embed nunca foi atualizado e nenhum componente do lado
-  // home lia esse campo mesmo antes, então a query inteira falhava com
-  // 42703 (coluna inexistente) e as seções Destaques/Recentes da home
-  // ficavam sempre vazias (erro engolido pelo catch que retorna []).
-  let q = supabase
-    .from('ads')
-    .select('id, slug, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, profiles(name, avatar_url, verified)')
-    .eq('status', status)
-    .order('featured', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(from, from + limit);
-
-  if (user_id)   q = q.eq('user_id', user_id);
-  if (category)  q = q.eq('category_id', category);
-  if (country)   q = q.eq('country', country);
-  if (state)     q = q.eq('state', state);
-  if (city)      q = q.eq('city', city);
-  if (search)    q = q.textSearch('search_vector', consultaDeBusca(search), { config: 'portuguese' });
-  if (preco_min) q = q.gte('price', preco_min);
-  if (preco_max) q = q.lte('price', preco_max);
-  if (featured)  q = q.eq('featured', true);
-
-  const { data, error } = await q;
-  if (error) throw error;
-
-  const hasMore = data && data.length > limit;
-  if (hasMore) data.pop();
-  const nextCursor = hasMore ? currentPage + 1 : null;
-  return { ads: data || [], total: null, nextCursor, hasMore };
 }
 
 // LENTIDÃO NA HOME (2026-10-12): estes buscadores usavam React cache(), que só

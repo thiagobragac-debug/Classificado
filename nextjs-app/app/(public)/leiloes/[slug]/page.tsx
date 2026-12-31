@@ -11,6 +11,7 @@ import { AdBanner } from '@/components/AdBanner';
 import LotGrid from '@/components/auctions/LotGrid';
 import ContagemLeilao from '@/components/auctions/ContagemLeilao';
 import styles from './topo.module.css';
+import { ContatoClicavel } from '@/components/auctions/ContatoClicavel';
 import { LotData } from '@/components/auctions/LotBiddingModal';
 import { WhatsAppLeiloeira } from '@/components/auctions/WhatsAppLeiloeira';
 import { imageUrl, STORAGE_BASE } from '@/lib/anuncios/storage';
@@ -104,7 +105,7 @@ const TRANSLATIONS = {
     organizedBy: 'Quién organiza',
     contact: 'Contacto:',
     site: 'Sitio web:',
-    responsibility: (org: string) => `Tauze Class publica este remate y no es la casa de remates. Las reglas del remate, los lotes, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y de los vendedores'}. Revisá los documentos antes de pagar.`,
+    responsibility: (org: string) => `Tauze Class publica este remate y no es la casa de remates. Las reglas del remate, los lotes, el pago y la entrega son responsabilidad ${org ? `de ${org}` : 'de la casa de remates y de los vendedores'}. Revisa los documentos antes de pagar.`,
     breadcrumbHome: 'Inicio',
     breadcrumbAuctions: 'Remates',
   },
@@ -387,7 +388,7 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
                   <dt>{T.organizedBy}</dt>
                   <dd>
                     {auction.organizer}
-                    {auction.organizer_contact && <span>{T.contact} {auction.organizer_contact}</span>}
+                    {auction.organizer_contact && <span>{T.contact} <ContatoClicavel texto={auction.organizer_contact} /></span>}
                     {isSafeExternalUrl(auction.organizer_site) && <span>{T.site} <a href={auction.organizer_site} target="_blank" rel="noopener noreferrer">{nomeDoSite(auction.organizer_site)}</a></span>}
                   </dd>
                 </div>

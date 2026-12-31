@@ -55,37 +55,41 @@ export async function GET(request: NextRequest) {
     return apiError('Invalid page/limit parameter: must be a positive integer', 400)
   }
 
-  let q = supabase
+  const filtrar = <T,>(consulta: T): T => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- o tipo da consulta do supabase-js não fecha em função genérica
+    let q = (consulta as any).eq('status', 'active')
+    if (category) q = q.eq('category_id', category)
+    if (country)  q = q.eq('country', normalizeCountry(country.trim().length === 2 ? country.trim().toUpperCase() : country.trim()) || country)
+    if (state)    q = q.eq('state', state)
+    if (city)     q = q.eq('city', city)
+    if (featured) q = q.eq('featured', true)
+    if (search)   q = q.textSearch('search_vector', consultaDeBusca(search), { config: 'portuguese' })
+    return q
+  }
+  const { data, error, count } = await filtrar(supabase
     .from('ads')
     .select(
       'id, title_pt, title_es, description, price, currency, price_unit_pt, negotiable, condition, status, featured, images, category_id, city, state, country, location_text, views_count, created_at, expires_at, profiles!user_id(name, avatar_url, verified)',
       { count: 'exact' }
     )
-    .eq('status', 'active')
     .order('featured', { ascending: false })
     .order('created_at', { ascending: false })
-    .range(from, from + limit - 1)
-
-  if (category) q = q.eq('category_id', category)
-  if (country)  q = q.eq('country', normalizeCountry(country.trim().length === 2 ? country.trim().toUpperCase() : country.trim()) || country)
-  if (state)    q = q.eq('state', state)
-  if (city)     q = q.eq('city', city)
-  if (featured) q = q.eq('featured', true)
-  if (search)   q = q.textSearch('search_vector', consultaDeBusca(search), { config: 'portuguese' })
-
-  const { data, error, count } = await q
+    .range(from, from + limit - 1))
   const durationMs = Date.now() - startTime
 
-  if (error) {
+  // Página além da última: o banco responde com erro (PGRST103). Para o parceiro é só uma lista vazia.
+  const alemDoFim = error?.code === 'PGRST103'
+  if (error && !alemDoFim) {
     logRequest({ apiKey, request, statusCode: 500, durationMs })
     return apiError('Internal server error', 500)
   }
+  const total = alemDoFim ? (await filtrar(supabase.from('ads').select('id', { count: 'exact', head: true }))).count : count
 
   logRequest({ apiKey, request, statusCode: 200, durationMs })
 
-  const totalPages = count ? Math.ceil(count / limit) : 1
+  const totalPages = total ? Math.ceil(total / limit) : 1
   return Response.json(
-    { data, meta: { page, limit, total: count, total_pages: totalPages, has_more: page < totalPages } },
+    { data: data ?? [], meta: { page, limit, total, total_pages: totalPages, has_more: page < totalPages } },
     { status: 200, headers: { ...corsHeaders('GET, OPTIONS'), ...rateLimitHeaders(apiKey, rateLimit.remaining, rateLimit.resetAt), 'X-Response-Time': `${durationMs}ms` } }
   )
 }

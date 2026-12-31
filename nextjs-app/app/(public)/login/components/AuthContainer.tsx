@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { LoginForm } from './LoginForm'
-import { RegisterForm } from './RegisterForm'
+import { RegisterForm, type RascunhoCadastro } from './RegisterForm'
 import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetPasswordForm } from './ResetPasswordForm'
 import { useLang } from '@/lib/idioma/lang-context'
@@ -53,6 +53,11 @@ export function AuthContainer() {
   // tinha que redigitá-lo na tela de login. Guarda o último e-mail conhecido
   // para repassar como initialEmail à LoginForm nesses dois retornos.
   const [knownEmail, setKnownEmail] = useState('')
+  // Alternar entre Entrar e Criar Conta apagava o que já estava digitado. Só na memória da página.
+  const [rascunho, setRascunho] = useState<RascunhoCadastro>({})
+  // Em tela pequena o aviso ficava acima da área visível.
+  const avisoRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (alertInfo) avisoRef.current?.scrollIntoView({ block: 'center' }) }, [alertInfo])
   const [origem, setOrigem] = useState<'convite' | 'cadastro' | undefined>()
   // Quem acabou de se cadastrar já entra depois de criar a senha, e volta para onde estava.
   const [destinoDoCadastro, setDestinoDoCadastro] = useState<string | undefined>()
@@ -215,6 +220,7 @@ export function AuthContainer() {
 
       {alertInfo && (
         <div 
+          ref={avisoRef}
           role="alert"
           aria-live="assertive"
           style={{ 
@@ -238,6 +244,7 @@ export function AuthContainer() {
             <LoginForm
               onSetAlert={handleSetAlert}
               onNavigateToForgot={navigateToForgot}
+              aoDigitarEmail={setKnownEmail}
               initialEmail={knownEmail}
             />
           </m.div>
@@ -247,7 +254,9 @@ export function AuthContainer() {
           <m.div key="register" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
             <RegisterForm
               onSetAlert={handleSetAlert}
-              onSuccess={(email) => { if (email) setKnownEmail(email); setMode('login') }}
+              rascunho={rascunho}
+              aoDigitar={setRascunho}
+              onSuccess={(email) => { if (email) setKnownEmail(email); setRascunho({}); setMode('login') }}
             />
           </m.div>
         )}

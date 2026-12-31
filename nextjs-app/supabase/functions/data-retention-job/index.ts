@@ -58,6 +58,12 @@ serve(async (req) => {
       if (removeError) console.error('Falha ao limpar fotos no Storage:', removeError.message)
     }
 
+    const videos = (data ?? []).map((l: { video_sem_uso?: string | null }) => l.video_sem_uso?.split('/ad-videos/')[1]).filter(Boolean)
+    if (videos.length > 0) {
+      const { error: videoError } = await supabaseClient.storage.from('ad-videos').remove(videos)
+      if (videoError) console.error('Falha ao limpar vídeos no Storage:', videoError.message)
+    }
+
     return new Response(JSON.stringify({ processedIds: (data ?? []).map((l: { anuncio_id: string }) => l.anuncio_id) }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })

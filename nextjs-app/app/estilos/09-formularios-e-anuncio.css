@@ -72,3 +72,8 @@ textarea.form-input { resize: vertical; min-height: 140px; }
 .login-banner p { font-size: 1.2rem; opacity: 0.9; max-width: 400px; position: relative; z-index: 1; }
 .login-form-area { padding: 4rem; display: flex; flex-direction: column; justify-content: center; background: white; }
 .login-form-area .logo { margin-bottom: 3rem; display: inline-flex; }
+
+/* Botões do editor de descrição: 28x24 era pequeno para o dedo. */
+@media (max-width: 640px) {
+  .quill-wrapper .ql-toolbar.ql-snow button { width: 40px; height: 40px; padding: 9px; }
+}

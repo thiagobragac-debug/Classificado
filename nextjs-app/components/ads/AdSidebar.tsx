@@ -38,7 +38,7 @@ const TRANSLATIONS = {
     justNow: 'agora',
     minAgo: (n: number) => `${n} min atrás`,
     hoursAgo: (n: number) => `${n}h atrás`,
-    daysAgo: (n: number) => `${n}d atrás`,
+    daysAgo: (n: number) => n === 1 ? 'ontem' : `${n} dias atrás`,
   },
   es: {
     priceOnRequest: 'A consultar',
@@ -64,7 +64,7 @@ const TRANSLATIONS = {
     justNow: 'ahora',
     minAgo: (n: number) => `hace ${n} min`,
     hoursAgo: (n: number) => `hace ${n}h`,
-    daysAgo: (n: number) => `hace ${n}d`,
+    daysAgo: (n: number) => n === 1 ? 'ayer' : `hace ${n} días`,
   },
 } as const;
 

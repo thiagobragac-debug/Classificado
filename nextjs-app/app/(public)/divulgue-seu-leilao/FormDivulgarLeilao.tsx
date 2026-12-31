@@ -18,11 +18,11 @@ const TEXTO = {
     ok: 'Pedido recebido', okTexto: (n: string) => `Vamos responder pelo WhatsApp ${n}.`, outro: 'Enviar outro pedido',
   },
   es: {
-    titulo: 'Hablá con nosotros', leiloeira: 'Casa de remates u organizador', leiloeiraEx: 'Nombre de la empresa', whatsapp: 'WhatsApp con código de país',
-    leilao: 'Nombre del remate', leilaoEx: 'Ej.: Remate Nelore Elite', data: 'Fecha', opcional: '(si ya la tenés)', conte: 'Contanos sobre el remate', conteEx: 'Raza, cantidad de lotes, enlace del catálogo',
+    titulo: 'Habla con nosotros', leiloeira: 'Casa de remates u organizador', leiloeiraEx: 'Nombre de la empresa', whatsapp: 'WhatsApp con código de país',
+    leilao: 'Nombre del remate', leilaoEx: 'Ej.: Remate Nelore Elite', data: 'Fecha', opcional: '(si ya la tienes)', conte: 'Cuéntanos sobre el remate', conteEx: 'Raza, cantidad de lotes, enlace del catálogo',
     enviar: 'Enviar pedido', enviando: 'Enviando…', resposta: 'Respondemos por el WhatsApp informado.', privacidade: 'Cómo cuidamos tus datos',
-    faltaNome: 'Ingresá el nombre de la casa de remates o del organizador.', faltaWhats: 'Revisá el WhatsApp: ingresá el número completo. Desde fuera de Brasil, empezá con +.',
-    limite: 'Demasiados pedidos en poco tiempo. Esperá 10 minutos e intentá de nuevo.', erro: 'No se pudo enviar. Revisá tu conexión e intentá de nuevo.',
+    faltaNome: 'Ingresa el nombre de la casa de remates o del organizador.', faltaWhats: 'Revisa el WhatsApp: ingresa el número completo. Desde fuera de Brasil, empieza con +.',
+    limite: 'Demasiados pedidos en poco tiempo. Espera 10 minutos e intenta de nuevo.', erro: 'No se pudo enviar. Revisa tu conexión e intenta de nuevo.',
     ok: 'Pedido recibido', okTexto: (n: string) => `Vamos a responder por el WhatsApp ${n}.`, outro: 'Enviar otro pedido',
   },
 } as const;

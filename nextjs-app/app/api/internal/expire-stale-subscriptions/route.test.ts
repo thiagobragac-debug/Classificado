@@ -19,7 +19,7 @@ vi.mock('@/lib/supabase-admin', () => ({
         eq: (c: string, v: any) => { f[c] = v; return q; },
         update: (d: any) => { upd = d; return q; },
         insert: async () => ({ error: null }), in: () => q, limit: () => q,
-        maybeSingle: async () => ({ data: t === 'profiles' ? { is_blocked: e.bloqueada } : { id: 'ativa', gateway_subscription_id: 'sub_ativa' }, error: null }),
+        maybeSingle: async () => ({ data: t === 'user_secrets' ? { is_blocked: e.bloqueada } : { id: 'ativa', gateway_subscription_id: 'sub_ativa' }, error: null }),
         then: (ok: any) => {
           const achadas = e.linhas.filter(l => Object.entries(f).every(([c, v]) => l[c] === v));
           const copia = achadas.map(l => ({ ...l }));

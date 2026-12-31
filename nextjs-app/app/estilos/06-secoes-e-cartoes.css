@@ -167,6 +167,8 @@
   box-shadow: 0 2px 8px rgba(0,0,0,0.08); transition: all var(--transition-fast); z-index: 2;
   backdrop-filter: blur(8px);
 }
+/* Área de toque de 44px sem aumentar o desenho. */
+.ad-card__fav::after { content: ''; position: absolute; inset: -5px; }
 .ad-card__fav:hover { background: white; transform: scale(1.1); box-shadow: var(--shadow-md); }
 .ad-card__fav svg { width: 18px; height: 18px; stroke: var(--clr-text-muted); stroke-width: 2.2; transition: all var(--transition-fast); }
 .ad-card__fav.active svg { stroke: #EF4444; fill: #EF4444; animation: heart-pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }

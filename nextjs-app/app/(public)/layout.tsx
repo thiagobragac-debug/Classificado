@@ -205,13 +205,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <ConfirmProvider>
                 <a href="#main-content" className="skip-to-content" style={{
                   position: 'absolute',
-                  top: '-40px',
+                  top: 0,
                   left: '0',
                   background: '#000',
                   color: 'white',
                   padding: '8px',
                   zIndex: 100000,
-                  transition: 'top 0.2s'
+                  transition: 'transform 0.2s'
                 }}>
                   {lt.skipToContent}
                 </a>

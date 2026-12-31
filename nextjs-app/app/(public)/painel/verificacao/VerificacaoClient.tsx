@@ -65,7 +65,7 @@ const TRANSLATIONS = {
     docLabelOther: 'Documento (CUIT, RUC, RUT o CI)', docPhOther: 'Número de documento',
     attach3Files: 'Por favor, adjunta los 3 archivos.',
     sendSuccess: '¡Documentos enviados con éxito! Espera el análisis.',
-    sendError: 'Error al enviar los documentos. Intentá de nuevo en unos instantes.',
+    sendError: 'Error al enviar los documentos. Intenta de nuevo en unos instantes.',
     notAuthenticated: 'No autenticado',
     fileTypeError: 'Envía un archivo de imagen (JPEG, PNG o WebP).',
     fileSizeError: 'Cada archivo debe tener un máximo de 10 MB.',

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -38,6 +38,8 @@ const PAISES = [
 ] as const
 
 interface RegisterFormProps {
+  rascunho?: RascunhoCadastro
+  aoDigitar?: (valores: RascunhoCadastro) => void
   onSetAlert: (msg: string, type: 'success' | 'error') => void
   onSuccess: (email?: string) => void
 }
@@ -74,7 +76,9 @@ const TRANSLATIONS = {
   },
 } as const
 
-export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
+export type RascunhoCadastro = Partial<Record<'name' | 'displayName' | 'doc' | 'phone' | 'cep' | 'email', string>> & { country?: 'BR' | 'AR' | 'PY' | 'UY' | 'BO'; terms?: boolean }
+
+export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: RegisterFormProps) {
   const { t, lang } = useLang()
   const searchParams = useSearchParams()
   const tr = TRANSLATIONS[lang]
@@ -105,8 +109,13 @@ export function RegisterForm({ onSetAlert, onSuccess }: RegisterFormProps) {
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterData>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { country: 'BR', terms: false },
+    defaultValues: { country: 'BR', terms: false, ...rascunho },
   })
+  useEffect(() => {
+    if (!aoDigitar) return
+    const inscricao = watch(valores => aoDigitar(valores))
+    return () => inscricao.unsubscribe()
+  }, [watch, aoDigitar])
   const noBrasil = watch('country') === 'BR'
 
   const onSubmit = async (data: RegisterData, e?: React.BaseSyntheticEvent) => {

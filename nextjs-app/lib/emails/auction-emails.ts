@@ -68,20 +68,24 @@ export function montarEmailMaiorLance(d: { idioma: Idioma; leilao: string; organ
 }
 
 async function destinatario(admin: SupabaseClient, userId: string) {
-  const [auth, perfil] = await Promise.all([
+  const [auth, conta, perfil] = await Promise.all([
     admin.auth.admin.getUserById(userId),
+    admin.from('user_secrets').select('is_blocked').eq('id', userId).maybeSingle(),
     admin.from('profiles').select('country').eq('id', userId).maybeSingle(),
   ])
   if (auth.error) throw new Error(`conta ${userId}: ${auth.error.message}`)
-  return { email: auth.data?.user?.email, meta: auth.data?.user?.user_metadata, idioma: idiomaDoDestinatario(perfil.data?.country) }
+  if (conta.error) throw new Error(`conta ${userId}: ${conta.error.message}`)
+  // Conta bloqueada não recebe aviso de lance nem de vitória.
+  return { email: conta.data?.is_blocked ? undefined : auth.data?.user?.email, meta: auth.data?.user?.user_metadata, idioma: idiomaDoDestinatario(perfil.data?.country) }
 }
 
 export type ResultadoSuperado = 'enviado' | 'nao-se-aplica' | 'avisado-ha-pouco' | 'desligado' | 'falhou'
 
 /** Avisa quem tinha o maior lance antes de `bidId`. `autorId` precisa ser o dono desse lance. */
 export async function avisarLanceSuperado(bidId: string, autorId: string): Promise<ResultadoSuperado> {
+  const admin = createAdminClient()
+  let marcado: string | null = null
   try {
-    const admin = createAdminClient()
     const { data: novo, error } = await admin.from('auction_lot_bids').select('id, lot_id, user_id, amount').eq('id', bidId).maybeSingle()
     if (error) throw new Error(error.message)
     if (!novo || novo.user_id !== autorId) return 'nao-se-aplica'
@@ -112,6 +116,7 @@ export async function avisarLanceSuperado(bidId: string, autorId: string): Promi
       .eq('id', anterior.id).is('outbid_notified_at', null).select('id')
     if (e4) throw new Error(e4.message)
     if (!reserva?.length) return 'avisado-ha-pouco'
+    marcado = anterior.id
 
     const es = idioma === 'es'
     await sendEmail({ to: email, ...montarEmailSuperado({
@@ -122,6 +127,8 @@ export async function avisarLanceSuperado(bidId: string, autorId: string): Promi
     return 'enviado'
   } catch (err) {
     console.warn(`[auction-emails] aviso de lance superado NÃO enviado (${err instanceof Error ? err.message : err})`)
+    // Sem desfazer a marca, o próximo lance também não o avisaria.
+    if (marcado) await admin.from('auction_lot_bids').update({ outbid_notified_at: null }).eq('id', marcado)
     return 'falhou'
   }
 }

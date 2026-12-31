@@ -29,7 +29,7 @@ export async function uploadAdImage(file: File, folder = 'draft'): Promise<strin
 
   // 503: o servidor converte uma foto por vez e a fila encheu. Passa em segundos.
   let res = await fetch('/api/upload-ad-image', { method: 'POST', body: formData });
-  for (let i = 1; res.status === 503 && i <= 3; i++) {
+  for (let i = 1; res.status === 503 && i <= 5; i++) {
     await new Promise(r => setTimeout(r, i * 2000));
     res = await fetch('/api/upload-ad-image', { method: 'POST', body: formData });
   }

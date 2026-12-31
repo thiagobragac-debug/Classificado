@@ -71,7 +71,7 @@
      ~38×32px (22px de ícone + 8px de padding), abaixo dos 44×44px mínimos
      recomendados (WCAG 2.5.5). */
   .hamburger { display: flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
-  .btn-anunciar-header { padding: 7px 14px; font-size: var(--fs-xs); }
+  .btn-anunciar-header { min-height: 40px; padding: 7px 14px; font-size: var(--fs-xs); }
 
   .hero { min-height: auto; padding-block: var(--sp-8) var(--sp-12); }
   .hero-h1 { font-size: clamp(2rem, 9vw, 3rem); }

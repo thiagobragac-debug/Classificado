@@ -43,7 +43,7 @@ export default function CampoCupom({
                 }
               }}
               placeholder={t.couponPlaceholder}
-              style={{ flex: 1, padding: '10px 14px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '8px' }}
+              style={{ flex: 1, minWidth: 0, padding: '10px 14px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '8px' }}
             />
             <button type="button" onClick={handleApplyCoupon} disabled={loadingCoupon || !couponCode}
               style={{ padding: '0 16px', background: '#334155', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}>
@@ -55,7 +55,7 @@ export default function CampoCupom({
       ) : (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div style={{ fontSize: '0.85rem', color: '#10b981', fontWeight: 700 }}>{t.couponAppliedPrefix} {coupon.code} {t.couponAppliedSuffix}</div>
+            <div style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 700 }}>{t.couponAppliedPrefix} {coupon.code} {t.couponAppliedSuffix}</div>
             {/* BUG CORRIGIDO (RESOLVER PROBLEMA CUPOM): antes sempre
                 mostrava o valor cadastrado em R$ mesmo quando a
                 cobrança é USD e o cupom fixo não tem equivalente em

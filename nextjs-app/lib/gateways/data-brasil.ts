@@ -21,3 +21,13 @@ export function dataBrasilISO(d: Date = new Date()): string {
 export function diaDoMesBrasil(d: Date = new Date()): number {
   return Number(dataBrasilISO(d).slice(8, 10))
 }
+
+/**
+ * Data de cobrança que a operadora manda como meia-noite UTC ("2027-02-01T00:00:00Z"): é o dia 1º,
+ * mas em Brasília ainda seriam 21h do dia 31, e a conta dos meses seguintes ia para o fim do mês.
+ */
+export function inicioDoDiaNoBrasil(data: string): string {
+  const d = new Date(data)
+  const semHora = d.getTime() % 86_400_000 === 0
+  return new Date(d.getTime() + (semHora ? 3 * 3_600_000 : 0)).toISOString()
+}

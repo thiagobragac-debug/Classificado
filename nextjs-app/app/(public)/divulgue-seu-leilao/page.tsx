@@ -16,10 +16,10 @@ const TEXTO = {
     exemplo: 'Veja um exemplo', aoVivo: 'Ao vivo', lotes: (n: number) => (n === 1 ? '1 lote' : `${n} lotes`),
   },
   es: {
-    titulo: 'Publicá tu remate en Tauze Class',
+    titulo: 'Publica tu remate en Tauze Class',
     chamada: 'Tu remate tiene una página con fecha, video en vivo, catálogo y una ficha para cada lote.',
-    nota: 'El remate sigue siendo tuyo: vos definís las reglas, el pago y la entrega.',
-    exemplo: 'Mirá un ejemplo', aoVivo: 'En vivo', lotes: (n: number) => (n === 1 ? '1 lote' : `${n} lotes`),
+    nota: 'El remate sigue siendo tuyo: tú defines las reglas, el pago y la entrega.',
+    exemplo: 'Mira un ejemplo', aoVivo: 'En vivo', lotes: (n: number) => (n === 1 ? '1 lote' : `${n} lotes`),
   },
 } as const;
 

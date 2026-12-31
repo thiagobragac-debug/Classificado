@@ -84,25 +84,31 @@ export async function GET(request: NextRequest) {
   const embed = `user_secrets!inner(${secretFields}, is_blocked)`
   const selectFields = `id, name, avatar_url, bio, country, state, city, verified, ads_count, created_at, banner_url, ${embed}`
 
-  let q = supabase
-    .from('profiles')
-    .select(selectFields, { count: 'exact' })
-    .not('user_secrets.is_blocked', 'is', true)
-    .order('created_at', { ascending: false })
-    .range(from, from + limit - 1)
+  const consultar = (soContar: boolean) => {
+    let q = supabase
+      .from('profiles')
+      .select(selectFields, { count: 'exact', head: soContar })
+      .not('user_secrets.is_blocked', 'is', true)
+      .order('created_at', { ascending: false })
+      .range(soContar ? 0 : from, soContar ? 0 : from + limit - 1)
 
-  if (country)               q = q.eq('country', country)
-  if (verifiedParam === 'true') q = q.eq('verified', true)  // only filter when explicitly requested
-  if (plan)                  q = q.eq('user_secrets.plan', plan)
+    if (country)               q = q.eq('country', country)
+    if (verifiedParam === 'true') q = q.eq('verified', true)  // only filter when explicitly requested
+    if (plan)                  q = q.eq('user_secrets.plan', plan)
+    return q
+  }
 
-
-  const { data, error, count } = await q
+  const { data, error, count } = await consultar(false)
   const durationMs = Date.now() - startTime
 
-  if (error) {
+  // Página além da última: o banco responde com erro (PGRST103). Para o parceiro é só uma lista vazia.
+  const alemDoFim = error?.code === 'PGRST103'
+  if (error && !alemDoFim) {
     logRequest({ apiKey, request, statusCode: 500, durationMs })
     return apiError('Internal server error', 500)
   }
+
+  const total = alemDoFim ? (await consultar(true)).count : count
 
   // Achata user_secrets.plan pro formato plano que a API sempre devolveu
   const flattened = ((data || []) as unknown as LinhaUsuario[]).map((u: LinhaUsuario) => ({
@@ -114,14 +120,14 @@ export async function GET(request: NextRequest) {
 
   logRequest({ apiKey, request, statusCode: 200, durationMs })
 
-  const totalPages = count ? Math.ceil(count / limit) : 1
+  const totalPages = total ? Math.ceil(total / limit) : 1
   return Response.json(
     {
       data: flattened,
       meta: {
         page,
         limit,
-        total: count,
+        total,
         total_pages: totalPages,
         has_more: page < totalPages,
         fields_scope: isFullAccess ? 'full_access' : 'public_only',

@@ -5,10 +5,10 @@ import { assinaturaConfere } from '@/lib/gateways/signature'
 // Fallback automático da janela de graça de anuncios excedentes (ver
 // supabase/migrations/20260901110000_grace_period_pausa_anuncios_excedentes.sql).
 // enforce_ad_quota_deadlines() é pura SQL (sem chamada a gateway externo),
-// então a rota só existe pra dar um endpoint agendável ao pg_cron do Vercel —
+// então a rota só existe pra dar um endpoint à rotina diária do banco (rotinas_diarias) —
 // mesmo padrão de autenticação de app/api/internal/expire-stale-subscriptions.
 //
-// Vercel Cron dispara via GET (ver vercel.json).
+// Chamada via GET.
 export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret) {

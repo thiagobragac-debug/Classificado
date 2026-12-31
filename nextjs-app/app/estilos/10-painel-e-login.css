@@ -232,3 +232,8 @@
      vive incondicionalmente na regra base acima — ver comentário lá sobre
      por que restringir isto ao mobile escondia um bug bem maior. */
 }
+
+/* A verificação de segurança tem 300px fixos: com 2rem de margem, sobrava para o lado em tela de 360px. */
+@media (max-width: 380px) {
+  .login-form-area { padding: 2rem 1.25rem; }
+}

@@ -222,7 +222,7 @@ export const I18N = {
     events_no_location: 'Ubicación a definir', events_online: 'Remate online',
     events_empty: 'Ningún evento encontrado',
     events_empty_for: 'para',
-    events_load_error: 'Error al cargar los eventos. Intentá de nuevo en unos instantes.',
+    events_load_error: 'Error al cargar los eventos. Intenta de nuevo en unos instantes.',
     events_clear_search: 'Limpiar búsqueda y ver todos',
     events_search_placeholder: 'Ingresa tu ciudad...',
     events_locating: 'Localizando...',
@@ -368,7 +368,7 @@ export const FOOTER_LINKS = {
     company: [
       { label: 'Sobre Nosotros',           href: '/institucional?page=sobre'            },
       { label: 'Planes Premium',           href: '/planos'                      },
-      { label: 'Publicá tu remate',        href: '/divulgue-seu-leilao'         },
+      { label: 'Publica tu remate',        href: '/divulgue-seu-leilao'         },
       { label: 'Trabaja con Nosotros',     href: '/institucional?page=trabalhe-conosco' },
       { label: 'Prensa',                   href: '/institucional?page=imprensa'         },
       { label: 'API para Socios',          href: '/institucional?page=api'              },

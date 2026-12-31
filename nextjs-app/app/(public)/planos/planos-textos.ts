@@ -116,7 +116,7 @@ export const TRANSLATIONS = {
     rowAuction: 'Remates',
     unlimited: 'Ilimitado',
     supportEmail: 'email',
-    plansLoadError: 'No fue posible cargar los planes ahora. Intentá de nuevo en unos instantes.',
+    plansLoadError: 'No fue posible cargar los planes ahora. Intenta de nuevo en unos instantes.',
     plansEmpty: 'Ningún plan disponible en este momento.',
     faqTitle: 'Preguntas Frecuentes',
     faqCancelQ: '¿Cómo hago para cancelar mi suscripción?',

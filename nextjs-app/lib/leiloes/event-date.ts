@@ -35,17 +35,20 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
   // só cai no padrão genérico de data única quando esse não bate (ex.:
   // "28 de Abril a 06 de Maio", que já funciona certo porque cada lado tem
   // seu próprio mês adjacente, sem dígito no meio do caminho).
-  const rangeMatch = dateStr.match(/(\d{1,2})\s*(?:a|-|à)\s*\d{1,2}\D*?([a-zA-Zç]{3,})/i);
-  const match = rangeMatch || dateStr.match(/(\d{1,2})\D*?([a-zA-Zç]{3,})/i);
+  const rangeMatch = dateStr.match(/(?:^|\D)(\d{1,2})\s*(?:a|-|à)\s*\d{1,2}(?!\d)\D*?([a-zA-Zç]{3,})/i);
+  const match = rangeMatch || dateStr.match(/(?:^|\D)(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/i);
   if (!match) return NaN;
   const day = parseInt(match[1], 10);
   const monthKey = match[2].toLowerCase().slice(0, 3);
   const month = MESES[monthKey];
   if (month === undefined || isNaN(day)) return NaN;
 
+  // O ano escrito logo depois do início é o dele; um só, no fim, é o do ÚLTIMO dia ("29 dez - 3 jan 2027").
   const yearMatch = dateStr.match(/\b(20\d{2})\b/);
   const currentYear = new Date(now).getFullYear();
-  const year = yearMatch ? parseInt(yearMatch[1], 10) : currentYear;
+  let year = yearMatch ? parseInt(yearMatch[1], 10) : currentYear;
+  const fim = ultimoDiaEMes(dateStr);
+  if (yearMatch && fim && fim.indice > match.index! && fim.indice < yearMatch.index! && fim.mes < month) year--;
 
   let parsed = meiaNoiteBrasilia(year, month, day);
   // Sem ano explícito no texto e a data "já passou" há mais de 6 meses:
@@ -57,17 +60,24 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
   return parsed;
 }
 
+/** Último "dia + mês" do texto, com o ano escrito depois dele. */
+function ultimoDiaEMes(dateStr: string): { dia: number; mes: number; ano: number | null; indice: number } | null {
+  const m = [...dateStr.matchAll(/(?:^|\D)(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/gi)]
+    .filter(x => MESES[x[2].toLowerCase().slice(0, 3)] !== undefined)
+    .at(-1);
+  if (!m) return null;
+  const ano = dateStr.slice(m.index + m[0].length).match(/\b(20\d{2})\b/);
+  return { dia: parseInt(m[1], 10), mes: MESES[m[2].toLowerCase().slice(0, 3)], ano: ano ? parseInt(ano[1], 10) : null, indice: m.index };
+}
+
 /** Meia-noite (Brasília) do ÚLTIMO dia do evento; igual ao início quando é um dia só. */
 export function ultimoDiaDoEvento(dateStr: string, now: number = Date.now()): number {
   const inicio = parseEventDate(dateStr, now);
   if (isNaN(inicio) || !isNaN(new Date(dateStr).getTime())) return inicio;
-  const ultimo = [...dateStr.matchAll(/(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/gi)]
-    .filter(m => MESES[m[2].toLowerCase().slice(0, 3)] !== undefined)
-    .at(-1);
+  const ultimo = ultimoDiaEMes(dateStr);
   if (!ultimo) return inicio;
-  const dia = parseInt(ultimo[1], 10);
-  const mes = MESES[ultimo[2].toLowerCase().slice(0, 3)];
-  const ano = new Date(inicio).getUTCFullYear();
+  const { dia, mes } = ultimo;
+  const ano = ultimo.ano ?? new Date(inicio).getUTCFullYear();
   const fim = meiaNoiteBrasilia(ano, mes, dia);
   return fim < inicio ? meiaNoiteBrasilia(ano + 1, mes, dia) : fim;
 }

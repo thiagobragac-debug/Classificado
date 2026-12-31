@@ -272,8 +272,13 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       return
     }
     // Aviso do próprio site (o do navegador muda de aparelho para aparelho).
-    if (exigeDadosBrasil && [name, doc, phone, cep, street, addressNumber, neighborhood, city, state].some(v => !v.trim())) {
-      setError(t.errRequired)
+    const vazios = !exigeDadosBrasil ? [] : ([
+      ['name', name, t.fullName], ['doc', doc, t.doc], ['phone', phone, t.phone], ['cep', cep, t.cep], ['street', street, t.street],
+      ['num', addressNumber, t.number], ['neigh', neighborhood, t.neighborhood], ['city', city, t.city], ['state', state, t.state],
+    ] as const).filter(([, valor]) => !valor.trim())
+    if (vazios.length) {
+      setError(`${t.errRequired} ${vazios.map(([, , rotulo]) => rotulo.replace(/ \(.*/, '')).join(', ')}.`)
+      document.getElementById(`checkout-${vazios[0][0]}`)?.focus()
       return
     }
     if (exigeDadosBrasil && !documentoValido(doc)) {
@@ -558,7 +563,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                 onClick={() => handleServerCheckout({})}
                 disabled={loading}
                 style={{
-                  width: '100%', padding: '1rem', background: loading ? '#cbd5e1' : '#10b981', color: '#ffffff',
+                  width: '100%', padding: '1rem', background: loading ? '#cbd5e1' : '#047857', color: '#ffffff',
                   border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer'
                 }}
               >
@@ -591,7 +596,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               )}
 
               <button type="submit" disabled={loading} style={{
-                width: '100%', padding: '1rem', background: loading ? '#cbd5e1' : '#10b981', color: '#ffffff',
+                width: '100%', padding: '1rem', background: loading ? '#cbd5e1' : '#047857', color: '#ffffff',
                 border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer'
               }}>
                 {loading ? t.initializing : t.continueToPayment}
@@ -605,7 +610,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                   type="button"
                   style={{
                     padding: '0.85rem', borderRadius: '10px',
-                    border: `2px solid #10b981`,
+                    border: `2px solid #047857`,
                     background: '#f0fdf4',
                     color: '#065f46',
                     fontWeight: 700, fontSize: '0.85rem', cursor: 'default'
@@ -682,7 +687,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                   disabled={loading}
                   style={{
                     width: '100%', padding: '1rem',
-                    background: loading ? '#cbd5e1' : '#10b981', color: '#ffffff',
+                    background: loading ? '#cbd5e1' : '#047857', color: '#ffffff',
                     border: 'none', borderRadius: '10px', fontSize: '1.1rem', fontWeight: 600,
                     cursor: loading ? 'not-allowed' : 'pointer', transition: 'background 200ms'
                   }}

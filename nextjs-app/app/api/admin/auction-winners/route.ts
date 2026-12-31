@@ -40,14 +40,14 @@ export async function POST(request: Request) {
     if (pessoas.length) {
       const [{ data: p, error: e1 }, { data: s, error: e2 }] = await Promise.all([
         admin.from('profiles').select('id, name, display_name, country').in('id', pessoas),
-        admin.from('user_secrets').select('id, phone_whatsapp').in('id', pessoas),
+        admin.from('user_secrets').select('id, phone_whatsapp, is_blocked').in('id', pessoas),
       ])
       if (e1 || e2) throw new Error((e1 ?? e2)!.message)
       for (const id of pessoas) {
         const perfil = p?.find(x => x.id === id)
         const { data } = await admin.auth.admin.getUserById(id)
         const telefone = s?.find(x => x.id === id)?.phone_whatsapp ?? ''
-        perfis.set(id, { nome: perfil?.name || perfil?.display_name || 'Sem nome', email: data?.user?.email ?? '', telefone, whatsapp: telefone ? telefoneParaWhatsApp(telefone, perfil?.country) : null })
+        perfis.set(id, { nome: (perfil?.name || perfil?.display_name || 'Sem nome') + (s?.find(x => x.id === id)?.is_blocked ? ' (conta bloqueada)' : ''), email: data?.user?.email ?? '', telefone, whatsapp: telefone ? telefoneParaWhatsApp(telefone, perfil?.country) : null })
       }
     }
     const contatos = lances.map(l => ({ lotId: l.lot_id, valor: Number(l.amount), avisadoEm: l.winner_notified_at, ...perfis.get(l.user_id)! }))

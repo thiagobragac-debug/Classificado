@@ -80,9 +80,16 @@ describe('avisarLanceSuperado', () => {
     h.db.auction_lot_bids.push(lance('b3', 'ana', 1200))
     expect(await avisarLanceSuperado('b2', 'beto')).toBe('nao-se-aplica')
   })
-  it('falha no e-mail não lança', async () => {
+  it('falha no e-mail não lança, e a pessoa ainda é avisada na próxima', async () => {
     h.falhar = true
     expect(await avisarLanceSuperado('b2', 'beto')).toBe('falhou')
+    h.falhar = false
+    expect(await avisarLanceSuperado('b2', 'beto')).toBe('enviado')
+  })
+  it('conta bloqueada não recebe aviso', async () => {
+    h.db.user_secrets = [{ id: 'ana', is_blocked: true }]
+    expect(await avisarLanceSuperado('b2', 'beto')).not.toBe('enviado')
+    expect(h.enviados).toHaveLength(0)
   })
 })
 
@@ -98,6 +105,12 @@ describe('avisarVencedores', () => {
     expect(h.enviados[0]).toMatchObject({ to: 'beto@teste.invalid', subject: 'Tu puja fue la más alta en el LOTE 01 — Toro' })
     expect(h.enviados[0].text).toContain('(34) 3333-0000')
     expect(await avisarVencedores(['E1'])).toEqual({ enviados: 0, falhas: 0 })
+  })
+  it('conta bloqueada não recebe e-mail de vencedor', async () => {
+    h.db.user_secrets = [{ id: 'beto', is_blocked: true }]
+    h.db.auction_events[0].status = 'closed'
+    await avisarVencedores(['E1'])
+    expect(h.enviados).toHaveLength(0)
   })
   it('junta os lotes da mesma pessoa em um e-mail', async () => {
     h.db.auction_events[0].status = 'closed'
