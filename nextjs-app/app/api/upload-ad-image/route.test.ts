@@ -8,12 +8,15 @@ let removidos: string[] = [];
 let falharEm: (nome: string) => boolean = () => false;
 let usuario: { id: string } | null = { id: 'uid-1' };
 let bloqueado = false;
+let admin = false;
+let contados = 0;
+let permitido = true;
 let fila: string[] = []; // uma conta por pedido, quando os pedidos são simultâneos
 
 vi.mock('@/lib/supabase-server', () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: fila.length ? { id: fila.shift()! } : usuario } }) },
-    rpc: async () => ({ data: bloqueado, error: null }),
+    rpc: async (nome: string) => ({ data: nome === 'is_admin' ? admin : bloqueado, error: null }),
   }),
 }));
 // Quem grava é o servidor: o cliente da sessão, acima, nem tem storage.
@@ -33,7 +36,7 @@ vi.mock('@/lib/supabase-admin', () => ({
     }) },
   }),
 }));
-vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => true }));
+vi.mock('@/lib/seguranca/rate-limit-fallback', () => ({ dentroDoLimiteFallback: async () => { contados++; return permitido; } }));
 
 import { POST } from './route';
 import { comVagaDeEnvio } from '@/lib/anuncios/fila-imagem';
@@ -41,10 +44,10 @@ import { adThumbUrl } from '@/lib/anuncios/ad-image-variants';
 
 const foto = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: '#3a7' } }).png().toBuffer();
 
-async function enviar(bytes: Buffer, origem = 'https://www.tauzeclass.com.br') {
+async function enviar(bytes: Buffer, origem = 'https://www.tauzeclass.com.br', pasta = 'draft') {
   const form = new FormData();
   form.append('file', new File([new Uint8Array(bytes)], 'f.png', { type: 'image/png' }));
-  form.append('folder', 'draft');
+  form.append('folder', pasta);
   // O navegador sempre manda o tamanho; o Request do teste não.
   const pedido = new Request('http://x/api/upload-ad-image', { method: 'POST', body: form, headers: { origin: origem } });
   pedido.headers.set('content-length', String((await pedido.clone().arrayBuffer()).byteLength));
@@ -53,7 +56,7 @@ async function enviar(bytes: Buffer, origem = 'https://www.tauzeclass.com.br') {
 
 describe('upload de foto de anúncio', () => {
   beforeEach(() => {
-    enviados = []; removidos = []; falharEm = () => false; usuario = { id: 'uid-1' }; bloqueado = false;
+    enviados = []; removidos = []; falharEm = () => false; usuario = { id: 'uid-1' }; bloqueado = false; admin = false; contados = 0; permitido = true;
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -74,8 +77,21 @@ describe('upload de foto de anúncio', () => {
     const presas = [segurar(), segurar()];
     const res = await enviar(await foto(10, 10));
     expect([res.status, res.headers.get('retry-after')]).toEqual([503, '5']);
+    expect(contados).toBe(0); // a tentativa recusada não gasta uma das 40 fotos
     soltar(); await Promise.all(presas);
     expect((await enviar(await foto(10, 10))).status).toBe(200);
+  });
+
+  it('acima do limite de fotos recebe 429 e nada é gravado', async () => {
+    permitido = false;
+    expect((await enviar(await foto(10, 10))).status).toBe(429);
+    expect(enviados).toEqual([]);
+  });
+
+  it.each(['auctions', 'eventos', 'eve/ntos'])('pasta sem marca d\'água (%s) é só do admin', async (pasta) => {
+    expect((await enviar(await foto(10, 10), undefined, pasta)).status).toBe(403);
+    admin = true;
+    expect((await enviar(await foto(10, 10), undefined, pasta)).status).toBe(200);
   });
 
   it('conta bloqueada não envia foto', async () => {

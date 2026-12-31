@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { SECURITY_HEADERS } from './lib/seguranca/security-headers';
+import { API_CSP, SECURITY_HEADERS } from './lib/seguranca/security-headers';
 
 const nextConfig: NextConfig = {
   // Não anuncia a tecnologia do servidor (cabeçalho x-powered-by).
@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
     // 03-file-conventions/not-found.md, seção "global-not-found.js". Esta
     // flag habilita app/global-not-found.tsx para esse caso.
     globalNotFound: true,
+    // Corpo que o Next guarda na memória quando o proxy roda, por pedido e antes de qualquer
+    // conferência. O padrão é 10 MB. O maior corpo legítimo que passa pelo proxy é o da API de
+    // anúncios (256 KB); fotos e avisos de pagamento ficam fora dele (ver matcher em proxy.ts).
+    proxyClientMaxBodySize: '300kb',
     // Uma imagem de 1,5 MB pode ter 256 megapixels e gastar ~870 MB na conversão:
     // derruba o servidor de 512 MB. O upload pelo site grava no máximo 1600 px;
     // isto barra o arquivo enviado direto ao Storage. O padrão do Next é 268 milhões. Aqui não há
@@ -65,6 +69,11 @@ const nextConfig: NextConfig = {
         // nonce por requisição) é aplicado por cima pelo proxy.ts.
         source: '/(.*)',
         headers: [...SECURITY_HEADERS],
+      },
+      {
+        // O proxy não passa pelo envio de foto nem pelos avisos de pagamento.
+        source: '/api/(.*)',
+        headers: [{ key: 'Content-Security-Policy', value: API_CSP }],
       },
 
       {

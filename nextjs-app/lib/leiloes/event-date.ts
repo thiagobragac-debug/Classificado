@@ -15,8 +15,9 @@ const meiaNoiteBrasilia = (ano: number, mes: number, dia: number) => Date.UTC(an
 // Novembro" virava badge "12 DE" em vez de "12 NOV". Uma função só, usada
 // nos dois lugares, evita esse tipo de bug voltar a acontecer.
 export function parseEventDate(dateStr: string, now: number = Date.now()): number {
-  const iso = new Date(dateStr).getTime();
+  const iso = dataIso(dateStr);
   if (!isNaN(iso)) return iso;
+  const texto = porExtenso(dateStr);
 
   // \D*? (não-greedy) é essencial aqui: com \D+ (greedy) o backtracking do
   // regex casava "ril" em vez de "Abril" pra datas tipo "28 de Abril a 06
@@ -35,30 +36,41 @@ export function parseEventDate(dateStr: string, now: number = Date.now()): numbe
   // só cai no padrão genérico de data única quando esse não bate (ex.:
   // "28 de Abril a 06 de Maio", que já funciona certo porque cada lado tem
   // seu próprio mês adjacente, sem dígito no meio do caminho).
-  const rangeMatch = dateStr.match(/(?:^|\D)(\d{1,2})\s*(?:a|-|à)\s*\d{1,2}(?!\d)\D*?([a-zA-Zç]{3,})/i);
-  const match = rangeMatch || dateStr.match(/(?:^|\D)(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/i);
+  // A lista ("10, 11 e 12 de Março") segue a mesma regra: vale o primeiro número.
+  const rangeMatch = texto.match(/(?:^|\D)(\d{1,2})(?!\d)(?:\s*(?:,|-|–|a|à|e|y|al)\s*\d{1,2}(?!\d))+\D*?([a-zA-Zç]{3,})/i);
+  const match = rangeMatch || texto.match(/(?:^|\D)(\d{1,2})(?!\d)\D*?([a-zA-Zç]{3,})/i);
   if (!match) return NaN;
   const day = parseInt(match[1], 10);
   const monthKey = match[2].toLowerCase().slice(0, 3);
   const month = MESES[monthKey];
-  if (month === undefined || isNaN(day)) return NaN;
+  if (month === undefined || day < 1 || day > 31) return NaN;
 
   // O ano escrito logo depois do início é o dele; um só, no fim, é o do ÚLTIMO dia ("29 dez - 3 jan 2027").
-  const yearMatch = dateStr.match(/\b(20\d{2})\b/);
-  const currentYear = new Date(now).getFullYear();
-  let year = yearMatch ? parseInt(yearMatch[1], 10) : currentYear;
-  const fim = ultimoDiaEMes(dateStr);
-  if (yearMatch && fim && fim.indice > match.index! && fim.indice < yearMatch.index! && fim.mes < month) year--;
-
-  let parsed = meiaNoiteBrasilia(year, month, day);
-  // Sem ano explícito no texto e a data "já passou" há mais de 6 meses:
-  // provavelmente é do ano seguinte (ex.: em dezembro, "12 de Janeiro" é
-  // do ano que vem, não já ocorrido há quase um ano).
-  if (!yearMatch && parsed < now - 180 * 86400000) {
-    parsed = meiaNoiteBrasilia(year + 1, month, day);
+  const yearMatch = texto.match(/\b(20\d{2})\b/);
+  const fim = ultimoDiaEMes(texto);
+  const viraOAno = !!fim && fim.indice > match.index! && fim.mes < month;
+  if (yearMatch) {
+    const ano = parseInt(yearMatch[1], 10);
+    return meiaNoiteBrasilia(viraOAno && fim.indice < yearMatch.index! ? ano - 1 : ano, month, day);
   }
-  return parsed;
+
+  // Sem ano no texto: em janeiro, "28 dez a 4 jan" ainda é o de poucos dias atrás; em
+  // dezembro, "12 de Janeiro" é o que vem.
+  const anoAtual = new Date(now).getFullYear();
+  const fimDoAnterior = meiaNoiteBrasilia(viraOAno ? anoAtual : anoAtual - 1, fim?.mes ?? month, fim?.dia ?? day);
+  if (fimDoAnterior >= now - 30 * 86400000) return meiaNoiteBrasilia(anoAtual - 1, month, day);
+  const parsed = meiaNoiteBrasilia(anoAtual, month, day);
+  return parsed < now - 180 * 86400000 ? meiaNoiteBrasilia(anoAtual + 1, month, day) : parsed;
 }
+
+/** Data e hora de leilão ("2027-03-01T19:00:00Z"). Nada mais: new Date("01/03/2027") lê 3 de janeiro. */
+export const dataIso = (s: string): number => (/^\s*\d{4}-\d{2}-\d{2}/.test(s) ? new Date(s).getTime() : NaN);
+
+/** "13 a 15/03/2027" -> "13 a 15 mar 2027". Mês que não existe fica como está (data não reconhecida). */
+const porExtenso = (s: string) => s.replace(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?!\d)/g, (tudo, dia, mes, ano) => {
+  const nome = Object.keys(MESES)[Number(mes) - 1];
+  return nome ? `${dia} ${nome}${ano ? ` ${ano}` : ''}` : tudo;
+});
 
 /** Último "dia + mês" do texto, com o ano escrito depois dele. */
 function ultimoDiaEMes(dateStr: string): { dia: number; mes: number; ano: number | null; indice: number } | null {
@@ -73,8 +85,8 @@ function ultimoDiaEMes(dateStr: string): { dia: number; mes: number; ano: number
 /** Meia-noite (Brasília) do ÚLTIMO dia do evento; igual ao início quando é um dia só. */
 export function ultimoDiaDoEvento(dateStr: string, now: number = Date.now()): number {
   const inicio = parseEventDate(dateStr, now);
-  if (isNaN(inicio) || !isNaN(new Date(dateStr).getTime())) return inicio;
-  const ultimo = ultimoDiaEMes(dateStr);
+  if (isNaN(inicio) || !isNaN(dataIso(dateStr))) return inicio;
+  const ultimo = ultimoDiaEMes(porExtenso(dateStr));
   if (!ultimo) return inicio;
   const { dia, mes } = ultimo;
   const ano = ultimo.ano ?? new Date(inicio).getUTCFullYear();
@@ -86,7 +98,7 @@ export function ultimoDiaDoEvento(dateStr: string, now: number = Date.now()): nu
 export function periodoIso(dateStr: string, now: number = Date.now()): { inicio: string; fim: string } | null {
   const inicio = parseEventDate(dateStr, now);
   if (isNaN(inicio)) return null;
-  const dataComHora = !isNaN(new Date(dateStr).getTime());
+  const dataComHora = !isNaN(dataIso(dateStr));
   // Leilão (data e hora): 4 h. Feira: até o fim do último dia.
   const fim = dataComHora ? inicio + 4 * 3600000 : ultimoDiaDoEvento(dateStr, now) + 86400000 - 1000;
   return { inicio: new Date(inicio).toISOString(), fim: new Date(fim).toISOString() };
@@ -101,7 +113,7 @@ export function eventoEncerrado(dateStr: string, now: number = Date.now(), statu
   if (status === 'live') return false;
   const inicio = parseEventDate(dateStr, now);
   if (isNaN(inicio)) return false;
-  if (!isNaN(new Date(dateStr).getTime())) return inicio < now;
+  if (!isNaN(dataIso(dateStr))) return inicio < now;
 
   return ultimoDiaDoEvento(dateStr, now) + 86400000 <= now;
 }

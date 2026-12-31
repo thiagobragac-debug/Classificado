@@ -1,5 +1,7 @@
 'use client'
 
+import { segurarVoltar } from '@/lib/telas/segurar-saida'
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -93,6 +95,7 @@ const TRANSLATIONS = {
     alreadySent: 'Este anúncio já foi enviado em outra aba ou aparelho, e as mudanças feitas aqui não foram salvas. Para alterar, abra Meus Anúncios e toque em Editar.',
     submitError: 'Erro ao publicar o anúncio. Tente novamente.',
     draftLimitError: 'Você já tem muitos rascunhos guardados, então este não está sendo salvo. Exclua os que não usa em Meus Anúncios ou envie este anúncio agora.',
+    dailyLimitError: 'Você já criou muitos anúncios hoje. Tente de novo amanhã.',
     pendingLimitError: 'Você já tem muitos anúncios aguardando análise. Espere a revisão deles para enviar outro.',
     photoLimitError: (n: string) => `Seu plano permite até ${n} fotos por anúncio. Remova algumas fotos e envie de novo.`,
     videoPlanError: 'Seu plano não inclui vídeo. Remova o vídeo e envie de novo.',
@@ -123,6 +126,7 @@ const TRANSLATIONS = {
     alreadySent: 'Este anuncio ya se envió en otra pestaña o dispositivo, y los cambios hechos aquí no se guardaron. Para modificarlo, abre Mis Anuncios y toca Editar.',
     submitError: 'Error al publicar el anuncio. Inténtalo de nuevo.',
     draftLimitError: 'Ya tienes muchos borradores guardados, así que este no se está guardando. Elimina los que no uses en Mis Anuncios o envía este anuncio ahora.',
+    dailyLimitError: 'Ya creaste muchos anuncios hoy. Intenta de nuevo mañana.',
     pendingLimitError: 'Ya tienes muchos anuncios en revisión. Espera a que se revisen para enviar otro.',
     photoLimitError: (n: string) => `Tu plan permite hasta ${n} fotos por anuncio. Quita algunas fotos y envíalo de nuevo.`,
     videoPlanError: 'Tu plan no incluye video. Quita el video y envíalo de nuevo.',
@@ -343,6 +347,32 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
     return () => document.removeEventListener('click', aoClicar, true)
   }, [perderiaAlteracoes, confirm, router, tr])
 
+  // O "voltar" do celular também: segura a página, pergunta e só então sai. As refs guardam o
+  // estado entre as novas execuções do efeito (a própria pergunta muda `confirm`).
+  const perguntarRef = useRef(() => confirm(tr.leaveConfirm, tr.leaveTitle))
+  useEffect(() => { perguntarRef.current = () => confirm(tr.leaveConfirm, tr.leaveTitle) })
+  useEffect(() => {
+    if (!perderiaAlteracoes) return
+    const pagina = window.location.pathname + window.location.search
+    let desfazendo = false, perguntando = false
+    return segurarVoltar(e => {
+      if (enviadoRef.current) return
+      if (desfazendo) { desfazendo = false; e.stopImmediatePropagation(); return }
+      if (window.location.pathname + window.location.search === pagina) return
+      e.stopImmediatePropagation() // antes de o Next trocar de tela
+      desfazendo = true
+      window.history.go(1)
+      if (perguntando) return
+      perguntando = true
+      void perguntarRef.current().then(sair => {
+        perguntando = false
+        if (!sair) return
+        enviadoRef.current = true
+        window.history.back()
+      })
+    })
+  }, [perderiaAlteracoes])
+
   const esquecerDoAparelho = () => {
     if (!noAparelhoRef.current) return
     localStorage.removeItem('tc_draft_ad')
@@ -450,9 +480,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
           // apenas como 'error'.
           console.error("Erro ao salvar rascunho em background", e)
           setSaveStatus('error')
-          if (/anuncios em analise atingido/.test((e as Error).message || '') && !avisouLimiteRef.current) {
+          const limite = /(em analise|novos por dia) atingido/.exec((e as Error).message || '')?.[1]
+          if (limite && !avisouLimiteRef.current) {
             avisouLimiteRef.current = true // uma vez: o salvamento tenta de novo a cada tecla
-            showToast(tr.draftLimitError, 'error')
+            showToast(limite === 'em analise' ? tr.draftLimitError : tr.dailyLimitError, 'error')
           }
 
           // Prevenção contra spoofing/falha RLS: se não tem permissão para alterar este draft, limpa o ID
@@ -574,7 +605,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       const limiteFotos = /permite ate (\d+) fotos/.exec((err as Error)?.message || '')
       showToast(
         err instanceof RascunhoJaEnviado ? tr.alreadySent
+          : semConexao(err) ? TEXTO_SEM_CONEXAO[lang]
           : /anuncios em analise atingido/.test((err as Error)?.message || '') ? tr.pendingLimitError
+          : /novos por dia atingido/.test((err as Error)?.message || '') ? tr.dailyLimitError
           : limiteFotos ? tr.photoLimitError(limiteFotos[1])
           : /video no anuncio nao esta incluido/.test((err as Error)?.message || '') ? tr.videoPlanError
           : tr.submitError,
@@ -660,7 +693,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
               <nav aria-label={lang === 'es' ? 'Navegación' : 'Navegação'} className="breadcrumb">
                 <Link href="/">{t('nav_home')}</Link>
                 <span aria-hidden="true">›</span>
-                <span>{tr.breadcrumbCreate}</span>
+                <span>{isEditMode ? tr.titleEdit : tr.breadcrumbCreate}</span>
               </nav>
               <h1 className="list-hero-title">
                 {isEditMode ? tr.titleEdit : tr.titleCreate}

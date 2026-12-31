@@ -1,4 +1,7 @@
 import { SENTRY_DSN_CLIENTE, sentryHabilitado, opcoesComuns } from './sentry.config';
+import { instalarGuardaDoVoltar } from './lib/telas/segurar-saida';
+
+instalarGuardaDoVoltar();
 
 // Instrumentação do lado do browser. Só o NEXT_PUBLIC_SENTRY_DSN vale aqui —
 // o DSN do cliente é público por natureza (vai no bundle), diferente de

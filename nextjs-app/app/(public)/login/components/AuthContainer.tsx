@@ -129,6 +129,22 @@ export function AuthContainer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- de propósito: não repetir quando só a função ou o texto muda
   }, [searchParams, tr])
 
+  // Quem já entrou não precisa ver o formulário. getUser confere no servidor: uma sessão que só
+  // existe neste aparelho mandaria ao painel, que devolveria para cá.
+  useEffect(() => {
+    const modo = searchParams.get('mode')
+    if (searchParams.get('error') || (modo && modo !== 'register')) return
+    let desmontou = false
+    void (async () => {
+      const auth = getSupabase().auth
+      if (!(await auth.getSession()).data.session) return
+      const { data } = await auth.getUser()
+      if (!data.user || desmontou || linkConferido) return
+      window.location.replace(getSafeRedirect(destinoDepoisDoLogin(searchParams) ?? null))
+    })().catch(() => {})
+    return () => { desmontou = true }
+  }, [searchParams])
+
   // BUG CORRIGIDO (feature aprovada pelo usuário): `?mode=reset` só
   // acionava uma mensagem de sucesso fixa admitindo que a UI pra trocar a
   // senha não existia ("implementação pendente na UI para token") — o link

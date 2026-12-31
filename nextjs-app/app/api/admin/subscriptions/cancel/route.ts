@@ -10,6 +10,8 @@ import {
   GatewayAdapter,
   GatewayName,
 } from '@/lib/gateways'
+import { idNaOperadora, precisaProcurar } from '@/lib/gateways/id-na-operadora'
+import { cancelarPendente } from '@/lib/contas/cancelar-pendente'
 import { isForbiddenOrigin } from '@/lib/seguranca/csrf-origin'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 
@@ -58,14 +60,15 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient()
-    const { data: sub, error: subError } = await admin
+    const { data: lida, error: subError } = await admin
       .from('subscriptions')
-      .select('id, user_id, gateway, gateway_subscription_id, status')
+      .select('id, user_id, gateway, gateway_subscription_id, status, price, created_at')
       .eq('id', subscriptionId)
       .maybeSingle()
 
     if (subError) return NextResponse.json({ error: subError.message }, { status: 500 })
-    if (!sub) return NextResponse.json({ error: 'Assinatura não encontrada' }, { status: 404 })
+    if (!lida) return NextResponse.json({ error: 'Assinatura não encontrada' }, { status: 404 })
+    let sub = lida
 
     if (sub.status === 'cancelled') {
       return NextResponse.json({ success: true, message: 'Assinatura já estava cancelada.' })
@@ -74,7 +77,8 @@ export async function POST(request: Request) {
     // Cancela de verdade no gateway antes de mexer no nosso banco — se isso
     // falhar, a ação inteira falha (melhor um admin ver o erro e tentar de
     // novo do que achar que cancelou enquanto o gateway continua cobrando).
-    if (sub.gateway_subscription_id) {
+    let idCancelado: string | null = sub.gateway_subscription_id
+    if (sub.gateway_subscription_id || precisaProcurar(sub)) {
       const settings = await getSettings(admin)
       let adapter: GatewayAdapter
       const gatewayName = sub.gateway as GatewayName
@@ -99,7 +103,16 @@ export async function POST(request: Request) {
           return NextResponse.json({ error: `Gateway '${gatewayName}' não suportado.` }, { status: 400 })
       }
       try {
-        await adapter.cancelSubscription(sub.gateway_subscription_id)
+        if (sub.status === 'pending') {
+          const paga = await cancelarPendente(admin, adapter, sub)
+          if (!paga) {
+            if (supabase) await logAdminAction(supabase, 'subscription_cancel', 'subscription', sub.id, { userId: sub.user_id, gateway: sub.gateway })
+            return NextResponse.json({ success: true })
+          }
+          sub = paga
+        }
+        idCancelado = await idNaOperadora(adapter, sub)
+        if (idCancelado) await adapter.cancelSubscription(idCancelado)
       } catch (gatewayErr) {
         // BUG CORRIGIDO (validação do zero, rodada 6): mesma classe de bug já
         // corrigida em /api/subscriptions/cancel — o erro cru do gateway (ex.:
@@ -119,6 +132,7 @@ export async function POST(request: Request) {
       .from('subscriptions')
       .update({
         status: 'cancelled',
+        gateway_subscription_id: idCancelado,
         cancel_at_period_end: true,
         // BUG MÉDIO CORRIGIDO (revisão adversarial, 27/set/2026): mesmo fix
         // de /api/subscriptions/cancel -- sem isto, reativar esta assinatura
@@ -169,7 +183,10 @@ export async function POST(request: Request) {
     // enforce_plan_expiration() (chamada em app/(public)/painel/page.tsx)
     // faz o downgrade de verdade quando plan_expires_at vencer, mesma lógica
     // já usada em /api/subscriptions/cancel.
-    await admin.from('profiles').update({ subscription_status: 'cancelled' }).eq('id', sub.user_id)
+    // O cliente pode ter outra assinatura valendo (a cancelada era a antiga): o perfil segue o plano em uso.
+    const { data: outra, error: outraErr } = await admin.from('subscriptions').select('id')
+      .eq('user_id', sub.user_id).neq('id', sub.id).in('status', ['active', 'past_due']).limit(1).maybeSingle()
+    if (!outra && !outraErr) await admin.from('profiles').update({ subscription_status: 'cancelled' }).eq('id', sub.user_id)
 
     // BUG CORRIGIDO (achado ao vivo via workflow de auditoria, 2026-09-25):
     // ver lib/seguranca/admin-audit.ts — nenhuma ação admin registrava quem fez o quê.

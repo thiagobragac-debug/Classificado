@@ -381,7 +381,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
         const doCiclo = !!subId && (fatura!.billing_reason !== 'subscription_update' || cobraCicloNovo(fatura!))
         const pagoEm = fatura?.status_transitions?.paid_at || fatura?.created
         return {
-          type: doCiclo ? 'payment.refunded' : 'unknown',
+          type: doCiclo ? 'payment.refunded' : subId ? 'difference.refunded' : 'unknown',
           eventId: event.id,
           gatewaySubscriptionId: subId || '',
           externalReference: fatura?.parent?.subscription_details?.metadata?.subscription_id,

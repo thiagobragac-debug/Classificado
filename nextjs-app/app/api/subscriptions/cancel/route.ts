@@ -9,6 +9,8 @@ import {
   GatewayAdapter,
   GatewayName,
 } from '@/lib/gateways'
+import { idNaOperadora, precisaProcurar } from '@/lib/gateways/id-na-operadora'
+import { cancelarPendente } from '@/lib/contas/cancelar-pendente'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { DIAS_CANCELAR_VENCIDA } from '@/lib/contas/assinatura-vencida'
 import { getRequestLang } from '@/lib/idioma/api-lang'
@@ -107,11 +109,11 @@ export async function POST(req: Request) {
     // transitória em vez da assinatura ativa. A prioridade correta é por
     // classe de status (active/past_due sempre vence), não por recência —
     // por isso duas buscas sequenciais em vez de uma só com .or()+.order().
-    let sub: { id: string; gateway: string; gateway_subscription_id: string | null; status: string; billing_cycle: string; plan: string; user_id: string; current_period_end: string | null } | null = null
+    let sub: { id: string; gateway: string; gateway_subscription_id: string | null; status: string; billing_cycle: string; plan: string; user_id: string; current_period_end: string | null; price: number | null; created_at: string } | null = null
     {
       const { data: ativa, error: ativaError } = await supabase
         .from('subscriptions')
-        .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end')
+        .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end, price, created_at')
         .eq('user_id', user.id)
         .in('status', ['active', 'past_due'])
         .order('created_at', { ascending: false })
@@ -128,7 +130,7 @@ export async function POST(req: Request) {
       } else {
         const { data: pendente, error: pendenteError } = await supabase
           .from('subscriptions')
-          .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end')
+          .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end, price, created_at')
           .eq('user_id', user.id)
           .eq('status', 'pending')
           .not('gateway_subscription_id', 'is', null)
@@ -146,7 +148,7 @@ export async function POST(req: Request) {
         if (!sub) {
           const { data: vencida, error: vencidaError } = await supabase
             .from('subscriptions')
-            .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end')
+            .select('id, user_id, gateway, gateway_subscription_id, status, billing_cycle, plan, current_period_end, price, created_at')
             .eq('user_id', user.id)
             .eq('status', 'expired')
             .not('cancel_at_period_end', 'is', true)
@@ -173,7 +175,8 @@ export async function POST(req: Request) {
     // cobrança nenhuma pra cancelar num gateway) — isso bloqueava o
     // autocancelamento delas pra sempre com "Contate o suporte". Sem gateway
     // associado, o cancelamento é só local — pula direto pro UPDATE abaixo.
-    if (sub.gateway_subscription_id) {
+    let idCancelado = sub.gateway_subscription_id
+    if (sub.gateway_subscription_id || precisaProcurar(sub)) {
       const settings = await getSettings(supabase)
       let adapter: GatewayAdapter
 
@@ -200,7 +203,13 @@ export async function POST(req: Request) {
       }
 
       try {
-        await adapter.cancelSubscription(sub.gateway_subscription_id)
+        if (sub.status === 'pending') {
+          const paga = await cancelarPendente(supabase, adapter, sub)
+          if (!paga) return NextResponse.json({ success: true, message: tx.cancelSuccess })
+          sub = paga
+        }
+        idCancelado = await idNaOperadora(adapter, sub)
+        if (idCancelado) await adapter.cancelSubscription(idCancelado)
       } catch (gatewayErr) {
         // BUG CORRIGIDO (validação do zero, 3ª rodada): o corpo cru do erro do
         // gateway (ex.: request_log_url e account id da Stripe) vazava pro
@@ -224,6 +233,7 @@ export async function POST(req: Request) {
       .from('subscriptions')
       .update({
         status: 'cancelled',
+        gateway_subscription_id: idCancelado,
         cancel_at_period_end: true,
         // BUG MÉDIO CORRIGIDO (revisão adversarial, 27/set/2026): sem isto,
         // reativar esta assinatura (admin/subscriptions/reactivate) dentro

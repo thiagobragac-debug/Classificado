@@ -6,7 +6,7 @@ import { LinkPendingOverlay } from './LinkPendingOverlay';
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
-import { imageUrl } from '@/lib/anuncios/storage';
+import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
 export interface Category { id: string; name_pt: string; name_es: string; icon: string; color: string; active: boolean; sort_order: number; }
@@ -83,7 +83,7 @@ function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: 
   // de next.config.ts (ou cai no fallback local) — não precisa mais marcar
   // toda URL http(s) como unoptimized só pra evitar o next/image travar em
   // host não configurado.
-  const imgSrc = imageUrl(ad.images?.[0]);
+  const imgSrc = imageUrl(ad.images?.[0], SEM_FOTO);
   const locParts = [ad.city, ad.state].filter(Boolean).join(', ');
   const flag = ad.country ? (COUNTRY_FLAGS[ad.country] || '🌎') : '';
   const loc = ad.location_text || [locParts, flag && `${flag} ${ad.country}`].filter(Boolean).join(' — ');
@@ -110,7 +110,7 @@ function AdCard({ ad, categories, lang, isFav, onToggleFav, priority = false }: 
           // dentro do mesmo processo pequeno que atende o site.
           sizes="(max-width: 540px) 100vw, (max-width: 900px) 50vw, 360px"
           priority={priority}
-          unoptimized={imgSrc.includes('hero_farm.webp')}
+          unoptimized={imgSrc === SEM_FOTO}
         />
         {catName && (
           <div className="ad-card__category-badge" style={{ background: corDeSelo(cat?.color) || 'var(--clr-primary)', color: 'white' }}>

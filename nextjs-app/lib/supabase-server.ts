@@ -99,6 +99,8 @@ function cachedPublic<A extends unknown[], R>(
   tags: string[] = [],
   revalidate = 60,
 ) {
+  // As consultas aqui dentro usam createAnonClient(60): com o padrão de 1 hora, o anúncio pausado
+  // continuava na página inicial (a resposta da consulta tem cache próprio).
   const cached = unstable_cache(fn, [key], { revalidate, tags: ['home-data', ...tags] });
   return async (...args: A): Promise<R> => {
     try {
@@ -117,7 +119,7 @@ const EMPTY_STATS = {
 
 // Server version of fetchPlatformStats
 export const getServerPlatformStats = cachedPublic(async () => {
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(60);
 
   // All 6 count queries run in parallel
   const today = new Date().toISOString();
@@ -141,6 +143,9 @@ export const getServerPlatformStats = cachedPublic(async () => {
     supabase.rpc('get_country_counts'),
   ]);
 
+  // Uma contagem que falhou não pode ficar guardada como "0".
+  for (const r of [adsResult, usersResult, bovinosResult, maquinasResult, auctionsResult, imoveisResult, cidadesResult, paisesResult]) if (r.error) throw r.error;
+
   // Só contagens reais (decisão do dono, 2026-12-26). Os pisos `tc_cnt_*` do
   // admin mostravam 282 verificados com zero de verdade; HeroSection esconde o
   // que estiver zerado.
@@ -157,7 +162,7 @@ export const getServerPlatformStats = cachedPublic(async () => {
 }, 'home-platform-stats', EMPTY_STATS, ['platform-settings']);
 
 export const getServerFeaturedAds = cachedPublic(async (city?: string, state?: string, country?: string, limit: number = 4) => {
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(60);
   const { data, error } = await supabase
     .rpc('get_localized_featured_ads', {
       p_city: city || null,
@@ -175,7 +180,7 @@ export const getServerFeaturedAds = cachedPublic(async (city?: string, state?: s
 }, 'home-featured-ads', [] as Ad[]);
 
 export const getServerRecentAds = cachedPublic(async (city?: string, state?: string, country?: string, limit: number = 10) => {
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(60);
   const { data, error } = await supabase
     .rpc('get_localized_recent_ads', { 
       p_city: city || null, 
@@ -198,7 +203,7 @@ export const getServerRecentAds = cachedPublic(async (city?: string, state?: str
 }, 'home-recent-ads', { ads: [] as Ad[], hasMore: false });
 
 export const getServerTopSellers = cachedPublic(async (city?: string, state?: string, country?: string, limit: number = 4) => {
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(60);
   const { data, error } = await supabase
     .rpc('get_localized_top_sellers', {
       p_city: city || null,
@@ -215,7 +220,7 @@ export const getServerTopSellers = cachedPublic(async (city?: string, state?: st
 }, 'home-top-sellers', [] as VendedorDestaque[]);
 
 export const getServerTestimonials = cachedPublic(async () => {
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(60);
   const { data, error } = await supabase.from('testimonials').select('*').order('created_at', { ascending: false });
   if (error) throw error;
   return data || [];
@@ -224,7 +229,7 @@ export const getServerTestimonials = cachedPublic(async () => {
 export const getServerUpcomingEvents = cachedPublic(getUpcomingEventsUncached, 'home-upcoming-events', []);
 
 async function getUpcomingEventsUncached(city?: string, state?: string, country?: string, limit: number = 4, lang: 'pt' | 'es' = 'pt') {
-  const supabase = createAnonClient();
+  const supabase = createAnonClient(60);
   const today = new Date().toISOString();
   const now = Date.now();
 

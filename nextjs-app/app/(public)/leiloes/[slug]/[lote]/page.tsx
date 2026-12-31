@@ -22,7 +22,7 @@ import { getLocale } from '@/lib/idioma/locale-server';
 import { nomeDoSite } from '@/lib/leiloes/site-leiloeira';
 import { isSafeExternalUrl } from '@/lib/seguranca/safe-url';
 import { rotuloLote, stripLabelPrefix } from '@/lib/leiloes/rotulo-lote';
-import { imageUrl } from '@/lib/anuncios/storage';
+import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 import { createClient } from '@/lib/supabase-server';
 
 export const dynamic = 'force-dynamic';
@@ -175,7 +175,7 @@ export default async function PaginaDoLote({ params }: Props) {
               {outros.map(o => (
                 <li key={o.id}>
                   <Link href={localizedPath(caminhoDoLote(leilao.slug, o, lotes), lang)}>
-                    <figure><Image miniatura src={imageUrl(o.image)} alt="" fill sizes="150px" style={{ objectFit: 'cover' }} /></figure>
+                    <figure><Image miniatura src={imageUrl(o.image, SEM_FOTO)} alt="" fill sizes="150px" style={{ objectFit: 'cover' }} /></figure>
                     <span><small>{rotuloLote(o.lot_number)}</small><b>{(es && o.title_es) || o.title}</b>{formatPrice(o.current_bid || o.min_bid || 0, 'BRL', lang)}</span>
                   </Link>
                 </li>

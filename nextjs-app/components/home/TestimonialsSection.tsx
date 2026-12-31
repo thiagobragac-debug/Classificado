@@ -18,7 +18,7 @@ export function TestimonialsSection({ testimonials }: { testimonials: Depoimento
     <section className="section" aria-labelledby="testimonials-heading">
       <div className="container">
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <div className="section-label" style={{ justifyContent: 'center', marginBottom: '0.5rem' }}>{t('testimonials_label')}</div>
+          <div className="section-label section-label--centro" style={{ marginBottom: '0.5rem' }}>{t('testimonials_label')}</div>
           <h2 className="section-title" id="testimonials-heading">{t('testimonials')}</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>

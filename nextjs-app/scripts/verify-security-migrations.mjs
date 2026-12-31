@@ -82,9 +82,9 @@ async function main() {
     `);
     return rows.some((r) => r.with_check?.includes('is_email_confirmed') && r.with_check?.includes('is_admin'));
   });
-  await check('place_bid_atomic exige e-mail confirmado', async () => {
-    const rows = await sql(`select pg_get_functiondef(oid) as def from pg_proc where proname = 'place_bid_atomic'`);
-    return functionSourceContains(rows, 'email_confirmed_at');
+  await check('leilão antigo (place_bid_atomic) não existe mais', async () => {
+    const rows = await sql(`select 1 from pg_proc where proname = 'place_bid_atomic'`);
+    return rows.length === 0;
   });
   await check('place_lot_bid_atomic exige e-mail confirmado', async () => {
     const rows = await sql(`select pg_get_functiondef(oid) as def from pg_proc where proname = 'place_lot_bid_atomic'`);

@@ -52,7 +52,8 @@ describe.skipIf(!arquivo).concurrent('Pagar.me de teste: diferença de plano', (
     for (const type of ['charge.paid', 'order.paid', 'charge.refunded', 'charge.payment_failed']) {
       const data = type === 'order.paid' ? l[0] : l[0].charges[0]
       const ev: any = await a.validateWebhook(JSON.stringify({ id: 'hook_' + type, type, created_at: new Date().toISOString(), data }), auth as any, segredo)
-      expect([type, ev.type]).toEqual([type, 'unknown'])
+      // O estorno só avisa a equipe: o plano menor continua pago.
+      expect([type, ev.type]).toEqual([type, type === 'charge.refunded' ? 'difference.refunded' : 'unknown'])
     }
 
     // Nos primeiros segundos a Pagar.me responde "Valor inválido para estorno"; a rota de

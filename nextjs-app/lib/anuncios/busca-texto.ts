@@ -6,7 +6,7 @@ const ES_PT: Record<string, string[]> = {
   yegua: ['egua'], caballo: ['cavalo'], padrillo: ['garanhao'], potrillo: ['potro'], potranca: ['potra'],
   ganado: ['gado'], toro: ['touro'], ternero: ['bezerro'], ternera: ['bezerra'], novillo: ['novilho', 'garrote'],
   vaquillona: ['novilha'], vaquilla: ['novilha'], buey: ['boi'], lechera: ['leiteira'], lechero: ['leiteiro'],
-  oveja: ['ovelha'], cordero: ['cordeiro'], carnero: ['carneiro'], chivo: ['bode'], cerdo: ['porco', 'suino'], porcino: ['suino'],
+  oveja: ['ovelha'], cordero: ['cordeiro'], carnero: ['carneiro'], chivo: ['bode'], cerdo: ['porco', 'suino'], chancho: ['porco', 'suino'], puerco: ['porco', 'suino'], porcino: ['suino'],
   lechon: ['leitao'], gallina: ['galinha', 'poedeira'], pollo: ['frango'], pollito: ['pintinho'], huevo: ['ovo'],
   perro: ['cachorro', 'cao'], pez: ['peixe'], pescado: ['peixe'], camaron: ['camarao'], abeja: ['abelha'], miel: ['mel'],
   cuarto: ['quarto'], milla: ['milha'], reproductor: ['reprodutor'], embrion: ['embriao'], hembra: ['femea'], cabeza: ['cabeca'], engorde: ['engorda'],
@@ -30,6 +30,7 @@ const PT_PT: Record<string, string[]> = {
   massei: ['massey'], masey: ['massey'], fergunson: ['ferguson'], fergusson: ['ferguson'], ferguso: ['ferguson'],
   waltra: ['valtra'], valmet: ['valtra', 'valmet'], holand: ['holland'],
   nelori: ['nelore'], nelor: ['nelore'], angos: ['angus'], girolanda: ['girolando'],
+  porco: ['suino'], porca: ['suino'], suino: ['porco', 'porca', 'leitao'], suina: ['porca', 'suino'], ovino: ['ovelha', 'carneiro'], caprino: ['cabra', 'bode'], equino: ['cavalo', 'egua'],
   colhedeira: ['colheitadeira'], colhedora: ['colheitadeira'], colheitadera: ['colheitadeira'], semeadora: ['semeadeira', 'plantadeira'],
 };
 

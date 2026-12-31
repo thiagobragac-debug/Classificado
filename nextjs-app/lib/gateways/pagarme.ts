@@ -289,6 +289,10 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       // Fatura cancelada DEPOIS de paga é o mesmo estorno visto pela fatura.
       const faturaEstornada = event.type === 'invoice.canceled' && !!dataObj.charge?.paid_at && dataObj.charge?.status === 'canceled'
       if ((cobrancaEstornada || faturaEstornada) && idAssinatura) type = 'payment.refunded'
+      // A diferença de uma troca de plano é cobrança avulsa, sem assinatura: o vínculo é o código.
+      const codigo = String(dataObj.code || dataObj.order?.code || '')
+      const daDiferenca = !idAssinatura && codigo.startsWith(codigoDaDiferenca('')) ? codigo.slice(codigoDaDiferenca('').length) : ''
+      if (cobrancaEstornada && daDiferenca) type = 'difference.refunded'
       const pagoEm = faturaEstornada ? dataObj.charge.paid_at : (dataObj.paid_at || dataObj.created_at)
       // ACHADO DE VERIFICAÇÃO CONTRA A DOC (2026-08-24): 'charge.refunded' e
       // 'invoice.canceled' existem na lista oficial de eventos e antes
@@ -318,7 +322,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         eventId: event.id,
         ...(paymentId ? { paymentId: String(paymentId) } : {}),
         ...(type === 'payment.refunded' && pagoEm ? { paidAt: String(pagoEm) } : {}),
-        gatewaySubscriptionId: (type === 'payment.refunded' ? idAssinatura : subscriptionRef?.id) || dataObj.id,
+        gatewaySubscriptionId: (type === 'difference.refunded' ? daDiferenca : type === 'payment.refunded' ? idAssinatura : subscriptionRef?.id) || dataObj.id,
         gatewayCustomerId: dataObj.customer?.id || subscriptionRef?.customer?.id,
         userEmail: dataObj.customer?.email || subscriptionRef?.customer?.email,
         // Pagar.me v5: metadata is on the charge/invoice object, not on the subscription directly

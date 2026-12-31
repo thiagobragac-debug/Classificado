@@ -19,6 +19,11 @@ const TRANSLATIONS = {
   },
 } as const;
 
+// Sem isto a aba mostrava o título da página inicial.
+export async function generateMetadata() {
+  return { title: TRANSLATIONS[await getLocale()].title, robots: { index: false } };
+}
+
 export default async function NotFound() {
   const lang = await getLocale();
   const t = TRANSLATIONS[lang];

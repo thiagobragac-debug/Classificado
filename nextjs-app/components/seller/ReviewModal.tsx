@@ -1,5 +1,7 @@
 'use client';
 
+import { depoisDeFechar, useVoltarFecha } from '@/lib/telas/voltar-fecha';
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { getSupabase } from '@/lib/supabase';
@@ -57,6 +59,8 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
   const containerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
+  useVoltarFecha(true, onClose, loading);
+
   // Focus trap
   useEffect(() => {
     const el = containerRef.current;
@@ -105,6 +109,7 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
     try {
       const sb = getSupabase();
       const { data: { user }, error: authError } = await sb.auth.getUser();
+      if (authError && semConexao(authError)) throw authError;
       if (authError || !user) throw new Error(tr.mustBeLoggedIn);
 
       const { error } = await sb.from('seller_reviews').insert({
@@ -127,10 +132,10 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
 
       showToast(tr.reviewSent, 'success');
       onClose();
-      router.refresh();
+      depoisDeFechar(() => router.refresh());
 
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : tr.genericError;
+      const msg = semConexao(e) ? TEXTO_SEM_CONEXAO[lang] : e instanceof Error ? e.message : tr.genericError;
       setErrorMsg(msg);
     } finally {
       setLoading(false);

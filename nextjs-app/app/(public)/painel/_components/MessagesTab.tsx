@@ -1,5 +1,6 @@
 'use client';
 
+import { useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { getMyMessages, sendMessage, getSupabase, SendMessageError, marcarConversaLida, CHAVE_NAO_LIDAS } from '@/lib/supabase';
@@ -196,6 +197,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
     .filter(c => !search || c.otherName.toLowerCase().includes(search.toLowerCase()) || c.adTitle.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 
+  useVoltarFecha(!!activeKey && visivel, () => setActiveKey(null));
   const activeConv = activeKey ? conversations[activeKey] : null;
 
   // Conversa longa abria no começo; o que interessa é a última mensagem.

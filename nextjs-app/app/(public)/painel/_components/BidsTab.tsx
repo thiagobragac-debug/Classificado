@@ -6,7 +6,7 @@ import { getMeusLances, type SituacaoLance } from '@/lib/leiloes/meus-lances';
 import { useLang } from '@/lib/idioma/lang-context';
 import { localizedPath } from '@/lib/idioma/locale';
 import { formatPrice } from '@/lib/currency';
-import { imageUrl } from '@/lib/anuncios/storage';
+import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 import { rotuloLote } from '@/lib/leiloes/rotulo-lote';
 import styles from '../painel.module.css';
 
@@ -74,7 +74,7 @@ export function BidsTab({ userId, visivel }: { userId: string; visivel: boolean 
             const titulo = (es && l.tituloEs) || l.titulo;
             return (
               <li key={l.loteId} className={styles.card} style={{ padding: '1rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-                <img src={imageUrl(l.imagem)} alt="" loading="lazy" style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 8, flexShrink: 0 }} />
+                <img src={imageUrl(l.imagem, SEM_FOTO)} alt="" loading="lazy" style={{ width: 96, height: 72, objectFit: 'cover', borderRadius: 8, flexShrink: 0 }} />
                 <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                   <span style={{ display: 'inline-block', background: fundo, color: cor, fontWeight: 700, fontSize: '.8rem', padding: '.2rem .6rem', borderRadius: 6 }}>{t.status[l.situacao]}</span>
                   <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: '.4rem 0 .15rem', overflowWrap: 'anywhere' }}>{rotuloLote(l.numero)} — {titulo}</h2>

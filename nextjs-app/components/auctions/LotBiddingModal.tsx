@@ -1,5 +1,6 @@
 'use client';
 
+import { depoisDeFechar, useVoltarFecha } from '@/lib/telas/voltar-fecha'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { FotoDoLote } from './FotoDoLote'
 import Link from 'next/link'
@@ -102,6 +103,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; });
   const loteAberto = lot?.id;
+  useVoltarFecha(!!loteAberto, onClose, bidding);
   useEffect(() => {
     if (!loteAberto) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -211,7 +213,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
       // página (Server Component) continuava com o "Lance Atual" antigo
       // até um F5 manual — lots vem do servidor, não há refetch automático
       // depois de um lance bem-sucedido.
-      router.refresh();
+      depoisDeFechar(() => router.refresh());
     } catch (err: unknown) {
       // BUG CORRIGIDO (auditoria de i18n, 2026-08-26/27): a mensagem vem
       // crua em português direto do RPC (place_lot_bid_atomic) ou do

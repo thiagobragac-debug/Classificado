@@ -1,5 +1,6 @@
 'use client'
 
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import React, { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getSupabase } from '@/lib/supabase'
@@ -274,7 +275,7 @@ export default function PricingClientUI({ initialPlans, plansError = false, prom
         alert(data.message || t.downgradeSuccessDefault)
         router.refresh()
       } catch (err) {
-        alert((err as Error).message || t.downgradeErrorUnexpected)
+        alert(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : (err as Error).message || t.downgradeErrorUnexpected)
       } finally {
         setDowngrading(false)
       }

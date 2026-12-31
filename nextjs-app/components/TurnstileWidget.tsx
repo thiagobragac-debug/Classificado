@@ -11,6 +11,8 @@ interface TurnstileWidgetProps {
   onExpire?: () => void
   /** A verificação não vai terminar sozinha; a ajuda já está na tela. */
   onFalha?: () => void
+  /** Parou sem dar resposta: o próximo toque no botão pode começar outra. */
+  onTravou?: () => void
 }
 
 // Mensagem de ajuda quando o widget falha — achado ao vivo (2026-09-25): um
@@ -37,8 +39,8 @@ const TRANSLATIONS = {
     marque: 'Marque a caixa "Confirme que é humano" para continuar.',
     pendente: 'Falta concluir a verificação de segurança, logo acima do botão. Conclua e toque de novo.',
     message: 'A verificação de segurança não terminou.',
-    reload: 'Recarregar página',
-    tip: 'Se persistir, tente uma aba anônima ou desative bloqueadores de anúncio/privacidade para este site.',
+    reload: 'Tentar de novo',
+    tip: 'Se persistir, recarregue a página, tente uma aba anônima ou desative bloqueadores de anúncio/privacidade para este site.',
     help: 'Nada disso resolveu?',
     helpLink: 'Fale com o suporte',
   },
@@ -47,8 +49,8 @@ const TRANSLATIONS = {
     marque: 'Marca la casilla de verificación para continuar.',
     pendente: 'Falta completar la verificación de seguridad, justo encima del botón. Complétala y toca de nuevo.',
     message: 'La verificación de seguridad no terminó.',
-    reload: 'Recargar página',
-    tip: 'Si persiste, prueba una pestaña anónima o desactiva bloqueadores de anuncios/privacidad para este sitio.',
+    reload: 'Intentar de nuevo',
+    tip: 'Si persiste, recarga la página, prueba una pestaña anónima o desactiva bloqueadores de anuncios/privacidad para este sitio.',
     help: '¿Nada de esto funcionó?',
     helpLink: 'Habla con soporte',
   },
@@ -85,22 +87,34 @@ export function verificacaoPendente(token: string | undefined, lang: 'pt' | 'es'
 // configurada), o componente não renderiza nada — os formulários chamam
 // login/cadastro/reset sem captchaToken, e o Supabase só rejeita se a
 // proteção estiver habilitada no projeto (hoje só produção tem a chave).
-export function TurnstileWidget({ onVerify, onExpire, onFalha }: TurnstileWidgetProps) {
+export function TurnstileWidget({ onVerify, onExpire, onFalha, onTravou }: TurnstileWidgetProps) {
   const { lang } = useLang()
   const tr = TRANSLATIONS[lang]
   const [showHelp, setShowHelp] = useState(false)
   const [fase, setFase] = useState<'aguarde' | 'marque' | 'pronto'>('aguarde')
   const errorCountRef = useRef(0)
+  const [tentativa, setTentativa] = useState(0)
+  const travouRef = useRef(onTravou)
+  useEffect(() => { travouRef.current = onTravou })
 
   useEffect(() => {
     if (fase !== 'aguarde') return
-    const espera = setTimeout(() => setShowHelp(true), ESPERA_MS)
+    const espera = setTimeout(() => { setShowHelp(true); travouRef.current?.() }, ESPERA_MS)
     return () => clearTimeout(espera)
+  }, [fase, tentativa])
+
+  // A caixa que falhou sem internet não se recupera sozinha. Recomeça sem recarregar a página,
+  // que apagaria o cadastro digitado.
+  const recomecar = () => { errorCountRef.current = 0; setShowHelp(false); setFase('aguarde'); setTentativa(n => n + 1) }
+  useEffect(() => {
+    if (fase === 'pronto') return
+    window.addEventListener('online', recomecar)
+    return () => window.removeEventListener('online', recomecar)
   }, [fase])
 
   if (!TURNSTILE_SITE_KEY) return null
 
-  const falhou = () => { setShowHelp(true); onFalha?.() }
+  const falhou = () => { setShowHelp(true); onTravou?.(); onFalha?.() }
 
   const handleError = () => {
     setFase('aguarde')
@@ -112,6 +126,7 @@ export function TurnstileWidget({ onVerify, onExpire, onFalha }: TurnstileWidget
   return (
     <div style={{ margin: '0.5rem 0' }}>
       <Turnstile
+        key={tentativa}
         siteKey={TURNSTILE_SITE_KEY}
         options={OPCOES}
         onSuccess={(token) => { errorCountRef.current = 0; setShowHelp(false); setFase('pronto'); onVerify(token) }}
@@ -131,7 +146,7 @@ export function TurnstileWidget({ onVerify, onExpire, onFalha }: TurnstileWidget
             {tr.message}{' '}
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={recomecar}
               style={{ color: 'var(--clr-accent)', fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', font: 'inherit' }}
             >
               {tr.reload}

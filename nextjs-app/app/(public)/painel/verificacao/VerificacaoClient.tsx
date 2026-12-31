@@ -86,6 +86,13 @@ export default function VerificacaoClient() {
   // States para o fluxo manual
   const [showManual, setShowManual] = useState(false)
   const [uploading, setUploading] = useState(false)
+  // Arquivo recusado ou escolha cancelada: some também o anterior, que seria enviado sem aparecer.
+  const escolher = (campo: HTMLInputElement, guardar: (f: File | null) => void) => {
+    const f = campo.files?.[0]
+    const serve = !!f && validateFile(f)
+    if (!serve) campo.value = ''
+    guardar(serve ? f : null)
+  }
   const [docFront, setDocFront] = useState<File | null>(null)
   const [docBack, setDocBack] = useState<File | null>(null)
   const [selfie, setSelfie] = useState<File | null>(null)
@@ -372,11 +379,11 @@ export default function VerificacaoClient() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '16px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.docFront}</label>
-                    <input type="file" accept="image/*" onChange={e => { const f = e.target.files?.[0]; if (f && validateFile(f)) setDocFront(f); else e.target.value = '' }} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+                    <input type="file" accept="image/*" onChange={e => escolher(e.target, setDocFront)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '6px' }}>{t.docBack}</label>
-                    <input type="file" accept="image/*" onChange={e => { const f = e.target.files?.[0]; if (f && validateFile(f)) setDocBack(f); else e.target.value = '' }} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+                    <input type="file" accept="image/*" onChange={e => escolher(e.target, setDocBack)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
                   </div>
                 </div>
                 <div>
@@ -386,7 +393,7 @@ export default function VerificacaoClient() {
                       <input>, não um valor dentro de accept. Só a selfie
                       ganha capture="user" (abre a câmera frontal direto);
                       documentos frente/verso continuam sem capture. */}
-                  <input type="file" accept="image/*" capture="user" onChange={e => { const f = e.target.files?.[0]; if (f && validateFile(f)) setSelfie(f); else e.target.value = '' }} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
+                  <input type="file" accept="image/*" capture="user" onChange={e => escolher(e.target, setSelfie)} style={{ display: 'block', width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px' }} />
                 </div>
 
                 <button

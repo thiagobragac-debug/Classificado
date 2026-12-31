@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { createAdminClient } from '@/lib/supabase-admin'
 import type { GatewayAdapter, GatewayPlan, GatewayUser, PaymentData } from '@/lib/gateways'
 import { ativarPorCredito, type Credito } from '@/lib/gateways/credito'
+import { comNovaTentativa } from '@/lib/gateways/com-nova-tentativa'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import type { ERRORS } from './textos'
 
@@ -75,13 +76,14 @@ export async function cobrarAssinaturaNova({ supabase, adapter, gatewayName, gat
   }
 
   // --- Update pending subscription with real gateway details ---
-  const { error: updateError } = await supabase.from('subscriptions').update({
+  const { error: updateError } = await comNovaTentativa(() => supabase.from('subscriptions').update({
     gateway_subscription_id: result.gatewaySubscriptionId || result.sessionId || null,
     gateway_customer_id: result.gatewayCustomerId || null,
-  }).eq('id', phantomSub.id)
+  }).eq('id', phantomSub.id))
 
   if (updateError) {
     console.error('[Checkout] Failed to update subscription with gateway details:', updateError.message)
+    await logWebhookFailure(supabase, gatewayName, 'checkout', 'gateway_id_not_saved', { subscriptionId: phantomSub.id, gatewaySubscriptionId: result.gatewaySubscriptionId || result.sessionId })
   }
 
   // Nada foi cobrado, então nenhum aviso de pagamento virá: o plano é liberado aqui.

@@ -6,6 +6,8 @@ const updateProfile = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 const consulta: any = new Proxy({}, {
   get: (_, k) => k === 'auth' ? consulta : k === 'then' ? (ok: any) => Promise.resolve({ data: null }).then(ok) : () => consulta,
 })
+const atualizarTela = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: atualizarTela }) }))
 vi.mock('@/lib/supabase', () => ({ updateProfile, getSupabase: () => consulta, safeFileExt: () => 'png' }))
 vi.mock('@/lib/supabase-panel', () => ({ resendVerificationEmail: vi.fn() }))
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }))
@@ -66,6 +68,7 @@ describe('selo de verificado e troca de nome', () => {
     fireEvent.change(nome(), { target: { value: 'JOSE  da Silva' } })
     salvar()
     await waitFor(() => expect(updateProfile).toHaveBeenCalled())
+    await waitFor(() => expect(atualizarTela).toHaveBeenCalled()) // nome ao lado e quadro do WhatsApp
   })
 })
 

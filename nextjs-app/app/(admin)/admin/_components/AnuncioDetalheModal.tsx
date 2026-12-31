@@ -38,6 +38,8 @@ type AnuncioDetalhe = {
   country: string | null
   created_at: string
   ficha_animal: unknown
+  tags_pt: string[] | null
+  tags_es: string[] | null
   profiles: { name: string | null } | null
 }
 
@@ -112,6 +114,11 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
             ? <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} dangerouslySetInnerHTML={{ __html: descricao }} />
             : <span style={{ color: 'var(--adm-text-muted)' }}>{ad.description ? 'Carregando...' : 'Sem descrição'}</span>}
         </Campo>
+
+        {/* Aparecem na página do anúncio e na busca: precisam ser vistas antes de aprovar. */}
+        {[...(ad.tags_pt ?? []), ...(ad.tags_es ?? [])].length > 0 && (
+          <Campo rotulo="Palavras-chave"><span style={{ overflowWrap: 'anywhere' }}>{[...new Set([...(ad.tags_pt ?? []), ...(ad.tags_es ?? [])])].join(', ')}</span></Campo>
+        )}
 
         <div className="adm-modal-footer" style={{ flexWrap: 'wrap' }}>
           {ad.status === 'active' && (

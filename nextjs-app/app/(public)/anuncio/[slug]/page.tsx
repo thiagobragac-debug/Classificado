@@ -1,3 +1,4 @@
+import { exigirLeitura } from '@/lib/dados/exigir-leitura';
 import { TraduzirAnuncio } from '@/components/ads/TraduzirAnuncio';
 import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -197,11 +198,12 @@ interface AnuncioDaPagina {
 
 const resolveAdBySlug = cache(async (slugParam: string) => {
   const supabase = createAnonClient(ANUNCIO_REVALIDATE_S);
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('ads')
     .select('id, slug, title_pt, title_es, description, description_es, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified), categories!inner(name_pt, name_es, icon)')
     .eq('slug', slugParam)
     .maybeSingle();
+  exigirLeitura('ads', error);
   return data as AnuncioDaPagina | null;
 });
 
@@ -266,12 +268,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Só depois desse fallback é que um "não existe mesmo" vira notFound().
   if (!ad) {
     if (UUID_REGEX.test(slugParam)) {
-      const { data: byId } = await supabase
+      const { data: byId, error } = await supabase
         .from('ads')
         .select('slug')
         .eq('id', slugParam)
         .eq('status', 'active')
         .maybeSingle();
+      exigirLeitura('ads', error);
       if (byId) permanentRedirect(localizedPath(`/anuncio/${byId.slug}`, lang));
     }
     notFound();
@@ -388,7 +391,8 @@ export default async function AdDetailsPage({ params }: { params: Promise<{ slug
   // então a busca por id legado segue a mesma regra.
   if (!ad) {
     if (UUID_REGEX.test(slugParam)) {
-      const { data: byId } = await supabase.from('ads').select('slug').eq('id', slugParam).maybeSingle();
+      const { data: byId, error } = await supabase.from('ads').select('slug').eq('id', slugParam).maybeSingle();
+      exigirLeitura('ads', error);
       if (byId) permanentRedirect(localizedPath(`/anuncio/${byId.slug}`, lang));
     }
     notFound();

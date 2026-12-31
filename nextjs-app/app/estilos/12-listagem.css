@@ -254,9 +254,12 @@
   color: var(--clr-text-muted);
   transition: all var(--transition-fast);
 }
+.category-option { position: relative; }
+/* Invisível, mas alcançável pelo teclado (display:none tirava do Tab). */
 .category-option input[type="radio"] {
-  display: none;
+  position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none;
 }
+.category-option:has(input[type="radio"]:focus-visible) { outline: 2px solid var(--clr-primary); outline-offset: -2px; }
 .category-option:hover {
   background: var(--clr-bg-alt);
   color: var(--clr-text);

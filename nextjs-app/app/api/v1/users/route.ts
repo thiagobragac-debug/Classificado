@@ -82,13 +82,16 @@ export async function GET(request: NextRequest) {
   // Esta rota usa service_role, que ignora a policy que esconde bloqueados: o
   // filtro precisa estar aqui, e só funciona com !inner.
   const embed = `user_secrets!inner(${secretFields}, is_blocked)`
-  const selectFields = `id, name, avatar_url, bio, country, state, city, verified, ads_count, created_at, banner_url, ${embed}`
+  const selectFields = `id, name, avatar_url, bio, country, state, city, verified, ads_count, created_at, banner_url, ${embed}, ads!inner(id)`
 
   const consultar = (soContar: boolean) => {
     let q = supabase
       .from('profiles')
       .select(selectFields, { count: 'exact', head: soContar })
       .not('user_secrets.is_blocked', 'is', true)
+      // Só quem já anunciou, como no site: quem apenas se cadastrou não é público.
+      .in('ads.status', ['active', 'paused', 'expired'])
+      .limit(1, { referencedTable: 'ads' })
       .order('created_at', { ascending: false })
       .range(soContar ? 0 : from, soContar ? 0 : from + limit - 1)
 
@@ -116,6 +119,7 @@ export async function GET(request: NextRequest) {
     plan: flattenOne(u.user_secrets)?.plan,
     phone_whatsapp: flattenOne(u.user_secrets)?.phone_whatsapp,
     user_secrets: undefined,
+    ads: undefined,
   }))
 
   logRequest({ apiKey, request, statusCode: 200, durationMs })

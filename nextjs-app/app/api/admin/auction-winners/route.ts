@@ -1,3 +1,4 @@
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
       }
     }
     const contatos = lances.map(l => ({ lotId: l.lot_id, valor: Number(l.amount), avisadoEm: l.winner_notified_at, ...perfis.get(l.user_id)! }))
+    if (contatos.length) await logAdminAction(supabase, 'view_winner_contacts', 'auction_events', ids.join(',').slice(0, 500), { contatos: contatos.length })
     return NextResponse.json({ contatos }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
     console.error('[auction-winners]', err instanceof Error ? err.message : err)

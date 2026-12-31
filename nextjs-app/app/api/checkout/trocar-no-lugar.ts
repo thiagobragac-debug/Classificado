@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { createAdminClient } from '@/lib/supabase-admin'
 import type { GatewayAdapter, GatewayPlan } from '@/lib/gateways'
 import { reavaliarCotaAnuncios } from '@/lib/gateways/ad-quota-grace'
+import { comNovaTentativa } from '@/lib/gateways/com-nova-tentativa'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { enviarSemBloquear, montarEmailConfirmacao } from '@/lib/emails/subscription-emails'
 import { MINIMO_DA_DIFERENCA, nivelDoPlano } from '@/lib/pricing/diferenca-de-plano'
@@ -152,7 +153,7 @@ export async function trocarNoLugar({
     // assinatura original era 'past_due' (nunca virou 'active' antes),
     // disparando o log de "revisão manual" numa condição normal, não
     // numa corrida real. Usa o status realmente lido, não um literal.
-    const { data: switchUpdateResult } = await supabase.from('subscriptions').update({
+    const { data: switchUpdateResult, error: gravarErr } = await comNovaTentativa(() => supabase.from('subscriptions').update({
       plan: plan.name,
       price: finalPrice,
       currency,
@@ -177,7 +178,7 @@ export async function trocarNoLugar({
       promo_first_cycle_pending: false,
       promo_full_price: null,
       updated_at: new Date().toISOString(),
-    }).eq('id', existingActiveSub.id).eq('status', existingActiveSub.status).select('id')
+    }).eq('id', existingActiveSub.id).eq('status', existingActiveSub.status).select('id'))
 
     // BUG CORRIGIDO (validação do zero, rodada 6, revisão adversarial): a
     // guarda abaixo detectava a corrida (0 linhas afetadas — outra
@@ -189,16 +190,18 @@ export async function trocarNoLugar({
     // nada — reproduzido em cenário de downgrade concorrente com
     // cancelamento. Guarda agora bloqueia o bloco de entitlement inteiro.
     const trocaAplicadaComSeguranca = !!switchUpdateResult && switchUpdateResult.length > 0
+    // Sem a gravação, a compra NÃO é marcada como usada e o cliente não ouve que deu certo: a
+    // nova tentativa encontra a diferença já paga (pagasSemAplicar) e não a cobra outra vez.
     if (!trocaAplicadaComSeguranca) {
-      console.error(`[Checkout] Troca de plano aplicada na Stripe, mas a assinatura local ${existingActiveSub.id} não estava mais 'active' no momento da escrita — revisão manual necessária, entitlement NÃO sincronizado.`)
-      if (diferenca > 0) await logWebhookFailure(supabase, gatewayName, 'checkout', 'entitlement_update_failed', { subscriptionId: existingActiveSub.id })
+      await logWebhookFailure(supabase, gatewayName, 'checkout', 'entitlement_update_failed', { subscriptionId: existingActiveSub.id, plano: plan.name, valor: cobrarAgora })
+      throw new Error(`troca feita na operadora, mas não gravada na assinatura ${existingActiveSub.id}: ${gravarErr?.message ?? 'o status mudou no meio da troca'}`)
     }
 
     // Quando o plano novo passa a valer (regra do dono, 30/12/2026):
     // - descer: só na renovação, que lê subscriptions.plan. Até lá vale o que foi pago;
     // - subir na Stripe: quando o aviso da fatura da diferença chega (plan_changed);
     // - subir na Pagar.me: agora, porque a diferença acabou de ser paga.
-    if (cobraDiferenca && trocaAplicadaComSeguranca) {
+    if (cobraDiferenca) {
       const liberar = () => supabase.from('user_secrets').update({ plan: nivelDoPlano(plan.name), plan_id: plan.id }).eq('id', user.id)
       await supabase.from('profiles').update({
         subscription_status: 'active',
@@ -233,10 +236,11 @@ export async function trocarNoLugar({
     // Marcar como status terminal (em vez de apagar) mantém a PK
     // ocupada pra sempre — um retry com o mesmo checkoutId esbarra de
     // novo no 23505, como deveria.
-    await supabase.from('subscriptions').update({
+    const { error: marcaErr } = await comNovaTentativa(() => supabase.from('subscriptions').update({
       status: 'switch_applied',
       updated_at: new Date().toISOString(),
-    }).eq('id', phantomSub.id)
+    }).eq('id', phantomSub.id))
+    if (marcaErr) await logWebhookFailure(supabase, gatewayName, 'checkout', 'plan_difference_not_marked', { subscriptionId: existingActiveSub.id })
     // As cobranças de tentativas anteriores também ficam usadas: não descontam de novo na próxima subida.
     const outras = aproveitadas.filter(p => p.chave !== checkoutId)
     if (outras.length) {

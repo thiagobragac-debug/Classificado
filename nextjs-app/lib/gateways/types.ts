@@ -58,7 +58,8 @@ export interface CreateSubscriptionResult {
 }
 
 export interface WebhookEvent {
-  type: 'subscription.activated' | 'subscription.renewed' | 'subscription.cancelled' | 'subscription.plan_changed' | 'payment.failed' | 'payment.refunded' | 'unknown'
+  // difference.refunded: estorno ou contestação só da diferença de uma troca de plano, não do ciclo.
+  type: 'subscription.activated' | 'subscription.renewed' | 'subscription.cancelled' | 'subscription.plan_changed' | 'payment.failed' | 'payment.refunded' | 'difference.refunded' | 'unknown'
   eventId: string // Unique event ID to prevent duplicate webhook processing
   gatewaySubscriptionId: string
   gatewayCustomerId?: string

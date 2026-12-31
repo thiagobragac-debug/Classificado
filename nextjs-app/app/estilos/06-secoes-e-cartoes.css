@@ -6,7 +6,9 @@
   text-transform: uppercase; letter-spacing: 0.12em;
   color: var(--clr-primary); margin-bottom: var(--sp-2);
 }
-.section-label::before { content: ''; width: 16px; height: 2px; background: var(--clr-primary-mid); border-radius: 2px; }
+.section-label--centro { justify-content: center; }
+.section-label--centro::before { display: none; }
+.section-label:not(.section-label--centro)::before { content: ''; width: 16px; height: 2px; background: var(--clr-primary-mid); border-radius: 2px; }
 .section-title { font-size: clamp(1.5rem, 3vw, 2.1rem); color: var(--clr-text); font-weight: 700; letter-spacing: -0.02em; }
 .section-title span { color: var(--clr-primary-mid); }
 .section-subtitle { color: var(--clr-text-muted); font-size: var(--fs-base); margin-top: var(--sp-2); max-width: 480px; line-height: 1.7; }
@@ -143,6 +145,7 @@
   text-transform: uppercase; letter-spacing: 0.06em;
   box-shadow: 0 2px 8px rgba(245,158,11,.35);
 }
+:lang(es) .ad-card--featured::before { content: 'Destacado'; }
 
 .ad-card__category-badge {
   position: absolute; bottom: var(--sp-3); left: var(--sp-3);

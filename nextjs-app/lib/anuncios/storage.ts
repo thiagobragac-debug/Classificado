@@ -10,6 +10,9 @@ function isAllowedImageHost(hostname: string): boolean {
   return ALLOWED_IMAGE_HOSTS.includes(hostname);
 }
 
+/** Anúncio ou lote sem foto: um desenho neutro. A paisagem da capa parecia ser a foto do que está à venda. */
+export const SEM_FOTO = '/assets/sem-foto.webp';
+
 export function imageUrl(path: string | null | undefined, fallback = '/assets/hero_farm.webp'): string {
   if (!path) return fallback;
   if (path.startsWith('http')) {

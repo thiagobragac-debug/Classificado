@@ -192,6 +192,13 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
     }
 
+    // O plano menor segue pago: quem decide se volta para ele é a equipe, que recebe o aviso no
+    // painel e no e-mail de pendências.
+    if (event.type === 'difference.refunded') {
+      if (sub.status === 'active' || sub.status === 'past_due') await logWebhookFailure(supabase, gateway, event.type, 'plan_difference_refunded', { subscriptionId: sub.id, userId: sub.user_id, plano: sub.plan })
+      return NextResponse.json({ received: true, handled: true, eventType: event.type })
+    }
+
     if (event.type === 'payment.refunded') {
       return await encerrarPorEstorno({ supabase, gateway, adapter, event, sub, desfazerMarcas, aoAlterar: () => { assinaturaAlterada = true } })
     }
@@ -199,6 +206,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
     // --- Apply update based on event type ---
     const now = new Date()
     const updateData: AtualizacaoAssinatura = {}
+    let segueCancelada = false
 
     // BUG CORRIGIDO (validação do zero, 4ª rodada): invoice.payment_failed
     // não distinguia billing_reason — uma fatura de PRORAÇÃO recusada
@@ -232,7 +240,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
     let effectiveType = event.type
     // Em atraso também: o período pago é o que venceu, e contar da data do pagamento
     // desencontrava a data daqui da cobrança seguinte no gateway.
-    if (event.type === 'subscription.activated' && (sub.status === 'active' || (sub.status === 'past_due' && sub.current_period_end))) {
+    // A cancelada pelo cliente também entra: a cobrança já estava a caminho e paga mais um ciclo.
+    const canceladaEmUso = (s: AssinaturaRow) => s.status === 'cancelled' && !!s.current_period_end && s.cancel_at_period_end !== false
+    if (event.type === 'subscription.activated' && (sub.status === 'active' || (sub.status === 'past_due' && sub.current_period_end) || canceladaEmUso(sub))) {
       effectiveType = 'subscription.renewed'
       console.info(`[Webhook:${gateway}] Sub ${sub.id} already active — treating as renewal`)
     }
@@ -400,8 +410,9 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         let query = supabase
           .from('subscriptions')
           .update({
-            status: 'active',
-            cancel_at_period_end: false, // reset if was pending cancellation
+            // Pagar mais um ciclo não desfaz o cancelamento: na operadora ela continua encerrada.
+            ...(canceladaEmUso(subAtual) ? {} : { status: 'active', cancel_at_period_end: false }),
+            ...(event.gatewaySubscriptionId && !subAtual.gateway_subscription_id ? { gateway_subscription_id: event.gatewaySubscriptionId } : {}),
             current_period_end: base.toISOString(),
             paid_price: subAtual.price,
             updated_at: now.toISOString(),
@@ -418,6 +429,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         }
         if (claimedRows && claimedRows.length > 0) {
           renovado = true
+          segueCancelada = canceladaEmUso(subAtual)
           assinaturaAlterada = true
           // O bloco de entitlement mais abaixo ("Update user's plan in
           // profiles table") lê updateData.current_period_end pra
@@ -571,7 +583,7 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
       // Assinar NÃO concede o selo: profiles.verified e kyc_status só mudam pela
       // conferência de identidade (/api/admin/verify-user).
       const profileUpdate = {
-        subscription_status: 'active',
+        subscription_status: segueCancelada ? 'cancelled' : 'active',
         plan_expires_at: updateData.current_period_end || null,
       }
       const { error: profErr } = await comNovaTentativa(() => supabase

@@ -114,6 +114,7 @@ export async function sendEmail({ to, subject, text, html, replyTo }: EnviarEmai
     try {
       res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        signal: AbortSignal.timeout(10_000), // sem prazo, um provedor parado segurava a rota inteira
         headers: {
           'Authorization': `Bearer ${config.resendApiKey}`,
           'Content-Type': 'application/json',
@@ -146,6 +147,7 @@ export async function sendEmail({ to, subject, text, html, replyTo }: EnviarEmai
     port: config.smtpPort,
     secure: config.smtpSecure,
     auth: { user: config.smtpUser, pass: config.smtpPassword },
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
   })
   try {
     await transporter.sendMail({

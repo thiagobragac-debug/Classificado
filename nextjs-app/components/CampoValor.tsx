@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type InputHTMLAttributes, type Ref } from 'react'
+import { useLayoutEffect, useRef, useState, type InputHTMLAttributes, type Ref } from 'react'
 import { lerValorDigitado } from '@/lib/anuncios/valor-digitado'
 
 interface CampoValorProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'prefix'> {
@@ -20,8 +20,13 @@ const vazio = (v: CampoValorProps['value']) => v === null || v === undefined || 
  * ao sair do campo aparece formatado. Formatar a cada tecla lia o ponto de
  * "85.000,00" como vírgula e gravava R$ 85,00.
  */
-export function CampoValor({ value, onValueChange, prefix = '', centavosFixos = true, onFocus, onBlur, ref, ...resto }: CampoValorProps) {
+export function CampoValor({ value, onValueChange, prefix = '', centavosFixos = true, onFocus, onBlur, onPointerDown, ref, ...resto }: CampoValorProps) {
   const [texto, setTexto] = useState<string | null>(null)
+  // Quem chega pelo Tab espera substituir o valor, como nos outros campos. Trocar o texto ao entrar
+  // desfazia a seleção: "1500" digitado sobre 2000 virava 20001500.
+  const comPonteiro = useRef(false)
+  const selecionar = useRef<HTMLInputElement | null>(null)
+  useLayoutEffect(() => { selecionar.current?.select(); selecionar.current = null })
 
   const formatado = vazio(value) || !Number.isFinite(Number(value)) ? '' : prefix + Number(value).toLocaleString('pt-BR', {
     minimumFractionDigits: centavosFixos || !Number.isInteger(Number(value)) ? 2 : 0,
@@ -40,7 +45,13 @@ export function CampoValor({ value, onValueChange, prefix = '', centavosFixos = 
       autoComplete="off"
       maxLength={20}
       value={emDia ? texto : formatado}
+      onPointerDown={e => {
+        comPonteiro.current = document.activeElement !== e.currentTarget
+        onPointerDown?.(e)
+      }}
       onFocus={e => {
+        if (!comPonteiro.current) selecionar.current = e.currentTarget
+        comPonteiro.current = false
         setTexto(vazio(value) ? '' : String(value).replace('.', ','))
         onFocus?.(e)
       }}

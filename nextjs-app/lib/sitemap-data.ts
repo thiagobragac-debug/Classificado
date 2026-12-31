@@ -1,3 +1,4 @@
+import { caminhoDoLote } from '@/lib/leiloes/caminho-lote';
 import { MetadataRoute } from 'next';
 import { createAnonClient } from '@/lib/supabase-server';
 import { buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
@@ -59,10 +60,18 @@ function maxDate(dates: Array<string | null | undefined>): Date | undefined {
 // congelado servindo só 5 URLs em produção até a próxima regeneração.
 // safeQuery isola cada fetch: uma falha vira só um console.error + fallback
 // vazio PRA AQUELA seção, sem afetar as demais.
-async function safeQuery<T>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> {
+//
+// Exceção (31/12/2026): sem os anúncios ou os vendedores o mapa fica quase vazio, e o Google
+// guardava essa versão por uma hora ou mais. Com `essencial`, a falha é lançada e o Next continua
+// servindo o último mapa bom. Durante o build não: lá ainda não há versão anterior, e lançar
+// derrubaria a publicação.
+const noBuild = () => process.env.NEXT_PHASE === 'phase-production-build';
+class SecaoEssencialFora extends Error {}
+async function safeQuery<T>(label: string, fn: () => Promise<T>, fallback: T, essencial = false): Promise<T> {
   try {
     return await fn();
   } catch (err) {
+    if (essencial && !noBuild()) throw new SecaoEssencialFora(`sitemap: "${label}" não lido (${(err as { message?: string } | null)?.message ?? err})`);
     console.error(`Erro gerando a seção "${label}" do sitemap:`, err);
     return fallback;
   }
@@ -163,11 +172,11 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
 
     const institutionalEntries: MetadataRoute.Sitemap = (institutionalPagesData || []).map(
       (p: InstitutionalPageRow) => ({
-        url: `${baseUrl}/institucional?page=${p.id}`,
+        url: `${baseUrl}/institucional?page=${encodeURIComponent(p.id)}`,
         lastModified: p.updated_at || undefined,
         changeFrequency: 'monthly',
         priority: 0.5,
-        alternates: { languages: withLang(baseUrl, `/institucional?page=${p.id}`) },
+        alternates: { languages: withLang(baseUrl, `/institucional?page=${encodeURIComponent(p.id)}`) },
       })
     );
 
@@ -203,14 +212,14 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         if (data.length < PAGE_SIZE) break;
       }
       return collected;
-    }, [] as AdRow[]);
+    }, [] as AdRow[], true);
 
     const adEntries: MetadataRoute.Sitemap = ads.map((ad) => ({
-      url: `${baseUrl}/anuncio/${ad.slug}`,
+      url: `${baseUrl}/anuncio/${encodeURIComponent(ad.slug)}`,
       lastModified: ad.updated_at || ad.created_at,
       changeFrequency: 'weekly',
       priority: 0.8,
-      alternates: { languages: withLang(baseUrl, `/anuncio/${ad.slug}`) },
+      alternates: { languages: withLang(baseUrl, `/anuncio/${encodeURIComponent(ad.slug)}`) },
     }));
 
     // BUG CORRIGIDO (auditoria de SEO): lastModified de categoria era sempre
@@ -236,11 +245,11 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     }
 
     const categoryEntries: MetadataRoute.Sitemap = (categoriesData || []).map((c: CategoryRow) => ({
-      url: `${baseUrl}/categoria/${c.id}`,
+      url: `${baseUrl}/categoria/${encodeURIComponent(c.id)}`,
       lastModified: categoryLastModified.get(c.id),
       changeFrequency: 'daily',
       priority: 0.8,
-      alternates: { languages: withLang(baseUrl, `/categoria/${c.id}`) },
+      alternates: { languages: withLang(baseUrl, `/categoria/${encodeURIComponent(c.id)}`) },
     }));
 
     // Vendedores com pelo menos um ad ativo — reaproveita os user_id já
@@ -252,7 +261,7 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     );
     type ProfileRow = { id: string; slug: string; updated_at: string | null; created_at: string };
     const profiles: ProfileRow[] = await safeQuery('profiles', async () => {
-      const PROFILE_CHUNK = 500;
+      const PROFILE_CHUNK = 100; // os códigos vão no endereço da consulta: 500 passavam do tamanho aceito
       const collected: ProfileRow[] = [];
       for (let i = 0; i < sellerIds.length; i += PROFILE_CHUNK) {
         const chunk = sellerIds.slice(i, i + PROFILE_CHUNK);
@@ -264,14 +273,14 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         if (data) collected.push(...(data as ProfileRow[]));
       }
       return collected;
-    }, [] as ProfileRow[]);
+    }, [] as ProfileRow[], true);
 
     const sellerEntries: MetadataRoute.Sitemap = profiles.map((p) => ({
-      url: `${baseUrl}/vendedor/${p.slug}`,
+      url: `${baseUrl}/vendedor/${encodeURIComponent(p.slug)}`,
       lastModified: p.updated_at || p.created_at,
       changeFrequency: 'weekly',
       priority: 0.6,
-      alternates: { languages: withLang(baseUrl, `/vendedor/${p.slug}`) },
+      alternates: { languages: withLang(baseUrl, `/vendedor/${encodeURIComponent(p.slug)}`) },
     }));
 
     // Fetch upcoming/live events (auction_events) e feiras (eventos).
@@ -305,6 +314,21 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       return data || [];
     }, [] as AuctionEventRow[]);
 
+    // Cada lote tem página própria.
+    type LoteRow = { id: string; lot_number: string; auction_id: string };
+    const lotes = auctionEvents.length === 0 ? [] : await safeQuery('auction_lots', async () => {
+      const { data, error } = await supabase.from('auction_lots').select('id, lot_number, auction_id').in('auction_id', auctionEvents.slice(0, 100).map((e) => e.id));
+      if (error) throw error;
+      return (data || []) as LoteRow[];
+    }, [] as LoteRow[]);
+    const lotEntries: MetadataRoute.Sitemap = auctionEvents.flatMap((ev) => {
+      const doLeilao = lotes.filter((l) => l.auction_id === ev.id);
+      return doLeilao.map((l) => {
+        const caminho = caminhoDoLote(encodeURIComponent(ev.slug), l, doLeilao);
+        return { url: `${baseUrl}${caminho}`, lastModified: ev.created_at, changeFrequency: 'weekly' as const, priority: 0.6, alternates: { languages: withLang(baseUrl, caminho) } };
+      });
+    });
+
     type EventoRow = { id: string; slug: string; created_at: string };
     const eventos = await safeQuery('eventos', async () => {
       const { data, error } = await supabase
@@ -319,22 +343,22 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     // canônica que a própria página usa (ver app/(public)/eventos/[slug]/
     // page.tsx), em vez do id cru que hoje sofre redirect 308.
     const eventEntries: MetadataRoute.Sitemap = (eventos || []).map((ev) => ({
-      url: `${baseUrl}/eventos/${ev.slug}`,
+      url: `${baseUrl}/eventos/${encodeURIComponent(ev.slug)}`,
       lastModified: ev.created_at,
       changeFrequency: 'weekly',
       priority: 0.7,
-      alternates: { languages: withLang(baseUrl, `/eventos/${ev.slug}`) },
+      alternates: { languages: withLang(baseUrl, `/eventos/${encodeURIComponent(ev.slug)}`) },
     }));
 
     // /leiloes/[slug] resolve só contra auction_events (ver
     // app/(public)/leiloes/[slug]/page.tsx) — única entrada indexável pra
     // cada leilão (ver correção acima).
     const auctionRouteEntries: MetadataRoute.Sitemap = (auctionEvents || []).map((ev) => ({
-      url: `${baseUrl}/leiloes/${ev.slug}`,
+      url: `${baseUrl}/leiloes/${encodeURIComponent(ev.slug)}`,
       lastModified: ev.created_at,
       changeFrequency: 'weekly',
       priority: 0.7,
-      alternates: { languages: withLang(baseUrl, `/leiloes/${ev.slug}`) },
+      alternates: { languages: withLang(baseUrl, `/leiloes/${encodeURIComponent(ev.slug)}`) },
     }));
 
     // BUG CORRIGIDO (auditoria de SEO): as 5 rotas estáticas abaixo usavam
@@ -415,8 +439,10 @@ export async function getAllSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       ...sellerEntries,
       ...eventEntries,
       ...auctionRouteEntries,
+      ...lotEntries,
     ];
   } catch (err) {
+    if (err instanceof SecaoEssencialFora) throw err;
     console.error('Error generating dynamic sitemap:', err);
     // Graceful fallback if database fails
     return emergencyStaticRoutes;

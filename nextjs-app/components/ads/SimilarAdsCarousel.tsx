@@ -8,7 +8,7 @@ import { LinkPendingOverlay } from './LinkPendingOverlay';
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { imageUrl } from '@/lib/anuncios/storage';
+import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrecoAnuncio, unidadeDePreco } from '@/lib/currency';
 
@@ -98,7 +98,7 @@ export function SimilarAdsCarousel({ ads }: { ads: AnuncioSimilar[] }) {
         {ads.map(ad => {
           const title = (lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt) || T.noTitle;
           const priceUnit = unidadeDePreco(ad.price_unit_pt, ad.price_unit_es, lang);
-          const img = imageUrl(ad.images?.[0]);
+          const img = imageUrl(ad.images?.[0], SEM_FOTO);
           const locParts = [ad.city, ad.state].filter(Boolean).join(', ');
           
           return (

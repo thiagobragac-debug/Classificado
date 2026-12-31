@@ -105,7 +105,7 @@ it('sem tempo pago, vale o país de quem compra', async () => {
 it.each([
   ['compra', 'subscription_create', [], 'payment.refunded'],
   ['mensal para anual (ciclo novo inteiro)', 'subscription_update', [{ amount: -5000, parent: { subscription_item_details: { proration: true } } }, { amount: 143000, parent: { subscription_item_details: { proration: false } } }], 'payment.refunded'],
-  ['só a diferença de plano', 'subscription_update', [{ amount: -5000, proration: true }, { amount: 9000, proration: true }], 'unknown'],
+  ['só a diferença de plano', 'subscription_update', [{ amount: -5000, proration: true }, { amount: 9000, proration: true }], 'difference.refunded'],
 ])('estorno na Stripe: %s', async (_n, billing_reason, data, esperado) => {
   vi.stubGlobal('fetch', async (u: string) => new Response(JSON.stringify(u.includes('invoice_payments') ? { data: [{ invoice: 'in_1' }] } : { billing_reason, created: 1, lines: { data }, parent: { subscription_details: { subscription: 'sub_1' } } })))
   const b = JSON.stringify({ id: 'e', type: 'charge.refunded', data: { object: { refunded: true, payment_intent: 'pi' } } }), t = Math.floor(Date.now() / 1000)

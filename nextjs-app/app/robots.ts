@@ -18,8 +18,9 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   // 2026-09-26): tinha sua própria cópia divergente do fallback de SITE_URL
   // (sem www) — ver comentário completo em lib/idioma/locale.ts. Importa do
   // módulo central em vez de redeclarar, pra nunca mais divergir.
-  const all = await getAllSitemapEntries();
-  const numSitemaps = Math.max(1, Math.ceil(all.length / SITEMAP_CHUNK_SIZE));
+  // Banco fora: o robots.txt não pode falhar junto; o primeiro arquivo sempre existe.
+  const total = await getAllSitemapEntries().then(all => all.length, () => 0);
+  const numSitemaps = Math.max(1, Math.ceil(total / SITEMAP_CHUNK_SIZE));
   const sitemaps = Array.from({ length: numSitemaps }, (_, id) => `${SITE_URL}/sitemap/${id}.xml`);
 
   return {

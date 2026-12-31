@@ -1,3 +1,4 @@
+import { exigirLeitura } from '@/lib/dados/exigir-leitura';
 import { fimDoLeilao, terminoPorExtenso } from '@/lib/leiloes/termino';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -121,7 +122,7 @@ export async function generateMetadata({
   const T = TRANSLATIONS[lang];
 
   const sb = createAnonClient();
-  const { data } = await sb
+  const { data, error } = await sb
     .from('auction_events')
     .select('slug, title, title_es, cover, date, status')
     .eq('slug', slugParam)
@@ -132,9 +133,11 @@ export async function generateMetadata({
   // parâmetro tem formato de UUID e não bate com nenhum slug, tenta achar o
   // leilão real por id e redireciona 301 pra URL de slug definitiva
   // (preserva o locale ativo).
+  exigirLeitura('auction_events', error);
   if (!data) {
     if (UUID_REGEX.test(slugParam)) {
-      const { data: byId } = await sb.from('auction_events').select('slug').eq('id', slugParam).maybeSingle();
+      const { data: byId, error: porIdErr } = await sb.from('auction_events').select('slug').eq('id', slugParam).maybeSingle();
+      exigirLeitura('auction_events', porIdErr);
       if (byId) permanentRedirect(localizedPath(`/leiloes/${byId.slug}`, lang));
     }
     notFound();
@@ -237,9 +240,11 @@ export default async function AuctionPage(props: { params: Promise<{ slug: strin
 
   // MIGRAÇÃO UUID→SLUG: mesmo fallback de generateMetadata acima — um link
   // antigo por UUID ainda resolve, com 301 pro slug real.
-  if (error || !auction) {
+  exigirLeitura('auction_events', error);
+  if (!auction) {
     if (UUID_REGEX.test(slugParam)) {
-      const { data: byId } = await supabase.from('auction_events').select('slug').eq('id', slugParam).maybeSingle();
+      const { data: byId, error: porIdErr } = await supabase.from('auction_events').select('slug').eq('id', slugParam).maybeSingle();
+      exigirLeitura('auction_events', porIdErr);
       if (byId) permanentRedirect(localizedPath(`/leiloes/${byId.slug}`, lang));
     }
     notFound();

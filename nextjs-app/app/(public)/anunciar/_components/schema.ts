@@ -19,6 +19,7 @@ const MESSAGES = {
     fotoUrl: 'A foto deve ser uma URL válida',
     fotoMax: 'Você pode enviar no máximo 30 fotos',
     videoUrl: 'O vídeo deve ser uma URL válida',
+    precoAlto: 'Este preço é alto demais. Confira os números',
     precoInvalido: 'O preço deve ser um número válido e não negativo',
     fichaNumero: (min: string, max: string) => `Digite um número entre ${min} e ${max}`,
     fichaData: 'Confira a data: ela não pode ser futura',
@@ -37,6 +38,7 @@ const MESSAGES = {
     fotoUrl: 'La foto debe ser una URL válida',
     fotoMax: 'Puedes enviar un máximo de 30 fotos',
     videoUrl: 'El video debe ser una URL válida',
+    precoAlto: 'Este precio es demasiado alto. Revisa los números',
     precoInvalido: 'El precio debe ser un número válido y no negativo',
     fichaNumero: (min: string, max: string) => `Escribe un número entre ${min} y ${max}`,
     fichaData: 'Revisa la fecha: no puede ser futura',
@@ -55,6 +57,8 @@ function isValidPrecoString(value: string): boolean {
   return !isNaN(num) && num >= 0;
 }
 
+const PRECO_MAXIMO = 9_999_999_999_999.99; // o que a coluna do banco comporta
+
 // Fábrica do schema: as mensagens de erro variam com `lang`, mas o
 // FORMATO dos dados é o mesmo nos dois idiomas — por isso AnuncioFormValues
 // (abaixo) pode continuar sendo inferido de uma única instância fixa.
@@ -71,7 +75,7 @@ export function createAnuncioSchema(lang: Lang = 'pt') {
     preco: z.string().nullable().optional().refine(
       (val) => !val || isValidPrecoString(val),
       m.precoInvalido
-    ),
+    ).refine((val) => !val || !(Number(val.replace(/[^\d.,]/g, '').replace(',', '.')) > PRECO_MAXIMO), m.precoAlto),
     aNegociar: z.boolean(),
     unidadePreco: z.string().nullable().optional(),
     condicao: z.string().nullable().optional(),

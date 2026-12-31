@@ -14,6 +14,10 @@
 // A lista em si vive só aqui. Mantê-la escrita nos dois arquivos foi o que
 // deixou os dois conjuntos divergirem durante a migração middleware → proxy.
 
+// Respostas de API são JSON, nunca um documento: a política correta é negar
+// tudo (recomendação OWASP para REST) em vez de repetir o CSP de página.
+export const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+
 export const SECURITY_HEADERS: ReadonlyArray<{ key: string; value: string }> = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

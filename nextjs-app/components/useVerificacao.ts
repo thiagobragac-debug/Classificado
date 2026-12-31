@@ -14,6 +14,7 @@ export function useVerificacao(lang: 'pt' | 'es', onSetAlert: (msg: string, type
   const [chave, setChave] = useState(0)
   const [verificando, setVerificando] = useState(false)
   const token = useRef<string | undefined>(undefined)
+  const travou = useRef(false)
   const acaoGuardada = useRef<(() => void) | null>(null)
   const limite = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -39,6 +40,7 @@ export function useVerificacao(lang: 'pt' | 'es', onSetAlert: (msg: string, type
     pronta(acao: () => void): boolean {
       if (!verificacaoPendente(token.current, lang)) return true
       onSetAlert('', 'success')
+      if (travou.current) { travou.current = false; setChave(k => k + 1) }
       clearTimeout(limite.current)
       acaoGuardada.current = acao
       setVerificando(true)
@@ -55,6 +57,7 @@ export function useVerificacao(lang: 'pt' | 'es', onSetAlert: (msg: string, type
     widget: {
       onVerify(novo: string) {
         token.current = novo
+        travou.current = false
         const acao = acaoGuardada.current
         if (!acao) return
         cancelar()
@@ -62,6 +65,7 @@ export function useVerificacao(lang: 'pt' | 'es', onSetAlert: (msg: string, type
       },
       onExpire() { token.current = undefined },
       onFalha: desistir,
+      onTravou() { travou.current = true },
     },
   }
 }

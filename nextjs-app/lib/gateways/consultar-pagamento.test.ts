@@ -88,7 +88,7 @@ describe('estorno na Stripe', () => {
   });
   it('estorno parcial e estorno da diferença de troca de plano não encerram', async () => {
     fatura('subscription_update');
-    expect((await enviar({ id: 'e', type: 'charge.refunded', data: { object: cobranca } })).type).toBe('unknown');
+    expect((await enviar({ id: 'e', type: 'charge.refunded', data: { object: cobranca } })).type).toBe('difference.refunded');
     expect((await enviar({ id: 'e', type: 'charge.refunded', data: { object: { ...cobranca, refunded: false } } })).type).toBe('unknown');
   });
   it('Stripe fora do ar durante a consulta: lança para o evento ser reenviado', async () => {

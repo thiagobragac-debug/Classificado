@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { NextResponse } from 'next/server';
+import nextConfig from './next.config';
 import {
+  config,
   buildCsp,
   applySecurityHeaders,
   paisParaLocale,
@@ -149,5 +151,23 @@ describe('applySecurityHeaders', () => {
   it('aplica os SECURITY_HEADERS compartilhados (ex.: nosniff)', () => {
     const res = applySecurityHeaders(NextResponse.next(), "default-src 'self'");
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
+});
+
+// Quando o proxy roda, o Next guarda o corpo inteiro na memória antes da rota.
+describe('matcher: o que não pode passar pelo proxy', () => {
+  const casa = (caminho: string) => new RegExp(`^${config.matcher[0]}$`).test(caminho);
+  it.each(['/api/upload-ad-image', '/api/webhooks/payments', '/api/webhooks/payments/pagarme', '/_next/static/x.js', '/logo.png'])('%s fica fora', (c) => {
+    expect(casa(c)).toBe(false);
+  });
+  it.each(['/', '/anunciar', '/api/admin/users', '/api/checkout', '/api/v1/ads', '/api/upload-ad-image-x', '/api/webhooksx', '/admin/leiloes/1.png', '/es/api/upload-ad-image'])('%s passa', (c) => {
+    expect(casa(c)).toBe(true);
+  });
+  it('o teto do corpo guardado é baixo e comporta a API de anúncios (256 KB)', () => {
+    expect(nextConfig.experimental?.proxyClientMaxBodySize).toBe('300kb');
+  });
+  it('as rotas de API recebem a política de segurança também fora do proxy', async () => {
+    const regras = await nextConfig.headers!();
+    expect(regras.find((r) => r.source === '/api/(.*)')!.headers).toEqual([{ key: 'Content-Security-Policy', value: expect.stringContaining("default-src 'none'") }]);
   });
 });

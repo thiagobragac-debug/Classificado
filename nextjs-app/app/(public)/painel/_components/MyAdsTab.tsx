@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 // AppImage (não next/image direto) — ver components/AppImage.tsx: deixa o
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
@@ -45,7 +46,7 @@ const TRANSLATIONS = {
     confirmDelete: 'Tem certeza que deseja excluir este anúncio?',
     confirmTitle: 'Confirmação',
     deleteError: 'Erro ao excluir.',
-    toggleError: 'Erro ao alterar status.',
+    toggleError: 'Erro ao alterar status.', toggleStale: 'A situação deste anúncio já tinha mudado. A lista foi atualizada.',
     quotaError: 'Você atingiu o limite de anúncios ativos do seu plano. Pause outro anúncio ou faça upgrade.',
     prev: '← Anterior', next: 'Próxima →',
     statusActive: 'Ativo', statusPending: 'Pendente', statusPaused: 'Pausado', statusExpired: 'Expirado', statusDraft: 'Rascunho', statusRejected: 'Recusado',
@@ -77,7 +78,7 @@ const TRANSLATIONS = {
     confirmDelete: '¿Estás seguro de que deseas eliminar este anuncio?',
     confirmTitle: 'Confirmación',
     deleteError: 'Error al eliminar.',
-    toggleError: 'Error al cambiar el estado.',
+    toggleError: 'Error al cambiar el estado.', toggleStale: 'El estado de este anuncio ya había cambiado. La lista se actualizó.',
     quotaError: 'Alcanzaste el límite de anuncios activos de tu plan. Pausa otro anuncio o mejora tu plan.',
     prev: '← Anterior', next: 'Siguiente →',
     statusActive: 'Activo', statusPending: 'Pendiente', statusPaused: 'Pausado', statusExpired: 'Expirado', statusDraft: 'Borrador', statusRejected: 'Rechazado',
@@ -181,8 +182,8 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       // sem invalidar essa chave aqui, excluir um anúncio ativo não
       // atualizava o contador de cota até um F5.
       mutateGlobal(['adStats', userId]);
-    } catch {
-      showToast(t.deleteError, 'error');
+    } catch (err) {
+      showToast(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : t.deleteError, 'error');
     }
   };
 
@@ -195,16 +196,20 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       showToast(t.renewed, 'success');
       recarregar(statusFilter !== 'all');
     } catch (err) {
-      showToast(/anuncios em analise atingido/.test((err as Error)?.message || '') ? t.pendingLimit : t.renewError, 'error');
+      showToast(/anuncios em analise atingido/.test((err as Error)?.message || '') ? t.pendingLimit : semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : t.renewError, 'error');
     } finally {
       setRenovando(null);
     }
   };
 
+  const alternando = useRef(false);
   const handleToggle = async (id: string, status: string) => {
+    if (alternando.current) return; // o segundo toque acusava erro num anúncio já pausado
+    alternando.current = true;
     try {
       await toggleAdStatus(id, status);
-      recarregar(statusFilter !== 'all');
+      if (statusFilter !== 'all') recarregar(true);
+      else await mutate(); // só libera o botão com a situação nova na tela
       mutateGlobal(['adStats', userId]); // Mantém a cota da sidebar em sincronia (ver handleDelete)
     } catch (err) {
       // BUG CORRIGIDO (teste do plano Grátis, 2026-08-25): o catch descartava
@@ -214,7 +219,11 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
       // o usuário nunca via a mensagem real explicando o motivo.
       // BUG CORRIGIDO (achado i18n): erro cru do trigger Postgres (enforce_ad_quota) vinha sempre em PT
       const isQuotaError = (err as Error)?.message?.includes('Limite de') && (err as Error)?.message?.includes('anuncios ativos');
-      showToast(isQuotaError ? t.quotaError : ((err as Error)?.message || t.toggleError), 'error');
+      const mudouAntes = /status desatualizado/.test((err as Error)?.message || '');
+      showToast(isQuotaError ? t.quotaError : semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : mudouAntes ? t.toggleStale : t.toggleError, 'error');
+      if (mudouAntes) mutate();
+    } finally {
+      alternando.current = false;
     }
   };
 

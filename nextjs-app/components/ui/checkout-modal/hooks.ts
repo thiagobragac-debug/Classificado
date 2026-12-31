@@ -1,3 +1,5 @@
+import { useVoltarFecha } from '@/lib/telas/voltar-fecha'
+import { prenderTab } from '@/lib/telas/prender-tab'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 
 type Campo = Dispatch<SetStateAction<string>>
@@ -9,24 +11,14 @@ export function useJanela({ loading, trocandoCartao, onClose }: { loading: boole
   // abrir (tabIndex -1) e Esc fecha -- exceto durante o envio do pagamento, quando o
   // botão de fechar também fica desabilitado (não dá para abandonar a meio).
   const dialogRef = useRef<HTMLDivElement>(null)
+  useVoltarFecha(true, onClose, loading)
   useEffect(() => {
     dialogRef.current?.focus()
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !loading && !trocandoCartao) onClose()
-      // Tab não pode sair para a página que está atrás da janela de pagamento.
-      const caixa = dialogRef.current
-      if (e.key !== 'Tab' || !caixa) return
-      const itens = [...caixa.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])')]
-        .filter(el => el.offsetParent !== null && el.tabIndex >= 0)
-      if (!itens.length) return
-      const atual = document.activeElement
-      const alvo = e.shiftKey ? itens[0] : itens[itens.length - 1]
-      if (atual === alvo || atual === caixa && e.shiftKey || !caixa.contains(atual)) {
-        e.preventDefault()
-        ;(e.shiftKey ? itens[itens.length - 1] : itens[0]).focus()
-      }
+      prenderTab(e, dialogRef.current)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { sessaoComDuasEtapas } from '@/lib/seguranca/admin-mfa'
 import { createAdminClient } from '@/lib/supabase-admin'
+import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { flattenOne } from '@/lib/supabase'
 
 // Lista usuários para o admin (Gerenciar Usuários).
@@ -135,6 +136,9 @@ export async function GET(request: Request) {
     user_secrets: undefined,
     ads: undefined,
   }))
+
+  // Nomes, e-mails e telefones de todos num arquivo só: fica registrado quem baixou.
+  if (isExport) await logAdminAction(supabase, 'export_users', 'user', null, { quantidade: count })
 
   return NextResponse.json({ users, total: count })
 }

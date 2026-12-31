@@ -59,6 +59,7 @@ function healthyTableConfig() {
       data: [{ id: 'auc1', slug: 'leilao-teste', created_at: '2026-01-01T00:00:00Z' }],
       error: null,
     },
+    auction_lots: { data: [{ id: 'l1', lot_number: '01', auction_id: 'auc1' }], error: null },
     eventos: {
       data: [{ id: 'ev1', slug: 'evento-teste', created_at: '2026-01-01T00:00:00Z' }],
       error: null,
@@ -104,7 +105,23 @@ describe('getAllSitemapEntries — isolamento de falha por seção', () => {
     expect(entries.length).toBeGreaterThan(5);
   });
 
-  it('uma falha em "ads" não impede categorias/vendedores/leilões/eventos de aparecerem', async () => {
+  // Um mapa sem os anúncios substituía o bom por uma hora ou mais.
+  it.each(['ads', 'profiles'])('sem "%s" lança, para o Next continuar servindo o último mapa bom', async (tabela) => {
+    tableConfig[tabela] = { data: null, error: new Error('timeout') };
+    await expect(getAllSitemapEntries()).rejects.toThrow(tabela);
+  });
+
+  it('cada lote do leilão entra com o endereço da própria página', async () => {
+    expect((await getAllSitemapEntries()).map((e) => e.url).filter((u) => u.endsWith('/leiloes/leilao-teste/lote-01'))).toHaveLength(1);
+  });
+
+  it('endereço com caractere especial não quebra o XML', async () => {
+    tableConfig.eventos = { data: [{ id: 'e', slug: 'a&b<c', created_at: '2026-01-01T00:00:00Z' }], error: null };
+    expect(JSON.stringify(await getAllSitemapEntries())).not.toMatch(/[&<]/);
+  });
+
+  it('durante o build, uma falha em "ads" não impede as demais seções nem derruba a publicação', async () => {
+    vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     tableConfig.ads = { data: null, error: new Error('timeout') };
 
     const entries = await getAllSitemapEntries();
@@ -117,5 +134,6 @@ describe('getAllSitemapEntries — isolamento de falha por seção', () => {
     // Vendedores dependem de ads (user_id) — sem ads, também ficam vazios,
     // mas isso não deve derrubar o resto (mesmo raciocínio de isolamento).
     expect(entries.length).toBeGreaterThan(5);
+    vi.unstubAllEnvs();
   });
 });

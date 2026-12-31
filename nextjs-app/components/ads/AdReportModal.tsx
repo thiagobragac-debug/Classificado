@@ -1,5 +1,7 @@
 'use client';
 
+import { createPortal } from 'react-dom';
+import { useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import { useState, useEffect, useRef } from 'react';
 import { getSupabase } from '@/lib/supabase';
 import { X, CheckCircle, AlertTriangle } from 'lucide-react';
@@ -201,9 +203,12 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
     onClose();
   };
 
+  useVoltarFecha(isOpen, handleClose, isSending);
+
   if (!isOpen) return null;
 
-  return (
+  // No body: dentro da coluna do anúncio o cabeçalho do site cobria o X no celular.
+  return createPortal(
     <div
       className="report-modal-overlay"
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
@@ -330,6 +335,7 @@ export function AdReportModal({ adId, isOpen, onClose }: AdReportModalProps) {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

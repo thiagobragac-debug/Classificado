@@ -148,3 +148,6 @@ input[type="checkbox"]:checked + .toggleSwitchSm::after { transform: translateX(
   .wizardActions > * { flex: 1 1 auto; justify-content: center; }
   .wizardActions .btnOutline, .wizardActions > button { padding-inline: .9rem; font-size: .95rem; }
 }
+
+/* As etapas ficam presas no topo: sem esta folga, o campo com erro parava atrás delas. */
+.formInput { scroll-margin-top: calc(var(--header-h, 70px) + 8.5rem); }

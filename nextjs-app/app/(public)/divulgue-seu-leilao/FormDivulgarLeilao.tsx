@@ -19,7 +19,7 @@ const TEXTO = {
   },
   es: {
     titulo: 'Habla con nosotros', leiloeira: 'Casa de remates u organizador', leiloeiraEx: 'Nombre de la empresa', whatsapp: 'WhatsApp con código de país',
-    leilao: 'Nombre del remate', leilaoEx: 'Ej.: Remate Nelore Elite', data: 'Fecha', opcional: '(si ya la tienes)', conte: 'Cuéntanos sobre el remate', conteEx: 'Raza, cantidad de lotes, enlace del catálogo',
+    leilao: 'Nombre del remate', leilaoEx: 'Ej.: Remate Nelore Elite', data: 'Fecha', opcional: '(si ya lo sabes)', conte: 'Cuéntanos sobre el remate', conteEx: 'Raza, cantidad de lotes, enlace del catálogo',
     enviar: 'Enviar pedido', enviando: 'Enviando…', resposta: 'Respondemos por el WhatsApp informado.', privacidade: 'Cómo cuidamos tus datos',
     faltaNome: 'Ingresa el nombre de la casa de remates o del organizador.', faltaWhats: 'Revisa el WhatsApp: ingresa el número completo. Desde fuera de Brasil, empieza con +.',
     limite: 'Demasiados pedidos en poco tiempo. Espera 10 minutos e intenta de nuevo.', erro: 'No se pudo enviar. Revisa tu conexión e intenta de nuevo.',

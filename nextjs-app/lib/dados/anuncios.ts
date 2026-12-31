@@ -1,81 +1,8 @@
-import { consultaDeBusca } from '@/lib/anuncios/busca-texto'
 import { getSupabase } from '@/lib/dados/cliente'
 import { getSession } from '@/lib/dados/conta'
 
 // ─── ANÚNCIOS ─────────────────────────────────────────────────
 
-export interface AdFilters {
-  category?: string | null;
-  country?: string | null;
-  state?: string | null;
-  city?: string | null;
-  search?: string | null;
-  preco_min?: number | null;
-  preco_max?: number | null;
-  featured?: boolean | null;
-  page?: number;
-  cursor?: number | null;
-  limit?: number;
-  status?: string;
-  user_id?: string | null;
-  signal?: AbortSignal;
-  localize?: boolean;
-}
-
-export async function getAds({
-  category, country, state, city, search, preco_min, preco_max,
-  featured, page, cursor, limit = 20, status = 'active', user_id, signal, localize
-}: AdFilters = {}) {
-  const currentPage = cursor ? cursor : (page ? page : 1);
-  const from = (currentPage - 1) * limit;
-  
-  if (localize) {
-    // Para paginação infinita da home (Recent Ads) com geolocalização
-    let rpcQ = getSupabase().rpc('get_localized_recent_ads', {
-      p_city: city || null,
-      p_state: state || null,
-      p_country: country || null,
-      p_limit: limit,
-      p_offset: from
-    }).select('id, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, profiles(name, avatar_url, verified)');
-    
-    if (signal) rpcQ = rpcQ.abortSignal(signal);
-    const { data, error } = await rpcQ.limit(limit);
-    if (error) throw error;
-    
-    const rows = (data || []).slice(0, limit);
-    const hasMore = rows.length === limit;
-    const nextCursor = hasMore ? currentPage + 1 : null;
-    return { ads: rows, total: null, nextCursor, hasMore };
-  }
-
-  let q = getSupabase()
-    .from('ads')
-    .select('id, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, profiles(name, avatar_url, verified)')
-    .eq('status', status)
-    .order('featured', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(from, from + limit);
-
-  if (user_id)   q = q.eq('user_id', user_id);
-  if (category)  q = q.eq('category_id', category);
-  if (country)   q = q.eq('country', country);
-  if (state)     q = q.eq('state', state);
-  if (city)      q = q.eq('city', city);
-  if (search)    q = q.textSearch('search_vector', consultaDeBusca(search), { config: 'portuguese' });
-  if (preco_min) q = q.gte('price', preco_min);
-  if (preco_max) q = q.lte('price', preco_max);
-  if (featured)  q = q.eq('featured', true);
-  if (signal)    q = q.abortSignal(signal);
-
-  const { data, error } = await q;
-  if (error) throw error;
-
-  const hasMore = data && data.length > limit;
-  if (hasMore) data.pop();
-  const nextCursor = hasMore ? currentPage + 1 : null;
-  return { ads: data || [], total: null, nextCursor, hasMore };
-}
 // ─── Tipos do Payload de Anúncio ──────────────────────────────
 
 /** Campos permitidos ao criar/editar um anúncio via cliente */

@@ -71,27 +71,29 @@ export async function POST(request: NextRequest) {
   // dentroDoLimiteFallback). Limite generoso o bastante pra cobrir o wizard
   // de anúncio inteiro (até 30 fotos do plano Premium) num único fôlego,
   // mas barra um loop automatizado.
-  const permitido = await dentroDoLimiteFallback({
+  // Contado só com a vaga garantida: a tela repete o envio quando o servidor está ocupado, e
+  // cada repetição gastava uma foto do limite.
+  const dentroDoLimite = () => dentroDoLimiteFallback({
     bucket: `upload_ad_image_${user.id}`,
     limit: 40,
     windowSeconds: 600,
     logPrefix: 'upload-ad-image',
   });
-  if (!permitido) {
-    return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
-  }
+  const ehAdmin = async () => (await supabase.rpc('is_admin')).data === true;
 
   // Sem content-length não dá para saber: reserva o máximo.
   const tamanho = Number(request.headers.get('content-length')) || MAX_CORPO;
   try {
-    return await comVagaDeEnvio(user.id, Math.min(tamanho, MAX_CORPO), () => receber(request, user.id));
+    return await comVagaDeEnvio(user.id, Math.min(tamanho, MAX_CORPO), async () => (await dentroDoLimite())
+      ? receber(request, user.id, ehAdmin)
+      : NextResponse.json({ error: 'Too Many Requests' }, { status: 429 }));
   } catch (e) {
     if (e instanceof FilaCheia) return NextResponse.json({ error: 'Busy' }, { status: 503, headers: { 'Retry-After': '5' } });
     throw e;
   }
 }
 
-async function receber(request: NextRequest, userId: string): Promise<NextResponse> {
+async function receber(request: NextRequest, userId: string, ehAdmin: () => Promise<boolean>): Promise<NextResponse> {
   // formData() guardaria o corpo inteiro na memória antes de conferir o tamanho.
   const corpo = await lerBytesLimitados(request, MAX_CORPO, PRAZO_DE_ENVIO_MS).catch(e => {
     if (e instanceof EnvioLento) return undefined;
@@ -123,6 +125,10 @@ async function receber(request: NextRequest, userId: string): Promise<NextRespon
   // conter '/' ou '..', senão o cliente escreveria fora da própria pasta que
   // a RLS do bucket (auth.uid() = path[1]) pretende isolar.
   const folder = (typeof folderRaw === 'string' ? folderRaw : '').replace(/[^a-zA-Z0-9_-]/g, '') || 'draft';
+  // Só as capas do admin ficam sem marca d'água.
+  if (PASTAS_SEM_MARCA.has(folder) && !(await ehAdmin())) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   let compressed: Buffer;
   let miniatura: Buffer | null;

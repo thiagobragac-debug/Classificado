@@ -1,3 +1,4 @@
+import { exigirLeitura } from '@/lib/dados/exigir-leitura';
 import Link from 'next/link';
 import { cache, Suspense } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -45,11 +46,13 @@ async function buscarPerfil(sb: ReturnType<typeof createAnonClient>, slugParam: 
   // BUG CORRIGIDO (reteste do site, 2026-08-25): faltava avatar_url/
   // banner_url — o header do vendedor sempre mostrava a inicial genérica
   // e o banner padrão, mesmo quando o vendedor tinha foto real cadastrada.
-  const { data: bySlug } = await sb.from('profiles').select(PROFILE_COLS).eq('slug', slugParam).maybeSingle();
+  const { data: bySlug, error } = await sb.from('profiles').select(PROFILE_COLS).eq('slug', slugParam).maybeSingle();
+  exigirLeitura('profiles', error);
   if (bySlug) return bySlug;
 
   if (UUID_REGEX.test(slugParam)) {
-    const { data: byId } = await sb.from('profiles').select(PROFILE_COLS).eq('id', slugParam).maybeSingle();
+    const { data: byId, error: porIdErr } = await sb.from('profiles').select(PROFILE_COLS).eq('id', slugParam).maybeSingle();
+    exigirLeitura('profiles', porIdErr);
     if (byId) permanentRedirect(localizedPath(`/vendedor/${byId.slug}`, lang));
   }
 
@@ -216,7 +219,8 @@ export default async function VendedorPage(props: Props) {
 }
 
 async function SellerContent({ sellerId, sellerName, parsedParams, geoContext, profile, lang }: { sellerId: string, sellerName: string, parsedParams: AdsSearchParams, geoContext: { pais: string | null; estado: string | null; cidade: string | null; hasManualGeo: boolean; geoCookie: null }, profile: { slug: string; created_at: string; verified: boolean | null; avatar_url: string | null; banner_url: string | null }, lang: Lang }) {
-  const sb = createAnonClient();
+  // Sem cache: guardada por uma hora, a avaliação recém-enviada parecia ter sumido.
+  const sb = createAnonClient(0);
   const [
     { ads, total, nextCursor },
     categories,

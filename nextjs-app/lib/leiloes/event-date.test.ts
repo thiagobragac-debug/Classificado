@@ -137,3 +137,30 @@ describe('intervalos com ano', () => {
     expect([dia(parseEventDate(texto, agora)), dia(ultimoDiaDoEvento(texto, agora))]).toEqual([inicio, fim]);
   });
 });
+
+describe('formatos que o admin pode digitar', () => {
+  const br = (t: number) => (isNaN(t) ? 'não reconhecida' : new Date(t - 3 * 3600000).toISOString().slice(0, 10));
+  const em = (d: string) => Date.parse(`${d}T15:00:00Z`);
+  it.each([
+    ['01/03/2027', '2027-03-01', '2027-03-01'],
+    ['13/03/2027', '2027-03-13', '2027-03-13'],
+    ['13 a 15/03/2027', '2027-03-13', '2027-03-15'],
+    ['28/12/2026 a 04/01/2027', '2026-12-28', '2027-01-04'],
+    ['10, 11 e 12 de março de 2027', '2027-03-10', '2027-03-12'],
+    ['10 e 11 de março', '2027-03-10', '2027-03-11'],
+    ['8 - 12 mar 2027', '2027-03-08', '2027-03-12'],
+    ['28 abr - 2 mai 2026', '2026-04-28', '2026-05-02'],
+    ['29 dez - 3 jan 2027', '2026-12-29', '2027-01-03'],
+    ['13/13/2027', 'não reconhecida', 'não reconhecida'],
+  ])('%s', (texto, inicio, fim) => {
+    const agora = em('2026-12-31');
+    expect([br(parseEventDate(texto, agora)), br(ultimoDiaDoEvento(texto, agora))]).toEqual([inicio, fim]);
+  });
+  it('sem ano, em janeiro: o evento que atravessou a virada ainda é o deste fim de ano', () => {
+    const v = '28 dez a 4 jan';
+    expect([br(parseEventDate(v, em('2027-01-02'))), eventoEncerrado(v, em('2027-01-02')), eventoEncerrado(v, em('2027-01-06'))]).toEqual(['2026-12-28', false, true]);
+    expect(br(parseEventDate(v, em('2026-12-20')))).toBe('2026-12-28');
+    expect(br(parseEventDate('15 de agosto', em('2027-01-02')))).toBe('2027-08-15');
+    expect(br(parseEventDate('12 de janeiro', em('2026-12-20')))).toBe('2027-01-12');
+  });
+});

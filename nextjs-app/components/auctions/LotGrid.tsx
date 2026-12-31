@@ -6,7 +6,7 @@ import Link from 'next/link';
 // Image Transformations do Supabase pronto pra ativar no futuro só com env
 // var + upgrade de plano, sem editar este arquivo de novo.
 import { AppImage as Image } from '@/components/AppImage';
-import { imageUrl } from '@/lib/anuncios/storage';
+import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 import { estaVencendo } from '@/lib/leiloes/vencedores-leilao';
 import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice } from '@/lib/currency';
@@ -124,7 +124,7 @@ export default function LotGrid({ lots, isLive, isCancelled = false, isClosed = 
                 )}
                 <Image
                   miniatura
-                  src={imageUrl(lot.image)}
+                  src={imageUrl(lot.image, SEM_FOTO)}
                   alt={T.lotPhotoAlt(lot.lot_number, lotTitle)}
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px"

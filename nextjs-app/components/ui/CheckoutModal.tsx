@@ -1,5 +1,6 @@
 'use client'
 
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { documentoValido } from '@/lib/contas/documento'
 import { useAuth } from '@/components/AuthProvider'
@@ -393,7 +394,8 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
         throw new Error(t.errSubscriptionFail)
       }
     } catch (err) {
-      setError((err as Error).message || t.errUnexpected)
+      // Sem resposta não dá para saber se cobrou: manda conferir antes de repetir.
+      setError(semConexao(err) ? t.errSemResposta : (err as Error).message || t.errUnexpected)
     } finally {
       setLoading(false)
     }
@@ -420,7 +422,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       const endereco = { cep: cep.replace(/\D/g, ''), street, number: addressNumber, neighborhood, city, state }
       await handleServerCheckout({ gatewayToken: await tokenizarAsaas({ accessToken: session.access_token, cartao, endereco, doc, phone, erro: t.errCheckoutInit }) })
     } catch (err) {
-      setError((err as Error).message || t.errUnexpected)
+      setError(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : (err as Error).message || t.errUnexpected)
     } finally {
       setTokenizing(false)
     }
@@ -445,7 +447,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     try {
       await handleServerCheckout({ gatewayToken: await tokenizarPagarme(gatewayConfig.publicKey, cartao, t.pagarmeCardError) })
     } catch (err) {
-      setError((err as Error).message || t.errUnexpected)
+      setError(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : (err as Error).message || t.errUnexpected)
     } finally {
       setTokenizing(false)
     }
@@ -554,7 +556,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
                 {t.confirmSwitchDesc}
               </p>
               {error && (
-                <div style={{ color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '12px', fontSize: '0.875rem', marginBottom: '1rem' }}>
+                <div role="alert" style={{ color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '12px', fontSize: '0.875rem', marginBottom: '1rem' }}>
                   ⚠️ {error}
                 </div>
               )}
@@ -590,7 +592,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               )}
 
               {error && (
-                <div style={{ color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '12px', fontSize: '0.875rem', marginBottom: '1rem' }}>
+                <div role="alert" style={{ color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '12px', fontSize: '0.875rem', marginBottom: '1rem' }}>
                   ⚠️ {error}
                 </div>
               )}
@@ -671,7 +673,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
               )}
 
               {error && (
-                <div style={{
+                <div role="alert" style={{
                   color: '#991b1b', background: '#fef2f2', border: '1px solid #fecaca',
                   borderRadius: '10px', padding: '12px 16px', fontSize: '0.875rem', marginBottom: '1rem'
                 }}>

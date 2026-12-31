@@ -1,3 +1,4 @@
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import React, { useEffect, useState, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
@@ -149,7 +150,7 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
       // direcionado). Login e reset de senha já usam mensagem genérica;
       // cadastro agora segue o mesmo padrão.
       console.error('[Register] Erro ao criar conta:', (err as Error).message)
-      onSetAlert(tr.createError, 'error')
+      onSetAlert(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : tr.createError, 'error')
     } finally {
       setLoading(false)
       verificacao.renovar()

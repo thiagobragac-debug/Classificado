@@ -93,6 +93,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: tx.docInvalid }, { status: 400 })
     }
 
+    // O bloqueio derruba a sessão, mas um token já emitido ainda vale por até 1 hora.
+    const { data: conta, error: contaErr } = await supabase.from('user_secrets').select('is_blocked').eq('id', user.id).maybeSingle()
+    if (contaErr) throw new Error(`falha ao ler a conta: ${contaErr.message}`)
+    if (conta?.is_blocked) return NextResponse.json({ error: tx.contaBloqueada }, { status: 403 })
+
     // --- Fetch plan (real table name: 'plans') ---
     const { data: plan, error: planError } = await supabase
       .from('plans')
@@ -367,6 +372,8 @@ export async function POST(req: Request) {
     // divergem. Em atraso não troca no lugar: a cobrança iria para o mesmo cartão
     // recusado. Preço zero (cupom de 100%) viraria o preço recorrente no gateway.
     const planoMenor = isPlanSwitch && desceDeNivel(plan.name, existingActiveSub!.plan)
+    // Grátis não tem cobrança para adiar: a descida valeria na hora, e o plano maior já está pago até o fim do ciclo.
+    if (planoMenor && !emAtraso && finalPrice <= 0) return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
     const dadosDaTroca = {
       planoMenor,
       existingSubGateway: existingActiveSub?.gateway,

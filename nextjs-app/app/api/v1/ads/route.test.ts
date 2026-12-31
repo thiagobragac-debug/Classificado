@@ -11,7 +11,8 @@ vi.mock('@/lib/seguranca/api-auth', async original => ({
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ from: () => {
   const resposta = h.respostas.shift()
   const q: Record<string, unknown> = { then: (ok: (r: unknown) => unknown) => Promise.resolve(resposta).then(ok) }
-  for (const m of ['select', 'order', 'range', 'textSearch', 'not']) q[m] = () => q
+  for (const m of ['select', 'order', 'range', 'textSearch', 'not', 'limit']) q[m] = () => q
+  q.in = (c: string, v: unknown[]) => { h.filtros.push(`${c}=${v}`); return q }
   q.eq = (c: string, v: unknown) => { h.filtros.push(`${c}=${v}`); return q }
   return q
 } }) }))
@@ -36,4 +37,12 @@ it('lista de usuários: página além da última também vem vazia', async () =>
 it('outro erro do banco continua 500', async () => {
   h.respostas = [{ data: null, count: null, error: { code: '57014' } }]
   expect((await pedir('page=1')).status).toBe(500)
+})
+
+it('lista de usuários: só quem já anunciou, sem devolver os anúncios junto', async () => {
+  h.respostas = [{ data: [{ id: 'u', name: 'Ana', ads: [{ id: 'a' }], user_secrets: { plan: 'free' } }], count: 1, error: null }]
+  const corpo = await (await usuarios(new Request('http://x/api/v1/users') as never)).json()
+  expect(h.filtros).toContain('ads.status=active,paused,expired')
+  expect(corpo.data[0]).toMatchObject({ id: 'u' })
+  expect(corpo.data[0]).not.toHaveProperty('ads')
 })

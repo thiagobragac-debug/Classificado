@@ -20,16 +20,19 @@ import { logAdminAction } from '@/lib/seguranca/admin-audit'
 const BUCKET = 'kyc-docs'
 const TTL_SEGUNDOS = 300
 
+// "../", "%2e" e afins levariam a assinatura ao documento de outra pessoa.
+const simples = (path: string) => /^[A-Za-z0-9_./-]+$/.test(path) && !path.includes('..') ? path : null
+
 // Aceita tanto o path novo ("<uid>/123_front.jpg") quanto os valores legados,
 // que gravavam a URL pública inteira.
 function extrairPath(valor: string | null): string | null {
   if (!valor) return null
-  if (!valor.startsWith('http')) return valor
+  if (!valor.startsWith('http')) return simples(valor)
 
   const marcadores = ['/object/public/kyc-docs/', '/object/public/kyc-documents/', '/object/sign/kyc-docs/']
   for (const m of marcadores) {
     const i = valor.indexOf(m)
-    if (i > -1) return valor.slice(i + m.length).split('?')[0]
+    if (i > -1) return simples(valor.slice(i + m.length).split('?')[0])
   }
   return null // URL externa (ex.: placeholder de teste) — não é do nosso storage
 }

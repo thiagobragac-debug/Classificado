@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import React, { useEffect, useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -193,6 +194,7 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
   const { lang } = useLang();
   const t = TRANSLATIONS[lang as keyof typeof TRANSLATIONS] || TRANSLATIONS.pt;
   const [saving, setSaving] = useState(false);
+  const router = useRouter();
   // Preferência de aviso por e-mail de nova mensagem no chat. Fica em
   // auth.users.user_metadata (chave lida pelo servidor em
   // lib/emails/message-emails.ts → PREFERENCIA_AVISO_MENSAGEM); ausente = ligado.
@@ -371,7 +373,7 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
         state: user.profile.state || '',
         country: siglaDoPais(user.profile.country),
         bio: user.profile.bio || '',
-      });
+      }, { keepDirtyValues: true }); // não apaga o que está sendo digitado quando a tela se atualiza
     }
   }, [user, reset]);
 
@@ -428,6 +430,7 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
       if ('document_number' in payload) docGravado.current = docNovo;
       if (perdeSelo) setKycStatus('none');
       showToast(t.saveSuccess, 'success');
+      router.refresh(); // nome ao lado e quadro do WhatsApp
     } catch (err) {
       if ((err as { code?: string })?.code === '23505') {
         showToast(t.docExists, 'error');

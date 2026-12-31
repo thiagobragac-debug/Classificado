@@ -173,9 +173,11 @@ export default function ActiveFiltersList({ categories, initialGeo, disableAutoG
 
     const simbolo = getCurrencySymbol(moeda);
     const milhar = (v: string) => Number(v).toLocaleString(lang === 'es' ? 'es-AR' : 'pt-BR');
-    if (precoMin && precoMax) list.push({ key: 'preco', label: `${simbolo} ${milhar(precoMin)} a ${milhar(precoMax)}`, action: () => { setPrice('', ''); }});
-    else if (precoMin) list.push({ key: 'precoMin', label: `${T.min} ${simbolo} ${milhar(precoMin)}`, action: () => { setPrice('', precoMax); }});
-    else if (precoMax) list.push({ key: 'precoMax', label: `${T.max} ${simbolo} ${milhar(precoMax)}`, action: () => { setPrice(precoMin, ''); }});
+    // Valor digitado no endereço ("abc") não filtra nada: não vira "R$ NaN".
+    const valido = (v: string) => !!v && Number.isFinite(Number(v));
+    if (valido(precoMin) && valido(precoMax)) list.push({ key: 'preco', label: `${simbolo} ${milhar(precoMin)} a ${milhar(precoMax)}`, action: () => { setPrice('', ''); }});
+    else if (valido(precoMin)) list.push({ key: 'precoMin', label: `${T.min} ${simbolo} ${milhar(precoMin)}`, action: () => { setPrice('', precoMax); }});
+    else if (valido(precoMax)) list.push({ key: 'precoMax', label: `${T.max} ${simbolo} ${milhar(precoMax)}`, action: () => { setPrice(precoMin, ''); }});
 
     if (destaque) list.push({ key: 'destaque', label: t('section_featured'), action: () => { setDestaque(false); }});
     if (negociavel) list.push({ key: 'negociavel', label: t('negociable'), action: () => { setNegociavel(false); }});

@@ -187,7 +187,7 @@ export async function POST(request: NextRequest) {
     if (!safeVideoUrl) return apiError('Invalid video_url: must be an https URL from the platform storage', 400)
   }
   const safeTags = Array.isArray(body.tags_pt)
-    ? body.tags_pt.slice(0, 20).map((t: unknown) => String(t))
+    ? body.tags_pt.slice(0, 20).map((t: unknown) => String(t).trim().slice(0, 60)).filter(Boolean)
     : []
 
   // O site filtra pelo nome do país: "BR" gravado aqui deixava o anúncio fora da

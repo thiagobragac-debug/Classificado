@@ -1,3 +1,4 @@
+import { exigirLeitura } from '@/lib/dados/exigir-leitura';
 import { STORAGE_BASE } from '@/lib/anuncios/storage';
 import { notFound, permanentRedirect } from 'next/navigation'
 import { createAnonClient } from '@/lib/supabase-server'
@@ -10,7 +11,7 @@ import { isSafeExternalUrl } from '@/lib/seguranca/sanitize'
 import type { Metadata } from 'next'
 import { imageUrl } from '@/lib/anuncios/storage'
 import { t as _t } from '@/lib/constants'
-import { eventoEncerrado, periodoIso } from '@/lib/leiloes/event-date'
+import { eventoEncerrado, periodoIso, dataIso } from '@/lib/leiloes/event-date'
 import { escapeJsonLd } from '@/lib/seguranca/json-ld'
 import { organizadorJsonLd } from '@/lib/leiloes/organizador-json-ld'
 import { getLocale } from '@/lib/idioma/locale-server'
@@ -132,23 +133,25 @@ async function findEvent(slugParam: string, lang: Lang): Promise<FoundRecord | n
   const isUuid = UUID_REGEX.test(slugParam);
   const matchColumn = isUuid ? 'id' : 'slug';
 
-  const { data: auction } = await sb
+  const { data: auction, error: leilaoErr } = await sb
     .from('auction_events')
     .select('slug')
     .eq(matchColumn, slugParam)
     .neq('status', 'draft')
     .maybeSingle();
 
+  exigirLeitura('auction_events', leilaoErr);
   if (auction) {
     return { kind: 'auction', slug: auction.slug };
   }
 
-  const { data: evento } = await sb
+  const { data: evento, error: eventoErr } = await sb
     .from('eventos')
     .select('id, slug, title, title_es, date, image, location_str, location_str_es, organizer, organizer_es, link')
     .eq(matchColumn, slugParam)
     .maybeSingle();
 
+  exigirLeitura('eventos', eventoErr);
   if (evento) {
     const title = lang === 'es' && evento.title_es ? evento.title_es : evento.title;
     const location = lang === 'es' && evento.location_str_es ? evento.location_str_es : evento.location_str;
@@ -175,7 +178,7 @@ async function findEvent(slugParam: string, lang: Lang): Promise<FoundRecord | n
 // eventos.date é texto livre ("30 ago - 7 set 2026"), não ISO — só formatar
 // como data quando for de fato parseável (auction_events.date, ISO).
 function formatEventDate(date: string, lang: Lang): string {
-  const parsed = new Date(date);
+  const parsed = new Date(dataIso(date));
   // BUG CORRIGIDO (mesmo achado de fuso do leilão/EventCard, 2026-09-25).
   return isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString(lang === 'es' ? 'es-AR' : 'pt-BR', { timeZone: 'America/Sao_Paulo' });
 }

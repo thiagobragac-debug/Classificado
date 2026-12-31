@@ -1,3 +1,4 @@
+import { prenderTab } from '@/lib/telas/prender-tab';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
@@ -118,6 +119,7 @@ export default function AdsSidebar() {
   }, []);
 
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const gavetaRef = useRef<HTMLDivElement>(null);
   const fecharRef = useRef<HTMLButtonElement>(null);
   const abrirRef = useRef<HTMLButtonElement>(null);
   // Quem usa teclado entra na gaveta ao abrir e volta ao botão ao fechar.
@@ -133,6 +135,7 @@ export default function AdsSidebar() {
     if (!mobileOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeMobile();
+      prenderTab(e, gavetaRef.current);
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
@@ -433,6 +436,7 @@ export default function AdsSidebar() {
 
       {/* Mobile drawer */}
       <div
+        ref={gavetaRef}
         id="ads-sidebar-drawer"
         className={`ads-sidebar-drawer${mobileOpen ? ' ads-sidebar-drawer--open' : ''}`}
         role="dialog"

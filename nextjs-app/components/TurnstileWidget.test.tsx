@@ -34,7 +34,7 @@ it('oferece ajuda quando fica girando sem terminar, inclusive depois de marcar a
   expect(screen.queryByRole('alert')).toBeNull()
   act(() => m.props.onAfterInteractive())
   act(() => { vi.advanceTimersByTime(15_000) })
-  expect(screen.getByRole('alert').textContent).toContain('Recarregar página')
+  expect(screen.getByRole('alert').textContent).toContain('Tentar de novo')
 })
 
 it('só deixa enviar com a verificação concluída', () => {
@@ -49,4 +49,14 @@ it('quando pede para marcar a caixa, não diz ao mesmo tempo que falhou', () => 
   act(() => m.props.onBeforeInteractive())
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('status').textContent).toContain('Marque a caixa')
+})
+
+it('a internet voltou: recomeça sozinha, sem recarregar a página', () => {
+  render(<TurnstileWidget onVerify={vi.fn()} />)
+  act(() => { vi.advanceTimersByTime(15_000) })
+  expect(screen.getByRole('alert')).toBeTruthy()
+  act(() => { window.dispatchEvent(new Event('online')) })
+  expect(screen.queryByRole('alert')).toBeNull()
+  act(() => { vi.advanceTimersByTime(15_000) })
+  expect(screen.getByRole('alert')).toBeTruthy()
 })

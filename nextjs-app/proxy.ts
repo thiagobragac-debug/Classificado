@@ -8,6 +8,7 @@ import { vigiarRenovacao } from '@/lib/seguranca/renovacao-de-sessao'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { buildCsp, applySecurityHeaders } from '@/lib/seguranca/csp'
+import { API_CSP } from '@/lib/seguranca/security-headers'
 
 export { buildCsp, applySecurityHeaders } from '@/lib/seguranca/csp'
 
@@ -55,10 +56,6 @@ async function dentroDoLimite(chave: string): Promise<boolean> {
     logPrefix: 'proxy',
   });
 }
-
-// Respostas de API são JSON, nunca um documento: a política correta é negar
-// tudo (recomendação OWASP para REST) em vez de repetir o CSP de página.
-const API_CSP = `default-src 'none'; frame-ancestors 'none'; base-uri 'none'`;
 
 // ─── i18n por URL real (BUG CRÍTICO CORRIGIDO, migração de SEO) ─
 // Antes, idioma era 100% cookie/Accept-Language — a MESMA URL podia servir
@@ -645,6 +642,11 @@ export const config = {
      * - favicon.ico, sitemap.xml, robots.txt
      * - assets/*  (tudo sob /assets/, único prefixo de mídia estática deste projeto)
      * - arquivo estático de nível raiz com extensão comum (ex.: /manifest.json)
+     * - api/upload-ad-image e api/webhooks: quando o proxy roda, o Next guarda o corpo
+     *   inteiro na memória ANTES de chamar a rota. Medido em 31/12/2026: 25 envios parados,
+     *   sem login, levavam o servidor de 128 para 370 MB (o teto é 512). As duas rotas
+     *   conferem origem, sessão ou assinatura e tamanho sozinhas; os cabeçalhos de
+     *   segurança delas vêm de next.config.ts.
      *
      * BUG CORRIGIDO (auditoria de segurança, 2026-08-30): a exclusão de
      * extensão original (`.*\.(?:ext)`, sem limite de profundidade) casava
@@ -656,6 +658,6 @@ export const config = {
      * exatamente onde os arquivos reais deste projeto vivem (raiz ou
      * /assets/), que nenhuma rota de página dinâmica usa como prefixo.
      */
-    '/((?!_next/static|_next/image|favicon\\.ico|sitemap\\.xml|robots\\.txt|assets/.*|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|woff2?|ttf|otf|map)$).*)',
+    '/((?!api/upload-ad-image$|api/webhooks/|_next/static|_next/image|favicon\\.ico|sitemap\\.xml|robots\\.txt|assets/.*|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|woff2?|ttf|otf|map)$).*)',
   ],
 };

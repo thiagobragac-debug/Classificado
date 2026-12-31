@@ -1,5 +1,6 @@
 'use client';
 
+import { useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 // AppImage (não next/image direto): todo uso aqui é de foto de anúncio, do
@@ -10,9 +11,9 @@ import { createPortal } from 'react-dom';
 // completo).
 import { AppImage as Image } from '@/components/AppImage';
 import { ChevronLeft, ChevronRight, Play, X, Grid } from 'lucide-react';
-import { imageUrl } from '@/lib/anuncios/storage';
+import { imageUrl, SEM_FOTO } from '@/lib/anuncios/storage';
 
-const FALLBACK_IMG = '/assets/hero_farm.webp';
+const FALLBACK_IMG = SEM_FOTO;
 
 // BUG CORRIGIDO (auditoria i18n): textos fixos em português (aria-labels, alt,
 // botão "Ver todas as fotos") mesmo com ES selecionado — componente nunca
@@ -55,7 +56,7 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
 
   const media: { type: 'video' | 'image'; url: string }[] = [];
   if (videoUrl) media.push({ type: 'video', url: videoUrl });
-  (images || []).forEach(img => media.push({ type: 'image', url: imageUrl(img) }));
+  (images || []).forEach(img => media.push({ type: 'image', url: imageUrl(img, SEM_FOTO) }));
   if (media.length === 0) media.push({ type: 'image', url: FALLBACK_IMG });
 
   const totalMedia = media.length;
@@ -84,6 +85,8 @@ export function AdGallery({ images, videoUrl, title, lang = 'pt' }: AdGalleryPro
     document.body.style.overflow = 'auto';
     previouslyFocusedRef.current?.focus();
   };
+
+  useVoltarFecha(showLightbox, closeLightbox);
 
   // Move o foco pro botão de fechar assim que o lightbox abre — sem isso o
   // foco ficava "perdido" (continuava na miniatura, agora coberta pelo

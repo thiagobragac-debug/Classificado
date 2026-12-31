@@ -6,6 +6,7 @@ import { montarAdapter } from '@/lib/gateways/resgate-renovacao'
 import { DIAS_CONFERENCIA } from '@/lib/contas/parar-cobranca'
 import { conferirCompra } from '@/lib/gateways/compra-anterior'
 import { devolverCupomDaCompra, devolverCuponsSemPagamento } from '@/lib/gateways/cupom-devolucao'
+import { conferirPrecos } from '@/lib/gateways/conferir-precos'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 
 // BUG CORRIGIDO (validação do zero, rodada 6): a função SQL
@@ -182,7 +183,8 @@ export async function GET(req: Request) {
   }
 
   const cuponsDevolvidos = await devolverCuponsSemPagamento(supabase)
+  const precosDiferentes = await conferirPrecos(supabase, settings)
 
   // 'falhas' é o que faz o cron diário acusar o problema (daily-cron.yml).
-  return NextResponse.json({ processed: results.length, falhas: results.filter(r => r.error).length, cuponsDevolvidos, results })
+  return NextResponse.json({ processed: results.length, falhas: results.filter(r => r.error).length, cuponsDevolvidos, precosDiferentes, results })
 }

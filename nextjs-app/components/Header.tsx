@@ -223,6 +223,19 @@ export default function Header({
     return () => document.removeEventListener('mousedown', closeUserMenu);
   }, []);
 
+  // Esc fecha o menu aberto e devolve o foco ao botão que o abriu.
+  useEffect(() => {
+    if (!mobileOpen && !userMenuOpen) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      document.querySelector<HTMLElement>(userMenuOpen ? '#header-avatar' : '.hamburger')?.focus();
+      setMobileOpen(false);
+      setUserMenuOpen(false);
+    };
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, [mobileOpen, userMenuOpen]);
+
   useEffect(() => {
     // Autenticação
     getSession().then(session => {
@@ -346,7 +359,7 @@ export default function Header({
                     )}
                   </Link>
                   <div ref={userMenuRef} style={{ position: 'relative' }}>
-                    <button id="header-avatar" aria-label={tt.myAccountAria}
+                    <button id="header-avatar" aria-label={tt.myAccountAria} aria-expanded={userMenuOpen}
                       onClick={() => setUserMenuOpen(!userMenuOpen)}
                       onMouseOver={e => { e.currentTarget.style.transform = 'scale(1.08) translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 14px rgba(22, 163, 74, 0.35)'; }}
                       onMouseOut={e => { e.currentTarget.style.transform = 'scale(1) translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 10px rgba(22, 163, 74, 0.25)'; }}

@@ -29,12 +29,12 @@ describe('lance sem telefone cadastrado', () => {
     m.telefone = null
     abrir()
     expect((await screen.findByText('Cadastrar telefone')).closest('a')).toHaveAttribute('href', '/painel#profile')
-    expect(screen.queryByText('Lances rápidos')).toBeNull()
+    expect(screen.queryByText('Lances Rápidos')).toBeNull()
   })
   it('com telefone, os lances aparecem', async () => {
     m.telefone = '(34) 99999-0000'
     abrir()
-    await new Promise(r => setTimeout(r, 20))
+    expect(await screen.findByText('Lances Rápidos')).toBeInTheDocument()
     expect(screen.queryByText('Cadastrar telefone')).toBeNull()
   })
 })
@@ -55,7 +55,7 @@ describe('voltar aos resultados', () => {
 })
 
 describe('contato da leiloeira', () => {
-  it.each([['(34) 3333-0000', 'tel:3433330000'], ['+55 34 3333-0000', 'tel:+553433330000'], ['vendas@x.com', 'mailto:vendas@x.com']])('%s vira link', (texto, href) => {
+  it.each([['(34) 3333-0000', 'tel:3433330000'], ['+55 34 3333-0000', 'tel:+553433330000'], ['vendas@x.com', 'mailto:vendas@x.com'], ['(34) 99999-0000', 'tel:34999990000']])('%s vira link', (texto, href) => {
     render(<ContatoClicavel texto={texto} />)
     expect(screen.getByText(texto)).toHaveAttribute('href', href)
   })

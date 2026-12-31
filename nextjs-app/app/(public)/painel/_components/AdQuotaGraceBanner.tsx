@@ -1,5 +1,6 @@
 'use client';
 
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import React, { useState } from 'react';
 import useSWR, { mutate as mutateGlobal } from 'swr';
 import { getAdQuotaPending, getMyAds, applyAdQuotaGraceSelection } from '@/lib/supabase';
@@ -96,7 +97,7 @@ export function AdQuotaGraceBanner({ userId }: { userId: string }) {
       // As chaves reais levam filtro e página; compara só o nome.
       mutateGlobal(chave => Array.isArray(chave) && ['myAds', 'adStats', 'adQuotaActiveAds'].includes(String(chave[0])));
     } catch (err) {
-      showToast((err as Error)?.message || t.error, 'error');
+      showToast(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : (err as Error)?.message || t.error, 'error');
     } finally {
       setSaving(false);
     }
