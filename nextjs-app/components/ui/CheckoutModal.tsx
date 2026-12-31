@@ -108,7 +108,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
   const planName = (lang === 'es' && plan.name_es) ? plan.name_es : (plan.name_pt || plan.name)
 
   const resumo = montarResumo({ plan, planName, billingCycle, gatewayConfig, coupon, isNativePlanSwitch, lang, t })
-  const { finalPrice, promoVenceu, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, credito, diferenca } = resumo
+  const { finalPrice, promoVenceu, promoNaDiferenca, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, credito, diferenca } = resumo
 
   // --- Idempotency nonce --- Antes era gerado dentro do efeito que reage a `gatewayConfig`, que muda
   // de referência sempre que handleBillingSubmit roda de novo — inclusive num "← Voltar" + reenviar
@@ -527,7 +527,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           {/* Coupon (step 1 normal, ou na confirmação de troca nativa) */}
           {!initializing && (isNativePlanSwitch || step === 1) && (
             <CampoCupom
-              couponCode={couponCode} setCouponCode={setCouponCode} couponError={couponError} loadingCoupon={loadingCoupon} coupon={coupon} setCoupon={setCoupon} handleApplyCoupon={handleApplyCoupon} couponInapplicable={couponInapplicable} promoVenceu={promoVenceu} displayCurrency={displayCurrency} couponFixedUsdAmount={couponFixedUsdAmount} currencySymbol={currencySymbol} recorrente={finalPrice > 0 && !promoVenceu} lang={lang} t={t}
+              couponCode={couponCode} setCouponCode={setCouponCode} couponError={couponError} loadingCoupon={loadingCoupon} coupon={coupon} setCoupon={setCoupon} handleApplyCoupon={handleApplyCoupon} couponInapplicable={couponInapplicable} promoVenceu={promoVenceu || promoNaDiferenca} displayCurrency={displayCurrency} couponFixedUsdAmount={couponFixedUsdAmount} currencySymbol={currencySymbol} recorrente={finalPrice > 0 && !promoVenceu} lang={lang} t={t}
             />
           )}
 

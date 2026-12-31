@@ -3,7 +3,7 @@ import type { Lang } from '@/lib/constants'
 import { somarCiclo } from '@/lib/datas/somar-meses'
 import { diaEmBrasilia } from '@/lib/datas/dia-brasilia'
 import { diferencaDePlano } from '@/lib/pricing/diferenca-de-plano'
-import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
+import { calcularPrecoComMaiorDesconto, planElegivelParaPromo, precoDaSubidaComPromo } from '@/lib/pricing/first-cycle-promo'
 import type { ConfigDoGateway, CupomAplicado, PlanoCheckout } from './tipos'
 import type { TRANSLATIONS } from '../checkout-textos'
 
@@ -58,15 +58,20 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
   // Promoção "50% OFF no primeiro ciclo": MESMA função pura usada em app/api/checkout/route.ts, pra
   // nunca divergir do que a cobrança real vai aplicar. Cupom manual e promoção automática nunca se
   // somam -- usa o maior desconto dos dois (ver lib/pricing/first-cycle-promo.ts).
-  const { finalPrice, promoVenceu } = calcularPrecoComMaiorDesconto({
+  const dadosDoPreco = {
     basePrice,
     fullPrice,
-    promoAtiva: !!gatewayConfig?.promoAtiva,
     planElegivel: planElegivelParaPromo(plan.name),
     useUsd: displayCurrency !== 'BRL',
     anual: billingCycle === 'annual',
     coupon: coupon ? { discountType: coupon.discount_type, discountValue: coupon.discount_value, discountValueUsd: coupon.discount_value_usd } : null,
-  })
+  }
+  const subida = gatewayConfig?.promoNaSubida ? precoDaSubidaComPromo(dadosDoPreco) : null
+  const calculo = subida ?? calcularPrecoComMaiorDesconto({ ...dadosDoPreco, promoAtiva: !!gatewayConfig?.promoAtiva })
+  const { finalPrice } = calculo
+  const promoVenceu = !subida && calculo.promoVenceu
+  // A pessoa precisa saber que a metade também entrou aqui, e que é só até a próxima cobrança.
+  const promoNaDiferenca = !!subida?.promoVenceu
   const currencySymbol = getCurrencySymbol(displayCurrency)
   // O cupom ganha no total, mas a 1ª cobrança sai maior que a da promoção: a pessoa precisa saber para escolher.
   const cupomNoLugarDaPromo = !!coupon && !promoVenceu && !!gatewayConfig?.promoAtiva && planElegivelParaPromo(plan.name) && finalPrice > fullPrice * 0.5
@@ -97,7 +102,7 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
     : ''
   // Subir de plano: mostra o valor exato que sai do cartão agora e o das próximas cobranças.
   const diferenca = gatewayConfig?.diferenca
-    ? diferencaDePlano(finalPrice, gatewayConfig.diferenca.pagoNoCiclo, gatewayConfig.diferenca.fracao) : null
+    ? diferencaDePlano(subida?.precoDoCiclo ?? finalPrice, gatewayConfig.diferenca.pagoNoCiclo, gatewayConfig.diferenca.fracao) : null
   // Na Stripe quem calcula é ela. Com cupom o preço muda, e a previsão feita sem ele não vale.
   const hoje = gatewayConfig?.cobrancaHoje
   const avisoHoje = isNativePlanSwitch && hoje && finalPrice > hoje.precoAtual
@@ -122,5 +127,5 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
       .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)
     : ''
 
-  return { basePrice, finalPrice, promoVenceu, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, avisoHoje, renovaNota, cupomNoLugarDaPromo }
+  return { basePrice, finalPrice, promoVenceu, displayCurrency, couponFixedUsdAmount, couponInapplicable, currencySymbol, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, promoNaDiferenca, avisoHoje, renovaNota, cupomNoLugarDaPromo }
 }

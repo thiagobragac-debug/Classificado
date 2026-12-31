@@ -14,6 +14,8 @@
 // deixar o cupom "vencer" no empate equivaleria a um desconto permanente
 // sem essa intenção.
 
+import { sobeDeNivel } from './diferenca-de-plano'
+
 export interface CouponInput {
   discountType: 'percentage' | 'fixed'
   discountValue: number
@@ -109,4 +111,35 @@ const NOMES_PLANOS_ELEGIVEIS_PROMO = ['produtor pro', 'premium']
 export function planElegivelParaPromo(planName: string): boolean {
   const nome = planName.trim().toLowerCase()
   return NOMES_PLANOS_ELEGIVEIS_PROMO.includes(nome)
+}
+
+export interface AssinaturaNaPromo {
+  status?: string | null
+  plan: string
+  price?: number | string | null
+  paid_price?: number | string | null
+  currency?: string | null
+  billing_cycle?: string | null
+  promo_full_price?: number | string | null
+}
+
+/**
+ * Decisão do dono (31/12/2026): quem está no 1º ciclo pago pela metade e sobe de plano leva a
+ * metade também no plano maior, até o fim desse mesmo ciclo. Mudar entre mensal e anual não conta.
+ */
+export function promoValeNaSubida(s: AssinaturaNaPromo | null | undefined, alvo: { plano: string; ciclo: 'monthly' | 'annual'; moeda: string; promoLigada: boolean }): boolean {
+  if (!s || !alvo.promoLigada || s.status !== 'active' || s.promo_full_price == null) return false
+  if ((s.billing_cycle || 'monthly') !== alvo.ciclo || (s.currency || 'BRL') !== alvo.moeda) return false
+  if (!planElegivelParaPromo(alvo.plano) || !sobeDeNivel(alvo.plano, s.plan)) return false
+  // Depois da 1ª renovação o valor pago já é o cheio.
+  return Number(s.paid_price ?? s.price ?? Infinity) <= Number(s.promo_full_price) * 0.5 + 0.01
+}
+
+/**
+ * Preço da subida com a promoção: `precoDoCiclo` só entra na diferença cobrada hoje, e
+ * `finalPrice` vale para as próximas cobranças. Cupom e promoção seguem sem se somar.
+ */
+export function precoDaSubidaComPromo(input: Omit<FirstCyclePromoInput, 'promoAtiva'>): FirstCyclePromoResult & { precoDoCiclo: number } {
+  const r = calcularPrecoComMaiorDesconto({ ...input, promoAtiva: true })
+  return { ...r, precoDoCiclo: r.finalPrice, finalPrice: r.promoVenceu ? Math.round(input.basePrice * 100) / 100 : r.finalPrice }
 }

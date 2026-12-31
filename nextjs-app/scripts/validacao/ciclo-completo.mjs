@@ -47,6 +47,12 @@ function note(id, desc, info) { R.push({ id, desc, info, pass: null }); console.
 // -------------------------------------------------------------- rastreio para limpeza
 const T = { users: [], pgSubs: new Set(), coupons: [], planSnap: {}, flagOriginal: S.promo_primeiro_ciclo_ativo };
 
+// Um CPF por pessoa: a promoção e a regra de desistências repetidas comparam o documento.
+function cpfNovo() {
+  const n = [...crypto.randomBytes(9)].map(x => x % 10); n[0] = 1 + n[0] % 8;
+  for (const t of [10, 11]) { const d = n.reduce((a, x, i) => a + x * (t - i), 0) * 10 % 11; n.push(d === 10 ? 0 : d); }
+  return n.join('');
+}
 async function newUser(tag, country = 'BR') {
   const email = `${RUN}-${tag}@teste.tauzeclass.invalid`, password = 'Tz!' + crypto.randomBytes(9).toString('base64url');
   const r = await fetch(`${U}/auth/v1/admin/users`, { method: 'POST', headers: { apikey: SVC, authorization: `Bearer ${SVC}`, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { name: 'Suite ' + tag } }) });
@@ -56,7 +62,7 @@ async function newUser(tag, country = 'BR') {
   await sb(`profiles?id=eq.${j.id}`, { method: 'PATCH', body: { country, name: 'Suite ' + tag } });
   const tk = await fetch(`${U}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, gotrue_meta_security: { captcha_token: 'XXXX.DUMMY.TOKEN.XXXX' } }) });
   const tj = await tk.json(); if (!tj.access_token) throw new Error('falha no token: ' + JSON.stringify(tj).slice(0, 200));
-  return { id: j.id, email, token: tj.access_token, cookie: 'sb-' + new URL(U).hostname.split('.')[0] + '-auth-token=base64-' + Buffer.from(JSON.stringify(tj)).toString('base64url') };
+  return { id: j.id, email, doc: cpfNovo(), token: tj.access_token, cookie: 'sb-' + new URL(U).hostname.split('.')[0] + '-auth-token=base64-' + Buffer.from(JSON.stringify(tj)).toString('base64url') };
 }
 
 // Poderes de admin exigem sessão com duas etapas: cadastra um autenticador e troca a sessão.
@@ -85,7 +91,7 @@ async function buy(user, planName, { cycle = 'monthly', coupon = null, cvv = '12
   const gatewayToken = await pgToken(cvv);
   const res = await app('/api/checkout', {
     method: 'POST', token: user.token,
-    body: { checkoutId, planId: PLANS[planName].id, billingCycle: cycle, paymentMethod: 'card', couponCode: coupon, billingData: { name: 'Suite Teste', doc: '52998224725', phone: '11999999999' }, billingAddress: { cep: '01310100', street: 'Av Paulista', number: '1000', neighborhood: 'Bela Vista', city: 'Sao Paulo', state: 'SP' }, gatewayToken, ...extra },
+    body: { checkoutId, planId: PLANS[planName].id, billingCycle: cycle, paymentMethod: 'card', couponCode: coupon, billingData: { name: 'Suite Teste', doc: user.doc, phone: '11999999999' }, billingAddress: { cep: '01310100', street: 'Av Paulista', number: '1000', neighborhood: 'Bela Vista', city: 'Sao Paulo', state: 'SP' }, gatewayToken, diferenca: 9999, ...extra },
   });
   const row = (await sb(`subscriptions?id=eq.${checkoutId}&select=*`)).json?.[0] || null;
   if (row?.gateway_subscription_id) T.pgSubs.add(row.gateway_subscription_id);
@@ -184,7 +190,7 @@ async function ciclo(nome) {
       await sleep(16000); const antes = a[0]; const dn = await G.comprar(u, 'Produtor PRO'); if (dn.row?.gateway_subscription_id && dn.row.gateway_subscription_id !== antes?.gateway_subscription_id) await G.aposTroca(dn.row); else if (nome === 'stripe') await repassarStripe(antes.gateway_customer_id); await sleep(800);
       a = await ativaDe(u); s = a[0] && await G.situacao(a[0].gateway_subscription_id); check(P + '.7', 'descer Premium -> PRO: próxima cobrança no valor do PRO', [200, 1, G.preco['Produtor PRO']], [dn.res.status, a.length, s?.valor]); note(P + '.7n', 'plano logo após descer', { plano: await plano(u), linha: a[0]?.plan, vence: a[0]?.current_period_end, resposta: dn.res.json });
       await sleep(16000); const an = await G.comprar(u, 'Produtor PRO', { cycle: 'annual' }); const r = await subRow(an.checkoutId); await G.aposTroca(r?.gateway_subscription_id ? r : a[0]); await sleep(800);
-      a = await ativaDe(u); s = a[0] && await G.situacao(a[0].gateway_subscription_id); check(P + '.8', 'mensal -> anual', [200, 1, 'annual', 'year', 'pro'], [an.res.status, a.length, a[0]?.billing_cycle, s?.ciclo, await plano(u)]); const d = a[0] ? dias(new Date(), a[0].current_period_end) : 0;
+      a = await ativaDe(u); s = a[0] && await G.situacao(a[0].gateway_subscription_id); check(P + '.8', 'mensal -> anual (o Premium pago vale até o fim)', [200, 1, 'annual', 'year', 'premium'], [an.res.status, a.length, a[0]?.billing_cycle, s?.ciclo, await plano(u)]); const d = a[0] ? dias(new Date(), a[0].current_period_end) : 0;
       // Sem troca no lugar (Pagar.me) os dias do mensal viram dias do anual, e o ano só entra na 1ª cobrança.
       if (a[0]?.credit_until) check(P + '.9', 'anual começa com os dias já pagos, sem cobrar', [true, true], [Math.abs(d - a[0].credit_days) <= 1, s?.agendada]); else check(P + '.9', 'anual dá 1 ano de acesso', true, d >= 360 && d <= 400); note(P + '.9n', 'dias/valor', [d, s?.valor]); },
     cancelamento: async () => { const { u, row } = await pronto('can'); const c = await app('/api/subscriptions/cancel', { method: 'POST', token: u.token, body: {} }); if (nome === 'stripe') await repassarStripe(row.gateway_customer_id); else await postPagarme('subscription.canceled', (await pg('/subscriptions/' + row.gateway_subscription_id)).json); await sleep(500); const r = await subRow(row.id);
@@ -204,7 +210,7 @@ async function ciclo(nome) {
       if (nome === 'stripe') { check(P + '.34', 'data da cobrança na Stripe', Math.floor(new Date(r.credit_until) / 1000), s.fimDias); const av = await repassarStripe(r.gateway_customer_id); note(P + '.35n', 'avisos do início', av); const r1 = await subRow(r.id); check(P + '.35', 'fatura zerada não dá mês de graça', r.current_period_end, r1.current_period_end); }
       else { const g = (await pg('/subscriptions/' + r.gateway_subscription_id)).json; check(P + '.34', 'data da cobrança na Pagar.me', String(r.credit_until).slice(0, 10), String(g.start_at).slice(0, 10)); }
       await sleep(16000); await cancelar(); check(P + '.36', 'cancelar antes da 1ª cobrança encerra no gateway e mantém os dias', [false, 'premium'], [(await G.situacao(r.gateway_subscription_id)).viva, await plano(u)]);
-      const v = await G.comprar(u, 'Produtor PRO'); const rv = await subRow(v.checkoutId); check(P + '.37', 'voltar ao PRO devolve os dias, sem multiplicar', ['active', 'pro', true], [rv.status, await plano(u), Math.abs(rv.credit_days - dias(new Date(), row.current_period_end)) <= 1.5]); note(P + '.37n', 'dias', rv.credit_days);
+      const v = await G.comprar(u, 'Produtor PRO'); const rv = await subRow(v.checkoutId); check(P + '.37', 'voltar ao PRO: segue no Premium até acabarem os dias, sem multiplicar', ['active', 'premium', true], [rv.status, await plano(u), Math.abs(rv.credit_days - r.credit_days) <= 1.5]); note(P + '.37n', 'dias', rv.credit_days);
       let pagou; if (nome === 'stripe') { // 1ª cobrança de verdade, adiantando o relógio de teste da Stripe
         const rel = await st('/test_helpers/test_clocks', { method: 'POST', form: { frozen_time: Math.floor(Date.now() / 1000) } });
         try { const cu = await st('/customers', { method: 'POST', form: { test_clock: rel.id, payment_method: 'pm_card_visa', 'invoice_settings[default_payment_method]': 'pm_card_visa' } }); const pr = await st('/products', { method: 'POST', form: { name: 'Suite' } }); const fim = Math.floor(Date.now() / 1000) + 11 * 86400;
@@ -235,6 +241,14 @@ async function ciclo(nome) {
     recusa: async () => { const u = await newUser(P.toLowerCase() + 'rec', G.pais); const c = nome === 'stripe' ? await G.comprar(u, 'Produtor PRO', { ruim: true }) : await G.comprar(u, 'Produtor PRO', { cvv: '600' }); check(P + '.22', 'cartão recusado: avisa e não libera nada', [402, 'free', 0], [c.res.status, await plano(u), (await ativaDe(u)).length]);
       const k = await G.comprar(u, 'Produtor PRO'); await G.ativar(k.row); await sleep(500); check(P + '.23', 'tentar de novo com cartão bom funciona', [200, 'pro'], [k.res.status, await plano(u)]);
       const falso = nome === 'stripe' ? await fetch(APP + '/api/webhooks/payments?gateway=stripe', { method: 'POST', headers: { 'stripe-signature': 't=1,v1=00' }, body: '{}' }) : await fetch(APP + '/api/webhooks/payments/pagarme', { method: 'POST', headers: { authorization: 'Basic errado' }, body: '{}' }); check(P + '.24', 'aviso com assinatura falsa é recusado', true, falso.status >= 400 && falso.status < 500); },
+    // Só com SO=promo: precisa da promoção ligada, que é uma chave única para todos os cenários.
+    promo: async () => { if (process.env.SO !== 'promo') return; const { u, row } = await pronto('prm'); const cheio = G.preco.Premium, pago = G.preco['Produtor PRO'] / 2;
+      check(P + '.50', 'PRO na promoção: pagou a metade', [pago, G.preco['Produtor PRO'], 'pro'], [Number(row.paid_price), Number(row.promo_full_price), await plano(u)]);
+      await sleep(16000); const previa = (await app('/api/checkout/init', { method: 'POST', token: u.token, body: { planId: PLANS.Premium.id, billingCycle: 'monthly' } })).json; const d = previa.diferenca && Math.round((cheio / 2 - previa.diferenca.pagoNoCiclo) * previa.diferenca.fracao * 100) / 100;
+      const c = await G.comprar(u, 'Premium', nome === 'pagarme' ? { extra: { diferenca: d, finalPrice: cheio, displayCurrency: 'BRL' } } : {}); await sleep(1500); const a = await ativaDe(u); const s = a[0] && await G.situacao(a[0].gateway_subscription_id);
+      check(P + '.51', 'subir na promoção: Premium na hora, uma só assinatura, próximas cobranças no preço cheio', [200, true, 1, 'premium', cheio], [c.res.status, previa.promoNaSubida, a.length, await plano(u), s?.valor]);
+      if (nome === 'pagarme') { const o = (await pg('/orders?code=dif_' + row.gateway_subscription_id)).json?.data || []; check(P + '.52', 'cobrou só a diferença até a metade', [[Math.round(d * 100), 'paid']], o.map(x => [x.amount, x.status])); check(P + '.53', 'valor pago no ciclo = metade do Premium', cheio / 2, Number(a[0]?.paid_price)); note(P + '.53n', 'diferença', d); }
+      else { const esp = dias(new Date(), row.current_period_end) * pago / (cheio / 2); check(P + '.52', 'dias pagos convertidos pela metade do preço, nada cobrado agora', [true, true, previa.credito?.dias], [Math.abs(a[0].credit_days - esp) <= 1.5, s.agendada, a[0].credit_days]); check(P + '.53', 'assinatura antiga encerrada na Stripe', false, (await G.situacao(row.gateway_subscription_id)).viva); note(P + '.53n', 'dias', [a[0].credit_days, esp]); } },
     reativar: async () => { const { u, row } = await pronto('rea'); await app('/api/subscriptions/cancel', { method: 'POST', token: u.token, body: {} }); const adm = await newUser(P.toLowerCase() + 'adm', G.pais); await sb('user_secrets?id=eq.' + adm.id, { method: 'PATCH', body: { is_admin: true } }); await duasEtapas(adm);
       const r = await app('/api/admin/subscriptions/reactivate', { method: 'POST', headers: { cookie: adm.cookie }, body: { subscriptionId: row.id } }); check(P + '.25', 'Reativar no admin recusa cobrança já encerrada', 409, r.status); note(P + '.25n', 'situação depois de Reativar', { plano: await plano(u), http: r.status, corpo: r.json, linha: (await subRow(row.id)).status, cobrancaViva: (await G.situacao(row.gateway_subscription_id)).viva }); },
   };
@@ -244,7 +258,7 @@ async function ciclo(nome) {
 let fila = Promise.resolve(); const trava = f => (fila = fila.then(f, f));
 
 try {
-  await loadPlans(); await setFlag('0');
+  await loadPlans(); await setFlag(process.env.SO === 'promo' ? '1' : '0');
   check('S0', 'app saudável', 200, (await app('/api/health')).status);
   await Promise.all((process.env.GATEWAYS || 'pagarme,stripe').split(',').map(ciclo));
 } catch (e) { check('FATAL', e.message, 'ok', 'erro'); }

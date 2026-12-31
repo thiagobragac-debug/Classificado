@@ -19,7 +19,7 @@ export default function ResumoDoPlano({ resumo, gatewayConfig, planName, billing
   lang: Lang
   t: Textos
 }) {
-  const { basePrice, finalPrice, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, avisoHoje, renovaNota, cupomNoLugarDaPromo, currencySymbol } = resumo
+  const { basePrice, finalPrice, promoDisclosure, credito, creditoTexto, descidaTexto, diferenca, promoNaDiferenca, avisoHoje, renovaNota, cupomNoLugarDaPromo, currencySymbol } = resumo
   return (
     <>
     {/* Plan summary */}
@@ -92,7 +92,7 @@ export default function ResumoDoPlano({ resumo, gatewayConfig, planName, billing
 
     {!initializing && isNativePlanSwitch && diferenca != null && (
       <div role="note" style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', color: '#065f46', padding: '0.75rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.88rem', lineHeight: 1.45 }}>
-        {(diferenca > 0 ? t.subida : t.subidaSemCobranca)
+        {(diferenca > 0 ? (promoNaDiferenca ? t.subidaPromo : t.subida) : t.subidaSemCobranca)
           .replace('{hoje}', `${currencySymbol} ${formatCurrencyAmount(diferenca, lang)}`)
           .replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)
           .replace('{ciclo}', billingCycle === 'annual' ? t.cicloAno : t.cicloMes)}

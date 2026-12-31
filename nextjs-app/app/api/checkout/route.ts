@@ -7,7 +7,7 @@ import { resolveCountryCode } from '@/lib/local/geoip'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
 import { selectGateway, isNativePlanSwitchEligible, GatewayAdapter, GatewayPlan, GatewayUser } from '@/lib/gateways'
 import { getRequestLang } from '@/lib/idioma/api-lang'
-import { calcularPrecoComMaiorDesconto, planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
+import { calcularPrecoComMaiorDesconto, planElegivelParaPromo, precoDaSubidaComPromo, promoValeNaSubida } from '@/lib/pricing/first-cycle-promo'
 import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
@@ -173,7 +173,7 @@ export async function POST(req: Request) {
     // — só esta query tinha ficado pra trás.
     const { data: existingActiveSub, error: existingSubErr } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until, created_at')
+      .select('id, status, gateway, gateway_subscription_id, plan, price, paid_price, promo_full_price, currency, billing_cycle, current_period_end, credit_until, created_at')
       .eq('user_id', user.id)
       .in('status', ['active', 'past_due'])
       .order('created_at', { ascending: false })
@@ -244,9 +244,8 @@ export async function POST(req: Request) {
     const couponData = await lerCupom({ supabase, user, couponCode, tx })
     if (couponData instanceof NextResponse) return couponData
 
-    // Promoção "50% OFF no primeiro ciclo": só se aplica a uma assinatura NOVA (!isPlanSwitch) — quem
-    // já é assinante trocando de plano não é o público-alvo de uma promoção de aquisição, e "primeiro
-    // ciclo" não faria sentido nesse caso. Cupom manual e promoção automática NUNCA se somam —
+    // Promoção "50% OFF no primeiro ciclo": só se aplica a uma assinatura NOVA (!isPlanSwitch), ou a
+    // quem sobe de plano ainda dentro do 1º ciclo dela (promoValeNaSubida). Cupom manual e promoção automática NUNCA se somam —
     // calcularPrecoComMaior Desconto usa sempre o maior desconto dos dois (ver
     // lib/pricing/first-cycle-promo.ts para a regra de desempate).
     const planElegivelPromo = planElegivelParaPromo(plan.name)
@@ -263,18 +262,24 @@ export async function POST(req: Request) {
       promoAtiva = false
       promoNegadaPeloDocumento = true
     }
-    const { finalPrice: finalPriceCalculado, promoVenceu, cupomTemEfeito } = calcularPrecoComMaiorDesconto({
+    const promoNaSubida = isPlanSwitch && promoValeNaSubida(existingActiveSub, { plano: plan.name, ciclo: cycle, moeda: currency, promoLigada: settings['promo_primeiro_ciclo_ativo'] === '1' })
+    const dadosDoPreco = {
       basePrice,
       fullPrice,
-      promoAtiva,
       planElegivel: planElegivelPromo,
       useUsd,
       anual: cycle === 'annual',
       coupon: couponData
         ? { discountType: couponData.discount_type, discountValue: couponData.discount_value, discountValueUsd: couponData.discount_value_usd }
         : null,
-    })
-    const finalPrice = finalPriceCalculado
+    }
+    const subida = promoNaSubida ? precoDaSubidaComPromo(dadosDoPreco) : null
+    const calculo = subida ?? calcularPrecoComMaiorDesconto({ ...dadosDoPreco, promoAtiva })
+    const { finalPrice, cupomTemEfeito } = calculo
+    // Na subida o preço gravado já é o cheio: não há reajuste a fazer depois do 1º ciclo.
+    const promoVenceu = !subida && calculo.promoVenceu
+    // O que este ciclo custa no plano novo; só difere de finalPrice na subida com promoção.
+    const precoDoCiclo = subida?.precoDoCiclo ?? finalPrice
 
     // F06: o servidor sempre recalcula o preço e ignora o que o usuário viu. Se algo mudou entre a
     // tela e o clique em pagar (admin desligou a promoção, editou o preço, o geoip trocou a moeda...),
@@ -296,7 +301,7 @@ export async function POST(req: Request) {
     // cliente gastaria um uso real do cupom sem nenhum benefício prático
     // (mesmo raciocínio do BUG CORRIGIDO de 2026-09-02 logo abaixo, agora
     // estendido a este novo caso).
-    const appliedCoupon: CupomRow | null = (couponData && cupomTemEfeito && !promoVenceu) ? couponData : null
+    const appliedCoupon: CupomRow | null = (couponData && cupomTemEfeito && !calculo.promoVenceu) ? couponData : null
 
     // Os 4 adapters já falham-fechado corretamente quando o webhook secret está vazio (rejeitam o
     // evento) — mas isso só protege DEPOIS da cobrança. Com o secret vazio, NENHUM webhook de
@@ -375,7 +380,8 @@ export async function POST(req: Request) {
       basePrice,
     }
     const podeTrocarNoLugar = isPlanSwitch && !emAtraso && !!adapter.updateSubscriptionPlan
-    const trocaNoLugar = podeTrocarNoLugar && isNativePlanSwitchEligible(dadosDaTroca)
+    // Quem calcula a diferença sozinha (Stripe) usaria o preço cheio: com a promoção, os dias pagos é que são convertidos.
+    const trocaNoLugar = podeTrocarNoLugar && isNativePlanSwitchEligible(dadosDaTroca) && (!promoNaSubida || !!adapter.cobrarDiferenca)
     // A tela pula o cartão quando a troca é no lugar. Um cupom que deixa a subida
     // mais barata que o plano atual tira a troca desse caminho: sem cartão não há
     // como cobrar, então avisa em vez de falhar no gateway.
@@ -393,7 +399,7 @@ export async function POST(req: Request) {
       const fracao = fracaoRestante(existingActiveSub!.current_period_end, cycle)
       // Ciclo no fim: a renovação está saindo pelo preço antigo. Espera ela terminar.
       if (fracao <= 0) return NextResponse.json({ error: tx.processingInProgress }, { status: 429 })
-      diferenca = diferencaDePlano(finalPrice, pagoNoCiclo, fracao)
+      diferenca = diferencaDePlano(precoDoCiclo, pagoNoCiclo, fracao)
       // Só cobra o que a tela mostrou. Tela antiga não manda o valor: pede para conferir.
       if (diferenca > 0 && !(typeof diferencaExibida === 'number' && diferenca <= diferencaExibida + TOLERANCIA_PRECO)) {
         return NextResponse.json({ error: tx.differenceChanged(formatarValor(diferenca, currency, lang)), code: 'price_changed', finalPrice, currency }, { status: 409 })
@@ -410,7 +416,7 @@ export async function POST(req: Request) {
         if (perfilErr) throw new Error(`falha ao ler a validade do plano: ${perfilErr.message}`)
         if (!perfil?.plan_expires_at || new Date(perfil.plan_expires_at).getTime() > Date.now()) return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
       }
-      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: basePrice, semSubir: !sobeDeNivel(plan.name, acesso?.plan), continuaGratis: continuaGratis && finalPrice > 0 }, existingActiveSub?.id)
+      credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: promoNaSubida ? Math.min(basePrice, fullPrice * 0.5) : basePrice, semSubir: !sobeDeNivel(plan.name, acesso?.plan), continuaGratis: continuaGratis && finalPrice > 0 }, existingActiveSub?.id)
     }
     // A tela prometeu cobrar só numa data; cobrar antes dela exige nova confirmação.
     // Folga de 36 h: a data é arredondada para o dia.
@@ -447,7 +453,7 @@ export async function POST(req: Request) {
     if (trocaNoLugar && adapter.updateSubscriptionPlan) {
       return await trocarNoLugar({
         supabase, adapter, gatewayName, gatewayPlan, user, plan, cycle, currency, lang, checkoutId, tx,
-        existingActiveSub: existingActiveSub!, phantomSub, appliedCoupon, finalPrice, prorate, pagoNoCiclo, cobraDiferenca, diferenca,
+        existingActiveSub: existingActiveSub!, phantomSub, appliedCoupon, finalPrice, precoDoCiclo, prorate, pagoNoCiclo, cobraDiferenca, diferenca,
       })
     }
 

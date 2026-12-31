@@ -29,6 +29,8 @@ import { POST } from '@/app/api/checkout/route'
 import { POST as INIT } from '@/app/api/checkout/init/route'
 import { aplicarEventoPagamento } from '@/lib/gateways/webhook-handler'
 import { createAdminClient } from '@/lib/supabase-admin'
+import { montarResumo } from '@/components/ui/checkout-modal/resumo'
+import { TRANSLATIONS } from '@/components/ui/checkout-textos'
 import crypto from 'crypto'
 const sub=()=>h.db.subscriptions[0]
 beforeEach(()=>{ h.db={plans:[{id:'g',name:'Grátis',price:0,is_active:true,max_ads:3},{id:'p',name:'Produtor PRO',price:79,price_usd:15,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:15},{id:'m',name:'Premium',price:149,price_usd:29,promotional_price:null,promotional_price_usd:null,is_active:true,max_ads:99}],profiles:[{id:'u1',country:'Brasil'}],user_secrets:[{id:'u1',plan:'free'}],subscriptions:[{id:'s1',user_id:'u1',plan:'Premium',price:149,currency:'BRL',gateway:'stripe',gateway_subscription_id:'gw',billing_cycle:'monthly',status:'pending',created_at:'2026-01-01T00:00:00Z',current_period_end:null,cancel_at_period_end:false}]}
@@ -206,4 +208,51 @@ it('mês grátis em operadora que cobra na hora: recusa em vez de tirar os dias'
   assinante('mercadopago', 'premium', mesGratis); h.settings.mp_access_token = 'k'; h.settings.mp_webhook_secret = 'w'; rede()
   expect((await pagar('monthly', 149)).status).toBe(409)
   expect(h.db.subscriptions.map((s: any) => s.status)).toEqual(['active'])
+})
+
+// Decisão do dono (31/12/2026): subir dentro do 1º ciclo da promoção leva a metade também no plano maior.
+const naPromo = (g: string, o: any = {}) => { assinante(g, 'pro', { paid_price: 39.5, promo_full_price: 79, ...o }); h.settings.promo_primeiro_ciclo_ativo = '1' }
+const textoDaTela = async (planId: string, coupon: any = null) => {
+  const g = await previsao(planId)
+  return montarResumo({ plan: { id: 'm', name: 'Premium', price: 149 }, planName: 'Premium', billingCycle: 'monthly', gatewayConfig: g, coupon, isNativePlanSwitch: g.isNativePlanSwitch, lang: 'pt', t: TRANSLATIONS.pt })
+}
+it('promoção na subida, Pagar.me: cobra a diferença até a metade do Premium, e a tela mostra o mesmo', async () => {
+  naPromo('pagarme'); rede()
+  const tela = await textoDaTela('m')
+  expect([tela.diferenca, tela.finalPrice, tela.promoNaDiferenca, tela.promoVenceu]).toEqual([17.5, 149, true, false]) // (74,50 - 39,50) por 15 de 30 dias
+  expect((await comprar({ planId: 'm', diferenca: tela.diferenca, finalPrice: tela.finalPrice, displayCurrency: 'BRL' })).status).toBe(200)
+  expect(pedidos.map(p => p.items[0].amount)).toEqual([1750])
+  expect([acesso(), sub().plan, sub().price, sub().paid_price, sub().promo_full_price]).toEqual(['premium', 'Premium', 149, 74.5, null])
+  await renovar('pagarme'); expect(sub().paid_price).toBe(149)
+})
+it('promoção na subida, Stripe: os dias pagos rendem pelo preço da metade, sem cobrar agora', async () => {
+  naPromo('stripe'); rede()
+  const g = await previsao('m'); expect([g.isNativePlanSwitch, g.promoNaSubida, g.cobrancaHoje]).toEqual([false, true, null])
+  expect(g.credito.dias).toBeGreaterThanOrEqual(7); expect(g.credito.dias).toBeLessThanOrEqual(8) // 19,75 de saldo / 74,50 por 30 dias
+  h.settings.promo_primeiro_ciclo_ativo = '0'; expect((await previsao('m')).credito.dias).toBeLessThan(g.credito.dias)
+})
+it('promoção na subida, Stripe com o reajuste ainda pendente: não deixa a Stripe cobrar pelo preço cheio', async () => {
+  naPromo('stripe', { price: 39.5, promo_first_cycle_pending: true }); rede()
+  expect((await previsao('m')).isNativePlanSwitch).toBe(false)
+  expect((await comprar({ planId: 'm', gatewayToken: 'pm', finalPrice: 149, displayCurrency: 'BRL', billingData: { name: 'A' } })).status).toBe(200)
+  expect(ch.join()).not.toContain('/items/')
+})
+it.each([
+  ['promoção desligada', {}, '0', 'monthly'], ['já renovou pelo preço cheio', { paid_price: 79 }, '1', 'monthly'],
+  ['nunca teve a promoção', { promo_full_price: null }, '1', 'monthly'], ['muda para o anual', {}, '1', 'annual'], ['em atraso', { status: 'past_due' }, '1', 'monthly'],
+])('sem a metade na subida: %s', async (_n, o, ligada, ciclo) => {
+  naPromo('pagarme', o); h.settings.promo_primeiro_ciclo_ativo = ligada; rede()
+  expect((await previsao('m', ciclo)).promoNaSubida).toBe(false)
+})
+it('cupom e promoção na subida não se somam: cupom fraco não é gasto, cupom forte vale no lugar', async () => {
+  naPromo('pagarme'); rede()
+  const c = (v: number) => ({ code: 'X', discount_type: 'percentage' as const, discount_value: v })
+  const fraco = await textoDaTela('m', c(1)), forte = await textoDaTela('m', c(10))
+  expect([fraco.diferenca, fraco.finalPrice, fraco.promoNaDiferenca]).toEqual([17.5, 149, true])
+  expect([forte.diferenca, forte.finalPrice, forte.promoNaDiferenca]).toEqual([47.3, 134.1, false])
+})
+it('descer dentro da promoção continua sem cobrar', async () => {
+  assinante('pagarme', 'premium', { paid_price: 74.5, promo_full_price: 149 }); h.settings.promo_primeiro_ciclo_ativo = '1'; rede()
+  expect((await previsao('p')).promoNaSubida).toBe(false)
+  expect((await comprar({ planId: 'p' })).status).toBe(200); expect([pedidos.length, sub().paid_price, acesso()]).toEqual([0, 74.5, 'premium'])
 })

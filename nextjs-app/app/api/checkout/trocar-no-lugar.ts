@@ -26,6 +26,8 @@ interface Troca {
   phantomSub: { id: string }
   appliedCoupon: { id: string } | null
   finalPrice: number
+  /** O que este ciclo custa no plano novo (metade, na subida dentro da promoção). */
+  precoDoCiclo: number
   prorate: boolean
   pagoNoCiclo: number
   cobraDiferenca: boolean
@@ -83,7 +85,7 @@ async function pagasSemAplicar({ supabase, adapter, existingActiveSub }: Pick<Tr
 // nativa em vez de tentar e falhar.
 export async function trocarNoLugar({
   supabase, adapter, gatewayName, gatewayPlan, user, plan, cycle, currency, lang, checkoutId, tx,
-  existingActiveSub, phantomSub, appliedCoupon, finalPrice, prorate, pagoNoCiclo, cobraDiferenca, diferenca,
+  existingActiveSub, phantomSub, appliedCoupon, finalPrice, precoDoCiclo, prorate, pagoNoCiclo, cobraDiferenca, diferenca,
 }: Troca): Promise<NextResponse> {
   try {
     if (appliedCoupon) {
@@ -141,7 +143,7 @@ export async function trocarNoLugar({
       currency,
       billing_cycle: cycle,
       // Só a subida cobra agora; na descida o ciclo atual foi pago pelo preço antigo.
-      paid_price: prorate ? finalPrice : pagoNoCiclo,
+      paid_price: prorate ? precoDoCiclo : pagoNoCiclo,
       // current_period_end nunca era atualizado aqui — ficava com o valor da assinatura anterior à
       // troca, o que é especialmente errado numa troca de CICLO (mensal↔anual), que a Stripe realinha
       // de verdade.

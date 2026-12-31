@@ -30,6 +30,12 @@ function check(id, desc, exp, act) { const pass = eq(exp, act); R.push({ id, des
 function note(id, desc, info) { R.push({ id, desc, info, pass: null }); console.log(`NOTE  ${id}  ${desc}  | ${typeof info === 'string' ? info : JSON.stringify(info)}`); }
 const T = { users: [], stSubs: new Set(), stCust: new Set(), coupons: [], planSnap: {}, flag: S.promo_primeiro_ciclo_ativo };
 
+// Um CPF por pessoa: a promoção vale uma vez por documento.
+function cpfNovo() {
+  const n = [...crypto.randomBytes(9)].map(x => x % 10); n[0] = 1 + n[0] % 8;
+  for (const t of [10, 11]) { const d = n.reduce((a, x, i) => a + x * (t - i), 0) * 10 % 11; n.push(d === 10 ? 0 : d); }
+  return n.join('');
+}
 async function newUser(tag, country = 'US') {
   const email = `${RUN}-${tag}@teste.tauzeclass.invalid`, password = 'Tz!' + crypto.randomBytes(9).toString('base64url');
   const r = await fetch(`${U}/auth/v1/admin/users`, { method: 'POST', headers: { apikey: SVC, authorization: `Bearer ${SVC}`, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { name: 'Suite ' + tag } }) });
@@ -39,12 +45,12 @@ async function newUser(tag, country = 'US') {
   await sb(`profiles?id=eq.${j.id}`, { method: 'PATCH', body: { country, name: 'Suite ' + tag } });
   const tk = await fetch(`${U}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify({ email, password, gotrue_meta_security: { captcha_token: 'XXXX.DUMMY.TOKEN.XXXX' } }) });
   const tj = await tk.json(); if (!tj.access_token) throw new Error('falha no token');
-  return { id: j.id, email, token: tj.access_token };
+  return { id: j.id, email, doc: cpfNovo(), token: tj.access_token };
 }
 let PLANS = {};
 async function loadPlans() { const p = (await sb('plans?select=id,name,price,promotional_price,price_usd,promotional_price_usd&is_active=eq.true')).json; PLANS = Object.fromEntries(p.map(x => [x.name, x])); T.planSnap = Object.fromEntries(p.map(x => [x.id, { promotional_price: x.promotional_price, promotional_price_usd: x.promotional_price_usd }])); }
 async function buy(user, planName, { cycle = 'monthly', coupon = null, pm = 'pm_card_visa', checkoutId = crypto.randomUUID() } = {}) {
-  const res = await app('/api/checkout', { method: 'POST', token: user.token, body: { checkoutId, planId: PLANS[planName].id, billingCycle: cycle, paymentMethod: 'card', couponCode: coupon, billingData: { name: 'Suite Teste', doc: '52998224725', phone: '11999999999' }, gatewayToken: pm } });
+  const res = await app('/api/checkout', { method: 'POST', token: user.token, body: { checkoutId, planId: PLANS[planName].id, billingCycle: cycle, paymentMethod: 'card', couponCode: coupon, billingData: { name: 'Suite Teste', doc: user.doc, phone: '11999999999' }, gatewayToken: pm } });
   const row = (await sb(`subscriptions?id=eq.${checkoutId}&select=*`)).json?.[0] || null;
   if (row?.gateway_subscription_id) T.stSubs.add(row.gateway_subscription_id); if (row?.gateway_customer_id) T.stCust.add(row.gateway_customer_id);
   return { res, row, checkoutId };
@@ -106,7 +112,7 @@ try {
     const r = await buy(u, 'Produtor PRO', { coupon: cp.code });
     check('C.3', 'cupom fixo USD 10 (15-10=5 < 7.50): cupom vence', 5, Number(r.row?.price)); check('C.4', 'cupom vencedor: sem estado promocional e 1 uso', [false, 1], [r.row?.promo_first_cycle_pending, await couponUses(cp.id)]); }
   { const u = await newUser('Cpct'); const cp = await mkCoupon('P30', 'percentage', 30);
-    const r = await buy(u, 'Produtor PRO', { coupon: cp.code }); check('C.5', 'cupom 30% (10.50) perde para promo (7.50)', [7.5, 0], [Number(r.row?.price), await couponUses(cp.id)]); }
+    const r = await buy(u, 'Produtor PRO', { coupon: cp.code }); check('C.5', 'cupom 30% (10.50 sempre) sai mais barato em 12 meses que a promo (7.50 só no 1o)', [10.5, 1], [Number(r.row?.price), await couponUses(cp.id)]); }
 
   // ---- D: promotional_price_usd x promo
   await sb(`plans?id=eq.${PLANS['Produtor PRO'].id}`, { method: 'PATCH', body: { promotional_price_usd: 12 } });
@@ -135,13 +141,13 @@ try {
     if (r.row?.gateway_subscription_id) {
       const s0 = await stSub(r.row.gateway_subscription_id); await webhook(s0.invoice, 'subscription_create', 'activate'); await sleep(700);
       await sleep(16000);
-      const sw = await buy(u, 'Premium'); check('G.1', 'troca nativa Stripe: HTTP 200', 200, sw.res.status);
+      const sw = await buy(u, 'Premium'); check('G.1', 'subir com a promoção: HTTP 200', 200, sw.res.status);
       const rows = (await sb(`subscriptions?user_id=eq.${u.id}&select=id,plan,status,price,currency,promo_first_cycle_pending,promo_full_price,gateway_subscription_id&order=created_at.asc`)).json || [];
       note('G.2', 'linhas do usuário após a troca', rows.map(x => `${x.plan}/${x.status}/${x.price}${x.currency}/pend=${x.promo_first_cycle_pending}/full=${x.promo_full_price}`));
       const active = rows.find(x => x.status === 'active');
       check('G.3', 'assinatura ativa pós-troca: Premium 29 USD cheio, sem promo', ['Premium', 29, false, null], [active?.plan, Number(active?.price), active?.promo_first_cycle_pending, active?.promo_full_price]);
       check('G.4', 'nenhuma linha ficou com promo pendente (evita reajustar plano errado)', 0, rows.filter(x => x.promo_first_cycle_pending).length);
-      const s1 = await stSub(r.row.gateway_subscription_id); check('G.5', 'Stripe: mesma assinatura agora no item de 2900 usd', 2900, s1.unit);
+      const s1 = await stSub(active?.gateway_subscription_id); check('G.5', 'Stripe: assinatura do Premium com o item de 2900 usd', 2900, s1.unit); check('G.6', 'a do PRO foi encerrada na Stripe', 'canceled', (await stSub(r.row.gateway_subscription_id)).status);
     } }
 
   // ---- H: abuso — cancelar e reassinar (Stripe)

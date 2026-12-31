@@ -25,6 +25,8 @@ export interface ConfigDoGateway {
   fullPrice?: number | null
   promoAtiva?: boolean
   promoUsadaNoDocumento?: boolean
+  /** Sobe de plano dentro do 1º ciclo da promoção: metade do preço também no plano maior. */
+  promoNaSubida?: boolean
   planoMenor?: boolean
   descidaEm?: string | null
   diferenca?: { pagoNoCiclo: number, fracao: number } | null

@@ -8,7 +8,7 @@ import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { resolveCountryCode } from '@/lib/local/geoip'
 import { getRequestLang } from '@/lib/idioma/api-lang'
 import { dentroDoLimiteFallback } from '@/lib/seguranca/rate-limit-fallback'
-import { planElegivelParaPromo } from '@/lib/pricing/first-cycle-promo'
+import { planElegivelParaPromo, promoValeNaSubida } from '@/lib/pricing/first-cycle-promo'
 import { buscarCredito, emCredito, gratisPorCupom } from '@/lib/gateways/credito'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
@@ -137,6 +137,7 @@ export async function POST(req: Request) {
     // nova (mesma regra do servidor); troca de plano nunca ativa a promo.
     let promoAtiva = false
     let promoUsadaNoDocumento = false
+    let promoNaSubida = false
     let planoMenor = false
     let descidaEm: string | null = null
     let pagoNoCiclo = 0
@@ -168,7 +169,7 @@ export async function POST(req: Request) {
         // automática se aplicaria ou não.
         const { data: existingActiveSub } = await supabase
           .from('subscriptions')
-          .select('status, gateway, id, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until')
+          .select('status, gateway, id, gateway_subscription_id, plan, price, paid_price, promo_full_price, currency, billing_cycle, current_period_end, credit_until')
           .eq('user_id', user.id)
           .in('status', ['active', 'past_due'])
           .order('created_at', { ascending: false })
@@ -195,6 +196,8 @@ export async function POST(req: Request) {
           planoMenor = !!atual && Number(plan.price) < Number(atual.price)
         }
 
+        promoNaSubida = isPlanSwitch && promoValeNaSubida(existingActiveSub, { plano: plan.name, ciclo: billingCycle === 'annual' ? 'annual' : 'monthly', moeda: displayCurrency, promoLigada: settings['promo_primeiro_ciclo_ativo'] === '1' })
+
         if (isPlanSwitch) {
           let finalPrice = unitPrice
           if (billingCycle === 'annual') finalPrice = (finalPrice * 0.8) * 12
@@ -217,7 +220,7 @@ export async function POST(req: Request) {
             targetCurrency: displayCurrency,
             finalPrice,
             planoMenor: desce || volta,
-          })
+          }) && (!promoNaSubida || gatewayName === 'pagarme')
           if (isNativePlanSwitch && desce) descidaEm = existingActiveSub!.current_period_end
           // Nada a cobrar hoje: a tela mostra diferença zero e o preço das próximas cobranças.
           if (isNativePlanSwitch && volta) cobraDiferenca = true
@@ -243,7 +246,7 @@ export async function POST(req: Request) {
           const menor = desceDeNivel(plan.name, acesso?.plan)
           const c = await buscarCredito(supabase, user.id, {
             nome: plan.name, ciclo: billingCycle === 'annual' ? 'annual' : 'monthly', moeda: displayCurrency,
-            preco: billingCycle === 'annual' ? (unitPrice * 0.8) * 12 : unitPrice,
+            preco: (promoNaSubida ? Math.min(unitPrice, fullPrice * 0.5) : unitPrice) * (billingCycle === 'annual' ? 0.8 * 12 : 1),
             semSubir: !sobeDeNivel(plan.name, acesso?.plan),
             continuaGratis: gratisPorCupom(existingActiveSub, plan.name),
           }, existingActiveSub?.id)
@@ -338,6 +341,7 @@ export async function POST(req: Request) {
       fullPrice,
       promoAtiva,
       promoUsadaNoDocumento,
+      promoNaSubida,
       credito,
       planoMenor,
       descidaEm,
