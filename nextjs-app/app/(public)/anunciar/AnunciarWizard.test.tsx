@@ -40,6 +40,20 @@ beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); localStorage.c
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const rascunhoLocal = (extra = {}) => localStorage.setItem('tc_draft_ad', JSON.stringify({ expires: Date.now() + 1e6, data: { ...base, title_pt: 'Do visitante', ...extra } }));
 
+describe('troca de etapa', () => {
+  it('rola para o topo da etapa nova só quando ele já saiu da tela', async () => {
+    const rolar = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+    const caixa = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 40 } as DOMRect);
+    const r = montar(); await passar(100);
+    fireEvent.click(r.getByText('avançar')); await passar(100);
+    expect(rolar).not.toHaveBeenCalled();
+    caixa.mockReturnValue({ top: -600 } as DOMRect);
+    fireEvent.click(r.getByText('avançar')); await passar(100);
+    expect(rolar).toHaveBeenCalledTimes(1);
+    rolar.mockRestore(); caixa.mockRestore();
+  });
+});
+
 describe('rascunho automático', () => {
   it('dois salvamentos seguidos criam um só rascunho, e publicar espera e usa o mesmo', async () => {
     rascunhoLocal();

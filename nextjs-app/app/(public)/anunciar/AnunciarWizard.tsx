@@ -620,9 +620,25 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       const pedida = Number(/^#etapa-(\d)$/.exec(window.location.hash)?.[1] || 1)
       irParaEtapa(Math.min(pedida, maiorEtapaRef.current))
     }
+    // Sem isto, o "voltar" recoloca a tela no fim da etapa anterior.
+    window.history.scrollRestoration = 'manual'
     window.addEventListener('popstate', aoVoltar)
-    return () => window.removeEventListener('popstate', aoVoltar)
+    return () => {
+      window.history.scrollRestoration = 'auto'
+      window.removeEventListener('popstate', aoVoltar)
+    }
   }, [irParaEtapa])
+
+  // Etapa nova começa do topo: no celular a tela ficava na altura do botão
+  // "Próximo Passo", e a pessoa caía no fim da etapa seguinte.
+  const topoRef = useRef<HTMLDivElement>(null)
+  const etapaVistaRef = useRef(1)
+  useEffect(() => {
+    if (etapaVistaRef.current === currentStep) return
+    etapaVistaRef.current = currentStep
+    const topo = topoRef.current
+    if (topo && topo.getBoundingClientRect().top < 0) topo.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [currentStep])
 
   // Enter ou "Ir" no teclado antes da última etapa avança; só a etapa das
   // fotos, com o aceite, envia o anúncio.
@@ -658,7 +674,7 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       </div>
 
       <div className="container">
-        <div className={styles.anunciarLayout}>
+        <div ref={topoRef} className={styles.anunciarLayout} style={{ scrollMarginTop: 'var(--header-h, 70px)' }}>
           
           <nav className={styles.stepProgress} aria-label={tr.progressAria}>
             <button
