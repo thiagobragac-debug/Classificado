@@ -40,6 +40,8 @@ describe.skipIf(!arquivo).concurrent('Pagar.me de teste: diferença de plano', (
     await a.cobrarDiferenca!(id, 35, 'Diferença para o plano Premium', k, 'Premium|monthly')
     let l = await pedidos(id)
     expect(l.map(p => [p.code, p.status, p.amount, p.charges?.length])).toEqual([[`dif_${id}`, 'paid', 3500, 1]])
+    // Se a resposta se perder, a compra seguinte reencontra a diferença já paga e não cobra outra vez.
+    expect(await a.diferencasPagas!(id)).toEqual([{ chave: k, destino: 'Premium|monthly', valor: 35 }])
 
     await a.updateSubscriptionPlan!(id, { ...pro, id: 'm', name: 'Premium', price: 149 }, true, k)
     const depois = (await api(`subscriptions/${id}`)).json
@@ -60,6 +62,7 @@ describe.skipIf(!arquivo).concurrent('Pagar.me de teste: diferença de plano', (
     l = await pedidos(id)
     const fatura = (await api(`invoices?subscription_id=${id}&size=30`)).json.data[0]
     expect([l[0].charges[0].status, fatura.charge.status]).toEqual(['canceled', 'canceled'])
+    expect(await a.diferencasPagas!(id)).toEqual([]) // devolvida não vale como paga
     // Repetir a desistência não quebra.
     await a.devolverPagamento!(id)
   }, 60000)
@@ -72,5 +75,6 @@ describe.skipIf(!arquivo).concurrent('Pagar.me de teste: diferença de plano', (
     const erro = await a.cobrarDiferenca!(id, 35, 'Diferença', crypto.randomUUID(), 'Premium|monthly').then(() => null, e => e)
     expect(erro?.declined).toBe(true)
     expect((await pedidos(id)).filter(p => p.status === 'paid')).toEqual([])
+    expect(await a.diferencasPagas!(id)).toEqual([])
   }, 60000)
 })
