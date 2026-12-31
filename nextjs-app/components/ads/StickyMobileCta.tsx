@@ -67,7 +67,7 @@ export function StickyMobileCta({
 
   return (
     <div className="sticky-cta-mobile">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px 4px' }}>
         <div>
           <span className="ad-mobile-cta-price-label">{priceLabel}</span>
           <strong className="ad-mobile-cta-price-value">

@@ -1,5 +1,6 @@
 'use client';
 
+import { corDeSelo } from '@/lib/anuncios/cor-de-selo';
 import { memo } from 'react';
 import Link from 'next/link';
 import { LinkPendingOverlay } from '@/components/ads/LinkPendingOverlay';
@@ -104,7 +105,7 @@ function AdCardHomeImpl({ ad, lang, isFav, toggleFav, priority = false }: { ad: 
         {cat && (
           <div
             className="ad-card__category-badge"
-            style={{ background: colors.bg, color: colors.clr }}
+            style={{ background: colors.bg, color: corDeSelo(colors.clr, 5.2) }}
           >
             {/* c.id tem o prefixo 'cat-': comparar sem ele mostrava "MAQUINAS", sem acento */}
             {categories.find((c: { id: string }) => c.id === ad.category_id)?.[lang === 'es' ? 'name_es' : 'name_pt'] || categories.find((c: { id: string }) => c.id === ad.category_id)?.name_pt || cat}

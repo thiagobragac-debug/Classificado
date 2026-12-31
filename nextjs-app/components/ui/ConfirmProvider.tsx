@@ -37,9 +37,14 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
   // vez, na ordem em que chegaram.
   const [queue, setQueue] = useState<PendingConfirm[]>([])
   const current = queue[0] ?? null
+  const abertasRef = useRef(new Set<string>())
 
   const confirm = (msg: string, titleStr?: string) => {
-    return new Promise<boolean>((resolve) => {
+    // Clique duplo: a mesma pergunta já está na tela, e responder duas vezes faria a ação duas vezes.
+    if (abertasRef.current.has(msg)) return Promise.resolve(false)
+    abertasRef.current.add(msg)
+    return new Promise<boolean>((responder) => {
+      const resolve = (valor: boolean) => { abertasRef.current.delete(msg); responder(valor) }
       setQueue(q => [...q, { message: msg, title: titleStr ?? DEFAULT_TITLE[lang], resolve }])
     })
   }

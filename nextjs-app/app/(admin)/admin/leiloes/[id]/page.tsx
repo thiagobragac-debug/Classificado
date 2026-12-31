@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
 import { imageUrl } from '@/lib/anuncios/storage'
@@ -62,10 +64,12 @@ export default function AdminAuctionLots() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
   const [uploading, setUploading] = useState(false)
   const [historico, setHistorico] = useState<{ lote: string; lot: Lote; lances: LanceDoLote[] | null } | null>(null)
+  const janelaLances = useJanela(!!historico, () => setHistorico(null))
   const [anulando, setAnulando] = useState(false)
 
   // Contato de quem deu o maior lance: só depois de encerrado, para repassar à leiloeira.
@@ -190,6 +194,12 @@ export default function AdminAuctionLots() {
     if (!form.lot_number || !form.title) {
       return showToast('Preencha o número do lote e o título', 'error')
     }
+    // "1" e "01" aparecem no site como o mesmo lote.
+    const numero = (n: string) => n.trim().toUpperCase().replace(/^0+(?=\d)/, '')
+    if (lots.some(l => l.id !== editingId && numero(String(l.lot_number)) === numero(String(form.lot_number)))) {
+      return showToast(`Já existe um lote ${form.lot_number} neste leilão. Use outro número.`, 'error')
+    }
+    if (!(Number(form.min_bid) > 0)) return showToast('Informe o lance inicial, maior que zero.', 'error')
     const video = normalizarVideoDoLote(form.video)
     if (form.video.trim() && !video) {
       return showToast('Vídeo inválido: use o endereço ou ID do YouTube, ou o link direto de um arquivo .mp4 ou .webm.', 'error')
@@ -201,7 +211,7 @@ export default function AdminAuctionLots() {
     }
     const supabase = getSupabase()
     const payload = {
-      lot_number: form.lot_number,
+      lot_number: form.lot_number.trim(),
       title: form.title,
       title_es: form.title_es.trim() || null,
       min_bid: Number(form.min_bid) || 0,
@@ -227,7 +237,7 @@ export default function AdminAuctionLots() {
       } else if (!error) {
         showToast('Nenhum lote foi alterado — verifique suas permissões.', 'error')
       } else {
-        showToast('Erro ao atualizar lote: ' + error.message, 'error')
+        showToast('Erro ao atualizar lote: ' + erroDoBanco(error), 'error')
       }
       return
     }
@@ -241,7 +251,7 @@ export default function AdminAuctionLots() {
       showToast('Lote inserido com sucesso!', 'success')
       loadData() // Reload to fix sorting
     } else {
-      showToast('Erro ao inserir lote: ' + error?.message, 'error')
+      showToast('Erro ao inserir lote: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -258,7 +268,7 @@ export default function AdminAuctionLots() {
         showToast('Imagem carregada com sucesso!', 'success')
       }
     } catch (err) {
-      showToast('Erro ao fazer upload: ' + (err as Error).message, 'error')
+      showToast('Erro ao fazer upload: ' + erroDoBanco(err as Error), 'error')
     } finally {
       setUploading(false)
     }
@@ -277,7 +287,7 @@ export default function AdminAuctionLots() {
         if (url) setForm(prev => ({ ...prev, images: [...prev.images, url] }))
       }
     } catch (err) {
-      showToast('Erro ao enviar foto: ' + (err as Error).message, 'error')
+      showToast('Erro ao enviar foto: ' + erroDoBanco(err as Error), 'error')
     } finally {
       campo.value = ''
       setUploading(false)
@@ -301,7 +311,7 @@ export default function AdminAuctionLots() {
     } else if (!error) {
       showToast('Nenhum lote foi excluído — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro ao excluir: ' + error.message, 'error')
+      showToast('Erro ao excluir: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -319,7 +329,7 @@ export default function AdminAuctionLots() {
           <h1 className="adm-page-title">Gestão de Lotes: {auction?.title}</h1>
           <p className="adm-page-sub">{new Date(auction?.date as string).toLocaleString('pt-BR')} • {lots.length} {lots.length === 1 ? 'Lote cadastrado' : 'Lotes cadastrados'}</p>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {Object.keys(contatos).length > 0 && <button className="adm-btn adm-btn--outline" onClick={baixarContatos}>Baixar contatos para a leiloeira</button>}
           <button className="adm-btn adm-btn--outline" onClick={loadData}>Atualizar lances</button>
           <button className="adm-btn adm-btn--primary" onClick={openNew}>
@@ -357,13 +367,14 @@ export default function AdminAuctionLots() {
                     </div>
                   </td>
                   <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px', maxWidth: 'clamp(92px, 26vw, 372px)' }}>
                       <img src={imageUrl(lot.image, 'https://placehold.co/100x100?text=Sem+Foto')} alt="" style={{ width: '60px', height: '60px', borderRadius: '6px', objectFit: 'cover' }} />
-                      <div>
+                      <div style={{ flex: '1 1 90px', minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                         <div style={{ fontWeight: 600 }}>{lot.title}</div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginTop: '4px', maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginTop: '4px', maxWidth: '300px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                           {lot.description || 'Sem descrição'}
                         </div>
+                        {lot.current_bid > 0 && <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ marginTop: '6px' }} onClick={() => verLances(lot)}>Ver lances</button>}
                       </div>
                     </div>
                   </td>
@@ -397,7 +408,6 @@ export default function AdminAuctionLots() {
                             <div style={{ color: 'var(--adm-text-muted)' }}>{contatos[lot.id].avisadoEm ? 'Avisado por e-mail' : 'Aviso por e-mail pendente'}</div>
                           </div>
                         )}
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ marginTop: '6px' }} onClick={() => verLances(lot)}>Ver lances</button>
                       </div>
                     ) : (
                       <span style={{ color: 'var(--adm-text-muted)' }}>Sem lances</span>
@@ -422,18 +432,17 @@ export default function AdminAuctionLots() {
 
       {historico && (
         <div className="adm-overlay open" onClick={(e) => e.target === e.currentTarget && setHistorico(null)}>
-          <div className="adm-modal" role="dialog" aria-modal="true" aria-label={`Lances do lote ${historico.lote}`} style={{ maxWidth: '560px' }}>
+          <div ref={janelaLances} className="adm-modal" role="dialog" aria-modal="true" aria-label={`Lances do lote ${historico.lote}`} style={{ maxWidth: '560px' }}>
             <h3 className="adm-modal-title">Lances do lote {historico.lote}</h3>
             <div style={{ maxHeight: '60vh', overflowY: 'auto', margin: '16px 0' }}>
               {!historico.lances ? <p>Carregando...</p> : historico.lances.length === 0 ? <p>Nenhum lance registrado.</p> : (
                 <table className="adm-table" style={{ minWidth: 0 }}>
-                  <thead><tr><th>Valor</th><th>Quem deu</th><th>Quando</th><th>Ação</th></tr></thead>
+                  <thead><tr><th>Valor</th><th>Quem deu e quando</th><th>Ação</th></tr></thead>
                   <tbody>
                     {historico.lances.map(l => (
                       <tr key={l.id}>
                         <td>R$ {l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                        <td>{l.nome}</td>
-                        <td>{new Date(l.quando).toLocaleString('pt-BR')}</td>
+                        <td style={{ overflowWrap: 'anywhere' }}>{l.nome}<div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>{new Date(l.quando).toLocaleString('pt-BR')}</div></td>
                         <td><button className="adm-btn adm-btn--sm adm-btn--outline" disabled={anulando} aria-label={`Anular o lance de R$ ${l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`} onClick={() => anularLance(l)}>Anular</button></td>
                       </tr>
                     ))}
@@ -448,7 +457,7 @@ export default function AdminAuctionLots() {
 
       {isModalOpen && (
         <div className="adm-overlay open" onClick={(e) => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '800px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '800px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--adm-accent-pale)', color: 'var(--adm-accent)', display: 'grid', placeItems: 'center' }}>

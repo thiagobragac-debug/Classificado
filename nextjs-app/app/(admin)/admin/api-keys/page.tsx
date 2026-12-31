@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getSupabase } from '@/lib/supabase'
@@ -34,6 +36,7 @@ export default function AdminApiKeys() {
   const { confirm } = useConfirm()
   const [keys, setKeys] = useState<ChaveDeApi[]>([])
   const [newToken, setNewToken] = useState<string | null>(null) // Token shown once after creation
+  const janelaToken = useJanela(!!newToken)
   const [loading, setLoading] = useState(true)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -46,6 +49,7 @@ export default function AdminApiKeys() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   // BUG CORRIGIDO (auditoria de segurança, 2026-08-30): o formulário nunca
   // enviava expires_at, então toda chave nascia com expiração nula — perpétua
   // na prática, mesmo a coluna e a checagem de expiração já existindo
@@ -140,7 +144,7 @@ export default function AdminApiKeys() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma chave gerada"
       // sem nenhum aviso — indistinguível de base vazia.
-      showToast('Erro ao carregar chaves: ' + error.message, 'error')
+      showToast('Erro ao carregar chaves: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -154,7 +158,7 @@ export default function AdminApiKeys() {
       supabase.from('api_keys').select('*', { count: 'exact', head: true }).gte('created_at', today.toISOString()),
     ])
     const firstError = [r1, r2, r3].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     setCounts({ ativos: r1.count || 0, revogadas: r2.count || 0, hoje: r3.count || 0 })
   }
 
@@ -167,7 +171,7 @@ export default function AdminApiKeys() {
     } else if (!error) {
       showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -194,7 +198,7 @@ export default function AdminApiKeys() {
     // handleToggleStatus/handleDelete, que faltava aqui.
     const { data, error } = await supabase.from('api_keys').update({ expires_at: novoValor }).eq('id', id).select()
     if (error) {
-      showToast('Erro ao renovar: ' + error.message, 'error')
+      showToast('Erro ao renovar: ' + erroDoBanco(error), 'error')
       return
     }
     if (!data || data.length === 0) {
@@ -222,7 +226,7 @@ export default function AdminApiKeys() {
     } else if (!error) {
       showToast('Nenhuma chave foi excluída — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro ao excluir: ' + error.message, 'error')
+      showToast('Erro ao excluir: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -276,7 +280,7 @@ export default function AdminApiKeys() {
       else loadKeys()
       loadCounts()
     } else {
-      showToast('Erro: ' + error?.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
   const [salvar, salvando] = useUmaVez(handleSave)
@@ -294,7 +298,7 @@ export default function AdminApiKeys() {
           <h1 className="adm-page-title">Chaves de API REST</h1>
           <p className="adm-page-sub">Gerencie tokens de acesso para integrações e parceiros.</p>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
           <Link href="/admin/api-keys/usage" className="adm-btn adm-btn--outline">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             Dashboard de Uso
@@ -431,7 +435,7 @@ export default function AdminApiKeys() {
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={e => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             {/* 1. FIXED HEADER */}
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -520,7 +524,7 @@ export default function AdminApiKeys() {
       {/* ─── Token Reveal Modal (shown ONCE after key creation) ─── */}
       {newToken && (
         <div className="adm-overlay" style={{ display: 'flex' }}>
-          <div className="adm-modal" style={{ maxWidth: '560px', width: '100%', padding: 0, overflow: 'hidden' }}>
+          <div ref={janelaToken} className="adm-modal" style={{ maxWidth: '560px', width: '100%', padding: 0, overflow: 'hidden' }}>
             {/* Header */}
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)', display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#dcfce7', color: '#16a34a', display: 'grid', placeItems: 'center', flexShrink: 0 }}>

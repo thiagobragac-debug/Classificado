@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
@@ -31,6 +33,7 @@ export default function AdminInstitutionalPages() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [form, setForm] = useState({
     id: '',
     title: '',
@@ -68,7 +71,7 @@ export default function AdminInstitutionalPages() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma página
       // encontrada" sem nenhum aviso — indistinguível de base vazia.
-      showToast('Erro ao carregar páginas: ' + error.message, 'error')
+      showToast('Erro ao carregar páginas: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -124,7 +127,7 @@ export default function AdminInstitutionalPages() {
     } else if (!error) {
       showToast('Nenhuma página foi excluída — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro ao excluir: ' + error.message, 'error')
+      showToast('Erro ao excluir: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -167,7 +170,7 @@ export default function AdminInstitutionalPages() {
 
     const { data, error } = await supabase.from('institutional_pages').upsert(payload).select()
     if (error) {
-      showToast('Erro ao salvar página: ' + error.message, 'error')
+      showToast('Erro ao salvar página: ' + erroDoBanco(error), 'error')
     } else if (!data || data.length === 0) {
       showToast('Nenhuma página foi salva — verifique suas permissões.', 'error')
     } else {
@@ -296,7 +299,7 @@ export default function AdminInstitutionalPages() {
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={e => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '800px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '800px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--adm-accent-pale)', color: 'var(--adm-accent)', display: 'grid', placeItems: 'center' }}>

@@ -1,7 +1,7 @@
 .anunciarLayout { max-width: 820px; margin: 0 auto; padding: 2rem 1rem 2rem; }
 .limitBanner { display: flex; align-items: center; gap: 1rem; background: linear-gradient(135deg, rgba(239, 68, 68, .15), rgba(239, 68, 68, .06)); border: 1px solid rgba(239, 68, 68, .35); border-radius: 14px; padding: 1.1rem 1.4rem; margin-bottom: 2rem; animation: fadeIn .4s ease; }
 .limitBanner p { margin: 0; font-size: .95rem; color: var(--clr-text); }
-.limitBanner a { color: var(--clr-accent); font-weight: 700; text-decoration: underline; white-space: nowrap; }
+.limitBanner a { color: var(--clr-accent-dark); font-weight: 700; text-decoration: underline; white-space: nowrap; }
 .stepProgress { 
   display: flex; 
   margin-bottom: 0.5rem; 
@@ -89,20 +89,20 @@ input[type="checkbox"]:checked + .toggleSwitchSm { background-color: var(--clr-a
 input[type="checkbox"]:checked + .toggleSwitchSm::after { transform: translateX(14px); }
 
 @media (max-width: 800px) { .formGrid4 { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 600px) { .formGrid64, .formGrid3, .formGrid4 { grid-template-columns: 1fr; } .colFull { grid-column: 1; } .stepLabel { display: none; } }
+@media (max-width: 600px) { .formGrid64, .formGrid3, .formGrid4 { grid-template-columns: minmax(0, 1fr); } .colFull { grid-column: 1; } .stepLabel { display: none; } }
 
 /* New Refactored Styles */
 .inputLabel { display: block; font-weight: 700; font-size: 0.8rem; color: var(--clr-muted); margin-bottom: 0.6rem; text-transform: uppercase; }
 .inputLabel span { color: #ef4444; }
 .errorText { color: #ef4444; font-size: 0.8rem; margin-top: 0.4rem; display: block; }
-.labelRow { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.labelRow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.5rem; }
 .labelRow .inputLabel { margin-bottom: 0.6rem; }
 .charCounter { font-size: 0.75rem; color: var(--clr-muted); font-weight: 600; white-space: nowrap; }
 .sectionSubHeader { font-size: 1.05rem; font-weight: 800; margin: 0 0 1.2rem 0; }
 .divider { margin-top: 0.5rem; padding-top: 2rem; border-top: 1px solid rgba(0,0,0,0.05); }
 
 /* Switch Acessível */
-.switchContainer { display: flex; justify-content: flex-start; gap: 0.75rem; align-items: flex-end; margin-bottom: 0.6rem; }
+.switchContainer { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.25rem 0.75rem; align-items: flex-end; margin-bottom: 0.6rem; }
 .switchContainer .inputLabel { margin-bottom: 0; }
 .switchContainer .negotiateToggleInline { margin-bottom: 0; }
 .toggleInput { opacity: 0; width: 0; height: 0; position: absolute; }
@@ -140,7 +140,7 @@ input[type="checkbox"]:checked + .toggleSwitchSm::after { transform: translateX(
 @media (max-width: 640px) {
   .stepProgress { background: #fff; }
   .stepItem { padding-inline: .5rem; min-width: 0; }
-  .stepItem[aria-current] { flex: 0 0 auto; gap: .4rem; font-size: .9rem; }
+  .stepItem[aria-current] { flex: 0 1 auto; gap: .4rem; font-size: .9rem; }
   .stepItem[aria-current] .stepLabel { display: inline; }
   .formSectionHeader { flex-wrap: wrap; }
   .inputLabel { font-size: 0.875rem; }

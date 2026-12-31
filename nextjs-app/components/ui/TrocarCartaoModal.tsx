@@ -6,6 +6,7 @@ import { Elements } from '@stripe/react-stripe-js'
 import { useAuth } from '@/components/AuthProvider'
 import { useLang } from '@/lib/idioma/lang-context'
 import { formatPrice } from '@/lib/currency'
+import { anoDoCartao, erroNoCartao } from './checkout-modal/validar-cartao'
 import { StripeCartaoForm } from './StripeCartaoForm'
 
 const TEXTOS = {
@@ -120,16 +121,17 @@ export default function TrocarCartaoModal({ onClose, onTrocado }: { onClose: () 
     e.preventDefault()
     if (!config) return
     if (Object.values(c).some(v => !v.trim())) { setErro(t.incompleto); return }
+    const errado = erroNoCartao(c, lang)
+    if (errado) { setErro(errado); return }
     setOcupado(true)
     setErro('')
     try {
-      const ano = parseInt(c.ano, 10)
       const r = await fetch(`https://api.pagar.me/core/v5/tokens?appId=${config.publicKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'card', card: {
           number: c.numero.replace(/\D/g, ''), holder_name: c.nome.trim(),
-          exp_month: parseInt(c.mes, 10), exp_year: ano < 100 ? 2000 + ano : ano, cvv: c.cvv.trim(),
+          exp_month: parseInt(c.mes, 10), exp_year: anoDoCartao(c.ano), cvv: c.cvv.trim(),
         } }),
       })
       const dados = await r.json().catch(() => ({}))

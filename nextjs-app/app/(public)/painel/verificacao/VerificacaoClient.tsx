@@ -308,11 +308,11 @@ export default function VerificacaoClient() {
           <p style={{ color: '#15803d', margin: 0 }}>{t.verifiedDesc}</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '24px', overflowWrap: 'anywhere' }}>
           {/* Opção 1: Gov.br */}
           <div style={{ background: 'white', border: '1px solid #e2e8f0', padding: '24px', borderRadius: '12px' }}>
             <div>
-              <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ margin: '0 0 8px 0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 8px' }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                 Gov.br <span style={{ fontSize: '0.8rem', fontWeight: 500, color: '#64748b' }}>{t.govbrSoon}</span>
               </h3>
@@ -325,8 +325,8 @@ export default function VerificacaoClient() {
           {/* Opção 2: Manual */}
           <div id="verificacao-manual-card" style={{ background: 'white', border: '1px solid #e2e8f0', padding: '24px', borderRadius: '12px', scrollMarginTop: '90px' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between', marginBottom: showManual ? '20px' : '0' }}>
-              <div style={{ flex: '1 1 260px' }}>
-                <h3 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ flex: '1 1 min(100%, 260px)' }}>
+                <h3 style={{ margin: '0 0 8px 0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 8px' }}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                   {t.manualTitle}
                 </h3>

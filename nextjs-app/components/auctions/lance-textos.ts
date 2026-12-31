@@ -11,7 +11,6 @@ import { rotuloLote } from '@/lib/leiloes/rotulo-lote'
 export const TEXTO_LANCE = {
   pt: {
     closeModal: 'Fechar modal',
-    noMedia: 'Sem mídia',
     currentBid: 'LANCE ATUAL',
     lastBid: 'ÚLTIMO LANCE',
     initialBid: 'LANCE INICIAL',
@@ -56,7 +55,6 @@ export const TEXTO_LANCE = {
   },
   es: {
     closeModal: 'Cerrar modal',
-    noMedia: 'Sin contenido multimedia',
     currentBid: 'PUJA ACTUAL',
     lastBid: 'ÚLTIMA PUJA',
     initialBid: 'PUJA INICIAL',

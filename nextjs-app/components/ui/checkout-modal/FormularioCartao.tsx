@@ -43,21 +43,21 @@ export default function FormularioCartao({
           style={{ width: '100%', padding: '14px 16px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
         />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(4.5rem, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
         <div>
-          <label htmlFor={`${prefixo}card-exp-month`} style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardExpiry}</label>
+          <label htmlFor={`${prefixo}card-exp-month`} style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardExpMonth}</label>
           <input
             id={`${prefixo}card-exp-month`} type="text" required inputMode="numeric" maxLength={2} placeholder="MM" autoComplete="cc-exp-month"
             value={cardExpMonth} onChange={e => setCardExpMonth(e.target.value)}
-            style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
+            style={{ width: '100%', padding: '14px 12px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
           />
         </div>
         <div>
-          <label htmlFor={`${prefixo}card-exp-year`} style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>&nbsp;</label>
+          <label htmlFor={`${prefixo}card-exp-year`} style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>{t.cardExpYear}</label>
           <input
             id={`${prefixo}card-exp-year`} type="text" required inputMode="numeric" maxLength={4} placeholder="AAAA" autoComplete="cc-exp-year"
             value={cardExpYear} onChange={e => setCardExpYear(e.target.value)}
-            style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
+            style={{ width: '100%', padding: '14px 12px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
           />
         </div>
         <div>
@@ -65,7 +65,7 @@ export default function FormularioCartao({
           <input
             id={`${prefixo}card-cvv`} type="text" required inputMode="numeric" maxLength={4} placeholder="000" autoComplete="cc-csc"
             value={cardCvv} onChange={e => setCardCvv(e.target.value)}
-            style={{ width: '100%', padding: '10px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
+            style={{ width: '100%', padding: '14px 12px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '10px', background: '#f8fafc', boxSizing: 'border-box' }}
           />
         </div>
       </div>

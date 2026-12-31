@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { getSupabase } from '@/lib/supabase'
 import { sessaoDoJwt } from '@/lib/seguranca/jwt-payload'
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import { useLang } from '@/lib/idioma/lang-context'
 
 interface ResetPasswordFormProps {
@@ -141,7 +142,8 @@ export function ResetPasswordForm({ origem, destino, onSetAlert, onSuccess, onBa
       // página manualmente, com a sessão de recuperação ainda válida e sem
       // uso nesse meio tempo.
       console.error('[ResetPassword] Erro ao redefinir senha:', (err as Error).message)
-      const msg = (err as Error)?.message?.toLowerCase?.().includes('different from the old password')
+      const msg = semConexao(err) ? TEXTO_SEM_CONEXAO[lang]
+        : (err as Error)?.message?.toLowerCase?.().includes('different from the old password')
         ? t('auth_reset_error_same_password')
         : t('auth_reset_error')
       onSetAlert(msg, 'error')

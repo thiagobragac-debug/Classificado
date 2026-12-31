@@ -19,7 +19,21 @@ export function safeFileExt(fileName: string, fallback = 'jpg'): string {
 // subir o arquivo cru pro Storage — ver comentário na rota pra detalhes e
 // números reais de redução. `folder` e o path final (uid/<folder>/arquivo)
 // são decididos ali, não aqui; esta função só entrega o arquivo autenticado.
-export async function uploadAdImage(file: File, folder = 'draft'): Promise<string | null> {
+/** Com `aoAvancar` usa XMLHttpRequest: fetch não informa quanto já subiu. */
+function enviarFoto(formData: FormData, aoAvancar?: (porcento: number) => void): Promise<Response> {
+  if (!aoAvancar) return fetch('/api/upload-ad-image', { method: 'POST', body: formData });
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload-ad-image');
+    xhr.upload.onprogress = e => { if (e.lengthComputable && e.total > 0) aoAvancar(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => resolve(new Response(xhr.responseText || null, { status: xhr.status }));
+    xhr.onerror = () => reject(new TypeError('Failed to fetch'));
+    xhr.onabort = xhr.onerror;
+    xhr.send(formData);
+  });
+}
+
+export async function uploadAdImage(file: File, folder = 'draft', aoAvancar?: (porcento: number) => void): Promise<string | null> {
   const session = await getSession();
   if (!session) throw new Error('Not authenticated');
 
@@ -28,10 +42,10 @@ export async function uploadAdImage(file: File, folder = 'draft'): Promise<strin
   formData.append('folder', folder);
 
   // 503: o servidor converte uma foto por vez e a fila encheu. Passa em segundos.
-  let res = await fetch('/api/upload-ad-image', { method: 'POST', body: formData });
+  let res = await enviarFoto(formData, aoAvancar);
   for (let i = 1; res.status === 503 && i <= 5; i++) {
     await new Promise(r => setTimeout(r, i * 2000));
-    res = await fetch('/api/upload-ad-image', { method: 'POST', body: formData });
+    res = await enviarFoto(formData, aoAvancar);
   }
   if (!res.ok) {
     if (res.status === 401) throw new Error('Not authenticated');

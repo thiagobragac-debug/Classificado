@@ -147,7 +147,7 @@ export function TurnstileWidget({ onVerify, onExpire, onFalha, onTravou }: Turns
             <button
               type="button"
               onClick={recomecar}
-              style={{ color: 'var(--clr-accent)', fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', font: 'inherit' }}
+              style={{ color: 'var(--clr-accent-dark)', fontWeight: 600, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', font: 'inherit' }}
             >
               {tr.reload}
             </button>
@@ -155,7 +155,7 @@ export function TurnstileWidget({ onVerify, onExpire, onFalha, onTravou }: Turns
           <div>{tr.tip}</div>
           <div>
             {tr.help}{' '}
-            <a href="/institucional?page=ajuda" style={{ color: 'var(--clr-accent)', fontWeight: 600 }}>{tr.helpLink}</a>
+            <a href="/institucional?page=ajuda" style={{ color: 'var(--clr-accent-dark)', fontWeight: 600 }}>{tr.helpLink}</a>
           </div>
         </div>
       )}

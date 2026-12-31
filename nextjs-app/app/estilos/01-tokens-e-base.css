@@ -15,6 +15,7 @@
   /* Accent — Amber Clean */
   --clr-accent:         #F59E0B;
   --clr-accent-dark:    #B45309;
+  --clr-accent-solido:  #BF5508; /* fundo de texto branco: o âmbar claro não dá leitura */
   --clr-accent-pale:    #FFFBEB;
 
   /* Backgrounds — Ultra Clean */

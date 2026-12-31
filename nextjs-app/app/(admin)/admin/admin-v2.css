@@ -17,6 +17,10 @@
   --adm-text:         #0F172A;
   --adm-text-muted:   #475569;
   --adm-text-light:   #64748B;
+  --adm-text-secondary: #475569;
+  --adm-green:        #15803D;
+  --adm-hover:        #F1F5F9;
+  --adm-primary:      #15803D;
   
   --adm-accent:       #15803D;
   --adm-accent-dark:  #166534;
@@ -500,6 +504,7 @@ table.adm-table {
 .adm-overlay {
   position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 200;
   display: none; align-items: center; justify-content: center;
+  padding: 12px;
   backdrop-filter: blur(8px);
 }
 .adm-overlay.open { display: flex; }
@@ -641,3 +646,16 @@ table.adm-table {
   border-left: 1px solid var(--adm-border);
   padding-left: 20px;
 }
+@media (max-width: 768px) {
+  .adm-bulk-bar { left: 12px; right: 12px; bottom: 12px; transform: none; animation: none; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; border-radius: 16px; }
+  .adm-bulk-actions { flex-wrap: wrap; border-left: 0; padding-left: 0; }
+  .adm-bulk-actions .adm-btn { flex: 1 1 auto; justify-content: center; }
+  /* Janelas: campos um embaixo do outro. */
+  .adm-modal { padding: 20px 16px; }
+  .adm-modal > div { padding-inline: 16px !important; }
+  .adm-modal [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .adm-modal-footer { flex-wrap: wrap; }
+  /* Mensagem aberta dentro de uma tabela que rola para o lado: fica na largura da tela. */
+  .adm-linha-aberta { position: sticky; left: 12px; width: calc(100vw - 88px); }
+}
+.adm-linha-aberta { white-space: normal; overflow-wrap: anywhere; }

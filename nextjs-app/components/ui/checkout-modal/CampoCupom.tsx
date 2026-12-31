@@ -8,7 +8,7 @@ import type { TRANSLATIONS } from '../checkout-textos'
 type Textos = (typeof TRANSLATIONS)['pt' | 'es']
 
 export default function CampoCupom({
-  couponCode, setCouponCode, couponError, loadingCoupon, coupon, setCoupon, handleApplyCoupon, couponInapplicable, displayCurrency, couponFixedUsdAmount, currencySymbol, recorrente, lang, t,
+  couponCode, setCouponCode, couponError, loadingCoupon, coupon, setCoupon, handleApplyCoupon, couponInapplicable, promoVenceu, displayCurrency, couponFixedUsdAmount, currencySymbol, recorrente, lang, t,
 }: {
   couponCode: string
   setCouponCode: (v: string) => void
@@ -18,6 +18,7 @@ export default function CampoCupom({
   setCoupon: (c: CupomAplicado | null) => void
   handleApplyCoupon: () => void
   couponInapplicable: boolean
+  promoVenceu: boolean
   displayCurrency: string
   couponFixedUsdAmount: number | null
   currencySymbol: string
@@ -50,19 +51,21 @@ export default function CampoCupom({
               {loadingCoupon ? t.couponApplying : t.couponApply}
             </button>
           </div>
-          {couponError && <p style={{ color: '#ef4444', fontSize: '0.8rem', marginTop: '6px' }}>{couponError}</p>}
+          {couponError && <p role="alert" style={{ color: '#b91c1c', fontSize: '0.8rem', marginTop: '6px' }}>{couponError}</p>}
         </>
       ) : (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <div style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 700 }}>{t.couponAppliedPrefix} {coupon.code} {t.couponAppliedSuffix}</div>
+            <div style={{ fontSize: '0.85rem', color: '#047857', fontWeight: 700 }}>{promoVenceu ? `${t.couponAppliedPrefix.replace('✅ ', '')} ${coupon.code}` : `${t.couponAppliedPrefix} ${coupon.code} ${t.couponAppliedSuffix}`}</div>
             {/* BUG CORRIGIDO (RESOLVER PROBLEMA CUPOM): antes sempre
                 mostrava o valor cadastrado em R$ mesmo quando a
                 cobrança é USD e o cupom fixo não tem equivalente em
                 dólar — "cupom aplicado" com um desconto que não era
                 de fato descontado do preço final. */}
             {couponInapplicable ? (
-              <div style={{ fontSize: '0.8rem', color: '#f59e0b' }}>{t.couponNotApplicableCurrency}</div>
+              <div style={{ fontSize: '0.8rem', color: '#b45309' }}>{t.couponNotApplicableCurrency}</div>
+            ) : promoVenceu ? (
+              <div style={{ fontSize: '0.8rem', color: '#475569' }}>{t.couponPromoMelhor}</div>
             ) : (
               <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
                 {t.couponDiscount} {coupon.discount_type === 'percentage' ? `${coupon.discount_value}%` : `${currencySymbol} ${formatCurrencyAmount(displayCurrency === 'BRL' ? coupon.discount_value : (couponFixedUsdAmount ?? coupon.discount_value), lang)}`}

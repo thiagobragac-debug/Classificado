@@ -202,7 +202,7 @@ export function HeroSearchBar() {
 
       <div className="hero-popular-tags" aria-label={tt.popularTagsAria}>
         <span style={{ flexShrink: 0 }}>{t('popular')}</span>
-        <div id="popular-tags" style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden', flexWrap: 'nowrap' }}>
+        <div id="popular-tags" style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'auto hidden', scrollbarWidth: 'none', flexWrap: 'nowrap' }}>
           {(POPULAR_TAGS[lang as 'pt' | 'es'] || POPULAR_TAGS.pt).map((tag) => (
             <button
               key={tag}

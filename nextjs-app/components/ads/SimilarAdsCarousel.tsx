@@ -132,7 +132,7 @@ export function SimilarAdsCarousel({ ads }: { ads: AnuncioSimilar[] }) {
                   style={{ objectFit: 'cover' }} 
                 />
                 {ad.featured && (
-                  <div className="ad-card__category-badge" style={{ position: 'absolute', top: '0.5rem', bottom: 'auto', left: '0.5rem', background: 'var(--clr-accent)', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '1rem', fontSize: '0.75rem', fontWeight: 600, zIndex: 2 }}>
+                  <div className="ad-card__category-badge" style={{ position: 'absolute', top: '0.5rem', bottom: 'auto', left: '0.5rem', background: 'var(--clr-accent-solido)', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '1rem', fontSize: '0.75rem', fontWeight: 600, zIndex: 2 }}>
                     ⭐ {T.featured}
                   </div>
                 )}

@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
@@ -29,6 +31,7 @@ export default function AdminSubcategorias() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({ id: '', category_id: '', name_pt: '', name_es: '', active: true })
 
@@ -59,7 +62,7 @@ export default function AdminSubcategorias() {
       setSubcategories(data)
       if (count !== null) setTotalSubcategories(count)
     } else if (error) {
-      showToast('Erro ao carregar subcategorias: ' + error.message, 'error')
+      showToast('Erro ao carregar subcategorias: ' + erroDoBanco(error), 'error')
     }
 
     setLoading(false)
@@ -73,7 +76,7 @@ export default function AdminSubcategorias() {
       supabase.from('subcategories').select('*', { count: 'exact', head: true }).eq('active', false),
     ])
     const firstError = [adsRes, ativasRes, inativasRes].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     if (adsRes.count) setAdsCount(adsRes.count)
     setCounts({ ativas: ativasRes.count || 0, inativas: inativasRes.count || 0 })
   }
@@ -105,7 +108,7 @@ export default function AdminSubcategorias() {
       } else if (!error) {
         showToast('Nenhuma subcategoria foi alterada — verifique suas permissões.', 'error')
       } else {
-        showToast('Erro: ' + error.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     } else {
       const newSub = { id: finalId, category_id: form.category_id, name_pt: form.name_pt, name_es: form.name_es, active: form.active, sort_order: totalSubcategories + 1 }
@@ -117,7 +120,7 @@ export default function AdminSubcategorias() {
         loadSubcategories()
         loadCounts()
       } else {
-        showToast('Erro: ' + error.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     }
   }
@@ -141,7 +144,7 @@ export default function AdminSubcategorias() {
     } else if (!error) {
       showToast('Nenhuma subcategoria foi alterada — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -165,7 +168,7 @@ export default function AdminSubcategorias() {
     } else if (!error) {
       showToast('Nenhuma subcategoria foi excluída — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -296,7 +299,7 @@ export default function AdminSubcategorias() {
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={(e) => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--adm-accent-pale)', color: 'var(--adm-accent)', display: 'grid', placeItems: 'center' }}>

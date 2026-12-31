@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
@@ -72,6 +74,7 @@ export default function AdminEventos() {
   const [debouncedSearch] = useDebounce(search, 300)
 
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState<FormEvento>(FORM_VAZIO)
   const [uploading, setUploading] = useState(false)
@@ -89,7 +92,7 @@ export default function AdminEventos() {
     if (debouncedSearch) q = q.ilike('title', `%${debouncedSearch}%`)
     const { data, count, error } = await q.order('created_at', { ascending: false }).order('id').range(from, from + pageSize - 1)
     if (error) {
-      showToast('Erro ao carregar eventos: ' + error.message, 'error')
+      showToast('Erro ao carregar eventos: ' + erroDoBanco(error), 'error')
     } else {
       setEventos(data || [])
       if (count !== null) setTotal(count)
@@ -130,7 +133,7 @@ export default function AdminEventos() {
         showToast('Imagem carregada com sucesso!', 'success')
       }
     } catch (err) {
-      showToast('Erro ao fazer upload: ' + (err as Error).message, 'error')
+      showToast('Erro ao fazer upload: ' + erroDoBanco(err as Error), 'error')
     } finally {
       e.target.value = ''
       setUploading(false)
@@ -174,7 +177,7 @@ export default function AdminEventos() {
       : await tabela.insert(payload).select('id')
     setSaving(false)
 
-    if (error) return showToast('Erro ao salvar evento: ' + error.message, 'error')
+    if (error) return showToast('Erro ao salvar evento: ' + erroDoBanco(error), 'error')
     if (!data || data.length === 0) {
       return showToast('Nada foi gravado — verifique permissões ou se o registro ainda existe.', 'error')
     }
@@ -188,7 +191,7 @@ export default function AdminEventos() {
   const handleDelete = async (ev: Evento) => {
     if (!(await confirm(`Excluir "${ev.title}"? O evento sai da agenda e a página dele deixa de existir. Não dá para desfazer.`, 'Excluir evento'))) return
     const { data, error } = await getSupabase().from('eventos').delete().eq('id', ev.id).select('id')
-    if (error) return showToast('Erro ao excluir: ' + error.message, 'error')
+    if (error) return showToast('Erro ao excluir: ' + erroDoBanco(error), 'error')
     if (!data || data.length === 0) {
       return showToast('Nenhum evento foi excluído — verifique permissões ou se o registro ainda existe.', 'error')
     }
@@ -278,7 +281,7 @@ export default function AdminEventos() {
 
       {isModalOpen && (
         <div className="adm-overlay open" onClick={e => { if (e.target === e.currentTarget) setIsModalOpen(false) }}>
-          <div className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="ev-modal-titulo" style={{ maxWidth: '800px' }}>
+          <div ref={janela} className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="ev-modal-titulo" style={{ maxWidth: '800px' }}>
             <h3 id="ev-modal-titulo" className="adm-modal-title">{editingId ? 'Editar Evento' : 'Novo Evento'}</h3>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px' }}>

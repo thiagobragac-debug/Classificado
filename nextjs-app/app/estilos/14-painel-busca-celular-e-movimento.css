@@ -85,7 +85,7 @@
 .ad-breadcrumb-container { position: relative; z-index: 2; }
 .ad-breadcrumb-nav { justify-content: flex-start; margin-bottom: 0; display: flex; align-items: center; }
 .ad-breadcrumb-current { color: white; font-weight: 600; }
-.ad-breadcrumb-actions { margin-left: auto; display: flex; align-items: center; gap: 1rem; }
+.ad-breadcrumb-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .ad-breadcrumb-back { display: flex; align-items: center; gap: 0.35rem; color: rgba(255,255,255,0.9); text-decoration: none; font-size: 0.875rem; font-weight: 600; padding: 0; }
 .ad-main-content { margin-top: -4rem; padding-bottom: 4rem; position: relative; z-index: 10; }
 .ad-gallery-col { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
@@ -116,4 +116,33 @@
   html {
     scroll-behavior: smooth;
   }
+}
+
+/* ── Letra grande no celular ────────────────────────────────────────
+   Com a letra do navegador em 200%, o botão do menu saía da tela e palavras longas eram cortadas.
+   A medida em rem acompanha a letra: só vale quando o espaço fica mesmo pequeno. */
+.site-header { container-type: inline-size; }
+@container (max-width: 15rem) {
+  .header-inner { gap: 6px; padding-inline: 10px; }
+  .header-inner .logo-text { display: none; }
+  .header-inner .btn-anunciar-header { padding: 6px 10px; }
+}
+@media (max-width: 992px) {
+  .login-split.v2 { grid-template-columns: minmax(0, 1fr); }
+  .login-split.v2 .login-banner { container-type: inline-size; }
+  /* O PT/ES fica no canto de cima e cobria a marca. */
+  @container (max-width: 15rem) { .login-banner .logo { margin-top: 56px; } }
+}
+@media (max-width: 600px) {
+  h1, h2, h3 { overflow-wrap: break-word; }
+  .hero-h1 { font-size: min(clamp(2rem, 9vw, 3rem), 11vw); }
+  .section-title { font-size: min(1.75rem, 11vw); }
+  .list-hero-inner > * { max-width: 100%; }
+  .list-hero-title { overflow-wrap: anywhere; }
+  .list-sort-row { flex-wrap: wrap; }
+  .sort-select { max-width: 100%; height: auto; min-height: 36px; }
+  .hero-mini-stat { min-width: 0; overflow-wrap: anywhere; }
+  .btn--lg, .action-column .btn, .ad-mobile-cta-button { max-width: 100%; white-space: normal; }
+  .toggle-btn { min-width: 0; padding-inline: 0.35rem; overflow-wrap: anywhere; }
+  .seller-card-mini { flex-wrap: wrap; overflow-wrap: anywhere; }
 }

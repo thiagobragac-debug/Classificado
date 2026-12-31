@@ -1,6 +1,9 @@
 'use client'
 
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { segurarVoltar } from '@/lib/telas/segurar-saida'
 import { showToast } from '@/lib/toast'
 import { ESTILOS } from './estilos'
 import AbaMarca from './abas/AbaMarca'
@@ -45,6 +48,37 @@ export default function AdminConfiguracoes() {
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [isDirty])
+
+  // O aviso do navegador só vale ao fechar a aba: trocar de tela pelo menu ou voltar também perdia tudo.
+  const { confirm } = useConfirm()
+  const router = useRouter()
+  const sairRef = useRef<() => Promise<boolean>>(async () => true)
+  useEffect(() => { sairRef.current = () => confirm('As mudanças feitas aqui não foram salvas.', 'Sair sem salvar?') })
+  useEffect(() => {
+    if (!isDirty) return
+    const pagina = window.location.pathname
+    let desfazendo = false, saindo = false
+    const aoClicar = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank' || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const url = new URL(a.href, window.location.href)
+      if (url.origin !== window.location.origin || url.pathname === pagina) return
+      e.preventDefault()
+      e.stopPropagation()
+      void sairRef.current().then(sair => { if (sair) { saindo = true; router.push(url.pathname + url.search) } })
+    }
+    document.addEventListener('click', aoClicar, true)
+    const soltar = segurarVoltar(e => {
+      if (saindo) return
+      if (desfazendo) { desfazendo = false; e.stopImmediatePropagation(); return }
+      if (window.location.pathname === pagina) return
+      e.stopImmediatePropagation()
+      desfazendo = true
+      window.history.go(1)
+      void sairRef.current().then(sair => { if (sair) { saindo = true; window.history.back() } })
+    })
+    return () => { document.removeEventListener('click', aoClicar, true); soltar() }
+  }, [isDirty, router])
 
   // Leitura e escrita passam por /api/admin/settings. Antes o painel falava
   // direto com o PostgREST usando a anon key, e como o admin autenticado

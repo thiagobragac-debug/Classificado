@@ -8,6 +8,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { CampoValor } from '@/components/CampoValor'
 import { placeLotBid } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import { useLang } from '@/lib/idioma/lang-context'
 import { formatPrice, getCurrencySymbol } from '@/lib/currency'
 import { stripLabelPrefix } from '@/lib/leiloes/rotulo-lote'
@@ -220,7 +221,12 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
       // guard-clause de lib/supabase.ts:placeLotBid — mapeia pra espanhol
       // quando reconhecida, com fallback pra string crua.
       const msg = err instanceof Error ? err.message : T.bidGenericError;
-      showToast(translateBidError(msg, lang), 'error');
+      showToast(semConexao(err) ? TEXTO_SEM_CONEXAO[lang === 'es' ? 'es' : 'pt'] : translateBidError(msg, lang), 'error');
+      // O preço mudou e a tela não soube: volta para a escolha e busca o valor atual.
+      if (/Lance deve ser de/.test(msg)) {
+        setPendingBid(null);
+        router.refresh();
+      }
     } finally {
       setBidding(false);
     }
@@ -269,7 +275,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
         <div tabIndex={0} style={{ display: 'flex', flexWrap: 'wrap', overflowY: 'auto' }}>
           {/* Media Section */}
-          {!compacto && <div style={{ flex: '1 1 500px', background: '#000', minHeight: 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {!compacto && (lot.video || lot.image) && <div style={{ flex: '1 1 500px', background: '#000', minHeight: 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {lot.video ? (
               ytId ? (
                 // BUG CORRIGIDO (achado de usabilidade, leilões): faltava
@@ -288,10 +294,8 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
               ) : (
                 <video src={lot.video} controls autoPlay style={{ width: '100%', maxHeight: '400px' }}></video>
               )
-            ) : lot.image ? (
-              <FotoDoLote src={lot.image} alt={T.lotPhotoAlt(lot.lot_number, lotTitle)} />
             ) : (
-              <span style={{ color: '#94a3b8' }}>{T.noMedia}</span>
+              <FotoDoLote src={lot.image!} alt={T.lotPhotoAlt(lot.lot_number, lotTitle)} />
             )}
           </div>}
 

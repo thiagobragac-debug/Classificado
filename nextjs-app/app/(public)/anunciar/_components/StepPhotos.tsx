@@ -7,6 +7,7 @@ import styles from '../page.module.css'
 import { AnuncioFormValues } from './schema'
 import { uploadAdImage, uploadAdVideo, getSupabase, getSession } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import { useLang } from '@/lib/idioma/lang-context'
 import type { Lang } from '@/lib/constants'
 
@@ -27,7 +28,9 @@ const TRANSLATIONS = {
     terms: 'Termos de Uso',
     declarationError: 'Marque a declaração para publicar.',
     dropZoneAria: 'Clique ou arraste fotos aqui',
-    uploadingPhotos: (n: number) => `Enviando ${n} foto(s)...`,
+    uploadingPhotos: (n: number) => n === 1 ? 'Enviando 1 foto' : `Enviando ${n} fotos`,
+    photoPreparing: 'preparando a foto',
+    slowHint: 'Pode demorar em internet lenta. Não feche esta página.',
     clickToSelect: 'Clique para selecionar',
     orDrag: 'ou arraste fotos aqui',
     formatsInfo: (max: number) => `JPEG, PNG, WebP — Máximo de ${max} imagens, 10 MB cada`,
@@ -49,7 +52,7 @@ const TRANSLATIONS = {
     back: 'Voltar',
     publishing: 'Publicando...',
     publish: 'Publicar Anúncio',
-    videoTypeError: 'Envie um arquivo de vídeo (mp4 ou webm).',
+    videoTypeError: 'Este formato de vídeo não é aceito. Envie em MP4 ou WebM. Vídeo do iPhone em .MOV precisa ser convertido para MP4 antes.',
     videoSizeError: 'O vídeo deve ter no máximo 50 MB.',
     photoLimitError: (max: number, n: number) => `Seu plano permite ${max} ${max === 1 ? 'foto' : 'fotos'} por anúncio: ${n === 1 ? '1 ficou de fora' : `${n} ficaram de fora`}.`,
     photoTypeError: (n: number) => `${n === 1 ? 'Um arquivo não foi aceito' : `${n} arquivos não foram aceitos`}. Use fotos JPG, PNG ou WebP.`,
@@ -67,7 +70,9 @@ const TRANSLATIONS = {
     terms: 'Términos de Uso',
     declarationError: 'Marca la declaración para publicar.',
     dropZoneAria: 'Haz clic o arrastra fotos aquí',
-    uploadingPhotos: (n: number) => `Subiendo ${n} foto(s)...`,
+    uploadingPhotos: (n: number) => n === 1 ? 'Subiendo 1 foto' : `Subiendo ${n} fotos`,
+    photoPreparing: 'preparando la foto',
+    slowHint: 'Puede demorar con internet lento. No cierres esta página.',
     clickToSelect: 'Haz clic para seleccionar',
     orDrag: 'o arrastra fotos aquí',
     formatsInfo: (max: number) => `JPEG, PNG, WebP — Máximo de ${max} imágenes, 10 MB cada una`,
@@ -89,7 +94,7 @@ const TRANSLATIONS = {
     back: 'Volver',
     publishing: 'Publicando...',
     publish: 'Publicar Anuncio',
-    videoTypeError: 'Envía un archivo de video (mp4 o webm).',
+    videoTypeError: 'Este formato de video no se acepta. Envíalo en MP4 o WebM. Los videos .MOV del iPhone deben convertirse antes a MP4.',
     videoSizeError: 'El video debe tener un máximo de 50 MB.',
     photoLimitError: (max: number, n: number) => `Tu plan permite ${max} ${max === 1 ? 'foto' : 'fotos'} por anuncio: ${n === 1 ? '1 quedó fuera' : `${n} quedaron fuera`}.`,
     photoTypeError: (n: number) => `${n === 1 ? 'Un archivo no fue aceptado' : `${n} archivos no fueron aceptados`}. Usa fotos JPG, PNG o WebP.`,
@@ -173,6 +178,7 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
   const fotos = watch('fotos') || []
   const video = watch('video')
   const [uploadingCount, setUploadingCount] = useState(0)
+  const [porcento, setPorcento] = useState(0)
   const [uploadingVideo, setUploadingVideo] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const { maxPhotos, hasVideo } = usePlanMediaLimits(lang)
@@ -264,7 +270,8 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
       for (const file of toProcess) {
         try {
           const compressed = await compressImage(file)
-          const url = await uploadAdImage(compressed, 'draft')
+          setPorcento(0)
+          const url = await uploadAdImage(compressed, 'draft', setPorcento)
           if (url) {
             // Get latest fotos from form state to avoid race conditions in loop
             const prev = getValues('fotos') || [];
@@ -294,6 +301,12 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
             showToast(tr.photoUnreadable(file.name), 'error')
             continue
           }
+          if (semConexao(err)) {
+            // As que faltam dariam o mesmo erro: um aviso só.
+            showToast(TEXTO_SEM_CONEXAO[lang], 'error')
+            setUploadingCount(0)
+            break
+          }
           console.error('[StepPhotos] Falha ao enviar imagem:', (err as Error).message)
           showToast(tr.photoUploadError(file.name), 'error')
         } finally {
@@ -311,7 +324,7 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
       showToast(tr.loginRequiredForMedia, 'error')
       return
     }
-    if (!file.type.startsWith('video/')) {
+    if (!['video/mp4', 'video/webm'].includes(file.type)) {
       showToast(tr.videoTypeError, 'error')
       return
     }
@@ -328,7 +341,7 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
         showToast(tr.loginRequiredForMedia, 'error')
       } else {
         console.error('[StepPhotos] Falha ao enviar vídeo:', (err as Error).message)
-        showToast(tr.videoUploadError, 'error')
+        showToast(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : tr.videoUploadError, 'error')
       }
     } finally {
       setUploadingVideo(false)
@@ -405,10 +418,13 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
         </div>
         <div>
           {uploadingCount > 0 ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
-              <Loader2 className="animate-spin" size={20} />
-              <strong style={{ color: 'var(--clr-primary)', fontSize: '1.1rem' }}>{tr.uploadingPhotos(uploadingCount)}</strong>
-            </div>
+            <>
+              <div role="status" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
+                <Loader2 className="animate-spin" size={20} />
+                <strong style={{ color: 'var(--clr-primary)', fontSize: '1.1rem' }}>{tr.uploadingPhotos(uploadingCount)}: {porcento < 100 ? `${porcento}%` : tr.photoPreparing}</strong>
+              </div>
+              <p style={{ color: 'var(--clr-text-muted)', fontSize: '0.88rem', margin: '0.5rem 0 0' }}>{tr.slowHint}</p>
+            </>
           ) : (
             <>
               <strong style={{ color: 'var(--clr-primary)', fontSize: '1.1rem' }}>{tr.clickToSelect}</strong> {tr.orDrag}
@@ -455,8 +471,8 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
             {tr.videoLocked} <a href="/planos" target="_blank" rel="noopener" style={{ color: 'var(--clr-primary)', fontWeight: 600 }}>{tr.upgrade}</a>
           </div>
         ) : video ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <video src={video} controls style={{ width: 220, borderRadius: '0.6rem' }} />
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem' }}>
+            <video src={video} controls style={{ width: 220, maxWidth: '100%', borderRadius: '0.6rem' }} />
             <button type="button" className={styles.btnOutline} onClick={removeVideo} style={{ padding: '0.5rem 1rem' }}>{tr.removeVideo}</button>
           </div>
         ) : (
@@ -470,10 +486,13 @@ export function StepPhotos({ onPrev, isSubmitting, jaNoAr }: StepPhotosProps) {
           >
             <input type="file" ref={videoInputRef} accept="video/mp4,video/webm" onChange={e => { const escolhidos = Array.from(e.target.files || []); e.target.value = ''; handleVideoFile(escolhidos) }} style={{ display: 'none' }} />
             {uploadingVideo ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
-                <Loader2 className="animate-spin" size={20} />
-                <strong>{tr.uploadingVideo}</strong>
-              </div>
+              <>
+                <div role="status" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
+                  <Loader2 className="animate-spin" size={20} />
+                  <strong>{tr.uploadingVideo}</strong>
+                </div>
+                <p style={{ color: 'var(--clr-text-muted)', fontSize: '0.88rem', margin: '0.5rem 0 0' }}>{tr.slowHint}</p>
+              </>
             ) : (
               <p style={{ margin: 0, color: 'var(--clr-muted)', fontSize: '0.9rem' }}>
                 <strong style={{ color: 'var(--clr-primary)' }}>{tr.clickChooseVideo}</strong> — {tr.videoFormats}

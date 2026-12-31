@@ -259,7 +259,7 @@ html.is-logged-in .auth-wrapper a[href="login.html"]::after {
 .btn-anunciar-header {
   display: flex; align-items: center; gap: var(--sp-2);
   padding: 8px 18px;
-  background: linear-gradient(135deg, var(--clr-accent) 0%, var(--clr-accent-dark) 100%);
+  background: linear-gradient(135deg, var(--clr-accent-solido) 0%, var(--clr-accent-dark) 100%);
   color: white; border-radius: var(--r-full);
   font-size: var(--fs-sm); font-weight: 700;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);

@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useRef, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase, uploadAdImage } from '@/lib/supabase'
@@ -65,6 +67,7 @@ export default function AdminLeiloes() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => { setIsModalOpen(false); setEditingId(null) })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({
     title: '', 
@@ -151,7 +154,7 @@ export default function AdminLeiloes() {
       supabase.from('auction_events').select('*', { count: 'exact', head: true }).eq('status', 'cancelled'),
     ])
     const firstError = [r1, r2, r3, r4, r5].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     setCounts({ total: r1.count || 0, emAndamento: r2.count || 0, agendados: r3.count || 0, finalizados: r4.count || 0, cancelados: r5.count || 0 })
   }
 
@@ -178,7 +181,7 @@ export default function AdminLeiloes() {
     } else if (!error) {
       showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro ao atualizar status: ' + error.message, 'error')
+      showToast('Erro ao atualizar status: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -286,7 +289,7 @@ export default function AdminLeiloes() {
       } else if (!error) {
         showToast('Nenhum leilão foi atualizado — verifique permissões ou se o registro ainda existe.', 'error')
       } else {
-        showToast('Erro ao atualizar leilão: ' + error.message, 'error')
+        showToast('Erro ao atualizar leilão: ' + erroDoBanco(error), 'error')
       }
       return
     }
@@ -306,7 +309,7 @@ export default function AdminLeiloes() {
       loadAuctions()
       loadCounts()
     } else {
-      showToast('Erro ao criar leilão: ' + error?.message, 'error')
+      showToast('Erro ao criar leilão: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -323,7 +326,7 @@ export default function AdminLeiloes() {
         showToast('Capa carregada com sucesso!', 'success')
       }
     } catch (err) {
-      showToast('Erro ao fazer upload: ' + (err as Error).message, 'error')
+      showToast('Erro ao fazer upload: ' + erroDoBanco(err as Error), 'error')
     } finally {
       loadAuctions()
       setUploading(false)
@@ -371,7 +374,7 @@ export default function AdminLeiloes() {
     } else if (!error) {
       showToast('Nenhum leilão foi atualizado — verifique permissões ou se os registros ainda existem.', 'error')
     } else {
-      showToast('Erro ao atualizar leilões: ' + error.message, 'error')
+      showToast('Erro ao atualizar leilões: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -557,7 +560,7 @@ export default function AdminLeiloes() {
 
       {isModalOpen && (
         <div className="adm-overlay open" onClick={(e) => { if (e.target === e.currentTarget) { setIsModalOpen(false); setEditingId(null) } }}>
-          <div className="adm-modal" style={{ maxWidth: '800px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '800px', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--adm-accent-pale)', color: 'var(--adm-accent)', display: 'grid', placeItems: 'center' }}>
@@ -678,17 +681,12 @@ export default function AdminLeiloes() {
       )}
 
       {selectedIds.length > 0 && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--adm-surface)', border: '1px solid var(--adm-border)',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.1)', padding: '12px 24px',
-          borderRadius: '100px', display: 'flex', alignItems: 'center', gap: '20px', zIndex: 1000
-        }}>
-          <div style={{ fontWeight: 600, color: 'var(--adm-accent)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="adm-bulk-bar" role="region" aria-label="Ações para os selecionados">
+          <div className="adm-bulk-count">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
             {selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', borderLeft: '1px solid var(--adm-border)', paddingLeft: '20px' }}>
+          <div className="adm-bulk-actions">
             <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setSelectedIds([])}>Limpar seleção</button>
             <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleBulkStatusUpdate('live')}>Mover para Ao Vivo</button>
             <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-amber)', borderColor: 'var(--adm-amber)' }} onClick={() => handleBulkStatusUpdate('scheduled')}>Mover para Agendado</button>

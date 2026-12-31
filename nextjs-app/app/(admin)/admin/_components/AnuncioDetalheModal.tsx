@@ -1,5 +1,6 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
 import React, { useEffect, useState } from 'react'
 import { imageUrl } from '@/lib/anuncios/storage'
 import { isSafeExternalUrl } from '@/lib/seguranca/safe-url'
@@ -52,6 +53,7 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
 }) {
   // sanitize-html é pesada: só é baixada quando o detalhe abre.
   const [descricao, setDescricao] = useState('')
+  const janela = useJanela(true, onFechar)
   useEffect(() => {
     let vivo = true
     import('@/lib/seguranca/sanitize').then(m => { if (vivo) setDescricao(m.sanitizeHtml(ad.description)) })
@@ -65,9 +67,8 @@ export default function AnuncioDetalheModal({ ad, categoria, onAprovar, onRecusa
     <div
       className="adm-overlay open"
       onClick={e => { if (e.target === e.currentTarget) onFechar() }}
-      onKeyDown={e => { if (e.key === 'Escape') onFechar() }}
     >
-      <div className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="detalhe-titulo" style={{ maxWidth: '800px' }}>
+      <div ref={janela} className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="detalhe-titulo" style={{ maxWidth: '800px' }}>
         <h3 id="detalhe-titulo" className="adm-modal-title" style={{ marginBottom: '16px' }}>{ad.title_pt}</h3>
 
         {ad.status === 'rejected' && (

@@ -1,5 +1,6 @@
 'use client'
 
+import { erroNoCartao } from './checkout-modal/validar-cartao'
 import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao'
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { documentoValido } from '@/lib/contas/documento'
@@ -416,6 +417,11 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
       setError(t.errCardIncomplete)
       return
     }
+    const errado = erroNoCartao({ numero: cardNumber, mes: cardExpMonth, ano: cardExpYear, cvv: cardCvv }, lang)
+    if (errado) {
+      setError(errado)
+      return
+    }
     setTokenizing(true)
     setError('')
     try {
@@ -440,6 +446,11 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
     }
     if (!cardHolderName || !cardNumber || !cardExpMonth || !cardExpYear || !cardCvv) {
       setError(t.errCardIncomplete)
+      return
+    }
+    const errado = erroNoCartao({ numero: cardNumber, mes: cardExpMonth, ano: cardExpYear, cvv: cardCvv }, lang)
+    if (errado) {
+      setError(errado)
       return
     }
     setTokenizing(true)
@@ -538,7 +549,7 @@ export default function CheckoutModal({ plan, billingCycle = 'monthly', onClose 
           {/* Coupon (step 1 normal, ou na confirmação de troca nativa) */}
           {!initializing && (isNativePlanSwitch || step === 1) && (
             <CampoCupom
-              couponCode={couponCode} setCouponCode={setCouponCode} couponError={couponError} loadingCoupon={loadingCoupon} coupon={coupon} setCoupon={setCoupon} handleApplyCoupon={handleApplyCoupon} couponInapplicable={couponInapplicable} displayCurrency={displayCurrency} couponFixedUsdAmount={couponFixedUsdAmount} currencySymbol={currencySymbol} recorrente={finalPrice > 0 && !promoVenceu} lang={lang} t={t}
+              couponCode={couponCode} setCouponCode={setCouponCode} couponError={couponError} loadingCoupon={loadingCoupon} coupon={coupon} setCoupon={setCoupon} handleApplyCoupon={handleApplyCoupon} couponInapplicable={couponInapplicable} promoVenceu={promoVenceu} displayCurrency={displayCurrency} couponFixedUsdAmount={couponFixedUsdAmount} currencySymbol={currencySymbol} recorrente={finalPrice > 0 && !promoVenceu} lang={lang} t={t}
             />
           )}
 

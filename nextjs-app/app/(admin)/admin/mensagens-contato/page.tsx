@@ -1,5 +1,6 @@
 'use client'
 
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
@@ -77,7 +78,7 @@ export default function AdminMensagensContato() {
       setMessages(data)
       if (count !== null) setTotalFiltered(count)
     } else if (error) {
-      showToast('Erro ao carregar mensagens: ' + error.message, 'error')
+      showToast('Erro ao carregar mensagens: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -90,7 +91,7 @@ export default function AdminMensagensContato() {
       supabase.from('contact_messages').select('*', { count: 'exact', head: true }).eq('status', 'resolved'),
     ])
     const firstError = [r1, r2, r3].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     setTotal(r1.count || 0)
     setPendentes(r2.count || 0)
     setResolvidas(r3.count || 0)
@@ -112,7 +113,7 @@ export default function AdminMensagensContato() {
     } else if (!error) {
       showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro ao atualizar: ' + error.message, 'error')
+      showToast('Erro ao atualizar: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -135,7 +136,7 @@ export default function AdminMensagensContato() {
       loadMessages()
       loadCounts()
     } catch (err) {
-      showToast('Erro: ' + (err as Error).message, 'error')
+      showToast('Erro: ' + erroDoBanco(err as Error), 'error')
     }
     setSendingReplyId(null)
   }
@@ -219,6 +220,7 @@ export default function AdminMensagensContato() {
                   {expandedId === msg.id && (
                     <tr>
                       <td colSpan={6} style={{ background: 'var(--adm-surface-2)', padding: '16px 20px' }} onClick={e => e.stopPropagation()}>
+                      <div className="adm-linha-aberta">
                         <div style={{ whiteSpace: 'pre-wrap', marginBottom: '16px' }}>{msg.message}</div>
 
                         {msg.admin_reply && (
@@ -260,6 +262,7 @@ export default function AdminMensagensContato() {
                             </button>
                           </div>
                         </div>}
+                      </div>
                       </td>
                     </tr>
                   )}

@@ -24,7 +24,7 @@ export default function ListagemPagination({
 
   return (
     <div style={{ marginTop: 'auto', paddingTop: 'var(--sp-10)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--sp-4)', background: 'white', borderRadius: 'var(--r-lg)', border: '1px solid var(--clr-border)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--sp-4)', background: 'white', borderRadius: 'var(--r-lg)', border: '1px solid var(--clr-border)' }}>
         {page === 1 ? (
           <span
             className="btn btn--ghost-dark btn--sm"

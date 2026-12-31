@@ -14,10 +14,12 @@
 .fatos dd a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 /* Ao vivo: quadro vermelho no lugar do "Quando". O ponto branco pulsa. */
 .fatosAoVivo { align-items: center; }
-.fatos > .quadroAoVivo { position: relative; flex: 0 0 auto; padding: 12px 18px 12px 44px; border-radius: 12px; background: #b91c1c; }
+.fatos > .quadroAoVivo { position: relative; flex: 0 1 auto; padding: 12px 18px 12px 44px; border-radius: 12px; background: #b91c1c; }
 .quadroAoVivo::before { content: ''; position: absolute; left: 18px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: #fff; animation: pulsoAoVivo 1.8s ease-out infinite; }
 .quadroAoVivo dt { font-size: 1.25rem; font-weight: 800; line-height: 1.2; text-transform: uppercase; color: #fff; }
-.quadroAoVivo dd { font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
+.quadroAoVivo dd { font-size: 0.875rem; font-weight: 500; text-wrap: balance; }
+/* Com data de término o quadro crescia e espremia o nome da leiloeira até uma letra por linha. */
+.fatosAoVivo > div:not(.quadroAoVivo) { flex: 1 1 0; min-width: 9.5rem; }
 @keyframes pulsoAoVivo { from { box-shadow: 0 0 0 0 rgba(255,255,255,0.6); } to { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
 @media (prefers-reduced-motion: reduce) { .quadroAoVivo::before { animation: none; box-shadow: 0 0 0 4px rgba(255,255,255,0.35); } }
 .catalogo { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 46px; margin-top: 1rem; padding: 0 1.25rem; border: 1px solid var(--clr-primary); border-radius: 99px; background: #fff; color: var(--clr-primary); font-weight: 700; }
@@ -58,5 +60,5 @@
   .fatos { justify-content: flex-start; }
   .fatos > div { flex: 1 1 0; }
   .fatosAoVivo { flex-direction: column; align-items: stretch; gap: 0.75rem; }
-  .fatos.fatosAoVivo > div { flex: none; }
+  .fatos.fatosAoVivo > div { flex: none; min-width: 0; }
 }

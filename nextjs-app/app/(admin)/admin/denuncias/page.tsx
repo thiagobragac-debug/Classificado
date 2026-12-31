@@ -1,5 +1,6 @@
 'use client'
 
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useDebounce } from 'use-debounce'
@@ -126,7 +127,7 @@ export default function AdminDenuncias() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma denúncia
       // encontrada" sem nenhum aviso — indistinguível de fila realmente vazia.
-      showToast('Erro ao carregar denúncias: ' + error.message, 'error')
+      showToast('Erro ao carregar denúncias: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -140,7 +141,7 @@ export default function AdminDenuncias() {
       supabase.from('reports').select('*', { count: 'exact', head: true }).in('status', ['resolved', 'dismissed']),
     ])
     const firstError = [r1, r2, r3, r4].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     setCounts({ total: r1.count || 0, pendentes: r2.count || 0, altaGravidade: r3.count || 0, resolvidas: r4.count || 0 })
   }
 
@@ -159,7 +160,7 @@ export default function AdminDenuncias() {
     } else if (!error) {
       showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro ao atualizar: ' + error.message, 'error')
+      showToast('Erro ao atualizar: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -209,7 +210,7 @@ export default function AdminDenuncias() {
       const encerradas = await encerrarDenuncias(reportIds, 'resolved')
       showToast(`${plural(removidos.length, 'anúncio removido', 'anúncios removidos')} do ar e ${plural(encerradas, 'denúncia encerrada', 'denúncias encerradas')}.`, 'success')
     } catch (err) {
-      showToast('Anúncio removido, mas houve erro ao encerrar a denúncia: ' + (err as Error).message, 'error')
+      showToast('Anúncio removido, mas houve erro ao encerrar a denúncia: ' + erroDoBanco(err as Error), 'error')
     } finally {
       setProcessingId(null)
       setSelectedIds([])
@@ -243,7 +244,7 @@ export default function AdminDenuncias() {
     } else if (!error) {
       showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro ao reverter: ' + error.message, 'error')
+      showToast('Erro ao reverter: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -285,7 +286,7 @@ export default function AdminDenuncias() {
       })
       ids = pendentes.map(r => r.id)
     } catch (err) {
-      return showToast('Erro ao buscar denúncias pendentes: ' + (err as Error).message, 'error')
+      return showToast('Erro ao buscar denúncias pendentes: ' + erroDoBanco(err as Error), 'error')
     }
     if (ids.length === 0) return showToast('Nenhuma denúncia pendente nos filtros atuais.', 'success')
 
@@ -301,7 +302,7 @@ export default function AdminDenuncias() {
       logAdminAction(getSupabase(), status === 'resolved' ? 'report_resolve' : 'report_dismiss', 'report', null, { reportIds: ids })
       showToast(`${plural(n, 'denúncia encerrada', 'denúncias encerradas')}. Nenhum anúncio foi alterado.`, 'success')
     } catch (err) {
-      showToast('Erro ao atualizar denúncias: ' + (err as Error).message, 'error')
+      showToast('Erro ao atualizar denúncias: ' + erroDoBanco(err as Error), 'error')
     } finally {
       setSelectedIds([])
       loadReports()
@@ -566,17 +567,12 @@ export default function AdminDenuncias() {
       </div>
 
       {selectedIds.length > 0 && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--adm-surface)', border: '1px solid var(--adm-border)',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.1)', padding: '12px 24px',
-          borderRadius: '100px', display: 'flex', alignItems: 'center', gap: '20px', zIndex: 1000
-        }}>
-          <div style={{ fontWeight: 600, color: 'var(--adm-accent)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="adm-bulk-bar" role="region" aria-label="Ações para os selecionados">
+          <div className="adm-bulk-count">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
             {selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', borderLeft: '1px solid var(--adm-border)', paddingLeft: '20px' }}>
+          <div className="adm-bulk-actions">
             <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setSelectedIds([])}>Cancelar</button>
             <button className="adm-btn adm-btn--sm adm-btn--danger" onClick={() => handleBulk('remover')}>Remover anúncios</button>
             <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleBulk('encerrar')}>Encerrar sem remover</button>

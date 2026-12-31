@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import RecusaModal from '@/app/(admin)/admin/_components/RecusaModal'
 import React, { useState, useEffect } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
@@ -64,6 +66,13 @@ type Pedido = {
   profiles: { name: string | null; display_name: string | null; phone_whatsapp?: string | null } | null
 }
 
+const MOTIVOS_DOCUMENTO = [
+  'A foto do documento está ilegível. Envie de novo com boa luz e sem reflexo.',
+  'O documento não confere com o nome ou o CPF/CNPJ da conta.',
+  'A selfie não mostra o rosto e o documento juntos.',
+  'O documento está vencido ou incompleto.',
+]
+
 export default function VerificacoesPage() {
   const { confirm } = useConfirm()
   const [requests, setRequests] = useState<Pedido[]>([])
@@ -78,6 +87,9 @@ export default function VerificacoesPage() {
 
   // Modal de documentos
   const [docModal, setDocModal] = useState<Pedido | null>(null)
+  const [recusa, setRecusa] = useState<{ reqId: string; userId: string; name: string } | null>(null)
+  const [recusando, setRecusando] = useState(false)
+  const janelaDocs = useJanela(!!docModal, () => setDocModal(null))
   // O banco guarda o PATH do objeto no bucket privado kyc-docs, não uma URL.
   // Antes o modal usava o valor cru em <img src>, que vinha de getPublicUrl()
   // sobre bucket privado e sempre respondia 403 — nenhum documento aparecia.
@@ -180,9 +192,10 @@ export default function VerificacoesPage() {
     loadCounts()
   }
 
-  const handleReject = async (reqId: string, userId: string, name: string) => {
-    const reason = prompt(`Motivo da rejeição para "${name}" (ex: Documento ilegível):`)
-    if (!reason) return
+  const handleReject = async (reason: string) => {
+    if (!recusa || recusando) return
+    const { reqId, userId } = recusa
+    setRecusando(true)
     // BUG CORRIGIDO (revisão de regras de negócio, 2026-08-25): rejeitar fazia
     // update direto em verification_requests, sem passar por /api/admin/
     // verify-user — profiles.kyc_status (coluna privilegiada, só service_role
@@ -194,7 +207,10 @@ export default function VerificacoesPage() {
     } catch (err) {
       showToast('Erro ao rejeitar: ' + (err as Error).message, 'error')
       return
+    } finally {
+      setRecusando(false)
     }
+    setRecusa(null)
     setDocModal(null)
     loadRequests()
     loadCounts()
@@ -328,7 +344,7 @@ export default function VerificacoesPage() {
                               <button
                                 className="adm-btn adm-btn--outline"
                                 style={{ fontSize: '0.85rem', padding: '6px 14px', color: '#b91c1c', borderColor: '#b91c1c' }}
-                                onClick={() => handleReject(req.id, req.user_id, name)}
+                                onClick={() => setRecusa({ reqId: req.id, userId: req.user_id, name })}
                               >
                                 Recusar
                               </button>
@@ -400,7 +416,7 @@ export default function VerificacoesPage() {
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
           onClick={e => { if (e.target === e.currentTarget) setDocModal(null) }}
         >
-          <div style={{ background: 'var(--adm-surface)', borderRadius: '16px', width: '100%', maxWidth: '820px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }}>
+          <div ref={janelaDocs} style={{ background: 'var(--adm-surface)', borderRadius: '16px', width: '100%', maxWidth: '820px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }}>
             {/* Header */}
             <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--adm-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
@@ -446,7 +462,7 @@ export default function VerificacoesPage() {
                   disparando onError (imagem quebrada) ao mesmo tempo em que a
                   mensagem acima dizia "carregando". */}
               {docUrls !== null ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
                   {[
                     { label: 'CNH / RG — Frente', url: docUrls?.document_front ?? '' },
                     { label: 'CNH / RG — Verso',  url: docUrls?.document_back ?? '' },
@@ -482,7 +498,7 @@ export default function VerificacoesPage() {
                   ))}
                 </div>
               ) : !docUrlsError ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
                   <style jsx>{`
                     @keyframes kycDocSpin { to { transform: rotate(360deg); } }
                     .kyc-doc-spinner {
@@ -511,9 +527,9 @@ export default function VerificacoesPage() {
 
               {/* Actions */}
               {docModal.status === 'pending' ? (
-                <div style={{ display: 'flex', gap: '10px', paddingTop: '20px', borderTop: '1px solid var(--adm-border)', justifyContent: 'flex-end' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', paddingTop: '20px', borderTop: '1px solid var(--adm-border)', justifyContent: 'flex-end' }}>
                   <button
-                    onClick={() => handleReject(docModal.id, docModal.user_id, getUserName(docModal))}
+                    onClick={() => setRecusa({ reqId: docModal.id, userId: docModal.user_id, name: getUserName(docModal) })}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: '8px',
                       padding: '10px 20px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
@@ -541,6 +557,14 @@ export default function VerificacoesPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {recusa && (
+        <RecusaModal
+          titulo={`Recusar a verificação de ${recusa.name}`}
+          explicacao="A pessoa vê este motivo no painel e pode enviar os documentos de novo."
+          motivos={MOTIVOS_DOCUMENTO} enviando={recusando} onRecusar={handleReject} onFechar={() => setRecusa(null)}
+        />
       )}
 
       {/* ── Lightbox: Imagem ampliada ── */}

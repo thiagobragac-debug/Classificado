@@ -1,5 +1,8 @@
 'use client'
 
+import { isSafeExternalUrl } from '@/lib/seguranca/safe-url'
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase, getSession, safeFileExt } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
@@ -74,6 +77,15 @@ type Banner = {
   target_location: string | null
 }
 
+/** Espera no máximo 8 s: na dúvida (site lento), deixa salvar. */
+const imagemAbre = (url: string) => new Promise<boolean>(responder => {
+  const img = new window.Image()
+  img.onload = () => responder(true)
+  img.onerror = () => responder(false)
+  setTimeout(() => responder(true), 8000)
+  img.src = url
+})
+
 export default function AdminBanners() {
   const { confirm } = useConfirm()
   const [banners, setBanners] = useState<Banner[]>([])
@@ -89,6 +101,7 @@ export default function AdminBanners() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   // BUG CORRIGIDO (teste de estresse final, 2026-09-02): trocar a arte
@@ -131,7 +144,7 @@ export default function AdminBanners() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum banner
       // encontrado" sem nenhum aviso — indistinguível de base vazia.
-      showToast('Erro ao carregar banners: ' + error.message, 'error')
+      showToast('Erro ao carregar banners: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -144,7 +157,7 @@ export default function AdminBanners() {
       supabase.from('banners').select('*', { count: 'exact', head: true }).eq('target_type', 'global'),
     ])
     const firstError = [r1, r2, r3].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     setCounts({ ativos: r1.count || 0, inativos: r2.count || 0, globais: r3.count || 0 })
   }
 
@@ -158,11 +171,12 @@ export default function AdminBanners() {
     const { data, error } = await supabase.from('banners').update({ status: newStatus }).eq('id', id).select()
     if (!error && data && data.length > 0) {
       setBanners(banners.map(b => b.id === id ? { ...b, status: newStatus } : b))
+      showToast(newStatus === 'active' ? 'Banner ativado.' : 'Banner desativado.', 'success')
       loadCounts()
     } else if (!error) {
       showToast('Nenhum banner foi alterado — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -203,7 +217,7 @@ export default function AdminBanners() {
     // pra ser diferente aqui (a arte de um banner é tão imutável quanto).
     const { error } = await supabase.storage.from('ad-images').upload(fileName, file, { cacheControl: '31536000', upsert: false })
     if (error) {
-      showToast('Erro no upload: ' + error.message, 'error')
+      showToast('Erro no upload: ' + erroDoBanco(error), 'error')
     } else {
       const { data: { publicUrl } } = supabase.storage.from('ad-images').getPublicUrl(fileName)
       setForm(prev => ({ ...prev, image_url: publicUrl }))
@@ -252,7 +266,7 @@ export default function AdminBanners() {
     } else if (!error) {
       showToast('Nenhum banner foi excluído — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro ao excluir: ' + error.message, 'error')
+      showToast('Erro ao excluir: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -282,10 +296,17 @@ export default function AdminBanners() {
 
   const handleSave = async () => {
     if (!form.name || !form.image_url) return showToast('Preencha o nome e a URL da imagem', 'error')
-    
+    const endereco = (v: string) => isSafeExternalUrl(v) || /^\/[^/\\]/.test(v)
+    const link = form.link_url.trim(), imagem = form.image_url.trim()
+    if (!endereco(imagem)) return showToast('Imagem inválida: escolha um arquivo ou cole um endereço que comece com https://', 'error')
+    if (link && !endereco(link)) return showToast('Link inválido: use um endereço que comece com https://, ou uma página do site, como /planos', 'error')
+    if (imagem !== banners.find(b => b.id === editingId)?.image_url && !(await imagemAbre(imagem))) return showToast('Não conseguimos abrir esta imagem. Confira o endereço ou envie o arquivo.', 'error')
+
     const supabase = getSupabase()
     const payload = {
-      ...form
+      ...form,
+      image_url: imagem,
+      link_url: link,
     }
 
     // Best-effort: só roda depois que a troca foi confirmada persistida
@@ -309,7 +330,7 @@ export default function AdminBanners() {
       } else if (!error) {
         showToast('Nenhum banner foi alterado — verifique suas permissões.', 'error')
       } else {
-        showToast('Erro: ' + error.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     } else {
       const { data, error } = await supabase.from('banners').insert(payload).select().single()
@@ -324,7 +345,7 @@ export default function AdminBanners() {
         loadCounts()
         cleanupPendingDelete()
       } else {
-        showToast('Erro: ' + error?.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     }
   }
@@ -462,7 +483,7 @@ export default function AdminBanners() {
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={e => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             {/* 1. FIXED HEADER */}
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>

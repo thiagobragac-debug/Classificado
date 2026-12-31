@@ -219,9 +219,11 @@
   gap: 1rem;
   margin-bottom: 1.5rem;
 }
+.flexBetween > h3 { min-width: 0; overflow-wrap: anywhere; }
 
 .primaryButton {
-  padding: .7rem 1.4rem;
+  max-width: 100%;
+  padding: .7rem min(1.4rem, 6vw);
   border-radius: .75rem;
   background: var(--clr-primary-mid);
   color: #fff;
@@ -275,7 +277,7 @@
 /* Empty State */
 .emptyState {
   text-align: center;
-  padding: 4rem 2rem;
+  padding: 4rem min(2rem, 6vw);
   background: rgba(255, 255, 255, 0.6);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);

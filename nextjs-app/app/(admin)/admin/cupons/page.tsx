@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
@@ -24,6 +26,7 @@ export default function AdminCupons() {
   const [coupons, setCoupons] = useState<Cupom[]>([])
   const [loading, setLoading] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
 
   const [currentPage, setCurrentPage] = useState(1)
@@ -69,7 +72,7 @@ export default function AdminCupons() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum cupom criado"
       // sem nenhum aviso — indistinguível de base vazia.
-      showToast('Erro ao carregar cupons: ' + error.message, 'error')
+      showToast('Erro ao carregar cupons: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -77,7 +80,7 @@ export default function AdminCupons() {
   async function loadCounts() {
     const supabase = getSupabase()
     const { data, error } = await supabase.from('coupons').select('is_active, valid_until, usage_count, max_uses').limit(5000)
-    if (error) return showToast('Erro ao carregar contadores: ' + error.message, 'error')
+    if (error) return showToast('Erro ao carregar contadores: ' + erroDoBanco(error), 'error')
     const rows = data || []
     const now = new Date()
     const ativas = rows.filter((c: UsoDoCupom) => {
@@ -89,18 +92,26 @@ export default function AdminCupons() {
     setCounts({ total: rows.length, ativas, inativas: rows.length - ativas, totalUsos })
   }
 
-  const handleToggleActive = async (id: string, currentActive: boolean) => {
+  const vencido = (c: { valid_until: string | null }) => !!c.valid_until && new Date(c.valid_until) < new Date()
+  const esgotado = (c: { max_uses: number | null; usage_count: number | null }) => !!c.max_uses && (c.usage_count || 0) >= c.max_uses
+
+  const handleToggleActive = async (cupom: Cupom) => {
+    const { id, is_active: currentActive } = cupom
     const supabase = getSupabase()
     const { data, error } = await supabase.from('coupons').update({ is_active: !currentActive }).eq('id', id).select()
     if (!error && data && data.length > 0) {
       setCoupons(coupons.map(c => c.id === id ? { ...c, is_active: !currentActive } : c))
       loadCounts()
+      if (currentActive) showToast(`Cupom ${cupom.code} desativado.`, 'success')
+      else if (vencido(cupom)) showToast(`Cupom ${cupom.code} ativado, mas continua sem funcionar: está vencido. Toque em Editar e mude a validade.`, 'warning', 7000)
+      else if (esgotado(cupom)) showToast(`Cupom ${cupom.code} ativado, mas continua sem funcionar: os usos acabaram. Toque em Editar e aumente o limite.`, 'warning', 7000)
+      else showToast(`Cupom ${cupom.code} ativado.`, 'success')
     } else if (!error) {
       showToast('Nenhum cupom foi alterado — verifique suas permissões.', 'error')
     } else {
       // GAP CORRIGIDO: erro real do Supabase (rede, etc.) era engolido —
       // a tela ficava com o status antigo sem nenhum aviso ao admin.
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -109,6 +120,7 @@ export default function AdminCupons() {
     const supabase = getSupabase()
     const { data, error } = await supabase.from('coupons').delete().eq('id', id).select()
     if (!error && data && data.length > 0) {
+      showToast('Cupom excluído.', 'success')
       // Excluir pode deixar a página atual com menos itens que o esperado
       // — recarrega de verdade em vez de só remover localmente. Se o cupom
       // excluído era o único item da página atual e não é a primeira
@@ -123,7 +135,7 @@ export default function AdminCupons() {
     } else if (!error) {
       showToast('Nenhum cupom foi excluído — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -158,7 +170,14 @@ export default function AdminCupons() {
   }
 
   const handleSave = async () => {
-    if (!form.code) return showToast('Preencha o código do cupom', 'error')
+    const original = coupons.find(c => c.id === editingId)
+    const codigo = form.code.trim().toUpperCase()
+    if (!codigo) return showToast('Preencha o código do cupom', 'error')
+    if (/\s/.test(codigo)) return showToast('O código do cupom não pode ter espaços', 'error')
+    if (form.max_uses !== '' && !(Number.isInteger(Number(form.max_uses)) && Number(form.max_uses) > 0)) return showToast('O limite de usos precisa ser um número inteiro maior que zero. Deixe vazio para não ter limite.', 'error')
+    const novaValidade = form.valid_until ? new Date(`${form.valid_until}T23:59:59-03:00`) : null
+    // Editar outro campo de um cupom já vencido continua permitido.
+    if (novaValidade && novaValidade < new Date() && (!original?.valid_until || new Date(original.valid_until).getTime() !== novaValidade.getTime())) return showToast('A data de validade já passou. Escolha hoje ou uma data futura.', 'error')
     if (!isFinite(form.discount_value) || form.discount_value <= 0) return showToast('O desconto deve ser maior que zero', 'error')
     // BUG CORRIGIDO: desconto percentual sem teto — um valor > 100 (erro de
     // digitação ou má-fé) gera preço final NEGATIVO no checkout
@@ -179,7 +198,7 @@ export default function AdminCupons() {
 
     const supabase = getSupabase()
     const payload = {
-      code: form.code.toUpperCase(),
+      code: codigo,
       discount_type: form.discount_type,
       discount_value: form.discount_value,
       // Percentual não tem equivalente em moeda — não faz sentido gravar
@@ -210,7 +229,7 @@ export default function AdminCupons() {
         showToast('Cupom atualizado!', 'success')
         loadCounts()
       } else {
-        showToast('Erro: ' + error?.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
       return
     }
@@ -226,7 +245,7 @@ export default function AdminCupons() {
       else loadCoupons()
       loadCounts()
     } else {
-      showToast('Erro: ' + error?.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
   const [salvar, salvando] = useUmaVez(handleSave)
@@ -287,8 +306,8 @@ export default function AdminCupons() {
               ) : coupons.length === 0 ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px' }}>Nenhum cupom criado.</td></tr>
               ) : coupons.map(c => {
-                const expired = c.valid_until && new Date(c.valid_until) < new Date()
-                const maxReached = c.max_uses && c.usage_count >= c.max_uses
+                const expired = vencido(c)
+                const maxReached = esgotado(c)
                 return (
                   <tr key={c.id}>
                     <td><strong style={{ letterSpacing: '1px' }}>{c.code}</strong></td>
@@ -310,20 +329,14 @@ export default function AdminCupons() {
                     </td>
                     <td>
                       {c.is_active && !expired && !maxReached ? <span className="adm-badge adm-badge--green">Ativo</span> :
-                       <span className="adm-badge adm-badge--amber">Inativo</span>}
+                       <span className="adm-badge adm-badge--amber">{!c.is_active ? 'Inativo' : expired ? 'Vencido' : 'Esgotado'}</span>}
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
                         <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => openEdit(c)}>Editar</button>
-                        {/* BUG CORRIGIDO: o rótulo do botão olhava só a coluna
-                            is_active bruta, enquanto o badge de Status ao
-                            lado já considera expirado/esgotado. Um cupom
-                            com is_active=true mas esgotado mostrava
-                            "Inativo" no badge e "Desativar" no botão ao
-                            mesmo tempo — contraditório para quem está lendo
-                            a linha. Agora os dois usam a mesma condição. */}
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleToggleActive(c.id, c.is_active)}>
-                          {c.is_active && !expired && !maxReached ? 'Desativar' : 'Ativar'}
+                        {/* O rótulo diz o que o clique faz (is_active); vencido e esgotado aparecem no Status. */}
+                        <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleToggleActive(c)}>
+                          {c.is_active ? 'Desativar' : 'Ativar'}
                         </button>
                         <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => handleDelete(c.id)}>Excluir</button>
                       </div>
@@ -382,7 +395,7 @@ export default function AdminCupons() {
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={e => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '500px', width: '100%', padding: '24px' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '500px', width: '100%', padding: '24px' }}>
             <h3 className="adm-modal-title" style={{ marginTop: 0 }}>{editingId ? 'Editar Cupom' : 'Criar Novo Cupom'}</h3>
             
             <p style={{ margin: '0 0 16px', padding: '10px 12px', borderRadius: '8px', background: 'var(--adm-surface-2)', fontSize: '0.85rem', color: 'var(--adm-text-secondary)' }}>

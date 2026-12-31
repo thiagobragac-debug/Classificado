@@ -68,6 +68,8 @@ export async function createAd(payload: AdPayload) {
 
 /** O rascunho aberto na tela já foi enviado (por outra aba ou aparelho). */
 export class RascunhoJaEnviado extends Error {}
+/** O rascunho não é da conta que está aberta agora (troca de conta em outra aba) ou foi apagado. */
+export class RascunhoDeOutraConta extends Error {}
 
 /** `soRascunho`: grava apenas se o anúncio ainda for rascunho. */
 export async function updateAd(id: string, payload: AdPayload, soRascunho = false) {
@@ -88,7 +90,10 @@ export async function updateAd(id: string, payload: AdPayload, soRascunho = fals
     .eq('user_id', session.user.id);
   if (soRascunho) gravacao = gravacao.eq('status', 'draft');
   const { data, error } = await gravacao.select().single();
-  if (soRascunho && error?.code === 'PGRST116') throw new RascunhoJaEnviado();
+  if (soRascunho && error?.code === 'PGRST116') {
+    const { data: meu, error: erroMeu } = await getSupabase().from('ads').select('id').eq('id', id).eq('user_id', session.user.id).maybeSingle();
+    throw erroMeu || meu ? new RascunhoJaEnviado() : new RascunhoDeOutraConta();
+  }
   if (error) throw error;
   return data;
 }

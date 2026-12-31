@@ -1,5 +1,6 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
 import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { showToast } from '@/lib/toast'
@@ -12,6 +13,9 @@ import { baixarCsv, montarCsv } from '../_lib/csv'
 // /api/admin/users (status/plan) — ver STATUS_MAP/PLAN_MAP abaixo.
 const STATUS_MAP: Record<string, string> = { 'Ativo': 'active', 'Bloqueado': 'blocked' }
 const PLAN_MAP: Record<string, string> = { 'Premium': 'premium', 'Pro': 'pro', 'Grátis': 'free' }
+
+const SITUACAO_ASSINATURA: Record<string, string> = { active: 'ativa', past_due: 'pagamento atrasado', cancelled: 'cancelada', canceled: 'cancelada', expired: 'vencida', pending: 'aguardando pagamento', free: 'sem assinatura', trialing: 'em teste' }
+const SITUACAO_KYC: Record<string, string> = { approved: 'documentos aprovados', pending: 'documentos em análise', rejected: 'documentos recusados', none: 'nada enviado', not_submitted: 'nada enviado' }
 
 type Usuario = {
   id: string
@@ -68,11 +72,13 @@ export default function AdminUsuarios() {
 
   // Modals state
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
+  const janelaConvite = useJanela(isInviteModalOpen, () => setIsInviteModalOpen(false))
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviting, setInviting] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const [selectedUserForDetails, setSelectedUserForDetails] = useState<Usuario | null>(null)
+  const janelaDetalhes = useJanela(!!selectedUserForDetails, () => setSelectedUserForDetails(null))
   // Exclusão (LGPD): null = fechada; texto = o e-mail digitado para confirmar.
   const [emailExclusao, setEmailExclusao] = useState<string | null>(null)
   useEffect(() => setEmailExclusao(null), [selectedUserForDetails])
@@ -448,7 +454,7 @@ export default function AdminUsuarios() {
                           </div>
                         )}
                         <div>
-                          <div style={{ fontWeight: 600, cursor: 'pointer', color: 'var(--adm-accent)' }} onClick={() => setSelectedUserForDetails(user)}>{user.name || 'Sem nome'}</div>
+                          <button type="button" title="Ver detalhes" style={{ font: 'inherit', fontWeight: 600, cursor: 'pointer', color: 'var(--adm-accent)', background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setSelectedUserForDetails(user)}>{user.name || 'Sem nome'}</button>
                           <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>{user.email || user.phone_whatsapp || 'Sem contato'}</div>
                         </div>
                       </div>
@@ -538,17 +544,12 @@ export default function AdminUsuarios() {
       </div>
 
       {selectedIds.length > 0 && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--adm-surface)', border: '1px solid var(--adm-border)',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.1)', padding: '12px 24px',
-          borderRadius: '100px', display: 'flex', alignItems: 'center', gap: '20px', zIndex: 1000
-        }}>
-          <div style={{ fontWeight: 600, color: 'var(--adm-accent)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="adm-bulk-bar" role="region" aria-label="Ações para os selecionados">
+          <div className="adm-bulk-count">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
             {selectedIds.length} selecionado(s) nesta página
           </div>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', borderLeft: '1px solid var(--adm-border)', paddingLeft: '20px' }}>
+          <div className="adm-bulk-actions">
             <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setSelectedIds([])}>Cancelar</button>
             <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => handleBulkBlock(true)}>Bloquear</button>
             <button className="adm-btn adm-btn--sm adm-btn--primary" style={{ background: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleBulkBlock(false)}>Desbloquear</button>
@@ -562,7 +563,7 @@ export default function AdminUsuarios() {
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           onClick={e => { if (e.target === e.currentTarget) setIsInviteModalOpen(false) }}
         >
-          <div style={{ background: 'var(--adm-surface)', padding: '30px', borderRadius: '12px', width: '400px', maxWidth: '90%' }}>
+          <div ref={janelaConvite} style={{ background: 'var(--adm-surface)', padding: '30px', borderRadius: '12px', width: '400px', maxWidth: '90%' }}>
             <h2 style={{ margin: '0 0 15px 0' }}>Convidar Usuário</h2>
             <p style={{ color: 'var(--adm-text-muted)', marginBottom: '20px', fontSize: '0.9rem' }}>Um e-mail será enviado com um link, válido por 1 hora, para a pessoa criar a senha e entrar.</p>
             
@@ -596,10 +597,10 @@ export default function AdminUsuarios() {
           style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           onClick={e => { if (e.target === e.currentTarget) setSelectedUserForDetails(null) }}
         >
-          <div style={{ background: 'var(--adm-surface)', padding: '30px', borderRadius: '12px', width: '500px', maxWidth: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div ref={janelaDetalhes} style={{ background: 'var(--adm-surface)', padding: 'clamp(16px, 5vw, 30px)', borderRadius: '12px', width: '500px', maxWidth: '94%', maxHeight: '90vh', overflowY: 'auto', overflowWrap: 'anywhere' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h2 style={{ margin: 0 }}>Detalhes do Cadastro</h2>
-              <button style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--adm-text-muted)' }} onClick={() => setSelectedUserForDetails(null)}>
+              <button aria-label="Fechar" style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--adm-text-muted)' }} onClick={() => setSelectedUserForDetails(null)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="24" height="24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -620,7 +621,7 @@ export default function AdminUsuarios() {
               </div>
               
               <div style={{ background: 'var(--adm-bg)', padding: '15px', borderRadius: '8px', border: '1px solid var(--adm-border)' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '15px' }}>
                   <div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>Email</div>
                     <div style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -648,14 +649,14 @@ export default function AdminUsuarios() {
                   <div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>Localização</div>
                     <div style={{ fontWeight: 500 }}>
-                      {[selectedUserForDetails.city, selectedUserForDetails.state, selectedUserForDetails.country].filter(Boolean).join(', ') || '-'}
+                      {[selectedUserForDetails.city, selectedUserForDetails.state, normalizeCountry(selectedUserForDetails.country) || selectedUserForDetails.country].filter(Boolean).join(', ') || '-'}
                     </div>
                   </div>
                   <div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>Plano e Assinatura</div>
                     <div style={{ fontWeight: 500 }}>
                       {selectedUserForDetails.plan || 'Grátis'} 
-                      {selectedUserForDetails.subscription_status && ` (${selectedUserForDetails.subscription_status})`}
+                      {selectedUserForDetails.subscription_status && ` (${SITUACAO_ASSINATURA[selectedUserForDetails.subscription_status] || selectedUserForDetails.subscription_status})`}
                     </div>
                   </div>
                   <div>
@@ -668,7 +669,7 @@ export default function AdminUsuarios() {
                     <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>Selo KYC (Identidade)</div>
                     <div style={{ fontWeight: 500 }}>
                       {selectedUserForDetails.verified ? <span style={{ color: 'var(--adm-green)' }}>Verificado</span> : <span style={{ color: 'var(--adm-text-muted)' }}>Não verificado</span>}
-                      {selectedUserForDetails.kyc_status && ` [${selectedUserForDetails.kyc_status}]`}
+                      {selectedUserForDetails.kyc_status && ` (${SITUACAO_KYC[selectedUserForDetails.kyc_status] || selectedUserForDetails.kyc_status})`}
                     </div>
                   </div>
                   <div>

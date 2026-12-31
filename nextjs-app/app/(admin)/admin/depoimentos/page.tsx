@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { useUmaVez } from '@/lib/hooks/useUmaVez'
@@ -24,6 +26,7 @@ export default function AdminDepoimentos() {
 
   // Modal State
   const [showModal, setShowModal] = useState(false)
+  const janela = useJanela(showModal, () => setShowModal(false))
   const [editingId, setEditingId] = useState<number | null>(null)
   
   // Form State
@@ -59,7 +62,7 @@ export default function AdminDepoimentos() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum depoimento
       // cadastrado" sem nenhum aviso — indistinguível de base vazia.
-      showToast('Erro ao carregar depoimentos: ' + error.message, 'error')
+      showToast('Erro ao carregar depoimentos: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -117,7 +120,7 @@ export default function AdminDepoimentos() {
       // (ex.: RLS bloqueando silenciosamente) — a UI mostrava sucesso sem
       // ter gravado nada no banco.
       const { data, error } = await supabase.from('testimonials').update(payload).eq('id', editingId).select()
-      if (error) showToast('Erro ao atualizar: ' + error.message, 'error')
+      if (error) showToast('Erro ao atualizar: ' + erroDoBanco(error), 'error')
       else if (!data || data.length === 0) showToast('Nenhum depoimento foi alterado — verifique suas permissões.', 'error')
       else {
         showToast('Atualizado com sucesso!', 'success')
@@ -126,7 +129,7 @@ export default function AdminDepoimentos() {
       }
     } else {
       const { error } = await supabase.from('testimonials').insert([payload])
-      if (error) showToast('Erro ao criar: ' + error.message, 'error')
+      if (error) showToast('Erro ao criar: ' + erroDoBanco(error), 'error')
       else {
         showToast('Criado com sucesso!', 'success')
         loadTestimonials()
@@ -141,7 +144,7 @@ export default function AdminDepoimentos() {
     if (!(await confirm('Deseja realmente apagar este depoimento?'))) return
     const supabase = getSupabase()
     const { data, error } = await supabase.from('testimonials').delete().eq('id', id).select()
-    if (error) showToast('Erro ao deletar: ' + error.message, 'error')
+    if (error) showToast('Erro ao deletar: ' + erroDoBanco(error), 'error')
     else if (!data || data.length === 0) showToast('Nenhum depoimento foi excluído — verifique suas permissões.', 'error')
     else {
       setTestimonials(testimonials.filter(t => t.id !== id))
@@ -270,8 +273,8 @@ export default function AdminDepoimentos() {
       </div>
 
       {showModal && (
-        <div className="adm-modal-overlay" onClick={handleCloseModal}>
-          <div className="adm-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <div className="adm-overlay open" onClick={handleCloseModal}>
+          <div ref={janela} className="adm-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             {/* 1. FIXED HEADER */}
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>

@@ -192,7 +192,7 @@
      os selos (bem mais larga que qualquer celular), estourando a página
      inteira mesmo com overflow:hidden (que só esconde o VISUAL, não
      reduz a largura calculada da caixa). min-width:0 permite encolher de
-     verdade; overflow:hidden continua cortando os selos que não cabem. */
+     verdade; os selos que não cabem aparecem arrastando para o lado. */
   min-width: 0;
 }
 .hero-popular-tags > span { font-size: var(--fs-xs); color: var(--clr-text-light); font-weight: 500; }

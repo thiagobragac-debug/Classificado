@@ -1,3 +1,5 @@
+import { anoDoCartao } from './validar-cartao'
+
 export interface Cartao { cardHolderName: string; cardNumber: string; cardExpMonth: string; cardExpYear: string; cardCvv: string }
 
 /** Asaas: o cartão passa pela nossa rota (que não grava nem registra) e volta como token. */
@@ -21,7 +23,7 @@ export async function tokenizarAsaas({ accessToken, cartao, endereco, doc, phone
         holderName: cardHolderName,
         number: cardNumber.replace(/\s/g, ''),
         expMonth: cardExpMonth,
-        expYear: cardExpYear,
+        expYear: String(anoDoCartao(cardExpYear)),
         cvv: cardCvv,
       },
       billingAddress: endereco,
@@ -48,7 +50,7 @@ export async function tokenizarPagarme(publicKey: string, cartao: Cartao, erro: 
         number: cardNumber.replace(/\s/g, ''),
         holder_name: cardHolderName,
         exp_month: parseInt(cardExpMonth, 10),
-        exp_year: parseInt(cardExpYear, 10),
+        exp_year: anoDoCartao(cardExpYear),
         cvv: cardCvv,
       },
     }),

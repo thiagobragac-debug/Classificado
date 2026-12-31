@@ -209,7 +209,7 @@
    ProfileTab.tsx) pra viabilizar o colapso pra 1 coluna no mobile. */
 .profile-two-col { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 @media (max-width: 900px) {
-  .profile-two-col { grid-template-columns: 1fr; }
+  .profile-two-col { grid-template-columns: minmax(0, 1fr); }
 }
 /* BUG CORRIGIDO (varredura cruzada de cenários): #tc-toast-container só
    tinha `right: 24px` (sem `left`) e .tc-toast tinha `min-width: 240px` /

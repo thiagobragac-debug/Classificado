@@ -10,7 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 import dynamic from 'next/dynamic'
 
-import { createAd, updateAd, RascunhoJaEnviado, deleteAdImages, deleteAdVideo } from '@/lib/supabase'
+import { createAd, updateAd, RascunhoDeOutraConta, RascunhoJaEnviado, deleteAdImages, deleteAdVideo } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useLang } from '@/lib/idioma/lang-context'
@@ -92,6 +92,7 @@ const TRANSLATIONS = {
     draftPermError: 'Erro de permissão no rascunho. Reiniciando novo.',
     almostThere: 'Quase lá! Faça login ou cadastre-se para publicar seu anúncio.',
     submitSuccess: 'Anúncio enviado com sucesso!',
+    otherAccount: 'Este rascunho não é da conta aberta agora. Você pode ter entrado com outra conta em outra aba, ou o rascunho foi apagado. Nada foi enviado.',
     alreadySent: 'Este anúncio já foi enviado em outra aba ou aparelho, e as mudanças feitas aqui não foram salvas. Para alterar, abra Meus Anúncios e toque em Editar.',
     submitError: 'Erro ao publicar o anúncio. Tente novamente.',
     draftLimitError: 'Você já tem muitos rascunhos guardados, então este não está sendo salvo. Exclua os que não usa em Meus Anúncios ou envie este anúncio agora.',
@@ -123,6 +124,7 @@ const TRANSLATIONS = {
     draftPermError: 'Error de permiso en el borrador. Reiniciando uno nuevo.',
     almostThere: '¡Ya casi! Inicia sesión o regístrate para publicar tu anuncio.',
     submitSuccess: '¡Anuncio enviado con éxito!',
+    otherAccount: 'Este borrador no es de la cuenta abierta ahora. Quizás entraste con otra cuenta en otra pestaña, o el borrador fue eliminado. No se envió nada.',
     alreadySent: 'Este anuncio ya se envió en otra pestaña o dispositivo, y los cambios hechos aquí no se guardaron. Para modificarlo, abre Mis Anuncios y toca Editar.',
     submitError: 'Error al publicar el anuncio. Inténtalo de nuevo.',
     draftLimitError: 'Ya tienes muchos borradores guardados, así que este no se está guardando. Elimina los que no uses en Mis Anuncios o envía este anuncio ahora.',
@@ -466,10 +468,10 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             setSaveStatus('idle')
           }
         } catch (e) {
-          if (e instanceof RascunhoJaEnviado) {
+          if (e instanceof RascunhoJaEnviado || e instanceof RascunhoDeOutraConta) {
             jaEnviadoRef.current = true
             setSaveStatus('idle')
-            showToast(tr.alreadySent, 'error')
+            showToast(e instanceof RascunhoDeOutraConta ? tr.otherAccount : tr.alreadySent, 'error')
             return
           }
           // GAP CORRIGIDO (achado de usabilidade #3): a mensagem crua do
@@ -604,7 +606,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       // Limites do plano (gatilho enforce_ad_media_plan_limits): dizer o que fazer.
       const limiteFotos = /permite ate (\d+) fotos/.exec((err as Error)?.message || '')
       showToast(
-        err instanceof RascunhoJaEnviado ? tr.alreadySent
+        err instanceof RascunhoDeOutraConta ? tr.otherAccount
+          : err instanceof RascunhoJaEnviado ? tr.alreadySent
           : semConexao(err) ? TEXTO_SEM_CONEXAO[lang]
           : /anuncios em analise atingido/.test((err as Error)?.message || '') ? tr.pendingLimitError
           : /novos por dia atingido/.test((err as Error)?.message || '') ? tr.dailyLimitError

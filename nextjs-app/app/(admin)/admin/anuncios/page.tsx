@@ -1,5 +1,7 @@
 'use client'
 
+import { normalizeCountry } from '@/lib/local/geo-utils'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { useDebounce } from 'use-debounce'
 import { getSupabase } from '@/lib/supabase'
@@ -137,7 +139,7 @@ export default function AdminAnuncios() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "0 anúncios" sem
       // nenhum aviso — indistinguível de base realmente vazia.
-      showToast('Erro ao carregar anúncios: ' + error.message, 'error')
+      showToast('Erro ao carregar anúncios: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -161,7 +163,7 @@ export default function AdminAnuncios() {
       supabase.from('ads').select('*', { count: 'exact', head: true }).eq('status', 'rejected'),
     ])
     const firstError = [r1, r2, r3, r4].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     setCounts({ total: r1.count || 0, ativos: r2.count || 0, pendentes: r3.count || 0, rejeitados: r4.count || 0 })
   }
 
@@ -169,7 +171,7 @@ export default function AdminAnuncios() {
     const supabase = getSupabase()
     const { data, error } = await supabase.from('categories').select('id, name_pt').order('sort_order', { ascending: true })
     if (data) setCategories(data)
-    else if (error) showToast('Erro ao carregar categorias: ' + error.message, 'error')
+    else if (error) showToast('Erro ao carregar categorias: ' + erroDoBanco(error), 'error')
   }
 
   // A decisão já está gravada quando isto roda: falha no e-mail só gera aviso.
@@ -203,7 +205,7 @@ export default function AdminAnuncios() {
       const { data, error } = await supabase.from('ads')
         .update({ status: 'rejected', rejection_reason: motivo })
         .eq('id', id).not('status', 'in', '(draft,deleted)').select('id')
-      const erro = error?.message ?? (data?.length ? null : 'anúncio não encontrado, já excluído ou sem permissão')
+      const erro = error ? erroDoBanco(error) : (data?.length ? null : 'anúncio não encontrado, já excluído ou sem permissão')
       return { id, erro }
     }))
     const recusados = results.filter(r => !r.erro).map(r => r.id)
@@ -274,7 +276,7 @@ export default function AdminAnuncios() {
       // o admin, que lia como se fosse sobre o próprio plano dele.
       showToast('Não é possível aprovar: o vendedor já atingiu o limite de anúncios ativos do plano dele. Ele precisa pausar outro anúncio ou fazer upgrade antes de aprovar este.', 'error')
     } else {
-      showToast('Erro ao atualizar anúncio: ' + error.message, 'error')
+      showToast('Erro ao atualizar anúncio: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -292,7 +294,7 @@ export default function AdminAnuncios() {
     } else if (!error) {
       showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro ao destacar: ' + error.message, 'error')
+      showToast('Erro ao destacar: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -327,7 +329,7 @@ export default function AdminAnuncios() {
       const { id } = anuncio
       const { data, error } = await supabase.from('ads').update(mudancaDeStatus(anuncio, newStatus))
         .eq('id', id).eq('updated_at', anuncio.updated_at).not('status', 'in', '(draft,deleted)').select('id')
-      const erro = error?.message ?? (data?.length ? null : 'o anúncio mudou depois que a lista foi aberta. Confira de novo antes de aprovar.')
+      const erro = error ? erroDoBanco(error) : (data?.length ? null : 'o anúncio mudou depois que a lista foi aberta. Confira de novo antes de aprovar.')
       return { id, erro }
     }))
 
@@ -396,12 +398,12 @@ export default function AdminAnuncios() {
       baixarCsv('anuncios_export.csv', montarCsv(
         ['ID', 'Título', 'Vendedor', 'Categoria', 'Preço', 'País', 'Status', 'Data'],
         exportAds.map(a => [
-          a.id, a.title_pt, a.profiles?.name, a.category_id, a.price || 0, a.country, a.status,
+          a.id, a.title_pt, a.profiles?.name, categories.find(c => c.id === a.category_id)?.name_pt || a.category_id, a.price || 0, normalizeCountry(a.country) || a.country, STATUS_LABEL[a.status] || a.status,
           new Date(a.created_at).toLocaleDateString('pt-BR'),
         ]),
       ))
     } catch (err) {
-      showToast('Erro ao exportar: ' + (err as Error).message, 'error')
+      showToast('Erro ao exportar: ' + erroDoBanco(err as Error), 'error')
     } finally {
       setExportando(false)
     }
@@ -621,18 +623,13 @@ export default function AdminAnuncios() {
       </div>
 
       {selectedIds.length > 0 && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--adm-surface)', border: '1px solid var(--adm-border)',
-          boxShadow: '0 10px 25px rgba(0,0,0,0.1)', padding: '12px 24px',
-          borderRadius: '100px', display: 'flex', alignItems: 'center', gap: '20px', zIndex: 1000
-        }}>
-          <div style={{ fontWeight: 600, color: 'var(--adm-accent)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="adm-bulk-bar" role="region" aria-label="Ações para os selecionados">
+          <div className="adm-bulk-count">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
             {selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}
           </div>
           
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', borderLeft: '1px solid var(--adm-border)', paddingLeft: '20px' }}>
+          <div className="adm-bulk-actions">
             <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setSelectedIds([])}>
               Cancelar
             </button>

@@ -13,6 +13,7 @@ import AnuncioDetalheModal from '@/app/(admin)/admin/_components/AnuncioDetalheM
 import { CampoValor } from '@/components/CampoValor'
 import { createAnuncioSchema } from '@/app/(public)/anunciar/_components/schema'
 import { consultaDeBusca } from '@/lib/anuncios/busca-texto'
+import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import { semConexao } from '@/lib/sem-conexao'
 import { depoisDeFechar, useVoltarFecha } from '@/lib/telas/voltar-fecha'
 import { instalarGuardaDoVoltar, segurarVoltar } from '@/lib/telas/segurar-saida'
@@ -33,10 +34,10 @@ it('preço digitado no endereço que não é número não vira "R$ NaN"', () => 
 
 it('a moderação mostra as palavras-chave antes de aprovar', () => {
   const nada = () => {}
-  render(<AnuncioDetalheModal categoria="Bovinos" onAprovar={nada} onRecusar={nada} onFechar={nada} ad={{
+  render(<ConfirmProvider><AnuncioDetalheModal categoria="Bovinos" onAprovar={nada} onRecusar={nada} onFechar={nada} ad={{
     slug: 's', title_pt: 'Touro', description: '', status: 'pending', rejection_reason: null, images: [], video_url: '', price: 1, currency: 'BRL', price_unit_pt: null,
     negotiable: false, subcategory_id: null, city: null, state: null, country: null, created_at: '2026-12-31T12:00:00Z', ficha_animal: null, profiles: null, tags_pt: ['nelore', 'golpe-aqui'], tags_es: ['nelore'],
-  }} />)
+  }} /></ConfirmProvider>)
   expect(screen.getByText('nelore, golpe-aqui')).toBeInTheDocument()
 })
 

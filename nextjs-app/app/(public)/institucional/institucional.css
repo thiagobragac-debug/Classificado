@@ -82,7 +82,7 @@
     
     @media (max-width: 900px) {
       .inst-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
@@ -273,7 +273,9 @@
       .inst-grid-4  { grid-template-columns:repeat(2,1fr) }
     }
     @media(max-width:600px){
-      .inst-grid-2, .inst-grid-3, .inst-grid-4, .inst-grid-2x2 { grid-template-columns:1fr }
+      .inst-grid-2, .inst-grid-3, .inst-grid-4, .inst-grid-2x2 { grid-template-columns:minmax(0,1fr) }
+      .inst-card, .contact-form-box { overflow-wrap: anywhere; }
+      .cf-btn { width: 100%; padding-inline: 1rem !important; }
     }
     /* Card base — premium feel */
     .inst-card {
@@ -395,7 +397,8 @@
       line-height: 1.5;
     }
     @media (max-width: 600px) {
-      .cf-row { grid-template-columns: 1fr; }
+      .cf-row { grid-template-columns: minmax(0, 1fr); }
+      .contact-form-box { padding: 1.25rem; }
     }
 
     /* ── Sobre Nós — Values + Disclaimer ────────────────────────── */

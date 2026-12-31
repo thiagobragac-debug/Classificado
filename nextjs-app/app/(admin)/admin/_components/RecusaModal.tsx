@@ -1,5 +1,6 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
 import React, { useState } from 'react'
 
 const MOTIVOS_PRONTOS = [
@@ -10,31 +11,34 @@ const MOTIVOS_PRONTOS = [
 ]
 const MAXIMO = 500
 
-export default function RecusaModal({ quantidade, enviando, onRecusar, onFechar }: {
-  quantidade: number
+export default function RecusaModal({ quantidade = 1, titulo, explicacao, motivos = MOTIVOS_PRONTOS, enviando, onRecusar, onFechar }: {
+  quantidade?: number
+  titulo?: string
+  explicacao?: string
+  motivos?: string[]
   enviando: boolean
   onRecusar: (motivo: string) => void
   onFechar: () => void
 }) {
   const [motivo, setMotivo] = useState('')
   const texto = motivo.trim()
+  const janela = useJanela(true, () => { if (!enviando) onFechar() })
 
   return (
     <div
       className="adm-overlay open"
       style={{ zIndex: 1100 }}
       onClick={e => { if (e.target === e.currentTarget && !enviando) onFechar() }}
-      onKeyDown={e => { if (e.key === 'Escape' && !enviando) onFechar() }}
     >
-      <div className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="recusa-titulo" style={{ maxWidth: '560px' }}>
-        <h3 id="recusa-titulo" className="adm-modal-title">{quantidade === 1 ? 'Recusar anúncio' : `Recusar ${quantidade} anúncios`}</h3>
+      <div ref={janela} className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="recusa-titulo" style={{ maxWidth: '560px' }}>
+        <h3 id="recusa-titulo" className="adm-modal-title">{titulo ? titulo : quantidade === 1 ? 'Recusar anúncio' : `Recusar ${quantidade} anúncios`}</h3>
         <p style={{ margin: '0 0 16px', fontSize: '.875rem', color: 'var(--adm-text-muted)' }}>
-          {quantidade === 1
+          {explicacao ? explicacao : quantidade === 1
             ? 'O anúncio sai do ar e o vendedor recebe este motivo por e-mail e no painel.'
             : 'Os anúncios saem do ar e cada vendedor recebe este mesmo motivo por e-mail e no painel.'}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '16px' }}>
-          {MOTIVOS_PRONTOS.map(m => (
+          {motivos.map(m => (
             <button key={m} type="button" className="adm-btn adm-btn--sm adm-btn--outline" style={{ justifyContent: 'flex-start', textAlign: 'left', whiteSpace: 'normal', height: 'auto' }} onClick={() => setMotivo(m)}>
               {m}
             </button>

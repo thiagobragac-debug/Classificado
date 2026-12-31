@@ -20,7 +20,7 @@
 .btn--primary:hover::after { opacity: 1; }
 
 .btn--accent {
-  background: linear-gradient(135deg, var(--clr-accent) 0%, var(--clr-accent-dark) 100%);
+  background: linear-gradient(135deg, var(--clr-accent-solido) 0%, var(--clr-accent-dark) 100%);
   color: white; box-shadow: var(--shadow-amber); position: relative; overflow: hidden;
 }
 .btn--accent::after { content:''; position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15) 0%,transparent 60%);opacity:0;transition:opacity var(--transition-fast); }

@@ -1,12 +1,12 @@
 .pagina { padding-top: 6.5rem; padding-bottom: 4rem; }
 
 .topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-bottom: 2rem; }
-.titulo { flex: 1 1 320px; }
+.titulo { flex: 1 1 min(100%, 320px); }
 .titulo h1 { font-size: clamp(2rem, 4.5vw, 2.6rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; margin: 0; color: var(--clr-text); }
 .titulo p { margin: 0.75rem 0 0; max-width: 46ch; font-size: 1.05rem; line-height: 1.55; color: var(--clr-text-muted); }
 
-.ciclo { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #e8edf2; }
-.ciclo button { min-height: 44px; padding: 0 1rem; border: 0; border-radius: 9px; background: transparent; color: var(--clr-text); font: 600 0.95rem var(--font-body); white-space: nowrap; cursor: pointer; }
+.ciclo { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 4px; padding: 4px; border-radius: 12px; background: #e8edf2; }
+.ciclo button { min-height: 44px; padding: 0 1rem; border: 0; border-radius: 9px; background: transparent; color: var(--clr-text); font: 600 0.95rem var(--font-body); cursor: pointer; }
 .ciclo button[aria-pressed='true'] { background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16); }
 
 .aviso { padding: 4rem 1rem; text-align: center; color: var(--clr-text-muted); }
@@ -27,7 +27,7 @@
 .explica { display: block; margin-top: 2px; font-size: 0.875rem; font-weight: 400; color: var(--clr-text-muted); }
 .dinheiro { white-space: nowrap; }
 .unidade { display: block; font-size: 0.875rem; font-weight: 400; color: var(--clr-text-muted); }
-.nao { font-size: 0.95rem; font-weight: 500; color: var(--clr-text-light); }
+.nao { font-size: 0.95rem; font-weight: 500; color: var(--clr-text-muted); }
 .suporte { display: inline-block; font-size: 0.95rem; font-weight: 500; }
 .suporte::first-letter { text-transform: uppercase; }
 .sim { width: 22px; height: 22px; vertical-align: middle; fill: none; stroke: #15803d; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

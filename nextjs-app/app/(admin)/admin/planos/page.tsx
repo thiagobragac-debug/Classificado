@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
@@ -49,6 +51,7 @@ export default function AdminPlanos() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
   
   const [form, setForm] = useState({
@@ -108,7 +111,7 @@ export default function AdminPlanos() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhum plano
       // encontrado" sem nenhum aviso — indistinguível de base vazia.
-      showToast('Erro ao carregar planos: ' + error.message, 'error')
+      showToast('Erro ao carregar planos: ' + erroDoBanco(error), 'error')
     }
     setLoading(false)
   }
@@ -118,7 +121,7 @@ export default function AdminPlanos() {
     // Tabela pequena e curada por admin (nunca vai ter milhares de linhas)
     // — busca só as 2 colunas necessárias pro cálculo, sem trazer o resto.
     const { data, error } = await supabase.from('plans').select('is_active, price').limit(5000)
-    if (error) return showToast('Erro ao carregar contadores: ' + error.message, 'error')
+    if (error) return showToast('Erro ao carregar contadores: ' + erroDoBanco(error), 'error')
     const rows: { is_active: boolean; price: number | string | null }[] = data || []
     const ativos = rows.filter((p: { is_active: boolean }) => p.is_active).length
     const mediaPreco = rows.length > 0
@@ -132,12 +135,13 @@ export default function AdminPlanos() {
     const { data, error } = await supabase.from('plans').update({ is_active: !currentActive }).eq('id', id).select()
     if (!error && data && data.length > 0) {
       setPlans(plans.map(p => p.id === id ? { ...p, is_active: !currentActive } : p))
+      showToast(currentActive ? 'Plano desativado: saiu da página de planos.' : 'Plano ativado: já aparece na página de planos.', 'success')
       loadCounts()
       revalidatePlanosPublico()
     } else if (!error) {
       showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -206,6 +210,9 @@ export default function AdminPlanos() {
     if (promoUsdValue !== null && priceUsdValue === null) return showToast('Preencha o preço padrão em USD antes do promocional', 'error')
     if (promoUsdValue !== null && priceUsdValue !== null && promoUsdValue >= priceUsdValue) return showToast('O preço promocional em USD deve ser menor que o preço padrão em USD', 'error')
 
+    if (form.max_ads < 1 || form.max_photos < 1) return showToast('Anúncios e fotos por anúncio precisam ser pelo menos 1', 'error')
+    if (form.highlight_count < 0) return showToast('Destaques não pode ser negativo. Use 0 para nenhum.', 'error')
+
     const supabase = getSupabase()
     const payload = {
       ...form,
@@ -239,7 +246,7 @@ export default function AdminPlanos() {
       } else if (!error) {
         showToast('Nenhuma linha foi atualizada — verifique permissões ou se o registro ainda existe.', 'error')
       } else {
-        showToast('Erro: ' + error.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     } else {
       // BUG CORRIGIDO: `plans.length` agora é só o tamanho da PÁGINA atual
@@ -255,7 +262,7 @@ export default function AdminPlanos() {
         loadCounts()
         revalidatePlanosPublico()
       } else {
-        showToast('Erro: ' + error?.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     }
   }
@@ -404,7 +411,7 @@ export default function AdminPlanos() {
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={e => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             {/* 1. FIXED HEADER */}
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -479,16 +486,16 @@ export default function AdminPlanos() {
               <h4 style={{ margin: '20px 0 10px', fontSize: '1rem', color: 'var(--adm-text)' }}>Limites</h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div className="adm-field">
-                  <label>Max Anúncios</label>
-                  <input aria-label="Max Anúncios" type="number" className="adm-input" value={form.max_ads} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_ads: isNaN(n) ? 0 : n }) }} />
+                  <label>Máximo de anúncios</label>
+                  <input aria-label="Máximo de anúncios" type="number" min={1} className="adm-input" value={form.max_ads} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_ads: isNaN(n) ? 0 : n }) }} />
                 </div>
                 <div className="adm-field">
                   <label>Fotos/Anúncio</label>
-                  <input aria-label="Fotos/Anúncio" type="number" className="adm-input" value={form.max_photos} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_photos: isNaN(n) ? 0 : n }) }} />
+                  <input aria-label="Fotos/Anúncio" type="number" min={1} className="adm-input" value={form.max_photos} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, max_photos: isNaN(n) ? 0 : n }) }} />
                 </div>
                 <div className="adm-field">
                   <label>Destaques Home</label>
-                  <input aria-label="Destaques Home" type="number" className="adm-input" value={form.highlight_count} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, highlight_count: isNaN(n) ? 0 : n }) }} />
+                  <input aria-label="Destaques Home" type="number" min={0} className="adm-input" value={form.highlight_count} onChange={e => { const n = parseInt(e.target.value); setForm({ ...form, highlight_count: isNaN(n) ? 0 : n }) }} />
                 </div>
               </div>
 
@@ -503,7 +510,7 @@ export default function AdminPlanos() {
                 </label>
               </div>
 
-              <h4 style={{ margin: '20px 0 10px', fontSize: '1rem', color: 'var(--adm-text)' }}>Regras (Features) — Português</h4>
+              <h4 style={{ margin: '20px 0 10px', fontSize: '1rem', color: 'var(--adm-text)' }}>Benefícios do plano, em português</h4>
               <p style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginBottom: '12px' }}>Adicione as regras textuais que aparecem na tela (Ex: Suporte por email, Vídeo no anúncio).</p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -523,8 +530,8 @@ export default function AdminPlanos() {
                   pra editar plans.features_es — quem via /planos em espanhol
                   ficava preso no que uma migration/script gravou uma vez,
                   sem jeito de atualizar pelo admin. */}
-              <h4 style={{ margin: '24px 0 10px', fontSize: '1rem', color: 'var(--adm-text)' }}>Regras (Features) — Español</h4>
-              <p style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginBottom: '12px' }}>Reglas equivalentes para visitantes en español. Si quedar vacío, a página em espanhol usa as regras em português acima.</p>
+              <h4 style={{ margin: '24px 0 10px', fontSize: '1rem', color: 'var(--adm-text)' }}>Benefícios do plano, em espanhol</h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)', marginBottom: '12px' }}>Os mesmos benefícios, para quem vê o site em espanhol. Se ficar vazio, a página em espanhol mostra os textos em português.</p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {form.features_es.map((feat, i) => (

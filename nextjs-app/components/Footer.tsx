@@ -101,7 +101,7 @@ export default function Footer({ empresa = null }: { empresa?: string | null }) 
             <strong style={{ color: '#fff', fontSize: '.95rem' }}>Tauze Class</strong>
             <span>&copy; {new Date().getFullYear()} Tauze Class. {tt.allRightsReserved}</span>
           </div>
-          <div style={{ display: 'flex', gap: '1.5rem', fontWeight: 500 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.5rem', fontWeight: 500 }}>
             <Link href="/" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{tt.home}</Link>
             <Link href="/institucional?page=ajuda" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{tt.support}</Link>
             <Link href="/institucional?page=termos" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{tt.termsOfUse}</Link>

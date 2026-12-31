@@ -1,5 +1,7 @@
 'use client'
 
+import { useJanela } from '@/app/(admin)/admin/_lib/useJanela'
+import { erroDoBanco } from '@/app/(admin)/admin/_lib/erro-banco'
 import React, { useEffect, useState } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
@@ -32,6 +34,7 @@ export default function AdminCategorias() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const janela = useJanela(isModalOpen, () => setIsModalOpen(false))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({ id: '', name_pt: '', name_es: '', icon: '🐐', color: '#16A34A', active: true })
 
@@ -58,7 +61,7 @@ export default function AdminCategorias() {
     } else if (error) {
       // GAP CORRIGIDO: falha aqui deixava a tela em "Nenhuma categoria"
       // sem nenhum aviso — indistinguível de base vazia.
-      showToast('Erro ao carregar categorias: ' + error.message, 'error')
+      showToast('Erro ao carregar categorias: ' + erroDoBanco(error), 'error')
     }
 
     setLoading(false)
@@ -72,7 +75,7 @@ export default function AdminCategorias() {
       supabase.from('categories').select('*', { count: 'exact', head: true }).eq('active', false),
     ])
     const firstError = [adsRes, ativasRes, inativasRes].find(r => r.error)?.error
-    if (firstError) showToast('Erro ao carregar contadores: ' + firstError.message, 'error')
+    if (firstError) showToast('Erro ao carregar contadores: ' + erroDoBanco(firstError), 'error')
     if (adsRes.count) setAdsCount(adsRes.count)
     setCounts({ ativas: ativasRes.count || 0, inativas: inativasRes.count || 0 })
   }
@@ -115,7 +118,7 @@ export default function AdminCategorias() {
       } else if (!error) {
         showToast('Nenhuma categoria foi alterada — verifique suas permissões.', 'error')
       } else {
-        showToast('Erro: ' + error.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     } else {
       // Insert
@@ -135,7 +138,7 @@ export default function AdminCategorias() {
         loadCategories()
         loadCounts()
       } else {
-        showToast('Erro: ' + error.message, 'error')
+        showToast('Erro: ' + erroDoBanco(error), 'error')
       }
     }
   }
@@ -162,7 +165,7 @@ export default function AdminCategorias() {
     } else if (!error) {
       showToast('Nenhuma categoria foi alterada — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -196,7 +199,7 @@ export default function AdminCategorias() {
     } else if (!error) {
       showToast('Nenhuma categoria foi excluída — verifique suas permissões.', 'error')
     } else {
-      showToast('Erro: ' + error.message, 'error')
+      showToast('Erro: ' + erroDoBanco(error), 'error')
     }
   }
 
@@ -322,7 +325,7 @@ export default function AdminCategorias() {
 
       {isModalOpen && (
         <div className="adm-overlay" style={{ display: 'flex' }} onClick={(e) => e.target === e.currentTarget && setIsModalOpen(false)}>
-          <div className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <div ref={janela} className="adm-modal" style={{ maxWidth: '600px', width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             {/* 1. FIXED HEADER */}
             <div style={{ padding: '28px 32px 20px', borderBottom: '1px solid var(--adm-border)' }}>
               <h3 className="adm-modal-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>

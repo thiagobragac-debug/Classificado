@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao';
 import { useLang } from '@/lib/idioma/lang-context';
 
 // Substitui o <form> fake que vinha embutido no conteúdo de
@@ -37,6 +38,8 @@ const TRANSLATIONS = {
     sending: 'Enviando…',
     success: '✅ Mensagem enviada! Vamos responder o quanto antes.',
     errorGeneric: 'Erro ao enviar. Tente novamente em instantes.',
+    errorShort: 'Escreva um pouco mais: a mensagem precisa ter pelo menos 10 letras.',
+    errorEmail: 'Confira o e-mail: ele parece incompleto.',
     errorRateLimit: 'Muitas mensagens em pouco tempo. Aguarde alguns minutos.',
     noteLabel: 'Importante:',
     note: 'Este formulário é para atendimento geral. Em casos de fraude ou crime, registre imediatamente um Boletim de Ocorrência junto às autoridades competentes, independentemente do contato conosco.',
@@ -66,6 +69,8 @@ const TRANSLATIONS = {
     sending: 'Enviando…',
     success: '✅ ¡Mensaje enviado! Vamos a responder lo antes posible.',
     errorGeneric: 'Error al enviar. Intenta de nuevo en unos instantes.',
+    errorShort: 'Escribe un poco más: el mensaje debe tener al menos 10 letras.',
+    errorEmail: 'Revisa el correo: parece incompleto.',
     errorRateLimit: 'Demasiados mensajes en poco tiempo. Espera unos minutos.',
     noteLabel: 'Importante:',
     note: 'Este formulario es para atención general. En casos de fraude o delito, registra de inmediato una denuncia policial ante las autoridades competentes, independientemente del contacto con nosotros.',
@@ -85,6 +90,9 @@ export function ContactForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Mesmos limites do servidor (app/api/contact).
+    const falta = message.trim().length < 10 ? tr.errorShort : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? '' : tr.errorEmail;
+    if (falta) { setStatus('error'); setErrorMsg(falta); return; }
     setStatus('sending');
     setErrorMsg('');
     try {
@@ -107,9 +115,9 @@ export function ContactForm() {
         setStatus('error');
         setErrorMsg(tr.errorGeneric);
       }
-    } catch {
+    } catch (err) {
       setStatus('error');
-      setErrorMsg(tr.errorGeneric);
+      setErrorMsg(semConexao(err) ? TEXTO_SEM_CONEXAO[lang] : tr.errorGeneric);
     }
   };
 
@@ -117,7 +125,7 @@ export function ContactForm() {
     <div className="contact-form-box">
       <h2>{tr.heading}</h2>
       {status === 'success' ? (
-        <p style={{ fontWeight: 700, color: 'var(--clr-primary, #16a34a)' }}>{tr.success}</p>
+        <p role="status" style={{ fontWeight: 700, color: 'var(--clr-primary, #16a34a)' }}>{tr.success}</p>
       ) : (
         <form onSubmit={handleSubmit}>
           <div className="cf-row">
@@ -150,7 +158,7 @@ export function ContactForm() {
             </div>
           </div>
           {status === 'error' && (
-            <p style={{ color: 'var(--clr-error, #dc2626)', fontWeight: 600, marginBottom: '0.75rem' }}>{errorMsg}</p>
+            <p role="alert" style={{ color: 'var(--clr-error, #dc2626)', fontWeight: 600, marginBottom: '0.75rem' }}>{errorMsg}</p>
           )}
           <button type="submit" className="cf-btn" disabled={status === 'sending'}>
             {status === 'sending' ? tr.sending : tr.submit}

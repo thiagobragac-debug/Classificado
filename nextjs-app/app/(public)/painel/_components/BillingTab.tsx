@@ -197,10 +197,10 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
         </div>
       )}
 
-      <div style={{ background: 'linear-gradient(135deg,var(--clr-primary-mid),var(--clr-primary))', color: '#fff', borderRadius: '1rem', padding: '1.5rem 2rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '2rem', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ background: 'linear-gradient(135deg,var(--clr-primary-mid),var(--clr-primary))', color: '#fff', borderRadius: '1rem', padding: '1.5rem min(2rem, 8vw)', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '2rem', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: -40, right: -40, width: 160, height: 160, borderRadius: '50%', background: 'rgba(255,255,255,.07)', pointerEvents: 'none' }} />
-        <div style={{ flex: '1 1 200px', zIndex: 1, position: 'relative' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '.3rem' }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0, overflowWrap: 'anywhere', zIndex: 1, position: 'relative' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.75rem', marginBottom: '.3rem' }}>
             <div style={{ fontSize: '1.5rem', fontWeight: 800, letterSpacing: '-0.02em' }}>{t.plan} {planLabel}</div>
             <span style={{ fontSize: '.75rem', fontWeight: 800, background: 'rgba(255,255,255,.2)', padding: '.2rem .5rem', borderRadius: 4, letterSpacing: '.05em' }}>{t.current}</span>
           </div>
@@ -289,8 +289,8 @@ export function BillingTab({ user, planMeta, onTrocarCartao, onPlanoEncerrado }:
                   : d;
 
               return (
-                <div key={sub.id} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto auto', gap: '1.5rem', alignItems: 'center', padding: '1.25rem 1.5rem', border: '1px solid var(--clr-border)', borderRadius: '.85rem', background: 'var(--clr-bg)' }}>
-                  <div>
+                <div key={sub.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '.75rem 1.5rem', alignItems: 'center', padding: '1.25rem 1.5rem', border: '1px solid var(--clr-border)', borderRadius: '.85rem', background: 'var(--clr-bg)' }}>
+                  <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                     <div style={{ fontWeight: 800, color: 'var(--clr-text)', fontSize: '1rem', marginBottom: '.15rem' }}>{planName} &bull; {cycleLabel}</div>
                     <div style={{ fontSize: '.8rem', color: 'var(--clr-text-muted)', fontWeight: 500 }}>{dateLabel}</div>
                     {/* F31: assinatura que nasceu com a promoção (promo_full_price = preço cheio
