@@ -97,6 +97,8 @@ export interface WebhookEvent {
   paidAt?: string
   // Estorno pedido pelo cliente dentro dos 7 dias: muda só o texto do e-mail.
   desistencia?: boolean
+  // O dono do cartão contestou no banco (não é uma devolução feita pela equipe).
+  contestacao?: boolean
   raw: unknown
 }
 
@@ -233,7 +235,7 @@ export interface GatewayAdapter {
   // `destino` = plano e ciclo comprados; volta em diferencasPagas.
   cobrarDiferenca?(gatewaySubscriptionId: string, valor: number, descricao: string, chave: string, destino: string): Promise<void>
   // Diferenças pagas e não devolvidas desta assinatura. Sem certeza, LANÇA.
-  diferencasPagas?(gatewaySubscriptionId: string): Promise<{ chave: string; destino: string; valor: number }[]>
+  diferencasPagas?(gatewaySubscriptionId: string): Promise<{ chave: string; destino: string; valor: number; em?: string }[]>
   // Quanto sairia do cartão agora se a assinatura mudasse para este plano. Só consulta. null = não deu para saber.
   previsaoDaTroca?(gatewaySubscriptionId: string, plan: Pick<GatewayPlan, 'price' | 'billingCycle' | 'currency'>): Promise<number | null>
 

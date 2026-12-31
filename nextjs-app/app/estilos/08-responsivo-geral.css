@@ -138,6 +138,7 @@
 
 @media (max-width: 350px) {
   .header-inner .logo-tagline { display: none; }
+  .header-inner .logo-name { white-space: normal; font-size: 1rem; line-height: 1.05; }
   /* O seletor PT/ES do login cobria o nome do site. */
   .login-banner .logo { margin-top: 48px; }
 }

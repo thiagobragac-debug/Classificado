@@ -4,6 +4,7 @@ import { depoisDeFechar, useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import { semConexao, TEXTO_SEM_CONEXAO } from '@/lib/sem-conexao';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { getSupabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import { showToast } from '@/lib/toast';
@@ -12,7 +13,7 @@ import { useLang } from '@/lib/idioma/lang-context';
 const TRANSLATIONS = {
   pt: {
     selectStar: 'Selecione pelo menos 1 estrela.',
-    maxComment: 'O comentário deve ter no máximo 500 caracteres.',
+    entrar: 'Entrar para avaliar',
     mustBeLoggedIn: 'Você precisa estar logado para avaliar.',
     alreadyReviewed: 'Você já avaliou este vendedor.',
     cannotReviewSelf: 'Você não pode avaliar a si mesmo.',
@@ -24,13 +25,12 @@ const TRANSLATIONS = {
     subtitle: 'Sua avaliação ajuda a construir um ambiente seguro para todos.',
     selectRating: 'Selecione uma avaliação',
     starLabel: (val: number) => `${val} estrela${val > 1 ? 's' : ''}`,
-    commentPlaceholder: 'Deixe um comentário curto (opcional)',
     sending: 'Enviando...',
     sendReview: 'Enviar Avaliação',
   },
   es: {
     selectStar: 'Selecciona al menos 1 estrella.',
-    maxComment: 'El comentario debe tener como máximo 500 caracteres.',
+    entrar: 'Ingresar para valorar',
     mustBeLoggedIn: 'Debes iniciar sesión para valorar.',
     alreadyReviewed: 'Ya valoraste a este vendedor.',
     cannotReviewSelf: 'No puedes valorarte a ti mismo.',
@@ -42,7 +42,6 @@ const TRANSLATIONS = {
     subtitle: 'Tu valoración ayuda a construir un ambiente seguro para todos.',
     selectRating: 'Selecciona una valoración',
     starLabel: (val: number) => `${val} estrella${val > 1 ? 's' : ''}`,
-    commentPlaceholder: 'Deja un comentario corto (opcional)',
     sending: 'Enviando...',
     sendReview: 'Enviar Valoración',
   },
@@ -52,7 +51,11 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
   const { lang } = useLang();
   const tr = TRANSLATIONS[lang];
   const [selectedRating, setSelectedRating] = useState(0);
-  const [comment, setComment] = useState('');
+  // Visitante fica sabendo ao abrir, e não depois de preencher.
+  const [visitante, setVisitante] = useState(false);
+  useEffect(() => {
+    getSupabase().auth.getSession().then(({ data }: { data: { session: unknown } }) => setVisitante(!data.session)).catch(() => {});
+  }, []);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const isSubmitting = useRef(false);
@@ -97,10 +100,6 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
       showToast(tr.selectStar, 'warning');
       return;
     }
-    if (comment.trim().length > 500) {
-      showToast(tr.maxComment, 'warning');
-      return;
-    }
 
     isSubmitting.current = true;
     setLoading(true);
@@ -116,7 +115,6 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
         seller_id: sellerId,
         reviewer_id: user.id,
         rating: selectedRating,
-        comment: comment.trim()
       });
 
       if (error) {
@@ -173,7 +171,11 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
           &times;
         </button>
         <h3 id="review-modal-title" style={{ marginTop: 0, color: 'var(--clr-text)', fontSize: '1.5rem' }}>{tr.title}</h3>
-        <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '1.5rem' }}>{tr.subtitle}</p>
+        <p style={{ color: '#64748b', fontSize: '0.95rem', marginBottom: '1.5rem' }}>{visitante ? tr.mustBeLoggedIn : tr.subtitle}</p>
+
+        {visitante ? (
+          <Link href={`/login?redirectTo=${encodeURIComponent(window.location.pathname)}`} className="btn btn--primary" style={{ width: '100%', justifyContent: 'center' }}>{tr.entrar}</Link>
+        ) : <>
 
         <div role="radiogroup" aria-label={tr.selectRating} style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '1.5rem' }}>
           {[1, 2, 3, 4, 5].map((val) => (
@@ -199,17 +201,6 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
           ))}
         </div>
 
-        <textarea
-          placeholder={tr.commentPlaceholder}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          maxLength={500}
-          style={{ width: '100%', border: '2px solid #e2e8f0', borderRadius: '0.75rem', padding: '1rem', resize: 'vertical', minHeight: '80px', fontFamily: 'inherit', marginBottom: '0.25rem' }}
-        />
-        <p style={{ fontSize: '0.78rem', color: '#64748b', textAlign: 'right', marginBottom: '1rem' }}>
-          {comment.length}/500
-        </p>
-
         {errorMsg && (
           <div style={{ marginBottom: '1rem', padding: '0.75rem', borderRadius: '0.5rem', fontSize: '0.85rem', background: '#fef2f2', color: '#991b1b' }}>
             {errorMsg}
@@ -223,6 +214,7 @@ export default function ReviewModal({ sellerId, onClose }: { sellerId: string; o
         >
           {loading ? tr.sending : tr.sendReview}
         </button>
+        </>}
       </div>
     </div>,
     document.body

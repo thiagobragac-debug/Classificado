@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const e = vi.hoisted(() => ({ envia: true, gravado: null as any, pend: null as any, enviados: [] as any[] }))
+const e = vi.hoisted(() => ({ envia: true, gravado: null as any, pend: null as any, enviados: [] as any[], jaRegistrada: 0, falhas: [] as string[] }))
 vi.mock('@/lib/supabase-admin', () => ({
   createAdminClient: () => ({
-    from: (t: string) => ({
+    from: (t: string) => t === 'webhook_failures' ? {
+      select: () => ({ eq: () => ({ gte: async () => ({ count: e.jaRegistrada }) }) }),
+      insert: async (v: any) => { e.falhas.push(v.reason); return { error: null } },
+    } : ({
       select: () => t === 'avisos_admin'
         ? { single: async () => ({ data: { ate: '2026-12-27T00:00:00Z' }, error: null }) }
         : { eq: async () => ({ data: [{ id: 'adm' }], error: null }) },
@@ -23,7 +26,7 @@ const chama = (segredo = 'x') => GET(new Request('http://l/', { headers: { autho
 describe('GET /api/internal/notify-admin', () => {
   beforeEach(() => {
     process.env.CRON_SECRET = 'x'
-    Object.assign(e, { envia: true, gravado: null, enviados: [], pend: { agora: 'AGORA', novos: [{ tipo: 'cadastro', titulo: 'Ana' }], total_novos: 1, pendentes: {} } })
+    Object.assign(e, { envia: true, gravado: null, enviados: [], jaRegistrada: 0, falhas: [], pend: { agora: 'AGORA', novos: [{ tipo: 'cadastro', titulo: 'Ana' }], total_novos: 1, pendentes: {} } })
   })
   it('recusa sem o segredo', async () => {
     expect((await chama('errado')).status).toBe(401)
@@ -38,5 +41,10 @@ describe('GET /api/internal/notify-admin', () => {
     e.envia = false
     expect((await chama()).status).toBe(500)
     expect(e.gravado).toBeNull()
+    expect(e.falhas).toEqual(['admin_notice_not_sent'])
+    // A chamada se repete a cada 10 minutos: um registro por dia.
+    e.jaRegistrada = 1
+    await chama()
+    expect(e.falhas).toHaveLength(1)
   })
 })

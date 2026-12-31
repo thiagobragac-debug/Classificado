@@ -92,8 +92,9 @@ export function montarResumo({ plan, planName, billingCycle, gatewayConfig, coup
 
   // Dias já pagos do plano anterior: nada é cobrado hoje (com cupom de 100% não há cobrança a anunciar).
   const credito = finalPrice > 0 ? gatewayConfig?.credito : null
+  // De graça o plano menor entraria na hora e tiraria os dias já pagos: o servidor recusa.
   const descidaTexto = gatewayConfig?.descidaEm
-    ? t.descida.replaceAll('{data}', emData(gatewayConfig.descidaEm)).replace('{plano}', planName).replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)
+    ? (finalPrice <= 0 ? t.descidaCupom : t.descida).replaceAll('{data}', emData(gatewayConfig.descidaEm)).replace('{plano}', planName).replace('{valor}', `${currencySymbol} ${formatCurrencyAmount(finalPrice, lang)}`)
     : ''
   // Subir de plano: mostra o valor exato que sai do cartão agora e o das próximas cobranças.
   const diferenca = gatewayConfig?.diferenca

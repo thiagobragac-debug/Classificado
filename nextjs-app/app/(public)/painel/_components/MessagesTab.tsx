@@ -2,6 +2,7 @@
 
 import { useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import useSWR, { useSWRConfig } from 'swr';
 import { getMyMessages, sendMessage, getSupabase, SendMessageError, marcarConversaLida, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
@@ -14,6 +15,7 @@ const TRANSLATIONS = {
     search: 'Buscar conversas...',
     user: 'Usuário', ad: 'Anúncio',
     typeMessage: 'Digite sua mensagem…', send: 'Enviar',
+    unavailable: 'Esta conta não está mais disponível e não recebe mensagens.',
     sendError: 'Erro ao enviar mensagem.',
     rateLimited: 'Você chegou ao limite de mensagens por hora (20 no total, 8 para a mesma pessoa). Seu texto continua aqui: envie de novo em até 1 hora.',
     noMessages: 'Nenhuma mensagem', noConversations: 'Você ainda não tem conversas.',
@@ -27,6 +29,7 @@ const TRANSLATIONS = {
     search: 'Buscar conversaciones...',
     user: 'Usuario', ad: 'Anuncio',
     typeMessage: 'Escribe tu mensaje…', send: 'Enviar',
+    unavailable: 'Esta cuenta ya no está disponible y no recibe mensajes.',
     sendError: 'Error al enviar el mensaje.',
     rateLimited: 'Llegaste al límite de mensajes por hora (20 en total, 8 para la misma persona). Tu texto sigue aquí: envíalo de nuevo en hasta 1 hora.',
     noMessages: 'Ningún mensaje', noConversations: 'Todavía no tienes conversaciones.',
@@ -36,6 +39,8 @@ const TRANSLATIONS = {
     older: 'Cargar mensajes más antiguos', clearSearch: 'Limpiar búsqueda', unread: '{n} sin leer',
   },
 };
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function fDate(iso: string, lang = 'pt') {
   const d = new Date(iso);
@@ -58,7 +63,7 @@ interface Mensagem {
   read_at: string | null;
   sender?: { name?: string | null } | null;
   receiver?: { name?: string | null } | null;
-  ads?: { title_pt?: string | null; title_es?: string | null } | null;
+  ads?: { title_pt?: string | null; title_es?: string | null; slug?: string | null; status?: string | null } | null;
 }
 
 interface Conversa {
@@ -67,6 +72,7 @@ interface Conversa {
   otherId: string;
   otherName: string;
   adTitle: string;
+  adSlug: string | null; // só do anúncio no ar
   messages: Mensagem[];
   naoLidas: number;
   lastDate: string;
@@ -158,6 +164,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
           // em português na lista de conversas. Mesmo padrão de fallback
           // já usado em AdCard.tsx (title_es só se existir, senão title_pt).
           adTitle: (lang === 'es' && msg.ads?.title_es ? msg.ads.title_es : msg.ads?.title_pt) || t.ad,
+          adSlug: (msg.ads?.status === 'active' && msg.ads.slug) || null,
           messages: [],
           naoLidas: 0,
           lastDate: msg.created_at
@@ -186,7 +193,8 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
       // Só limpa se a pessoa não começou outra mensagem enquanto esta saía.
       setRascunhos(r => (r[chave]?.trim() === txt ? { ...r, [chave]: '' } : r));
     } catch (err) {
-      showToast(err instanceof SendMessageError && err.reason === 'rate_limited' ? t.rateLimited : t.sendError, 'error');
+      const motivo = err instanceof SendMessageError ? err.reason : '';
+      showToast(motivo === 'rate_limited' ? t.rateLimited : motivo === 'receiver_unavailable' ? t.unavailable : t.sendError, 'error');
     } finally {
       enviandoRef.current = false;
       setSending(false);
@@ -194,7 +202,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
   };
 
   const convList = Object.values(conversations)
-    .filter(c => !search || c.otherName.toLowerCase().includes(search.toLowerCase()) || c.adTitle.toLowerCase().includes(search.toLowerCase()))
+    .filter(c => !search || semAcento(c.otherName).includes(semAcento(search.trim())) || semAcento(c.adTitle).includes(semAcento(search.trim())))
     .sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 
   useVoltarFecha(!!activeKey && visivel, () => setActiveKey(null));
@@ -249,7 +257,9 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
             </button>
             <div>
               <div style={{ fontWeight: 700, fontSize: '.95rem', color: 'var(--clr-text)' }}>{activeConv.otherName}</div>
-              <div style={{ fontSize: '.75rem', color: 'var(--clr-text-muted)' }}>{activeConv.adTitle}</div>
+              {activeConv.adSlug
+                ? <Link href={`/anuncio/${activeConv.adSlug}`} style={{ fontSize: '.8rem', color: 'var(--clr-primary-mid)', textDecoration: 'underline' }}>{activeConv.adTitle}</Link>
+                : <div style={{ fontSize: '.75rem', color: 'var(--clr-text-muted)' }}>{activeConv.adTitle}</div>}
             </div>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', background: 'var(--clr-bg-alt)' }}>

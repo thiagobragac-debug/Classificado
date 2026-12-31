@@ -385,6 +385,7 @@ export function stripeAdapter(secretKey: string): GatewayAdapter {
           eventId: event.id,
           gatewaySubscriptionId: subId || '',
           externalReference: fatura?.parent?.subscription_details?.metadata?.subscription_id,
+          ...(event.type === 'charge.dispute.created' ? { contestacao: true } : {}),
           ...(pagoEm ? { paidAt: new Date(pagoEm * 1000).toISOString() } : {}),
           raw: event,
         }

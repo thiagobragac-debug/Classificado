@@ -1,4 +1,5 @@
 import { getSettings, type createAdminClient } from '@/lib/supabase-admin'
+import { idNaOperadora, precisaProcurar } from './id-na-operadora'
 import { montarAdapter } from './montar-adapter'
 import { logWebhookFailure } from './webhook-failure-log'
 
@@ -16,7 +17,7 @@ export async function encerrarSubstituidas({ supabase, sub, tipo }: { supabase: 
   try {
     const { data, error } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, cancel_at_period_end, current_period_end')
+      .select('id, status, gateway, gateway_subscription_id, price, created_at, cancel_at_period_end, current_period_end')
       .eq('user_id', sub.user_id)
       .neq('id', sub.id)
       .in('status', ['active', 'past_due', 'expired'])
@@ -24,15 +25,16 @@ export async function encerrarSubstituidas({ supabase, sub, tipo }: { supabase: 
       .limit(50)
     if (error) throw error
     // Vencida: só a que chegou a valer e que o gateway não deu por encerrada.
-    const antigas = (data || []).filter(a => a.status !== 'expired' || (a.gateway_subscription_id && a.current_period_end && a.cancel_at_period_end !== true))
+    const antigas = (data || []).filter(a => a.status !== 'expired' || ((a.gateway_subscription_id || precisaProcurar(a)) && a.current_period_end && a.cancel_at_period_end !== true))
     if (!antigas.length) return 0
     const settings = await getSettings(supabase)
     for (const antiga of antigas) {
       try {
-        if (antiga.gateway_subscription_id) {
+        if (antiga.gateway_subscription_id || precisaProcurar(antiga)) {
           const a = montarAdapter(settings, antiga.gateway)
           if (!a) throw new Error(`Gateway '${antiga.gateway}' sem credenciais configuradas`)
-          await a.cancelSubscription(antiga.gateway_subscription_id)
+          const id = await idNaOperadora(a, antiga)
+          if (id) await a.cancelSubscription(id)
         }
         const { error: e } = await supabase.from('subscriptions').update({
           status: 'cancelled', cancel_at_period_end: false, promo_first_cycle_pending: false, promo_full_price: null,
@@ -76,7 +78,7 @@ export async function encerrarDuplicadas(supabase: Supabase): Promise<{ clientes
       .select('user_id, created_at')
       .in('user_id', grupo.map(s => s.user_id))
       .in('status', ['active', 'past_due', 'expired'])
-      .not('gateway_subscription_id', 'is', null)
+      .not('current_period_end', 'is', null)
     if (e) throw new Error(`falha ao ler assinaturas anteriores: ${e.message}`)
     for (const s of grupo) {
       if (!outras?.some(o => o.user_id === s.user_id && o.created_at < s.created_at)) continue

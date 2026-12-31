@@ -42,7 +42,7 @@ const TRANSLATIONS = {
     views: 'visualizações',
     renew: 'Renovar', renewed: 'Anúncio enviado para análise. Ele volta ao ar em até 24h.', renewError: 'Não foi possível renovar. Recarregue a página e tente de novo.',
     pendingLimit: 'Você já tem muitos anúncios aguardando análise. Espere a revisão deles para renovar outro.',
-    edit: 'Editar', reactivate: 'Reativar', pause: 'Pausar', delete: 'Excluir',
+    ver: 'Ver anúncio', edit: 'Editar', reactivate: 'Reativar', pause: 'Pausar', delete: 'Excluir',
     confirmDelete: 'Tem certeza que deseja excluir este anúncio?',
     confirmTitle: 'Confirmação',
     deleteError: 'Erro ao excluir.',
@@ -74,7 +74,7 @@ const TRANSLATIONS = {
     views: 'visualizaciones',
     renew: 'Renovar', renewed: 'Anuncio enviado a revisión. Vuelve a publicarse en hasta 24h.', renewError: 'No se pudo renovar. Recarga la página e inténtalo de nuevo.',
     pendingLimit: 'Ya tienes muchos anuncios en revisión. Espera a que se revisen para renovar otro.',
-    edit: 'Editar', reactivate: 'Reactivar', pause: 'Pausar', delete: 'Eliminar',
+    ver: 'Ver anuncio', edit: 'Editar', reactivate: 'Reactivar', pause: 'Pausar', delete: 'Eliminar',
     confirmDelete: '¿Estás seguro de que deseas eliminar este anuncio?',
     confirmTitle: 'Confirmación',
     deleteError: 'Error al eliminar.',
@@ -332,7 +332,9 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                     )}
                   </div>
                   <div className={styles.adCardTitle}>
-                    {lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt}
+                    {ad.status === 'active' && ad.slug
+                      ? <Link href={`/anuncio/${ad.slug}`} style={{ color: 'inherit' }}>{lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt}</Link>
+                      : lang === 'es' && ad.title_es ? ad.title_es : ad.title_pt}
                   </div>
                   {ad.status === 'rejected' && (
                     <p style={{ margin: '0 0 .35rem', fontSize: '.8rem', color: '#b91c1c' }}>
@@ -367,6 +369,12 @@ export function MyAdsTab({ userId, adStats, planMeta }: { userId: string, adStat
                     <button type="button" onClick={() => handleRenovar(ad.id)} disabled={renovando !== null} className={styles.destaqueBtn}>
                       {t.renew}
                     </button>
+                  )}
+                  {ad.status === 'active' && ad.slug && (
+                    <Link href={`/anuncio/${ad.slug}`} title={t.ver} className={styles.actionBtn}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                      <span className={styles.actionRotulo}>{t.ver}</span>
+                    </Link>
                   )}
                   <Link href={`/anunciar?id=${ad.id}`} title={t.edit} className={styles.actionBtn}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>

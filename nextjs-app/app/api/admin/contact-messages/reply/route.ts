@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient()
   const { data: msg, error: findError } = await admin
     .from('contact_messages')
-    .select('id, name, email, subject')
+    .select('id, name, email, subject, lang')
     .eq('id', id)
     .single()
 
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     await sendEmail({
       to: msg.email,
       subject: `Re: ${msg.subject}`,
-      text: `Olá ${msg.name},\n\n${reply}\n\n— Equipe Tauze Class`,
+      text: msg.lang === 'es' ? `Hola ${msg.name},\n\n${reply}\n\n— Equipo Tauze Class` : `Olá ${msg.name},\n\n${reply}\n\n— Equipe Tauze Class`,
     })
   } catch (err) {
     if (err instanceof EmailNaoConfiguradoError) {

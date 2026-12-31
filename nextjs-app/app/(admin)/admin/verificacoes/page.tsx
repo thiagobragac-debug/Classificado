@@ -6,6 +6,7 @@ import React, { useState, useEffect } from 'react'
 import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { usePagina, paginaAcabou } from '../_lib/usePagina'
 
 const PAGE_SIZE = 10
 
@@ -77,13 +78,13 @@ export default function VerificacoesPage() {
   const { confirm } = useConfirm()
   const [requests, setRequests] = useState<Pedido[]>([])
   const [loading, setLoading] = useState(true)
-  const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [counts, setCounts] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 })
   // Filtro por status da fila — '' = todos. Os 4 cards de contagem continuam
   // mostrando os totais globais (não afetados pelo filtro), como nas outras
   // telas de admin (ex.: usuarios/page.tsx).
   const [statusFilter, setStatusFilter] = useState<'' | 'pending' | 'approved' | 'rejected'>('')
+  const [page, setPage] = usePagina(statusFilter)
 
   // Modal de documentos
   const [docModal, setDocModal] = useState<Pedido | null>(null)
@@ -120,7 +121,6 @@ export default function VerificacoesPage() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   useEffect(() => { loadRequests() }, [page, statusFilter])
-  useEffect(() => { setPage(1) }, [statusFilter])
   useEffect(() => { loadCounts() }, [])
 
   async function loadRequests() {
@@ -135,6 +135,7 @@ export default function VerificacoesPage() {
       const res = await fetch(`/api/admin/verifications?${params.toString()}`)
       const payload = await res.json()
       if (!res.ok) throw new Error(payload.error || 'Falha ao carregar solicitações')
+      if (paginaAcabou(page, payload.requests)) return setPage(page - 1)
       setRequests(payload.requests)
       setTotal(payload.total)
     } catch (err) {
@@ -163,25 +164,26 @@ export default function VerificacoesPage() {
   // profiles.verified e kyc_status viraram colunas privilegiadas (migration
   // 20260822120400) — só o service_role escreve nelas, pelo mesmo motivo que
   // impedia o usuário de se autoverificar. A rota confere is_admin no servidor.
-  const aplicarVerificacao = async (userId: string, verified: boolean, requestId?: string, reason?: string, usarDocumentoDoPedido = false): Promise<boolean> => {
+  // `nomes` = o que o admin viu ao decidir: o selo vale para os dois, e o servidor recusa se mudaram.
+  const aplicarVerificacao = async (userId: string, verified: boolean, requestId?: string, reason?: string, usarDocumentoDoPedido = false, nomes?: Pedido['profiles']): Promise<boolean> => {
     const res = await fetch('/api/admin/verify-user', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, verified, requestId, reason, usarDocumentoDoPedido }),
+      body: JSON.stringify({ userId, verified, requestId, reason, usarDocumentoDoPedido, ...(nomes ? { nomes: { name: nomes.name, display_name: nomes.display_name } } : {}) }),
     })
     const payload = await res.json().catch(() => ({}))
     if (payload.code === 'documento_divergente') {
       const usar = await confirm(`O documento enviado (${formatCpfCnpj(payload.documentoPedido)}) não é o que está no perfil (${formatCpfCnpj(payload.documentoPerfil)}). Confira nas fotos de quem é o documento. Aprovar e gravar o documento enviado no perfil?`)
-      return usar ? aplicarVerificacao(userId, verified, requestId, reason, true) : false
+      return usar ? aplicarVerificacao(userId, verified, requestId, reason, true, nomes) : false
     }
     if (!res.ok) throw new Error(payload.error || 'Falha ao atualizar verificação')
     return true
   }
 
-  const handleApprove = async (reqId: string, userId: string, name: string) => {
-    if (!(await confirm(`Aprovar e conceder selo verde para "${name}"?`))) return
+  const handleApprove = async (req: Pedido) => {
+    if (!(await confirm(`Aprovar e conceder o selo para ${getUserName(req)}? ${nomesDiferentes(req) ? 'Os dois nomes aparecem no site: confira se são os do documento.' : 'Confira se é o nome do documento.'}`))) return
     try {
-      if (!(await aplicarVerificacao(userId, true, reqId))) return
+      if (!(await aplicarVerificacao(req.user_id, true, req.id, undefined, false, req.profiles))) return
       showToast('Selo concedido com sucesso!', 'success')
     } catch (err) {
       showToast('Erro ao conceder selo: ' + (err as Error).message, 'error')
@@ -216,8 +218,14 @@ export default function VerificacoesPage() {
     loadCounts()
   }
 
-  const getUserName = (req: Pedido) =>
-    req.profiles?.display_name || req.profiles?.name || 'Usuário Desconhecido'
+  // O nome completo também aparece no site com o selo (Vendedores em destaque, mensagens).
+  const nomesDiferentes = (req: Pedido) => {
+    const { name, display_name } = req.profiles || {}
+    return !!name && !!display_name && name.trim().toLowerCase() !== display_name.trim().toLowerCase()
+  }
+  const getUserName = (req: Pedido) => nomesDiferentes(req)
+    ? `${req.profiles!.display_name} (nome completo: ${req.profiles!.name})`
+    : req.profiles?.display_name || req.profiles?.name || 'Usuário Desconhecido'
 
   const statusBadge = (s: string) => {
     const cfg: Record<string, { color: string; dot: string; label: string }> = {
@@ -337,7 +345,7 @@ export default function VerificacoesPage() {
                               <button
                                 className="adm-btn adm-btn--primary"
                                 style={{ background: '#15803d', borderColor: '#15803d', fontSize: '0.85rem', padding: '6px 14px' }}
-                                onClick={() => handleApprove(req.id, req.user_id, name)}
+                                onClick={() => handleApprove(req)}
                               >
                                 Aprovar
                               </button>
@@ -539,7 +547,7 @@ export default function VerificacoesPage() {
                     <span style={{ fontSize: '1rem' }}>✕</span> Recusar
                   </button>
                   <button
-                    onClick={() => handleApprove(docModal.id, docModal.user_id, getUserName(docModal))}
+                    onClick={() => handleApprove(docModal)}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: '8px',
                       padding: '10px 24px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',

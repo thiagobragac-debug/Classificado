@@ -1,5 +1,5 @@
 import { lerJsonLimitado } from '@/lib/seguranca/read-limited-body'
-import { desceDeNivel, fracaoRestante } from '@/lib/pricing/diferenca-de-plano'
+import { desceDeNivel, fracaoRestante, renovacaoEmCurso } from '@/lib/pricing/diferenca-de-plano'
 import { NextResponse } from 'next/server'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { createAdminClient, getSettings } from '@/lib/supabase-admin'
@@ -31,6 +31,7 @@ const ERRORS = {
     pagarmeNotConfigured: 'Pagar.me não configurado.',
     stripeInitFailed: 'Não foi possível iniciar o checkout no momento. Tente novamente ou contate o suporte.',
     internal: 'Erro interno. Tente novamente.',
+    renewalInProgress: 'A renovação do seu plano está sendo processada agora. Aguarde alguns minutos e tente trocar de novo. Nada foi cobrado por esta troca.',
     annualToMonthlyBlocked: 'Para mudar de plano anual para mensal, cancele a assinatura atual e contrate novamente quando o período anual terminar. Assim você não perde o período já pago.',
   },
   es: {
@@ -44,6 +45,7 @@ const ERRORS = {
     pagarmeNotConfigured: 'Pagar.me no está configurado.',
     stripeInitFailed: 'No se pudo iniciar el checkout en este momento. Inténtalo de nuevo o contacta al soporte.',
     internal: 'Error interno. Inténtalo de nuevo.',
+    renewalInProgress: 'La renovación de tu plan se está procesando ahora. Espera unos minutos e intenta cambiar de nuevo. No se cobró nada por este cambio.',
     annualToMonthlyBlocked: 'Para cambiar de un plan anual a uno mensual, cancela la suscripción actual y contrata de nuevo cuando termine el período anual. Así no pierdes el período ya pagado.',
   },
 } as const
@@ -197,6 +199,7 @@ export async function POST(req: Request) {
         if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && billingCycle === 'monthly') {
           return NextResponse.json({ error: tx.annualToMonthlyBlocked }, { status: 409 })
         }
+        if (isPlanSwitch && renovacaoEmCurso(existingActiveSub)) return NextResponse.json({ error: tx.renewalInProgress }, { status: 409 })
 
         // Pelo preço de tabela: o da assinatura pode estar com a promoção do 1º ciclo.
         if (isPlanSwitch && existingActiveSub!.plan !== plan.name) {

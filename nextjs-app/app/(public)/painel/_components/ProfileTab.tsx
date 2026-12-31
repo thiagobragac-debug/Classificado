@@ -67,6 +67,7 @@ const TRANSLATIONS = {
     bannerError: 'Erro ao enviar banner. Tente novamente.',
     docExists: 'Este CPF/CNPJ já está cadastrado em outra conta.',
     saveError: 'Erro ao salvar perfil.',
+    sessaoFim: 'Sua sessão terminou e nada foi salvo. Entre de novo em outra aba e toque em salvar outra vez: o que você digitou continua aqui.',
     saveSuccess: 'Perfil salvo com sucesso!',
     resendSuccess: 'E-mail de confirmação reenviado!',
     resendError: 'Erro ao reenviar e-mail.',
@@ -125,6 +126,7 @@ const TRANSLATIONS = {
     bannerError: 'Error al enviar el banner. Inténtalo de nuevo.',
     docExists: 'Este documento ya está registrado en otra cuenta.',
     saveError: 'Error al guardar el perfil.',
+    sessaoFim: 'Tu sesión terminó y no se guardó nada. Ingresa de nuevo en otra pestaña y toca guardar otra vez: lo que escribiste sigue aquí.',
     saveSuccess: '¡Perfil guardado con éxito!',
     resendSuccess: '¡Correo de confirmación reenviado!',
     resendError: 'Error al reenviar el correo.',
@@ -444,7 +446,8 @@ export function ProfileTab({ user }: { user: UsuarioPainel }) {
       if ((err as { code?: string })?.code === '23505') {
         showToast(t.docExists, 'error');
       } else {
-        showToast(t.saveError, 'error');
+        const { data } = await getSupabase().auth.getSession().catch(() => ({ data: null }));
+        showToast(data && !data.session ? t.sessaoFim : t.saveError, 'error');
       }
     } finally {
       setSaving(false);

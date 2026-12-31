@@ -6,6 +6,9 @@ import { Star, Share2, ShieldCheck } from 'lucide-react';
 import styles from './SellerProfileHeader.module.css';
 import { useLang } from '@/lib/idioma/lang-context';
 
+/** 4,5: vírgula nos dois idiomas. */
+const nota = (n: number) => n.toFixed(1).replace('.', ',');
+
 const TRANSLATIONS = {
   pt: {
     stars: 'Estrelas', reviews: 'Avaliações', yearsSelling: 'Anos vendendo', novo: 'Novo', noSite: 'no site',
@@ -13,7 +16,7 @@ const TRANSLATIONS = {
     // BUG CORRIGIDO (validação do zero, rodada 6): 'avaliação' + 'ões' vira
     // "avaliaçãoões" — precisa trocar o SUFIXO (ção/ções), não concatenar,
     // igual ao padrão já certo na versão em espanhol logo abaixo.
-    ratingSummary: (total: number, avg: number) => `(${total} avalia${total > 1 ? 'ções' : 'ção'}) • Média ${avg.toFixed(1)}`,
+    ratingSummary: (total: number, avg: number) => `(${total} avalia${total > 1 ? 'ções' : 'ção'}) • Média ${nota(avg)}`,
     share: 'Compartilhar', shareProfile: 'Compartilhar perfil', evaluate: 'Avaliar',
     verifiedSeller: 'Vendedor Verificado', verified: 'Verificado',
     shareTitle: (name: string) => `Perfil de ${name}`,
@@ -24,7 +27,7 @@ const TRANSLATIONS = {
   es: {
     stars: 'Estrellas', reviews: 'Valoraciones', yearsSelling: 'Años vendiendo', novo: 'Nuevo', noSite: 'en el sitio',
     noReviewsYet: '(Aún sin valoraciones)',
-    ratingSummary: (total: number, avg: number) => `(${total} valoraci${total > 1 ? 'ones' : 'ón'}) • Promedio ${avg.toFixed(1)}`,
+    ratingSummary: (total: number, avg: number) => `(${total} valoraci${total > 1 ? 'ones' : 'ón'}) • Promedio ${nota(avg)}`,
     share: 'Compartir', shareProfile: 'Compartir perfil', evaluate: 'Valorar',
     verifiedSeller: 'Vendedor Verificado', verified: 'Verificado',
     shareTitle: (name: string) => `Perfil de ${name}`,
@@ -138,7 +141,7 @@ export default function SellerProfileHeader({
                 {total > 0 && (
                   <>
                     <div className={styles.statItem}>
-                      <span className={styles.statValue}>{avg.toFixed(1)}</span>
+                      <span className={styles.statValue}>{nota(avg)}</span>
                       <span className={styles.statLabel}>{tr.stars}</span>
                     </div>
                     <div className={styles.statItem}>

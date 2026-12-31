@@ -474,6 +474,19 @@ export async function aplicarEventoPagamento({ supabase, gateway, adapter, event
         return NextResponse.json({ error: 'Concurrent update conflict, retry needed' }, { status: 409 })
       }
 
+      // Cancelada e mesmo assim cobrada: o ciclo pago vale, mas a operadora pode seguir cobrando. Cancela
+      // de novo (repetir é seguro) e chama a equipe, que decide se devolve.
+      if (segueCancelada && sub.gateway === gateway) {
+        let parou = true
+        for (const id of new Set([sub.gateway_subscription_id, event.gatewaySubscriptionId].filter(Boolean) as string[])) {
+          await adapter.cancelSubscription(id).catch(err => {
+            parou = false
+            console.error(`[Webhook:${gateway}] Falha ao cancelar de novo a sub ${sub.id}, cobrada depois de cancelada:`, (err as Error | undefined)?.message || err)
+          })
+        }
+        await logWebhookFailure(supabase, gateway, event.type, 'payment_after_cancel', { subscriptionId: sub.id, paymentId: event.paymentId, parou })
+      }
+
       // Promoção "50% OFF no primeiro ciclo" (achado ao vivo, 27/set/2026):
       // tenta reajustar de volta ao preço cheio DEPOIS que a renovação já
       // foi confirmada com sucesso acima -- nunca antes, nunca condicionando

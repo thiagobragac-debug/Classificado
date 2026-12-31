@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
   }
 
-  let body: { userId?: unknown; verified?: unknown; requestId?: unknown; reason?: unknown; usarDocumentoDoPedido?: unknown }
+  let body: { userId?: unknown; verified?: unknown; requestId?: unknown; reason?: unknown; usarDocumentoDoPedido?: unknown; nomes?: { name?: unknown; display_name?: unknown } }
   try {
     body = await request.json()
   } catch {
@@ -79,6 +79,18 @@ export async function POST(request: Request) {
       .limit(1)
       .maybeSingle()
     if (pending) requestId = pending.id
+  }
+
+  // O selo confirma os nomes que o admin leu. Se a pessoa os trocou depois, é preciso olhar de novo.
+  if (verified && body.nomes && typeof body.nomes === 'object') {
+    const { data: atual, error: nomeErr } = await admin.from('profiles').select('name, display_name').eq('id', userId).maybeSingle()
+    if (nomeErr) return NextResponse.json({ error: nomeErr.message }, { status: 500 })
+    if (atual && ((atual.name ?? null) !== (body.nomes.name ?? null) || (atual.display_name ?? null) !== (body.nomes.display_name ?? null))) {
+      return NextResponse.json({
+        error: `O nome desta conta mudou depois que a lista foi aberta. Agora é "${atual.display_name || atual.name}" (nome completo: "${atual.name}"). Recarregue a página e confira com o documento.`,
+        code: 'nome_mudou',
+      }, { status: 409 })
+    }
   }
 
   // Aprovar trava o documento da conta (guard_user_secrets_kyc_lock). Se a conta
@@ -140,6 +152,7 @@ export async function POST(request: Request) {
         updated_at: new Date().toISOString(),
       })
       .eq('id', requestId)
+      .eq('user_id', userId)
 
     if (reqError) {
       // O selo já foi aplicado; a solicitação ficar dessincronizada é ruim mas

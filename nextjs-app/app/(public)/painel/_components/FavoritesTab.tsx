@@ -23,6 +23,7 @@ const TRANSLATIONS = {
     loadError: 'Erro ao carregar seus favoritos.',
     noResultsTitle: 'Nenhum resultado para "{search}"',
     clearSearch: 'Limpar busca',
+    foraDoAr: (n: number) => n === 1 ? '1 anúncio que você salvou está fora do ar. Se voltar, ele reaparece aqui.' : `${n} anúncios que você salvou estão fora do ar. Se voltarem, reaparecem aqui.`,
   },
   es: {
     title: 'Favoritos', subtitle: 'Anuncios que guardaste',
@@ -36,6 +37,7 @@ const TRANSLATIONS = {
     loadError: 'Error al cargar tus favoritos.',
     noResultsTitle: 'Ningún resultado para "{search}"',
     clearSearch: 'Limpiar búsqueda',
+    foraDoAr: (n: number) => n === 1 ? '1 anuncio que guardaste está fuera del aire. Si vuelve, reaparece aquí.' : `${n} anuncios que guardaste están fuera del aire. Si vuelven, reaparecen aquí.`,
   },
 };
 
@@ -68,10 +70,9 @@ export function FavoritesTab() {
   // era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI
   // de "nenhum favorito salvo", indistinguível de um usuário que realmente
   // não tem favoritos. MyAdsTab.tsx já tinha esse tratamento correto.
-  const { data: favs = [], error, isLoading, mutate } = useSWR(
-    'myFavorites',
-    getMyFavorites
-  );
+  const { data, error, isLoading, mutate } = useSWR('myFavorites', getMyFavorites);
+  const favs: Favorito[] = data?.ads ?? [];
+  const foraDoAr = data?.foraDoAr ?? 0;
 
   // BUG CORRIGIDO (validação adversarial final): rpcToggleFav é um TOGGLE,
   // não um "remover" idempotente — um segundo clique disparado antes do
@@ -84,10 +85,10 @@ export function FavoritesTab() {
   const handleRemove = async (adId: string) => {
     if (removingIds.has(adId)) return;
     setRemovingIds(prev => new Set(prev).add(adId));
-    const previousFavs = favs;
+    const previousFavs = data;
     try {
       // Optimistic update
-      mutate(favs.filter((a: Favorito) => a.id !== adId), false);
+      mutate({ ads: favs.filter((a: Favorito) => a.id !== adId), foraDoAr }, false);
       // A função do banco alterna: se outro aparelho já tinha removido, ela
       // marcou de novo, e é preciso desfazer.
       if (await rpcToggleFav(adId)) await rpcToggleFav(adId);
@@ -137,6 +138,8 @@ export function FavoritesTab() {
           />
         </div>
       </div>
+
+      {foraDoAr > 0 && <p role="status" style={{ fontSize: '.85rem', color: 'var(--clr-text-muted)', margin: '0 0 1rem' }}>{t.foraDoAr(foraDoAr)}</p>}
 
       {isLoading ? (
         <div className={styles.spinner} />

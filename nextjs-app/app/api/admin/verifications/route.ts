@@ -57,7 +57,8 @@ export async function GET(request: NextRequest) {
   if (status) query = query.eq('status', status)
   const { data, count, error } = await query.range(from, to)
 
-  if (error) {
+  // PGRST103 = página além do fim da lista: vazia, não é falha.
+  if (error && error.code !== 'PGRST103') {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 

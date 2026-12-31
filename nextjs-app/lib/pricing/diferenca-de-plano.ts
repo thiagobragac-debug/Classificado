@@ -10,6 +10,13 @@ export function fracaoRestante(fimDoCiclo: string | null | undefined, ciclo: 'mo
   return Math.max(0, Math.min(1, (new Date(fimDoCiclo).getTime() - agora) / 86400000 / DIAS_DO_CICLO[ciclo]))
 }
 
+/**
+ * O ciclo venceu e a assinatura segue ativa: a operadora já cobrou (ou está cobrando) a renovação pelo
+ * preço atual, e o aviso ainda não chegou. Trocar de plano agora faria a pessoa pagar um e receber outro.
+ */
+export const renovacaoEmCurso = (s: { status?: string | null; gateway_subscription_id?: string | null; current_period_end?: string | null } | null | undefined, agora = Date.now()): boolean =>
+  s?.status === 'active' && !!s.gateway_subscription_id && !!s.current_period_end && new Date(s.current_period_end).getTime() <= agora
+
 /** precoNovo e pago são do ciclo inteiro; `pago` é o que saiu do cartão neste ciclo. */
 export function diferencaDePlano(precoNovo: number, pago: number, fracao: number): number {
   const v = Math.round((precoNovo - pago) * fracao * 100) / 100

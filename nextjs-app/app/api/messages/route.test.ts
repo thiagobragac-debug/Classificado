@@ -14,6 +14,7 @@ const estado = vi.hoisted(() => ({
   insertResult: { data: null as unknown, error: null as { code?: string; message?: string } | null },
   inserido: null as Record<string, unknown> | null,
   avisos: [] as unknown[],
+  foraDoAr: false,
 }));
 
 vi.mock('next/server', async (orig) => ({
@@ -35,7 +36,7 @@ vi.mock('@/lib/supabase-server', () => ({
   createClientForToken: () => { throw new Error('não usado neste teste'); },
 }));
 
-vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => ({}) }));
+vi.mock('@/lib/supabase-admin', () => ({ createAdminClient: () => ({ rpc: async () => ({ data: estado.foraDoAr, error: null }) }) }));
 
 vi.mock('@/lib/emails/message-emails', () => ({
   avisarNovaMensagemPorEmail: async (m: unknown) => { estado.avisos.push(m); return 'enviado'; },
@@ -124,4 +125,13 @@ describe('POST /api/messages', () => {
     expect(JSON.stringify(body)).not.toContain('recursion');
     expect(estado.avisos).toEqual([]);
   });
+});
+
+it('conta bloqueada ou excluída: diz que ela não recebe mensagens', async () => {
+  estado.insertResult = { data: null, error: { code: '42501', message: 'rls' } };
+  estado.foraDoAr = true;
+  const r = await POST(req(valido));
+  expect([r.status, (await r.json()).error, estado.avisos]).toEqual([403, 'receiver_unavailable', []]);
+  estado.foraDoAr = false;
+  expect((await (await POST(req(valido))).json()).error).toBe('not_allowed');
 });

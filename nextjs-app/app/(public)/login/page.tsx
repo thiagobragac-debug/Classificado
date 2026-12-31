@@ -31,12 +31,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // Cache the platform logo query so it doesn't hit the DB on every render.
-// The cache key is 'platform-logo'. We revalidate every 24 hours (86400 seconds).
+// Vale 5 minutos, e uma falha de leitura não é guardada: antes a tela ficava sem o logo por um dia.
 const getCachedPlatformLogo = unstable_cache(
   async () => {
-    try {
       const supabase = createClient(SUPABASE_URL, SUPABASE_ANON)
-      const { data } = await supabase.from('platform_settings').select('value').eq('key', 'tc_logo_url').single()
+      const { data, error } = await supabase.from('platform_settings').select('value').eq('key', 'tc_logo_url').maybeSingle()
+      if (error) throw new Error(error.message)
       // BUG CORRIGIDO (re-auditoria de segurança, 2026-08-30): blocklist
       // `startsWith('javascript')` bypassável (maiúsculas, espaço/tab
       // inicial) — mesma allowlist de protocolo já usada em
@@ -53,13 +53,10 @@ const getCachedPlatformLogo = unstable_cache(
           // URL relativa/inválida — não aceita o valor bruto
         }
       }
-    } catch (error) {
-      console.error('Failed to fetch platform logo:', error)
-    }
     return null
   },
   ['platform-logo'],
-  { revalidate: 86400 } // 24 hours
+  { revalidate: 300 }
 )
 
 // Mesmo endereço que a biblioteca @marsidev/react-turnstile monta; se mudar lá, o navegador só baixa de novo.
@@ -68,7 +65,7 @@ const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?
 export default async function LoginPage() {
   // Adianta a verificação de segurança: sem isto ela só começa a baixar depois da página pronta.
   if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) preload(TURNSTILE_SCRIPT, { as: 'script' })
-  const logoUrl = await getCachedPlatformLogo()
+  const logoUrl = await getCachedPlatformLogo().catch(err => { console.error('[login] logo:', err); return null })
 
   return (
     <div className="login-split v2">

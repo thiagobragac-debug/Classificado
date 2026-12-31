@@ -21,6 +21,8 @@ export interface AssinaturaEstornada {
   current_period_end: string | null
   cancel_at_period_end?: boolean | null
   created_at: string
+  /** Quando a Stripe confirmou a última troca de plano paga (segundos). */
+  plan_changed_event_created_at?: number | string | null
 }
 
 async function encerrarQuemUsaOsDias({ supabase, sub, tipo }: { supabase: ReturnType<typeof createAdminClient>; sub: AssinaturaEstornada; tipo: string }): Promise<string[]> {
@@ -52,6 +54,18 @@ async function encerrarQuemUsaOsDias({ supabase, sub, tipo }: { supabase: Return
   return encerradas
 }
 
+/** Houve diferença de plano paga no ciclo estornado? Na dúvida, sim: é só um aviso para a equipe conferir. */
+async function temDiferencaPaga(adapter: GatewayAdapter, sub: AssinaturaEstornada, gateway: string): Promise<boolean> {
+  if (!sub.gateway_subscription_id || sub.gateway !== gateway || !sub.current_period_end) return false
+  const inicio = somarCiclo(new Date(sub.current_period_end), sub.billing_cycle, -1).getTime() - 86400000
+  if (Number(sub.plan_changed_event_created_at || 0) * 1000 > inicio) return true
+  try {
+    return (await adapter.diferencasPagas?.(sub.gateway_subscription_id) ?? []).some(d => !d.em || new Date(d.em).getTime() > inicio)
+  } catch {
+    return true
+  }
+}
+
 /**
  * Dinheiro devolvido (estorno total ou contestação): encerra o plano na hora e a
  * cobrança recorrente no gateway.
@@ -73,6 +87,8 @@ export async function encerrarPorEstorno({ supabase, gateway, adapter, event, su
     const inicio = somarCiclo(new Date(sub.current_period_end), sub.billing_cycle, -1)
     if (new Date(event.paidAt).getTime() < inicio.getTime() - 7 * 86400000) {
       console.info(`[Webhook:${gateway}] Estorno de ciclo anterior na sub ${sub.id} -- plano atual preservado.`)
+      // A assinatura segue cobrando um cartão cujo dono está contestando: alguém precisa decidir.
+      if (event.contestacao) await logWebhookFailure(supabase, gateway, event.type, 'chargeback_past_cycle', { subscriptionId: sub.id, userId: sub.user_id, pagoEm: event.paidAt })
       return NextResponse.json({ received: true, handled: true, ignored: 'refund_of_past_cycle', eventType: event.type })
     }
   }
@@ -109,6 +125,12 @@ export async function encerrarPorEstorno({ supabase, gateway, adapter, event, su
       console.error(`[Webhook:${gateway}] Falha ao parar a cobrança da sub ${sub.id} estornada:`, (err as Error | undefined)?.message || err)
       await logWebhookFailure(supabase, gateway, event.type, 'refund_cancel_failed', { subscriptionId: sub.id })
     }
+  }
+
+  // Quem subiu de plano pagou a diferença à parte, e ela não volta junto com a mensalidade. Na desistência
+  // em 7 dias as duas são devolvidas.
+  if (!event.desistencia && !jaEncerrada && await temDiferencaPaga(adapter, sub, gateway)) {
+    await logWebhookFailure(supabase, gateway, event.type, 'plan_difference_to_refund', { subscriptionId: sub.id, userId: sub.user_id })
   }
 
   // O plano só cai se vinha DESTA assinatura: não se ela nunca valeu, nem se o

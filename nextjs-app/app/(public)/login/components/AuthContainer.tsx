@@ -10,6 +10,7 @@ import { useLang } from '@/lib/idioma/lang-context'
 import { getSupabase } from '@/lib/supabase'
 import type { Session } from '@supabase/supabase-js'
 import { destinoDepoisDoLogin, getSafeRedirect } from '@/lib/seguranca/safe-redirect'
+import { useVoltarFecha } from '@/lib/telas/voltar-fecha'
 import { sessaoDoJwt } from '@/lib/seguranca/jwt-payload'
 import { m, LazyMotion, domAnimation, AnimatePresence } from 'framer-motion'
 
@@ -240,6 +241,10 @@ export function AuthContainer() {
     setAlertInfo(null)
   }
 
+  // O "voltar" do celular em Recuperar Senha volta a Entrar, em vez de sair da página.
+  const voltarDeEsqueci = () => { setKnownEmail(forgotEmail || knownEmail); setMode('login'); setAlertInfo(null) }
+  useVoltarFecha(mode === 'forgot_password', voltarDeEsqueci)
+
   return (
     <div style={{ maxWidth: 400, width: '100%', margin: '0 auto' }}>
       {mode !== 'forgot_password' && mode !== 'reset_password' && (
@@ -300,7 +305,7 @@ export function AuthContainer() {
           <m.div key="forgot" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}>
             <ForgotPasswordForm
               onSetAlert={handleSetAlert}
-              onBack={() => { setKnownEmail(forgotEmail); setMode('login'); setAlertInfo(null); }}
+              onBack={voltarDeEsqueci}
               initialEmail={forgotEmail}
             />
           </m.div>

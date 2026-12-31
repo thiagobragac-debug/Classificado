@@ -13,6 +13,7 @@ import { baixarCsv, montarCsv } from '../_lib/csv'
 import { buscarTudo, contemParaOr, emLotes } from '../_lib/listagem'
 import AnuncioDetalheModal from '../_components/AnuncioDetalheModal'
 import RecusaModal from '../_components/RecusaModal'
+import { usePagina, paginaAcabou } from '../_lib/usePagina'
 
 const STATUS_LABEL: Record<string, string> = {
   active: 'Ativo', pending: 'Pendente', rejected: 'Rejeitado', paused: 'Pausado', expired: 'Expirado', draft: 'Rascunho', deleted: 'Excluído',
@@ -58,9 +59,9 @@ export default function AdminAnuncios() {
   const [statusFilter, setStatusFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [countryFilter, setCountryFilter] = useState('')
+  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, statusFilter, categoryFilter, countryFilter].join('|'))
   const [selectedIds, setSelectedIds] = useState<string[]>([])
 
-  const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
   // BUG CORRIGIDO: a tela carregava até 1.500 anúncios de uma vez e
   // filtrava/paginava em memória — acima disso, anúncios mais antigos
@@ -93,10 +94,6 @@ export default function AdminAnuncios() {
     loadAds()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter, categoryFilter, countryFilter])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, statusFilter, categoryFilter, countryFilter])
 
   // Filtros da tela, usados pela lista e pela exportação.
   async function montarFiltro() {
@@ -132,6 +129,7 @@ export default function AdminAnuncios() {
     const q = aplicarFiltro(supabase.from('ads').select('*, profiles(name)', { count: 'exact' }))
     const { data, count, error } = await q.order('created_at', { ascending: false }).range(from, to)
 
+    if (paginaAcabou(currentPage, data, error)) return setCurrentPage(currentPage - 1)
     if (!error && data) {
       setAds(data)
       void loadAvisos(data.map((a: { id: string }) => a.id))

@@ -9,6 +9,7 @@ import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { logAdminAction } from '@/lib/seguranca/admin-audit'
 import { buscarTudo, emLotes, intervaloPagina } from '../_lib/listagem'
+import { usePagina, paginaAcabou } from '../_lib/usePagina'
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
@@ -28,7 +29,6 @@ export default function AdminDenuncias() {
   const [reports, setReports] = useState<Denuncia[]>([])
   const [loading, setLoading] = useState(true)
 
-  const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
   // BUG CORRIGIDO: a tela carregava até 1.500 denúncias de uma vez e
   // filtrava/paginava em memória — acima disso, denúncias mais antigas
@@ -48,6 +48,7 @@ export default function AdminDenuncias() {
   const [debouncedSearch] = useDebounce(search, 300)
   const [severityFilter, setSeverityFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, severityFilter, statusFilter].join('|'))
 
   // KPIs: contagens reais e globais (não afetadas pelo filtro/busca atual),
   // mesmo padrão já usado no dashboard e em /admin/verificacoes.
@@ -80,10 +81,6 @@ export default function AdminDenuncias() {
     loadReports()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, severityFilter, statusFilter])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, severityFilter, statusFilter])
 
   async function loadReports() {
     setLoading(true)
@@ -121,6 +118,7 @@ export default function AdminDenuncias() {
 
     const { data, count, error } = await q.order('created_at', { ascending: false }).range(from, to)
 
+    if (paginaAcabou(currentPage, data, error)) return setCurrentPage(currentPage - 1)
     if (!error && data) {
       setReports(data)
       if (count !== null) setTotalFiltered(count)
@@ -165,14 +163,14 @@ export default function AdminDenuncias() {
   }
 
   // Encerra denúncias sem mexer nos anúncios. Devolve quantas mudaram.
-  async function encerrarDenuncias(ids: string[], status: 'resolved' | 'dismissed') {
+  async function encerrarDenuncias(ids: string[], status: 'resolved' | 'dismissed', coluna: 'id' | 'ad_id' = 'id') {
     const supabase = getSupabase()
     let total = 0
     // Em lotes: os IDs vão na URL, que tem tamanho limitado.
     for (const lote of emLotes(ids, 100)) {
       const { data, error } = await supabase.from('reports')
         .update({ status, resolved_at: new Date().toISOString() })
-        .in('id', lote).eq('status', 'pending').select('id')
+        .in(coluna, lote).eq('status', 'pending').select('id')
       if (error) throw new Error(error.message)
       total += data?.length || 0
     }
@@ -184,7 +182,7 @@ export default function AdminDenuncias() {
   async function removerAnuncios(denuncias: { id: string; ad_id: string }[]) {
     if (processingId) return
     const adIds = [...new Set(denuncias.map(d => d.ad_id))]
-    const mensagem = `Remover do ar ${plural(adIds.length, 'anúncio', 'anúncios')} e encerrar ${plural(denuncias.length, 'denúncia', 'denúncias')}? Os anúncios ficam como Recusado e deixam de aparecer no site. Dá para desfazer em "Reverter", que devolve o anúncio para revisão.`
+    const mensagem = `Remover do ar ${plural(adIds.length, 'anúncio', 'anúncios')} e encerrar ${plural(denuncias.length, 'denúncia', 'denúncias')}, com as demais pendentes dos mesmos anúncios? Os anúncios ficam como Recusado e deixam de aparecer no site. Dá para desfazer em "Reverter", que devolve o anúncio para revisão.`
     if (!(await confirm(mensagem, 'Remover anúncio do ar'))) return
     setProcessingId(denuncias[0].id)
     try {
@@ -196,7 +194,7 @@ export default function AdminDenuncias() {
       if (!removidos || removidos.length === 0) {
         return showToast('Nenhum anúncio foi alterado: já excluído pelo dono ou sem permissão. Use "Encerrar sem remover".', 'error')
       }
-      const idsRemovidos = new Set(removidos.map((a: { id: string }) => a.id))
+      const idsRemovidos = new Set<string>(removidos.map((a: { id: string }) => a.id))
       const reportIds = denuncias.filter(d => idsRemovidos.has(d.ad_id)).map(d => d.id)
       logAdminAction(supabase, 'ban_ad', 'ad', [...idsRemovidos].join(','), { reportIds })
 
@@ -207,7 +205,8 @@ export default function AdminDenuncias() {
         }).then(r => r.json()).then(c => { if (c?.error || c?.falhas) throw new Error() })
           .catch(() => showToast('O anúncio foi removido, mas o e-mail de aviso ao vendedor não saiu.', 'warning'))
       }
-      const encerradas = await encerrarDenuncias(reportIds, 'resolved')
+      // Outras pessoas podem ter denunciado o mesmo anúncio: com ele fora do ar, todas se encerram.
+      const encerradas = await encerrarDenuncias([...idsRemovidos], 'resolved', 'ad_id')
       showToast(`${plural(removidos.length, 'anúncio removido', 'anúncios removidos')} do ar e ${plural(encerradas, 'denúncia encerrada', 'denúncias encerradas')}.`, 'success')
     } catch (err) {
       showToast('Anúncio removido, mas houve erro ao encerrar a denúncia: ' + erroDoBanco(err as Error), 'error')

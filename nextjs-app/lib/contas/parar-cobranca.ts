@@ -2,6 +2,7 @@ import { getSettings, type createAdminClient } from '@/lib/supabase-admin'
 import { avisarCliente } from '@/lib/emails/subscription-emails'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
+import { idNaOperadora, precisaProcurar } from '@/lib/gateways/id-na-operadora'
 import { vencidaAindaCobravel } from '@/lib/contas/assinatura-vencida'
 import { encerrarSemConfirmacao } from '@/lib/contas/compra-sem-confirmacao'
 
@@ -17,7 +18,7 @@ export const DIAS_CONFERENCIA = 7
 export async function pararCobranca(admin: ReturnType<typeof createAdminClient>, userIds: string[]): Promise<{ canceladas: number; falhas: string[] }> {
   const { data, error } = await admin
     .from('subscriptions')
-    .select('id, user_id, plan, status, gateway, gateway_subscription_id, cancel_at_period_end, current_period_end, created_at')
+    .select('id, user_id, plan, status, gateway, gateway_subscription_id, price, cancel_at_period_end, current_period_end, created_at')
     .in('user_id', userIds)
     .in('status', ['active', 'past_due', 'pending', 'expired'])
   if (error) throw new Error(`assinaturas não lidas: ${error.message}`)
@@ -25,7 +26,8 @@ export async function pararCobranca(admin: ReturnType<typeof createAdminClient>,
   const nuncaValeu = (s: { status: string; current_period_end: string | null }) => !s.current_period_end && (s.status === 'pending' || s.status === 'expired')
   const subs = (data ?? []).filter(s =>
     (nuncaValeu(s) && new Date(s.created_at).getTime() > Date.now() - DIAS_CONFERENCIA * 86400000) ||
-    s.status === 'active' || s.status === 'past_due' || (s.status === 'pending' && s.gateway_subscription_id) || vencidaAindaCobravel(s))
+    s.status === 'active' || s.status === 'past_due' || (s.status === 'pending' && s.gateway_subscription_id) ||
+    vencidaAindaCobravel({ ...s, gateway_subscription_id: s.gateway_subscription_id || (precisaProcurar(s) ? 'a procurar' : null) }))
   if (!subs.length) return { canceladas: 0, falhas: [] }
 
   const settings = await getSettings(admin)
@@ -39,13 +41,16 @@ export async function pararCobranca(admin: ReturnType<typeof createAdminClient>,
         if (await encerrarSemConfirmacao(admin, adapter, s)) canceladas++
         continue
       }
-      if (s.gateway_subscription_id) {
+      // Sem o código, a gravação dele pode ter falhado na compra: procura na operadora antes de dar por encerrada.
+      let id = s.gateway_subscription_id
+      if (id || precisaProcurar(s)) {
         const adapter = montarAdapter(settings, s.gateway)
         if (!adapter) throw new Error(`gateway '${s.gateway}' sem credenciais`)
-        await adapter.cancelSubscription(s.gateway_subscription_id)
+        id = await idNaOperadora(adapter, s)
+        if (id) await adapter.cancelSubscription(id)
       }
       const { error: e } = await admin.from('subscriptions').update({
-        status: 'cancelled', cancel_at_period_end: true, promo_first_cycle_pending: false, promo_full_price: null, updated_at: new Date().toISOString(),
+        status: 'cancelled', cancel_at_period_end: true, gateway_subscription_id: id, promo_first_cycle_pending: false, promo_full_price: null, updated_at: new Date().toISOString(),
       }).eq('id', s.id).eq('status', s.status)
       if (e) throw new Error(e.message)
       if (s.status !== 'pending') {

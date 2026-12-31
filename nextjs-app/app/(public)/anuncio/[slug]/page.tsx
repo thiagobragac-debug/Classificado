@@ -20,7 +20,7 @@ import { StickyMobileCta } from '@/components/ads/StickyMobileCta';
 import { SimilarAds } from '@/components/ads/SimilarAds';
 import { ShareButton } from '@/components/ads/ShareButton';
 import { RecentViewTracker } from '@/components/ads/RecentViewTracker';
-import { createAnonClient, ANUNCIO_REVALIDATE_S } from '@/lib/supabase-server';
+import { createAnonClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { getGeoParams } from '@/lib/anuncios/listagem-utils';
 import { t as _t, type Lang } from '@/lib/constants';
@@ -152,7 +152,8 @@ function stripHtmlForMeta(html: string, maxLen: number): string {
 //    reproduzido ao vivo, com o anúncio já aparecendo na listagem;
 //  - preço, descrição e fotos editados pelo vendedor não apareciam na página;
 //  - anúncio pausado, removido ou de vendedor bloqueado continuava no ar.
-// Com 60s o custo é no máximo uma consulta por anúncio por minuto.
+// Nem 60s resolvem (31/12/2026): a resposta vencida ainda é entregue ao primeiro visitante, mesmo dias
+// depois. A decisão do admin e a edição do vendedor têm de valer na visita seguinte, então não guarda.
 /** Colunas pedidas em resolveAdBySlug. */
 interface AnuncioDaPagina {
   id: string;
@@ -197,7 +198,7 @@ interface AnuncioDaPagina {
 }
 
 const resolveAdBySlug = cache(async (slugParam: string) => {
-  const supabase = createAnonClient(ANUNCIO_REVALIDATE_S);
+  const supabase = createAnonClient(0);
   const { data, error } = await supabase
     .from('ads')
     .select('id, slug, title_pt, title_es, description, description_es, images, video_url, condition, category_id, price, currency, expires_at, status, price_unit_pt, price_unit_es, negotiable, city, state, country, tags_es, tags_pt, views_count, created_at, user_id, featured, ficha_animal, profiles!inner(id, slug, name, display_name, avatar_url, verified, created_at, email_verified, phone_verified), categories!inner(name_pt, name_es, icon)')

@@ -14,6 +14,7 @@ import { idsDoYoutube } from '@/lib/leiloes/youtube'
 import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
 import { siteDigitado } from '@/lib/leiloes/site-leiloeira'
 import { intervaloPagina } from '../_lib/listagem'
+import { usePagina, paginaAcabou } from '../_lib/usePagina'
 
 const STATUS_LABEL: Record<string, string> = {
   scheduled: 'Agendado', live: 'Ao Vivo', closed: 'Finalizado', cancelled: 'Cancelado', draft: 'Rascunho',
@@ -54,7 +55,6 @@ export default function AdminLeiloes() {
   const [auctions, setAuctions] = useState<Leilao[]>([])
   const [loading, setLoading] = useState(true)
 
-  const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
   // BUG CORRIGIDO: a tela carregava até 1.500 leilões de uma vez e
   // filtrava/paginava em memória — acima disso, leilões mais antigos somem
@@ -92,6 +92,7 @@ export default function AdminLeiloes() {
   const [search, setSearch] = useState('')
   const [debouncedSearch] = useDebounce(search, 300)
   const [statusFilter, setStatusFilter] = useState('')
+  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, statusFilter].join('|'))
 
   useEffect(() => {
     loadCounts()
@@ -105,10 +106,6 @@ export default function AdminLeiloes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter])
 
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, statusFilter])
-
   async function loadAuctions() {
     setLoading(true)
     const supabase = getSupabase()
@@ -121,6 +118,7 @@ export default function AdminLeiloes() {
 
     const { data: auctionsData, count, error: auctionsError } = await q.order('date', { ascending: false }).range(from, to)
 
+    if (paginaAcabou(currentPage, auctionsData, auctionsError)) return setCurrentPage(currentPage - 1)
     if (!auctionsError && auctionsData) {
       // Contagem de lotes só da página atual (não da base inteira) — com
       // paginação real não faz sentido mais buscar auction_lots por completo.

@@ -1,5 +1,6 @@
 import type { createAdminClient } from '@/lib/supabase-admin'
 import type { GatewayAdapter } from '@/lib/gateways'
+import { idNaOperadora } from '@/lib/gateways/id-na-operadora'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 
@@ -18,7 +19,7 @@ export async function encerrarAntiga({ supabase, settings, gatewayName, userId, 
   userId: string
   phantomSub: { id: string }
   /** null = compra nova, sem assinatura anterior a encerrar. */
-  substituida: { id: string; status: string; gateway_subscription_id: string | null } | null
+  substituida: { id: string; status: string; gateway_subscription_id: string | null; price?: number | string | null; created_at: string } | null
   oldAdapter: GatewayAdapter | null
 }): Promise<void> {
   const encerrarVencidasNoGateway = async () => {
@@ -50,7 +51,8 @@ export async function encerrarAntiga({ supabase, settings, gatewayName, userId, 
   if (!substituida) return
   try {
     if (oldAdapter) {
-      await oldAdapter.cancelSubscription(substituida.gateway_subscription_id!)
+      const id = await idNaOperadora(oldAdapter, substituida)
+      if (id) await oldAdapter.cancelSubscription(id)
     }
     // BUG CORRIGIDO (achado ao vivo, varredura de segurança/
     // confiabilidade, 2026-09-24): mesmo motivo do guard em

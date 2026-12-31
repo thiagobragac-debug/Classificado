@@ -104,6 +104,7 @@ const TRANSLATIONS = {
     draftNotice: (titulo: string) => `Você está continuando um rascunho${titulo ? `: "${titulo}"` : ''}.`,
     startOver: 'Começar um anúncio novo',
     startOverHint: 'O rascunho continua guardado em Meus Anúncios.',
+    sessaoFim: 'Sua sessão terminou e nada foi enviado. Entre de novo em outra aba e toque em enviar outra vez: o que você escreveu continua aqui.',
     leaveConfirm: 'Você tem alterações que ainda não foram enviadas. Se sair agora, elas se perdem. Sair mesmo assim?',
     leaveTitle: 'Sair sem salvar?',
     noPhotoConfirm: 'Seu anúncio está sem nenhuma foto. A foto ajuda o comprador a conhecer o que você vende. Enviar sem foto mesmo assim?',
@@ -136,6 +137,7 @@ const TRANSLATIONS = {
     draftNotice: (titulo: string) => `Estás continuando un borrador${titulo ? `: "${titulo}"` : ''}.`,
     startOver: 'Empezar un anuncio nuevo',
     startOverHint: 'El borrador sigue guardado en Mis Anuncios.',
+    sessaoFim: 'Tu sesión terminó y no se envió nada. Ingresa de nuevo en otra pestaña y toca enviar otra vez: lo que escribiste sigue aquí.',
     leaveConfirm: 'Tienes cambios que todavía no se enviaron. Si sales ahora, se pierden. ¿Salir de todos modos?',
     leaveTitle: '¿Salir sin guardar?',
     noPhotoConfirm: 'Tu anuncio no tiene ninguna foto. La foto ayuda al comprador a conocer lo que vendes. ¿Enviar sin foto de todos modos?',
@@ -166,6 +168,9 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
   const restauradoRef = useRef(false)
   // O texto da tela está guardado neste aparelho (ainda não na conta).
   const noAparelhoRef = useRef(false)
+  // De quem é o que está na tela. Continua valendo depois que a sessão acaba: é o que impede
+  // o rascunho guardado no aparelho de aparecer para outra pessoa.
+  const contaRef = useRef<string | undefined>(undefined)
   const draftTimer = useRef<NodeJS.Timeout | null>(null)
   // Liga no início do envio final: o salvamento automático de rascunho não
   // pode mais rodar (ver onSubmit).
@@ -230,6 +235,24 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
 
   const { handleSubmit, watch, getValues, getFieldState, trigger, reset, formState: { isDirty } } = methods
 
+  const guardarNoAparelho = (data: InsertAdDTO) => {
+    localStorage.setItem('tc_draft_ad', JSON.stringify({
+      data,
+      dono: contaRef.current,
+      // Sem o código, quem voltava ganhava um segundo rascunho com os mesmos arquivos de foto.
+      rascunho: draftIdRef.current || undefined,
+      expires: Date.now() + 24 * 60 * 60 * 1000, // aparelho dividido: no máximo 24 horas
+    }))
+    noAparelhoRef.current = true
+  }
+
+  useEffect(() => {
+    void import('@/lib/supabase')
+      .then(({ getSupabase }) => getSupabase().auth.getSession())
+      .then(({ data }) => { contaRef.current ??= data.session?.user?.id })
+      .catch(() => {})
+  }, [])
+
   // Os erros aparecem ao tocar em "Próximo"; corrigido o campo, o aviso some na hora.
   useEffect(() => {
     const inscricao = watch((_, { name }) => {
@@ -267,13 +290,35 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             const { data: { session } } = await getSupabase().auth.getSession();
             if (cancelado || session?.user?.id !== stored.dono) return;
           }
-          restauradoRef.current = true;
           // Verificar expiração: rascunho dura no máximo 24h em dispositivos compartilhados
           if (stored.expires && stored.expires < Date.now()) {
+            restauradoRef.current = true;
             localStorage.removeItem('tc_draft_ad');
             return;
           }
           const parsed = stored.data || stored; // compatibilidade com formato antigo
+          // Já existia na conta: continua o mesmo rascunho, sem criar outro igual.
+          let naConta: { status: string; images: string[] | null; video_url: string | null } | null = null;
+          if (stored.rascunho && stored.dono) {
+            const { getSupabase } = await import('@/lib/supabase');
+            const { data, error } = await getSupabase().from('ads').select('status, images, video_url')
+              .eq('id', stored.rascunho).eq('user_id', stored.dono).maybeSingle();
+            if (cancelado || error) return; // sem rede: fica guardado para a próxima visita
+            naConta = data;
+            if (naConta && naConta.status !== 'draft' && naConta.status !== 'deleted') {
+              restauradoRef.current = true;
+              localStorage.removeItem('tc_draft_ad');
+              showToast(tr.alreadySent, 'info');
+              return;
+            }
+            if (naConta?.status !== 'draft') {
+              // Rascunho excluído: os arquivos dele foram junto.
+              naConta = null;
+              parsed.images = [];
+              parsed.video_url = '';
+            }
+          }
+          restauradoRef.current = true;
           // Restore form values
           reset({
             titulo: parsed.title_pt || '',
@@ -295,11 +340,11 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             video: parsed.video_url || '',
             ficha: fichaParaFormulario(parsed.ficha_animal, especieDaCategoria(parsed.category_id)),
           });
-          // É um anúncio novo: não gravar por cima do rascunho antigo da conta.
+          // Anúncio novo: não gravar por cima do rascunho antigo da conta.
           // O rascunho local só é apagado depois de salvo na conta.
-          draftIdRef.current = null
-          persistedImagesRef.current = []
-          persistedVideoRef.current = null
+          draftIdRef.current = naConta ? stored.rascunho : null
+          persistedImagesRef.current = naConta?.images || []
+          persistedVideoRef.current = naConta?.video_url || null
           noAparelhoRef.current = true
           setAvisoRascunho(false)
           showToast(tr.draftRestored, 'info');
@@ -427,17 +472,12 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             const { data: { session } } = await getSupabase().auth.getSession();
 
             if (!session) {
-              // Progressive profiling: salvar com expiração de 24h
-              const draftWithExpiry = {
-                data: payload,
-                expires: Date.now() + 24 * 60 * 60 * 1000, // 24 horas
-              };
-              localStorage.setItem('tc_draft_ad', JSON.stringify(draftWithExpiry));
-              noAparelhoRef.current = true
+              guardarNoAparelho(payload)
               setSaveStatus('saved');
               return;
             }
 
+            contaRef.current = session.user.id
             const gravacao = filaRef.current.then(async () => {
               // O envio final pode ter começado enquanto esta esperava a vez.
               if (submittingRef.current) return
@@ -458,12 +498,8 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
             // aparelho: quem escrevia só o título e saía perdia o texto.
             const { getSupabase } = await import('@/lib/supabase');
             const { data: { session } } = await getSupabase().auth.getSession();
-            localStorage.setItem('tc_draft_ad', JSON.stringify({
-              data: preparePayload(values, 'draft'),
-              dono: session?.user?.id,
-              expires: Date.now() + 24 * 60 * 60 * 1000,
-            }))
-            noAparelhoRef.current = true
+            contaRef.current = session?.user?.id ?? contaRef.current
+            guardarNoAparelho(preparePayload(values, 'draft'))
             setSaveStatus('saved')
           } else {
             // Apagou o título: o texto antigo não pode voltar na próxima visita.
@@ -564,12 +600,15 @@ export function AnunciarWizard({ initialData, userProfile, isEditMode }: Anuncia
       const payload = preparePayload(data, 'pending') // goes to pending for review
 
       if (!session) {
-        // Progressive Profiling: Require login before final publish
-        const draftWithExpiry = {
-          data: payload,
-          expires: Date.now() + 24 * 60 * 60 * 1000, // 24 horas
-        };
-        localStorage.setItem('tc_draft_ad', JSON.stringify(draftWithExpiry));
+        // Alteração de anúncio já enviado não vira rascunho: criaria um segundo anúncio.
+        if (isEditMode && initialData?.status !== 'draft') {
+          showToast(tr.sessaoFim, 'error')
+          submittingRef.current = false
+          setIsSubmitting(false)
+          return
+        }
+        await filaRef.current // o rascunho que ainda está sendo criado precisa entregar o código
+        guardarNoAparelho({ ...payload, status: 'draft' })
         enviadoRef.current = true
         showToast(tr.almostThere, 'info');
         router.push('/login?redirectTo=/anunciar');

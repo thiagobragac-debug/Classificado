@@ -127,7 +127,7 @@ export default async function EventosPage({
   const rawSearch = typeof query?.q === 'string' ? query.q : ''
   const searchQuery = rawSearch.trim().slice(0, 100) // máximo 100 chars
 
-  const sb = createAnonClient();
+  const sb = createAnonClient(60);
 
   let events: AuctionEvent[] = []
   let proximos: AuctionEvent[] = []
@@ -379,7 +379,7 @@ export default async function EventosPage({
           </div>
         </div>
 
-        <div className="container" style={{ paddingTop: 'var(--sp-6)' }}>
+        <div className="container" style={{ paddingTop: 'var(--sp-6)', paddingBottom: 'var(--sp-16, 4rem)' }}>
           <div className="events-section">
             <h2 className="section-title">{t('events_highlights')}</h2>
 

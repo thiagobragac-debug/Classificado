@@ -134,7 +134,7 @@ it('diferença paga e preço futuro não atualizado: libera o plano e avisa a eq
 })
 it('ciclo vencendo: espera a renovação em curso', async () => {
   assinante('pagarme', 'pro', { current_period_end: dias(-0.01) }); rede()
-  expect([(await comprar({ planId: 'm', diferenca: 35 })).status, pedidos.length]).toEqual([429, 0])
+  expect([(await comprar({ planId: 'm', diferenca: 35 })).status, pedidos.length]).toEqual([409, 0])
 })
 
 const pagaPerdida = (chave: string, valor = 35, o: any = {}) => ({ code: 'dif_gw', status: 'paid', metadata: { checkout_id: chave, destino: 'Premium|monthly' }, charges: [{ id: 'ch_' + chave, status: 'paid', amount: valor * 100 }], ...o })

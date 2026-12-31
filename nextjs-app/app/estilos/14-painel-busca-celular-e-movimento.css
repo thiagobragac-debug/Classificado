@@ -141,7 +141,9 @@
   .list-hero-title { overflow-wrap: anywhere; }
   .list-sort-row { flex-wrap: wrap; }
   .sort-select { max-width: 100%; height: auto; min-height: 36px; }
+  .hero-mini-stats { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-mini-stat { min-width: 0; overflow-wrap: anywhere; }
+  .hero-mini-stats .hero-mini-stat:nth-child(odd) { padding-left: 0; border-left: 0; }
   .btn--lg, .action-column .btn, .ad-mobile-cta-button { max-width: 100%; white-space: normal; }
   .toggle-btn { min-width: 0; padding-inline: 0.35rem; overflow-wrap: anywhere; }
   .seller-card-mini { flex-wrap: wrap; overflow-wrap: anywhere; }

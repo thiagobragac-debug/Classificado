@@ -275,7 +275,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
 
         <div tabIndex={0} style={{ display: 'flex', flexWrap: 'wrap', overflowY: 'auto' }}>
           {/* Media Section */}
-          {!compacto && (lot.video || lot.image) && <div style={{ flex: '1 1 500px', background: '#000', minHeight: 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {!compacto && (lot.video || lot.image) && <div style={{ flex: '1 1 500px', minWidth: 0, background: '#000', minHeight: podeLancar ? 'clamp(140px, 42vw, 400px)' : 'clamp(260px, 60vw, 400px)', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {lot.video ? (
               ytId ? (
                 // BUG CORRIGIDO (achado de usabilidade, leilões): faltava
@@ -285,7 +285,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                 <iframe
                   width="100%"
                   height="100%"
-                  style={{ minHeight: '400px', border: 'none' }}
+                  style={{ position: 'absolute', inset: 0, border: 'none' }}
                   src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1`}
                   allow="autoplay; encrypted-media"
                   allowFullScreen
@@ -300,7 +300,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
           </div>}
 
           {/* Details & Bidding Section */}
-          <div style={{ flex: '1 1 350px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div style={{ flex: '1 1 350px', minWidth: 0, padding: 'clamp(1rem, 4.5vw, 1.5rem)', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
 
             <div style={{ background: 'rgba(255,255,255,0.03)', padding: '1rem', borderRadius: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
@@ -316,13 +316,14 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
               </div>
             </div>
 
+            {/* Com lance aberto a descrição vem depois dos botões: no celular eles ficavam fora da tela. */}
             {lotDescription && !compacto && (
-              <div style={{ fontSize: '0.9rem', color: '#94a3b8', marginTop: '0.5rem', lineHeight: 1.5 }}>
+              <div style={{ order: podeLancar ? 2 : 0, fontSize: '0.9rem', color: '#94a3b8', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
                 {lotDescription}
               </div>
             )}
 
-            <div style={{ marginTop: 'auto', paddingTop: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ order: 1, marginTop: podeLancar ? 0 : 'auto', paddingTop: podeLancar ? '1rem' : '1.5rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
               {/* Confirmation step */}
               {pendingBid !== null ? (
                 <div style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: '8px', padding: '1rem', marginBottom: '1rem' }}>
@@ -390,14 +391,14 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
               ) : (
                 <>
                   <h4 style={{ marginBottom: '1rem', color: 'white', fontSize: '1rem' }}>{T.quickBids}</h4>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.5rem' }}>
                     {rapidos.map((valor) => (
                       <button
                         key={valor}
                         onClick={() => requestBid(valor)}
                         disabled={bidding}
                         className="btn btn--outline"
-                        style={{ padding: '0.6rem 0.75rem', fontSize: '0.9rem', lineHeight: 1.25, background: 'rgba(34,197,94,0.1)', borderColor: '#22c55e', color: '#22c55e', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
+                        style={{ padding: '0.6rem 0.4rem', fontSize: '0.9rem', lineHeight: 1.25, minWidth: 0, whiteSpace: 'normal', background: 'rgba(34,197,94,0.1)', borderColor: '#22c55e', color: '#22c55e', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}
                       >
                         <span style={{ fontWeight: 700 }}>{BRL.format(valor)}</span>
                         {valor > currentBid && currentBid > 0 && <span style={{ fontSize: '0.75rem' }}>+ {BRL.format(valor - currentBid)}</span>}
@@ -412,7 +413,7 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                       antes de enviar (o servidor valida de novo de qualquer
                       forma). */}
                   <h4 style={{ margin: '1.25rem 0 0.5rem', color: 'white', fontSize: '1rem' }}>{T.orManualBid}</h4>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <CampoValor
                       value={manualBid}
                       onValueChange={(v) => setManualBid(v === '' ? undefined : Number(v))}
@@ -420,13 +421,13 @@ export default function LotBiddingModal({ lot, onClose, userId, isWinning = fals
                       placeholder={T.minLabel(BRL.format(minValidBid))}
                       aria-label={T.manualBidLabel}
                       disabled={bidding}
-                      style={{ flex: 1, padding: '0.75rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.05)', color: 'white', fontSize: '0.9rem' }}
+                      style={{ flex: '1 1 150px', minWidth: 0, padding: '0.75rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.05)', color: 'white', fontSize: '0.9rem' }}
                     />
                     <button
                       onClick={requestManualBid}
                       disabled={bidding}
                       className="btn btn--accent"
-                      style={{ padding: '0.75rem 1rem', justifyContent: 'center', whiteSpace: 'nowrap' }}
+                      style={{ flex: '1 0 auto', padding: '0.75rem 1rem', justifyContent: 'center', whiteSpace: 'nowrap' }}
                     >
                       {T.placeBid}
                     </button>

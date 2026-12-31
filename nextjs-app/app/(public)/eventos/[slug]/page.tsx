@@ -129,7 +129,7 @@ type FoundRecord = FoundAuction | FoundEvento;
 // abaixo é defesa em profundidade (mesmo padrão já usado pro caso de
 // auction_events), não o caminho principal.
 async function findEvent(slugParam: string, lang: Lang): Promise<FoundRecord | null> {
-  const sb = createAnonClient();
+  const sb = createAnonClient(0);
   const isUuid = UUID_REGEX.test(slugParam);
   const matchColumn = isUuid ? 'id' : 'slug';
 

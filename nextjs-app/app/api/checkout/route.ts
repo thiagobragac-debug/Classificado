@@ -12,7 +12,8 @@ import { resolverComprasAnteriores } from '@/lib/gateways/compra-anterior'
 import { documentoJaConsumiuPromo, impressaoDoDocumento, usuarioJaConsumiuPromo } from '@/lib/pricing/promo-elegibilidade'
 import { montarAdapter } from '@/lib/gateways/montar-adapter'
 import { buscarCredito, emCredito, liberarCreditoDeTentativa, type Credito } from '@/lib/gateways/credito'
-import { desceDeNivel, diferencaDePlano, fracaoRestante } from '@/lib/pricing/diferenca-de-plano'
+import { precisaProcurar } from '@/lib/gateways/id-na-operadora'
+import { desceDeNivel, diferencaDePlano, fracaoRestante, renovacaoEmCurso } from '@/lib/pricing/diferenca-de-plano'
 import { esperaLiberacao } from '@/lib/contas/desistencias-repetidas'
 import { moedaDaCompra } from '@/lib/gateways/moeda-da-assinatura'
 import { formatarValor, ERRORS } from '@/app/api/checkout/textos'
@@ -183,7 +184,7 @@ export async function POST(req: Request) {
     // motivo — só esta query tinha ficado pra trás.
     const { data: existingActiveSub, error: existingSubErr } = await supabase
       .from('subscriptions')
-      .select('id, status, gateway, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until')
+      .select('id, status, gateway, gateway_subscription_id, plan, price, paid_price, currency, billing_cycle, current_period_end, credit_until, created_at')
       .eq('user_id', user.id)
       .in('status', ['active', 'past_due'])
       .order('created_at', { ascending: false })
@@ -215,6 +216,7 @@ export async function POST(req: Request) {
     if (isPlanSwitch && existingActiveSub!.billing_cycle === 'annual' && cycleForCompare === 'monthly') {
       return NextResponse.json({ error: tx.annualToMonthlyBlocked }, { status: 409 })
     }
+    if (isPlanSwitch && renovacaoEmCurso(existingActiveSub)) return NextResponse.json({ error: tx.renewalInProgress }, { status: 409 })
 
     // BUG CORRIGIDO (validação do zero, 4ª rodada): quando o plano+ciclo
     // pedido já é EXATAMENTE o que está ativo (isPlanSwitch=false com
@@ -421,6 +423,12 @@ export async function POST(req: Request) {
     if (!trocaNoLugar && (adapter.adiaPrimeiraCobranca || finalPrice <= 0)) {
       const { data: acesso, error: acessoErr } = await supabase.from('user_secrets').select('plan').eq('id', user.id).maybeSingle()
       if (acessoErr) throw new Error(`falha ao ler o plano em uso: ${acessoErr.message}`)
+      // Cancelou o plano maior e ele ainda vale: de graça, o menor entraria na hora e tiraria o que já está pago.
+      if (finalPrice <= 0 && !emAtraso && desceDeNivel(plan.name, acesso?.plan)) {
+        const { data: perfil, error: perfilErr } = await supabase.from('profiles').select('plan_expires_at').eq('id', user.id).maybeSingle()
+        if (perfilErr) throw new Error(`falha ao ler a validade do plano: ${perfilErr.message}`)
+        if (!perfil?.plan_expires_at || new Date(perfil.plan_expires_at).getTime() > Date.now()) return NextResponse.json({ error: tx.couponPlanSwitch }, { status: 400 })
+      }
       credito = await buscarCredito(supabase, user.id, { nome: plan.name, ciclo: cycle, moeda: currency, preco: basePrice, menor: desceDeNivel(plan.name, acesso?.plan) }, existingActiveSub?.id)
     }
     // A tela prometeu cobrar só numa data; cobrar antes dela exige nova confirmação.
@@ -436,6 +444,23 @@ export async function POST(req: Request) {
     // Antes de qualquer efeito no gateway: a segunda tentativa igual para aqui.
     const phantomSub = await travarCompra({ supabase, user, plan, cycle, gatewayName, checkoutId, finalPrice, fullPrice, currency, docHash, credito, promoVenceu, tx })
     if (phantomSub instanceof NextResponse) return phantomSub
+
+    // Outra aba pode ter trocado de plano entre a leitura lá em cima e a trava: cobrar com os dados
+    // antigos cobraria a diferença duas vezes. Com a trava na mão, confere se nada mudou.
+    const { data: atualAgora, error: releituraErr } = await supabase
+      .from('subscriptions')
+      .select('id, status, plan, price, billing_cycle, current_period_end')
+      .eq('user_id', user.id)
+      .in('status', ['active', 'past_due'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    const retrato = (s: typeof atualAgora | undefined) => s ? [s.id, s.status, s.plan, Number(s.price), s.billing_cycle, s.current_period_end].join('|') : ''
+    if (releituraErr || retrato(atualAgora) !== retrato(existingActiveSub)) {
+      if (releituraErr) console.error('[Checkout] Falha ao reler a assinatura depois da trava:', releituraErr.message)
+      await supabase.from('subscriptions').delete().eq('id', phantomSub.id)
+      return NextResponse.json({ error: releituraErr ? tx.internal : tx.subscriptionChanged }, { status: releituraErr ? 500 : 409 })
+    }
 
     // Troca na mesma assinatura do gateway (ver trocar-no-lugar.ts).
     if (trocaNoLugar && adapter.updateSubscriptionPlan) {
@@ -469,7 +494,7 @@ export async function POST(req: Request) {
     // está paga — o pior caso vira "assinatura antiga esquecida, precisa de
     // limpeza manual" em vez de "cliente sem plano nenhum".
     let oldAdapterParaTrocaFallback: GatewayAdapter | null = null
-    if (substituiAtual && existingActiveSub!.gateway_subscription_id) {
+    if (substituiAtual && (existingActiveSub!.gateway_subscription_id || precisaProcurar(existingActiveSub!))) {
       oldAdapterParaTrocaFallback = montarAdapter(settings, existingActiveSub!.gateway)
       if (!oldAdapterParaTrocaFallback) {
         await supabase.from('subscriptions').delete().eq('id', phantomSub.id)

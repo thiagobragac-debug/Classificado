@@ -7,7 +7,7 @@ import AdsBrowser from '@/components/ads/AdsBrowser';
 import SellerProfileHeader from '@/components/seller/SellerProfileHeader';
 import { getAdsListagem, adsSearchParamsSchema, type AdsSearchParams } from '@/lib/services/ads.service';
 import { getAllCategories } from '@/lib/anuncios/listagem-utils';
-import { createAnonClient, ANUNCIO_REVALIDATE_S } from '@/lib/supabase-server';
+import { createAnonClient } from '@/lib/supabase-server';
 import { escapeJsonLd } from '@/lib/seguranca/json-ld';
 import { getLocale } from '@/lib/idioma/locale-server';
 import { localizedPath, buildHreflangAlternates, SITE_URL } from '@/lib/idioma/locale';
@@ -32,14 +32,10 @@ const PROFILE_COLS = 'id, slug, name, display_name, created_at, verified, avatar
 // (preserva o locale ativo). Como generateMetadata sempre roda antes do
 // corpo da página, o redirect disparado ali já resolve a requisição inteira.
 const resolveProfileBySlug = cache(async (slugParam: string, lang: Lang) => {
-  // 60s em vez do padrão de 1h: nome, foto e banner editados pelo vendedor (e
+  // Sem guardar a resposta: nome, foto e banner editados pelo vendedor (e
   // um perfil bloqueado/removido) precisam refletir logo na página pública —
   // mesmo motivo de resolveAdBySlug em anuncio/[slug]/page.tsx.
-  // Quando não acha, pergunta de novo sem cache: o perfil só fica público com o
-  // primeiro anúncio, e um "não existe" guardado antes disso ainda seria servido
-  // ao próximo visitante, mesmo dias depois.
-  return await buscarPerfil(createAnonClient(ANUNCIO_REVALIDATE_S), slugParam, lang)
-    ?? await buscarPerfil(createAnonClient(0), slugParam, lang);
+  return await buscarPerfil(createAnonClient(0), slugParam, lang);
 });
 
 async function buscarPerfil(sb: ReturnType<typeof createAnonClient>, slugParam: string, lang: Lang) {

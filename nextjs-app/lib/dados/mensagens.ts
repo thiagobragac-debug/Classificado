@@ -15,7 +15,7 @@ export async function getMyMessages(limite = 200) {
     // só buscava title_pt — MessagesTab.tsx já sabia escolher title_es
     // quando lang='es', mas a query nunca trazia essa coluna, então o
     // título do anúncio na conversa ficava sempre em português.
-    .select('*, ads(title_pt, title_es, images), sender:profiles!messages_sender_id_fkey(name, avatar_url), receiver:profiles!messages_receiver_id_fkey(name, avatar_url)')
+    .select('*, ads(title_pt, title_es, images, slug, status), sender:profiles!messages_sender_id_fkey(name, avatar_url), receiver:profiles!messages_receiver_id_fkey(name, avatar_url)')
     .or(`sender_id.eq.${session.user.id},receiver_id.eq.${session.user.id}`)
     .order('created_at', { ascending: false }).order('id')
     .range(i * LOTE, Math.min((i + 1) * LOTE, limite) - 1);
@@ -29,7 +29,7 @@ export async function getMyMessages(limite = 200) {
 // (app/api/messages/route.ts), pra a tela escolher o texto certo sem
 // depender de mensagem crua do banco.
 export class SendMessageError extends Error {
-  constructor(public reason: 'unauthorized' | 'rate_limited' | 'not_allowed' | 'not_found' | 'invalid_payload' | 'internal', public status: number) {
+  constructor(public reason: 'unauthorized' | 'rate_limited' | 'receiver_unavailable' | 'not_allowed' | 'not_found' | 'invalid_payload' | 'internal', public status: number) {
     super(`sendMessage: ${reason}`);
     this.name = 'SendMessageError';
   }
@@ -54,7 +54,7 @@ export async function sendMessage(adId: string, receiverId: string, content: str
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const reason = typeof body?.error === 'string' ? body.error : 'internal';
-    const known = ['unauthorized', 'rate_limited', 'not_allowed', 'not_found', 'invalid_payload'] as const;
+    const known = ['unauthorized', 'rate_limited', 'receiver_unavailable', 'not_allowed', 'not_found', 'invalid_payload'] as const;
     throw new SendMessageError((known as readonly string[]).includes(reason) ? (reason as (typeof known)[number]) : 'internal', res.status);
   }
   return body?.message ?? null;

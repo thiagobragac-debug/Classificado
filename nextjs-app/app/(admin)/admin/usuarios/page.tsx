@@ -8,6 +8,7 @@ import { getSupabase } from '@/lib/dados/cliente'
 import { normalizeCountry } from '@/lib/local/geo-utils'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { baixarCsv, montarCsv } from '../_lib/csv'
+import { usePagina, paginaAcabou } from '../_lib/usePagina'
 
 // Mapeia os rótulos exibidos na UI para os valores reais aceitos por
 // /api/admin/users (status/plan) — ver STATUS_MAP/PLAN_MAP abaixo.
@@ -45,7 +46,6 @@ export default function AdminUsuarios() {
   const [users, setUsers] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
 
-  const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
   // BUG CORRIGIDO: a rota carregava até 1.500 perfis de uma vez e a tela
   // filtrava/paginava tudo em memória — acima disso, usuários mais antigos
@@ -66,6 +66,7 @@ export default function AdminUsuarios() {
   const [statusFilter, setStatusFilter] = useState('Todos os status')
   const [countryFilter, setCountryFilter] = useState('Todos os países')
   const [planFilter, setPlanFilter] = useState('Todos os planos')
+  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, statusFilter, countryFilter, planFilter].join('|'))
 
   // KPIs: contagens reais e globais (não afetadas pelo filtro/busca atual)
   const [counts, setCounts] = useState({ total: 0, assinantes: 0, free: 0, blocked: 0 })
@@ -96,10 +97,6 @@ export default function AdminUsuarios() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter, countryFilter, planFilter])
 
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, statusFilter, countryFilter, planFilter])
-
   function buildParams(extra: Record<string, string> = {}) {
     const params = new URLSearchParams(extra)
     if (debouncedSearch) params.set('search', debouncedSearch)
@@ -125,6 +122,7 @@ export default function AdminUsuarios() {
       const res = await fetch('/api/admin/users?' + params.toString())
       const payload = await res.json()
       if (res.ok) {
+        if (paginaAcabou(currentPage, payload.users)) return setCurrentPage(currentPage - 1)
         setUsers(payload.users || [])
         setTotalFiltered(payload.total || 0)
       } else {

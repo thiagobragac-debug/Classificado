@@ -31,7 +31,8 @@ const TRANSLATIONS = {
     sortPriceAsc: 'Menor Preço',
     sortPriceDesc: 'Maior Preço',
     sortFeatured: 'Destaques Primeiro',
-    found: 'encontrados',
+    found: (n: number) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'encontrado' : 'encontrados'}`,
+    semAnuncios: 'Este vendedor não tem anúncios no ar neste momento.', verTodos: 'Ver todos os anúncios',
     corrigida: (busca: string, certa: string) => `Não achamos nada para "${busca}". Mostrando resultados para "${certa}".`,
     moedaAviso: 'Comparando preços só na mesma moeda:', moedaAria: 'Moeda dos preços',
     parecidos: (busca: string) => `Não achamos nada para "${busca}". Veja anúncios parecidos.`,
@@ -56,7 +57,8 @@ const TRANSLATIONS = {
     sortPriceAsc: 'Menor Precio',
     sortPriceDesc: 'Mayor Precio',
     sortFeatured: 'Destacados Primero',
-    found: 'encontrados',
+    found: (n: number) => `${n.toLocaleString('es-AR')} ${n === 1 ? 'encontrado' : 'encontrados'}`,
+    semAnuncios: 'Este vendedor no tiene anuncios publicados en este momento.', verTodos: 'Ver todos los anuncios',
     corrigida: (busca: string, certa: string) => `No encontramos nada para "${busca}". Mostrando resultados para "${certa}".`,
     moedaAviso: 'Comparando precios solo en la misma moneda:', moedaAria: 'Moneda de los precios',
     parecidos: (busca: string) => `No encontramos nada para "${busca}". Mira anuncios parecidos.`,
@@ -334,7 +336,7 @@ export default function AdsBrowser({
                     {heroTitle || currentCatName || (!geoFallback && (cidade || estado) ? T.adsIn(cidade || estado) : T.allAds)}
                   </h1>
                   <p className="list-hero-count">
-                    {`${initialTotal} ${T.found}`}
+                    {T.found(initialTotal)}
                   </p>
                 </div>
                 <div className="list-sort-row" role="group" aria-label={T.sortGroupAria}>
@@ -418,8 +420,10 @@ export default function AdsBrowser({
                 <div style={{ textAlign: 'center', padding: 'var(--sp-20) var(--sp-8)', background: 'var(--clr-surface)', borderRadius: 'var(--r-2xl)', border: '1px dashed var(--clr-border)', display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: 'var(--shadow-sm)' }}>
                   <div style={{ width: '80px', height: '80px', background: 'var(--clr-primary-pale)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem', marginBottom: 'var(--sp-6)', color: 'var(--clr-primary)', boxShadow: '0 0 0 10px rgba(34,197,94,0.05)' }}>🔍</div>
                   <h3 style={{ fontSize: 'var(--fs-xl)', fontWeight: 800, color: 'var(--clr-text)', marginBottom: 'var(--sp-2)', letterSpacing: '-0.02em' }}>{T.emptyTitle}</h3>
-                  <p style={{ color: 'var(--clr-text-muted)', fontSize: 'var(--fs-base)', maxWidth: '360px', marginBottom: 'var(--sp-8)', lineHeight: 1.6 }}>{T.emptyDesc}</p>
-                  {narrowestFilter ? (
+                  <p style={{ color: 'var(--clr-text-muted)', fontSize: 'var(--fs-base)', maxWidth: '360px', marginBottom: 'var(--sp-8)', lineHeight: 1.6 }}>{sellerId && !hasFilters ? T.semAnuncios : T.emptyDesc}</p>
+                  {sellerId && !hasFilters ? (
+                    <Link href={localizedPath('/listagem', lang as 'pt' | 'es')} className="btn btn--primary" style={{ padding: '12px 32px' }}>{T.verTodos}</Link>
+                  ) : narrowestFilter ? (
                     <>
                       <button onClick={narrowestFilter.action} className="btn btn--primary" style={{ padding: '12px 32px', maxWidth: '100%' }}>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>

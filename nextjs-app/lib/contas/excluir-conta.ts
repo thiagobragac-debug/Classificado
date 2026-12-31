@@ -10,6 +10,7 @@ export const MOTIVOS: Record<string, string> = {
   conta_nao_encontrada: 'Conta não encontrada.',
   assinatura_em_curso: 'A conta ainda tem assinatura em curso. Cancele em Assinaturas e tente de novo.',
   compra_em_andamento: 'Há uma compra sendo processada nesta conta. Aguarde 15 minutos e tente de novo.',
+  denuncia_em_analise: 'Há denúncia pendente contra um anúncio desta conta. Decida em Denúncias antes de excluir, para a prova não se perder.',
   venceu_leilao_recente: 'A pessoa deu o maior lance em um leilão encerrado há pouco, e a leiloeira ainda pode precisar do contato. Tente de novo 7 dias depois do aviso ao vencedor.',
   maior_lance_em_leilao_ao_vivo: 'A pessoa tem o maior lance em um leilão ao vivo. Aguarde o encerramento.',
 }

@@ -7,6 +7,7 @@ import { getSupabase } from '@/lib/supabase'
 import { showToast } from '@/lib/toast'
 import { contemParaOr } from '../_lib/listagem'
 import { whatsappDigitado } from '@/lib/contas/telefone-whatsapp'
+import { usePagina, paginaAcabou } from '../_lib/usePagina'
 
 type MensagemContato = {
   id: string
@@ -28,7 +29,6 @@ export default function AdminMensagensContato() {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
   const [sendingReplyId, setSendingReplyId] = useState<string | null>(null)
 
-  const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
   // BUG CORRIGIDO: a tela carregava até 1.500 mensagens de uma vez e
   // filtrava/paginava em memória — acima disso, mensagens mais antigas
@@ -39,6 +39,7 @@ export default function AdminMensagensContato() {
   const [search, setSearch] = useState('')
   const [debouncedSearch] = useDebounce(search, 300)
   const [statusFilter, setStatusFilter] = useState('')
+  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, statusFilter].join('|'))
 
   // KPIs: contagens reais e globais (não afetadas pelo filtro/busca atual),
   // mesmo padrão já usado no dashboard e em /admin/verificacoes.
@@ -55,10 +56,6 @@ export default function AdminMensagensContato() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter])
 
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, statusFilter])
-
   async function loadMessages() {
     setLoading(true)
     const supabase = getSupabase()
@@ -74,6 +71,7 @@ export default function AdminMensagensContato() {
 
     const { data, count, error } = await q.order('created_at', { ascending: false }).range(from, to)
 
+    if (paginaAcabou(currentPage, data, error)) return setCurrentPage(currentPage - 1)
     if (!error && data) {
       setMessages(data)
       if (count !== null) setTotalFiltered(count)

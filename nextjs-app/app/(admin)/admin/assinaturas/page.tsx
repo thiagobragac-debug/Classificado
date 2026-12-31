@@ -7,6 +7,7 @@ import { showToast } from '@/lib/toast'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { getCurrencySymbol } from '@/lib/currency'
 import PedidosDeLiberacao from './PedidosDeLiberacao'
+import { usePagina, paginaAcabou } from '../_lib/usePagina'
 
 type Assinatura = {
   id: string
@@ -20,13 +21,16 @@ type Assinatura = {
   profiles: { name: string | null; email?: string | null } | null
 }
 
+// O limite de 30 pedidos por minuto responde em texto, sem o motivo.
+const motivoDaFalha = (res: Response, corpo: { error?: string } | null) =>
+  res.status === 429 ? 'muitas requisições, aguarde um minuto' : (corpo?.error || `resposta ${res.status}`)
+
 export default function AdminAssinaturas() {
   const { confirm } = useConfirm()
   const [subscriptions, setSubscriptions] = useState<Assinatura[]>([])
   const [loading, setLoading] = useState(true)
   const [processingId, setProcessingId] = useState<string | null>(null)
 
-  const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 15
   // BUG CORRIGIDO (achado de usabilidade — paginação): a tela carregava até
   // 100 assinaturas de uma vez e paginava/filtrava tudo em memória, ao
@@ -40,6 +44,7 @@ export default function AdminAssinaturas() {
   const [search, setSearch] = useState('')
   const [debouncedSearch] = useDebounce(search, 300)
   const [statusFilter, setStatusFilter] = useState('Todos')
+  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, statusFilter].join('|'))
 
   useEffect(() => {
     loadCounts()
@@ -49,10 +54,6 @@ export default function AdminAssinaturas() {
     loadSubscriptions()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
   }, [currentPage, debouncedSearch, statusFilter])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [debouncedSearch, statusFilter])
 
   // BUG CORRIGIDO (validação de 2026-08-26): consulta direto do browser
   // (getSupabase(), anon key) nunca conseguia ler o e-mail de nenhum
@@ -75,11 +76,11 @@ export default function AdminAssinaturas() {
       })
       const body = await res.json().catch(() => null)
       if (res.ok && body) {
+        if (paginaAcabou(currentPage, body.subscriptions)) return setCurrentPage(currentPage - 1)
         setSubscriptions(body.subscriptions || [])
         setTotalSubscriptions(body.total || 0)
       } else {
-        const motivo = res.status === 429 ? 'muitas requisições, aguarde um minuto' : (body?.error || `resposta ${res.status}`)
-        showToast('Erro ao carregar assinaturas: ' + motivo, 'error')
+        showToast('Erro ao carregar assinaturas: ' + motivoDaFalha(res, body), 'error')
       }
     } catch {
       showToast('Erro ao carregar assinaturas: falha de rede.', 'error')
@@ -93,9 +94,9 @@ export default function AdminAssinaturas() {
     const { data: { session } } = await supabase.auth.getSession()
     const res = await fetch('/api/admin/subscriptions?counts=true', {
       headers: { Authorization: `Bearer ${session?.access_token}` },
-    })
-    const body = await res.json()
-    if (res.ok) {
+    }).catch(() => null)
+    const body = await res?.json().catch(() => null)
+    if (res?.ok && body) {
       setCounts({
         total: body.total || 0,
         ativos: body.ativos || 0,
@@ -104,7 +105,7 @@ export default function AdminAssinaturas() {
         mrrByCurrency: body.mrrByCurrency || {},
       })
     } else {
-      showToast('Erro ao carregar contadores: ' + (body.error || ''), 'error')
+      showToast('Erro ao carregar contadores: ' + (res ? motivoDaFalha(res, body) : 'falha de rede.'), 'error')
     }
   }
 
@@ -131,14 +132,16 @@ export default function AdminAssinaturas() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
         body: JSON.stringify({ subscriptionId: id }),
       })
-      const body = await res.json()
+      const body = await res.json().catch(() => ({}))
       if (res.ok) {
         loadSubscriptions()
         loadCounts()
         showToast('Assinatura cancelada.', 'success')
       } else {
-        showToast('Erro ao cancelar: ' + (body.error || res.statusText), 'error')
+        showToast('Erro ao cancelar: ' + motivoDaFalha(res, body), 'error')
       }
+    } catch {
+      showToast('Erro ao cancelar: falha de rede. Confira a lista antes de tentar de novo.', 'error')
     } finally {
       setProcessingId(null)
     }
@@ -155,14 +158,16 @@ export default function AdminAssinaturas() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
         body: JSON.stringify({ subscriptionId: id }),
       })
-      const body = await res.json()
+      const body = await res.json().catch(() => ({}))
       if (res.ok) {
         loadSubscriptions()
         loadCounts()
         showToast('Assinatura reativada.', 'success')
       } else {
-        showToast('Erro ao reativar: ' + (body.error || res.statusText), 'error')
+        showToast('Erro ao reativar: ' + motivoDaFalha(res, body), 'error')
       }
+    } catch {
+      showToast('Erro ao reativar: falha de rede. Confira a lista antes de tentar de novo.', 'error')
     } finally {
       setProcessingId(null)
     }

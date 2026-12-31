@@ -10,10 +10,6 @@ import type { Ad } from '@/components/ads/AdCard';
 import type { VendedorDestaque } from '@/components/home/TopSellersSection';
 import { vigiarRenovacao } from './seguranca/renovacao-de-sessao';
 
-// Tempo de cache curto pra dado que o dono/admin muda e precisa aparecer
-// logo: o próprio anúncio e o perfil do vendedor (ver ANUNCIO_REVALIDATE_S).
-export const ANUNCIO_REVALIDATE_S = 60;
-
 // `revalidateSeconds`: por quanto tempo o Next guarda a RESPOSTA de cada
 // consulta feita por este cliente (Data Cache, por URL da consulta — vale
 // entre visitantes e entre requisições). O padrão de 1h serve pra catálogo

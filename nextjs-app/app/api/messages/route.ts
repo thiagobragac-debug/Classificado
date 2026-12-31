@@ -79,6 +79,9 @@ export async function POST(request: NextRequest) {
     }
     // Policy de INSERT recusou (não é o dono do anúncio nem uma resposta).
     if (error?.code === '42501') {
+      // Conta bloqueada ou excluída não recebe mensagens (policy "Conta fora do ar nao recebe mensagem").
+      const { data: foraDoAr } = await createAdminClient().rpc('vendedor_bloqueado', { p_user_id: receiverId });
+      if (foraDoAr === true) return NextResponse.json({ error: 'receiver_unavailable' }, { status: 403 });
       return NextResponse.json({ error: 'not_allowed' }, { status: 403 });
     }
     // Anúncio ou destinatário inexistente (FK).

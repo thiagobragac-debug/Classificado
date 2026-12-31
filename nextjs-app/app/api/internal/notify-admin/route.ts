@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import { assinaturaConfere } from '@/lib/gateways/signature'
 import { montarEmailAdmin, type PendenciasAdmin } from '@/lib/emails/admin-aviso-email'
+import { logWebhookFailure } from '@/lib/gateways/webhook-failure-log'
 import { enviarSemBloquear } from '@/lib/emails/subscription-emails'
 
 // Aviso ao administrador: cadastros novos e itens esperando decisão. Quem decide QUANDO
@@ -41,7 +42,13 @@ export async function GET(req: Request) {
     return email ? enviarSemBloquear(email, mensagem, 'aviso-admin') : false
   }))
   const enviados = envios.filter(Boolean).length
-  if (enviados === 0) return NextResponse.json({ error: 'Nenhum e-mail enviado.' }, { status: 500 })
+  if (enviados === 0) {
+    // A chamada se repete a cada 10 minutos: um registro por dia basta para aparecer em Monitoramento.
+    const { count } = await supabase.from('webhook_failures').select('id', { count: 'exact', head: true })
+      .eq('reason', 'admin_notice_not_sent').gte('created_at', new Date(Date.now() - 86400000).toISOString())
+    if (!count) await logWebhookFailure(supabase, 'site', 'aviso-admin', 'admin_notice_not_sent')
+    return NextResponse.json({ error: 'Nenhum e-mail enviado.' }, { status: 500 })
+  }
 
   const { error: gravarErr } = await supabase.from('avisos_admin').update({ ate: pendencias.agora }).eq('id', true)
   if (gravarErr) {

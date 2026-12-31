@@ -322,6 +322,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
         eventId: event.id,
         ...(paymentId ? { paymentId: String(paymentId) } : {}),
         ...(type === 'payment.refunded' && pagoEm ? { paidAt: String(pagoEm) } : {}),
+        ...(event.type === 'charge.chargedback' ? { contestacao: true } : {}),
         gatewaySubscriptionId: (type === 'difference.refunded' ? daDiferenca : type === 'payment.refunded' ? idAssinatura : subscriptionRef?.id) || dataObj.id,
         gatewayCustomerId: dataObj.customer?.id || subscriptionRef?.customer?.id,
         userEmail: dataObj.customer?.email || subscriptionRef?.customer?.email,
@@ -522,7 +523,7 @@ export function pagarmeAdapter(apiKey: string): GatewayAdapter {
       const pedidos = (await r.json())?.data
       if (!Array.isArray(pedidos)) throw new Error('Pagar.me: lista de pedidos sem dados')
       return (pedidos as PedidoPagarme[]).filter(p => p.code === code && p.metadata?.checkout_id).flatMap(p =>
-        (p.charges || []).filter(c => c.status === 'paid').map(c => ({ chave: p.metadata!.checkout_id, destino: p.metadata!.destino || '', valor: Number(c.amount || 0) / 100 })))
+        (p.charges || []).filter(c => c.status === 'paid').map(c => ({ chave: p.metadata!.checkout_id, destino: p.metadata!.destino || '', valor: Number(c.amount || 0) / 100, ...(c.paid_at ? { em: c.paid_at } : {}) })))
     },
 
     async cancelSubscription(gatewaySubscriptionId) {

@@ -254,6 +254,7 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
             id="reg-cep"
             autoComplete="postal-code"
             type="text" 
+            inputMode={noBrasil ? 'numeric' : undefined}
             className={`form-input ${errors.cep ? 'is-invalid' : ''}`} 
             placeholder={noBrasil ? '00000-000' : ''}
             aria-invalid={!!errors.cep}

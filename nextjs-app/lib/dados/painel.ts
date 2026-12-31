@@ -4,6 +4,7 @@ import type { AssinaturaDesistencia } from '@/lib/contas/desistencia';
 
 export interface MeuAnuncio {
   id: string;
+  slug?: string | null;
   status: string;
   title_pt: string;
   title_es?: string | null;
@@ -68,7 +69,7 @@ export async function rpcToggleFav(adId: string) {
 
 export async function getMyFavorites() {
   const session = await getSession();
-  if (!session) return [];
+  if (!session) return { ads: [], foraDoAr: 0 };
   // BUG CORRIGIDO (validação adversarial final): sem .limit(), buscava
   // TODOS os favoritos do usuário com ads+profiles aninhados de uma vez —
   // FavoritesTab fica sempre montada (ver PainelClient.tsx), então esta
@@ -82,8 +83,9 @@ export async function getMyFavorites() {
     .limit(100);
   if (error) throw error;
   // O anúncio pode ter saído do ar: a regra do banco não o devolve e vinha null,
-  // o que derrubava a aba inteira.
-  return (data || []).map((f: { ads: unknown }) => f.ads).filter(Boolean);
+  // o que derrubava a aba inteira. A tela diz quantos são.
+  const ads = (data || []).map((f: { ads: unknown }) => f.ads).filter(Boolean);
+  return { ads, foraDoAr: (data || []).length - ads.length };
 }
 
 /** Só os identificadores, para pintar os corações em qualquer aparelho. */
@@ -134,7 +136,7 @@ export async function getMyAds({ status = 'all', page = 1, limit = 12 } = {}): P
   const from = (page - 1) * limit;
   let q = getSupabase()
     .from('ads')
-    .select('id, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, rejection_reason, pausado_pela_equipe', { count: 'exact' })
+    .select('id, slug, title_pt, title_es, price, currency, status, featured, images, category_id, city, state, country, created_at, views_count, expires_at, rejection_reason, pausado_pela_equipe', { count: 'exact' })
     .eq('user_id', session.user.id)
     // BUG CORRIGIDO (achado ao vivo, varredura de segurança/confiabilidade,
     // 2026-09-24): sem este filtro, um anúncio excluído (status='deleted')

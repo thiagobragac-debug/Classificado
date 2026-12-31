@@ -19,6 +19,7 @@ const TRANSLATIONS = {
     needLogin: 'Você precisa estar logado para enviar mensagens.',
     loginCta: 'Fazer login',
     rateLimited: 'Você chegou ao limite de mensagens por hora (20 no total, 8 para a mesma pessoa). Seu texto continua aqui: envie de novo em até 1 hora.',
+    unavailable: 'Esta conta não está mais disponível e não recebe mensagens.',
     genericError: 'Erro ao enviar. Tente novamente.',
     success: '✓ Mensagem enviada com sucesso!',
     successHint: 'O vendedor foi avisado e pode responder a qualquer momento. Acompanhe em Minhas Mensagens para não perder a resposta.',
@@ -31,6 +32,7 @@ const TRANSLATIONS = {
     needLogin: 'Debes iniciar sesión para enviar mensajes.',
     loginCta: 'Iniciar sesión',
     rateLimited: 'Llegaste al límite de mensajes por hora (20 en total, 8 para la misma persona). Tu texto sigue aquí: envíalo de nuevo en hasta 1 hora.',
+    unavailable: 'Esta cuenta ya no está disponible y no recibe mensajes.',
     genericError: 'Error al enviar. Inténtalo de nuevo.',
     success: '✓ ¡Mensaje enviado con éxito!',
     successHint: 'Avisamos al vendedor y puede responder en cualquier momento. Sigue la conversación en Mis Mensajes para no perder la respuesta.',
@@ -99,6 +101,7 @@ export function AdMessageForm({ adId, receiverId }: AdMessageFormProps) {
       const reason = err instanceof SendMessageError ? err.reason : 'internal';
       if (reason === 'unauthorized') setMsgStatus({ type: 'error', text: tr.needLogin });
       else if (reason === 'rate_limited') setMsgStatus({ type: 'error', text: tr.rateLimited });
+      else if (reason === 'receiver_unavailable') setMsgStatus({ type: 'error', text: tr.unavailable });
       else setMsgStatus({ type: 'error', text: tr.genericError });
     }
 

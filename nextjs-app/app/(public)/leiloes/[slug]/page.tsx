@@ -121,7 +121,7 @@ export async function generateMetadata({
   const lang = await getLocale();
   const T = TRANSLATIONS[lang];
 
-  const sb = createAnonClient();
+  const sb = createAnonClient(0);
   const { data, error } = await sb
     .from('auction_events')
     .select('slug, title, title_es, cover, date, status')
