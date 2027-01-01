@@ -120,6 +120,11 @@ export class GoogleIdentityUnavailable extends Error {
  * redirect nesse caso) — qualquer outro erro rejeita normalmente.
  */
 export async function signInWithGooglePrompt(): Promise<{ idToken: string; nonce: string }> {
+  // Sem FedCM (iPhone, Safari, Firefox) o seletor abre OUTRA janela em accounts.google.com, que só
+  // devolve o login à página que a abriu. Quando o tempo limite abaixo levava esta página para o
+  // redirect, a janela ficava em branco para sempre. Nesses navegadores, vai direto pro redirect.
+  if (!('IdentityCredential' in window)) throw new GoogleIdentityUnavailable('sem FedCM');
+
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   if (!clientId) {
     throw new Error('Login com Google não configurado (NEXT_PUBLIC_GOOGLE_CLIENT_ID ausente).');

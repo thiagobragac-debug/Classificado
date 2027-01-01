@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
@@ -37,6 +37,14 @@ export function BotaoGoogle({ onSetAlert, aoComecar }: BotaoGoogleProps) {
   const tr = TRANSLATIONS[lang]
   const [googleLoading, setGoogleLoading] = useState(false)
 
+  // Quem volta da página do Google pelo botão do navegador recebe esta tela como a deixou: sem
+  // isto, o botão continuaria girando e travado.
+  useEffect(() => {
+    const aoVoltar = (e: PageTransitionEvent) => { if (e.persisted) setGoogleLoading(false) }
+    window.addEventListener('pageshow', aoVoltar)
+    return () => window.removeEventListener('pageshow', aoVoltar)
+  }, [])
+
   // Trocado do fluxo de redirect (signInWithOAuth) pro Google Identity Services —
   // signInWithGooglePrompt() abre o seletor de conta DENTRO da própria página (sem sair do domínio),
   // devolve o ID token, e loginWithGoogleIdToken troca isso por uma sessão de verdade via
@@ -45,7 +53,8 @@ export function BotaoGoogle({ onSetAlert, aoComecar }: BotaoGoogleProps) {
   // igual ao login por e-mail/senha logo acima.
   //
   // O seletor de conta (FedCM) depende do usuário estar "logado no próprio Chrome"
-  // (chrome://settings/people), não só logado no Gmail numa aba — confirmado ao vivo que falha em aba
+  // (chrome://settings/people), não só logado no Gmail numa aba, e não existe no iPhone, no Safari
+  // nem no Firefox, que vão direto pro redirect — confirmado ao vivo que falha em aba
   // anônima (Chrome desliga FedCM de propósito) e em Chrome normal sem esse login feito. Cai
   // automaticamente pro fluxo antigo de redirect (loginWithGoogle) SÓ quando o seletor nem consegue
   // abrir (GoogleIdentityUnavailable) — nunca quando o usuário só fechou o seletor sem escolher conta
