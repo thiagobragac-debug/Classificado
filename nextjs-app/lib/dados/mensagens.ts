@@ -67,7 +67,15 @@ export async function contarNaoLidas(userId: string): Promise<number> {
     .eq('receiver_id', userId)
     .is('read_at', null);
   if (error) throw error;
+  // Estar com o site aberto é o que conta como "entregue". Falhar aqui não pode derrubar o contador.
+  if (count) await getSupabase().rpc('marcar_mensagens_entregues').then(({ error: e }: { error: { message: string } | null }) => { if (e) console.warn('[Mensagens] entrega não registrada:', e.message); }, () => {});
   return count || 0;
+}
+
+/** Situação de uma mensagem enviada. read_at igual a created_at é a marcação em massa de 25/12/2026, não leitura. */
+export function situacaoDaMensagem(m: { created_at: string; read_at?: string | null; delivered_at?: string | null }): 'enviada' | 'entregue' | 'lida' {
+  if (m.read_at && m.read_at !== m.created_at) return 'lida';
+  return m.delivered_at ? 'entregue' : 'enviada';
 }
 
 export async function marcarConversaLida(adId: string, outroId: string): Promise<void> {

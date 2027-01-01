@@ -4,7 +4,7 @@ import { useVoltarFecha } from '@/lib/telas/voltar-fecha';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import useSWR, { useSWRConfig } from 'swr';
-import { getMyMessages, sendMessage, getSupabase, SendMessageError, marcarConversaLida, CHAVE_NAO_LIDAS } from '@/lib/supabase';
+import { getMyMessages, sendMessage, getSupabase, SendMessageError, marcarConversaLida, situacaoDaMensagem, CHAVE_NAO_LIDAS } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/idioma/lang-context';
 import styles from '../painel.module.css';
@@ -25,6 +25,7 @@ const TRANSLATIONS = {
     loadError: 'Erro ao carregar suas mensagens.',
     noResultsTitle: 'Nenhum resultado para "{search}"',
     older: 'Carregar mensagens mais antigas', clearSearch: 'Limpar busca', unread: '{n} não lidas',
+    enviada: 'Enviada', entregue: 'Entregue', lida: 'Lida',
   },
   es: {
     title: 'Mensajes', subtitle: 'Conversaciones sobre tus anuncios',
@@ -41,6 +42,7 @@ const TRANSLATIONS = {
     loadError: 'Error al cargar tus mensajes.',
     noResultsTitle: 'Ningún resultado para "{search}"',
     older: 'Cargar mensajes más antiguos', clearSearch: 'Limpiar búsqueda', unread: '{n} sin leer',
+    enviada: 'Enviado', entregue: 'Entregado', lida: 'Leído',
   },
 };
 
@@ -65,9 +67,25 @@ interface Mensagem {
   content: string;
   created_at: string;
   read_at: string | null;
+  delivered_at?: string | null;
   sender?: { name?: string | null } | null;
   receiver?: { name?: string | null } | null;
   ads?: { title_pt?: string | null; title_es?: string | null; slug?: string | null; status?: string | null } | null;
+}
+
+/** Um risco = enviada; dois = entregue; dois azuis = lida (no balão verde, sobre fundo branco para o azul aparecer).
+    A palavra vem junto: só os riscos não dizem nada a quem não conhece. */
+function Situacao({ m, t, soIcone = false }: { m: Mensagem; t: Record<'enviada' | 'entregue' | 'lida', string>; soIcone?: boolean }) {
+  const s = situacaoDaMensagem(m);
+  return (
+    <span data-situacao={s} style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', verticalAlign: 'middle', ...(s === 'lida' ? { color: '#0369a1', fontWeight: 700 } : {}), ...(s === 'lida' && !soIcone ? { background: '#fff', borderRadius: 999, padding: '0 .45rem' } : {}) }}>
+      <svg width={s === 'enviada' ? 12 : 16} height="11" viewBox={s === 'enviada' ? '0 0 12 11' : '0 0 16 11'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" role={soIcone ? 'img' : undefined} aria-label={soIcone ? t[s] : undefined} aria-hidden={soIcone ? undefined : true}>
+        <path d="M1 6l3.2 3.5L10.5 1.5" />
+        {s !== 'enviada' && <path d="M7.5 8.8l.7.7L14.8 1.5" />}
+      </svg>
+      {!soIcone && t[s]}
+    </span>
+  );
 }
 
 interface Conversa {
@@ -126,14 +144,16 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
           table: 'messages',
           filter: `receiver_id=eq.${userId}`,
         },
-        () => {
+        ({ eventType }: { eventType: string }) => {
           mutate();
+          // Mensagem nova com o painel aberto: recontar também registra a entrega.
+          if (eventType === 'INSERT') mutarGlobal([CHAVE_NAO_LIDAS, userId]);
         }
       )
       .on(
         'postgres_changes',
         {
-          event: 'INSERT',
+          event: '*', // UPDATE: a outra pessoa recebeu ou leu
           schema: 'public',
           table: 'messages',
           filter: `sender_id=eq.${userId}`,
@@ -147,7 +167,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
     return () => {
       getSupabase().removeChannel(channel);
     };
-  }, [userId, mutate]);
+  }, [userId, mutate, mutarGlobal]);
 
   const conversations = useMemo(() => {
     const convs: Record<string, Conversa> = {};
@@ -279,7 +299,9 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
                     boxShadow: 'var(--shadow-xs)' 
                   }}>
                     <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content}</div>
-                    <div style={{ fontSize: '.7rem', opacity: .7, marginTop: '.3rem', textAlign: isMine ? 'right' : 'left' }}>{fDate(m.created_at, lang)}</div>
+                    <div style={{ fontSize: '.75rem', opacity: isMine ? .95 : .7, marginTop: '.3rem', textAlign: isMine ? 'right' : 'left' }}>
+                      {fDate(m.created_at, lang)}{isMine && <> · <Situacao m={m} t={t} /></>}
+                    </div>
                   </div>
                 </div>
               );
@@ -356,7 +378,7 @@ export function MessagesTab({ userId, visivel = true }: { userId: string; visive
                 <div style={{ overflow: 'hidden' }}>
                   <div style={{ fontWeight: 700, fontSize: '.9rem', color: 'var(--clr-text)', marginBottom: '.15rem' }}>{conv.otherName}</div>
                   <div style={{ fontSize: '.78rem', color: 'var(--clr-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.adTitle}</div>
-                  <div style={{ fontSize: '.78rem', color: 'var(--clr-text-light)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '.1rem' }}>{lastMsg?.content}</div>
+                  <div style={{ fontSize: '.78rem', color: 'var(--clr-text-light)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '.1rem' }}>{lastMsg?.sender_id === userId && <><Situacao m={lastMsg} t={t} soIcone />{' '}</>}{lastMsg?.content}</div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '.35rem', flexShrink: 0 }}>
                   <span style={{ fontSize: '.75rem', color: 'var(--clr-text-light)' }}>{fDate(conv.lastDate, lang)}</span>

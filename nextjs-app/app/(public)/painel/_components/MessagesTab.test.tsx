@@ -10,10 +10,11 @@ const CONSULTA_MENSAGENS = readFileSync('lib/dados/mensagens.ts', 'utf8').match(
 const e = vi.hoisted(() => ({ msgs: [] as any[], marcadas: [] as string[] }));
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt' }) }));
 vi.mock('@/lib/toast', () => ({ showToast: vi.fn() }));
-vi.mock('@/lib/supabase', () => {
+vi.mock('@/lib/supabase', async () => {
+  const { situacaoDaMensagem } = await vi.importActual<typeof import('@/lib/dados/mensagens')>('@/lib/dados/mensagens');
   const canal: any = { on: () => canal, subscribe: () => canal };
   return {
-    CHAVE_NAO_LIDAS: 'k', SendMessageError: class extends Error {}, sendMessage: vi.fn(),
+    situacaoDaMensagem, CHAVE_NAO_LIDAS: 'k', SendMessageError: class extends Error {}, sendMessage: vi.fn(),
     getSupabase: () => ({ channel: () => canal, removeChannel: () => {} }),
     getMyMessages: async () => e.msgs.map(m => ({ ...m })),
     contarNaoLidas: async () => e.msgs.filter(m => m.receiver_id === 'eu' && m.read_at === null).length,
@@ -24,6 +25,7 @@ vi.mock('@/lib/supabase', () => {
   };
 });
 import { MessagesTab } from './MessagesTab';
+import { situacaoDaMensagem } from '@/lib/dados/mensagens';
 import { contarNaoLidas } from '@/lib/supabase';
 
 function Tela({ visivel }: { visivel: boolean }) {
@@ -59,5 +61,24 @@ describe('mensagens não lidas', () => {
     fireEvent.click(await screen.findByText('Pessoa ana'));
     await new Promise(r => setTimeout(r, 100));
     expect(e.marcadas).toEqual([]);
+  });
+});
+
+describe('confirmação de entrega e leitura', () => {
+  const C = '2026-12-31T10:00:00Z', D = '2026-12-31T11:00:00Z';
+  it('separa enviada, entregue e lida, sem contar a marcação em massa como leitura', () => {
+    expect(situacaoDaMensagem({ created_at: C, read_at: null })).toBe('enviada');
+    expect(situacaoDaMensagem({ created_at: C, read_at: null, delivered_at: D })).toBe('entregue');
+    expect(situacaoDaMensagem({ created_at: C, read_at: D, delivered_at: D })).toBe('lida');
+    expect(situacaoDaMensagem({ created_at: C, read_at: C })).toBe('enviada');
+  });
+  it('mostra só nas mensagens que eu enviei', async () => {
+    const minha = (id: string, extra: object) => ({ ...msg(id, 'eu', null), receiver_id: 'ana', receiver: { name: 'Pessoa ana' }, ...extra });
+    e.msgs = [minha('3', {}), minha('2', { delivered_at: D }), minha('1', { delivered_at: D, read_at: D }), msg('0', 'ana', D)];
+    const { container } = render(tela());
+    expect(await screen.findByLabelText('Enviada')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Pessoa ana'));
+    await screen.findByText('oi 0');
+    expect([...container.querySelectorAll('[data-situacao]')].map(x => x.textContent)).toEqual(['Lida', 'Entregue', 'Enviada']);
   });
 });
