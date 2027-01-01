@@ -53,50 +53,8 @@ export async function signupWithEmail(conta: NovaConta) {
   if (!res.ok) throw new Error(`cadastro recusado: ${res.status}`);
 }
 
-// A gravação do cookie de sessão (feita pelo SDK internamente, de forma assíncrona) e o
-// `window.location.href` que o chamador dispara logo depois de loginWithGoogleIdToken() resolver
-// corriam em paralelo — confirmado ao vivo que o servidor RECONHECE uma sessão nova perfeitamente bem
-// já na 1ª requisição quando o cookie chega certo (testado direto via curl com um cookie construído
-// manualmente), então o problema nunca foi o lado do servidor: era a navegação disparando antes do
-// cookie de fato estar em document.cookie. Poll curto e direto no PRÓPRIO cookie (o sinal que
-// realmente importa pra próxima requisição, não um proxy indireto como estado em memória do SDK) antes
-// de devolver o controle pro chamador.
-async function waitForSessionCookie(timeoutMs = 2000): Promise<void> {
-  if (typeof document === 'undefined') return;
-  const inicio = Date.now();
-  while (Date.now() - inicio < timeoutMs) {
-    if (/(?:^|;\s*)sb-[^=;]*-auth-token[^=;]*=/.test(document.cookie)) return;
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  console.warn('[loginWithGoogleIdToken] Cookie de sessão não apareceu em', timeoutMs, 'ms — navegando mesmo assim.');
-}
-
-// Caminho PRINCIPAL do login com Google agora é este — signInWithIdToken aceita o ID token que o
-// Google Identity Services devolve direto no navegador (ver lib/seguranca/google-identity.ts), sem
-// nenhum redirect, então a tela "Prosseguir para <projeto>.supabase.co" nunca aparece. Não precisa de
-// rota de callback (não existe /auth/callback?code=... pra trocar por sessão) — o resultado já vem
-// pronto aqui, o chamador só decide pra onde navegar.
-export async function loginWithGoogleIdToken(idToken: string, nonce: string) {
-  const { data, error } = await getSupabase().auth.signInWithIdToken({
-    provider: 'google',
-    token: idToken,
-    nonce,
-  });
-  if (error) throw error;
-  await waitForSessionCookie();
-  return data;
-}
-
-// FALLBACK do login com Google: o fluxo principal acima (signInWithIdToken) depende do seletor de
-// conta do Google (FedCM) conseguir abrir — testado ao vivo e confirmado que isso falha em aba anônima
-// (Chrome desliga FedCM de propósito, por privacidade) e em qualquer Chrome sem login feito NO PRÓPRIO
-// NAVEGADOR (diferente de estar logado no Gmail numa aba) — os dois são cenários reais que uma parte
-// real dos usuários vai bater. Mantido como segunda opção: LoginForm.tsx cai pra este fluxo
-// automaticamente quando o seletor de conta não consegue nem abrir (GoogleIdentityUnavailable), nunca
-// quando o usuário só fechou o seletor sem escolher nada (GoogleSignInCancelled) — nesse caso a
-// intenção do usuário foi não logar agora, não "tenta de outro jeito". Chave só usada nesta ponte
-// nativa — guarda pra onde navegar DEPOIS do login, sem depender de query string no redirectTo (ver
-// comentário abaixo do porquê). Lida de volta em components/CapacitorAuthBridge.tsx.
+// Chave só usada na ponte do app nativo: guarda pra onde navegar DEPOIS do login, sem depender de
+// query string no redirectTo. Lida de volta em components/CapacitorAuthBridge.tsx.
 export const NATIVE_GOOGLE_NEXT_KEY = 'tc_native_google_next';
 
 // Dentro do app nativo (WebView do Capacitor), o Google BLOQUEIA o redirect padrão pra tela de

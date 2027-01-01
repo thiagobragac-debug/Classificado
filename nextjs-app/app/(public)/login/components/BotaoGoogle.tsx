@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
-import { loginWithGoogleIdToken, loginWithGoogle } from '@/lib/supabase'
-import { signInWithGooglePrompt, GoogleSignInCancelled, GoogleIdentityUnavailable } from '@/lib/seguranca/google-identity'
+import { loginWithGoogle } from '@/lib/supabase'
 import { useLang } from '@/lib/idioma/lang-context'
 import { destinoDepoisDoLogin, getSafeRedirect } from '@/lib/seguranca/safe-redirect'
 
@@ -37,48 +36,22 @@ export function BotaoGoogle({ onSetAlert, aoComecar }: BotaoGoogleProps) {
   const tr = TRANSLATIONS[lang]
   const [googleLoading, setGoogleLoading] = useState(false)
 
-  // Trocado do fluxo de redirect (signInWithOAuth) pro Google Identity Services —
-  // signInWithGooglePrompt() abre o seletor de conta DENTRO da própria página (sem sair do domínio),
-  // devolve o ID token, e loginWithGoogleIdToken troca isso por uma sessão de verdade via
-  // supabase.auth.signInWithIdToken. Sem redirect nenhum, não existe mais a etapa de callback — o
-  // redirect pós-login (mesma lógica de segurança de sempre, getSafeRedirect) acontece aqui direto,
-  // igual ao login por e-mail/senha logo acima.
-  //
-  // O seletor de conta (FedCM) depende do usuário estar "logado no próprio Chrome"
-  // (chrome://settings/people), não só logado no Gmail numa aba — confirmado ao vivo que falha em aba
-  // anônima (Chrome desliga FedCM de propósito) e em Chrome normal sem esse login feito. Cai
-  // automaticamente pro fluxo antigo de redirect (loginWithGoogle) SÓ quando o seletor nem consegue
-  // abrir (GoogleIdentityUnavailable) — nunca quando o usuário só fechou o seletor sem escolher conta
-  // (GoogleSignInCancelled), caso em que a intenção dele foi não logar agora mesmo, não "tenta de
-  // outro jeito".
+  // Quem volta do Google com o botão "voltar" recebe a página guardada, com o botão ainda girando.
+  useEffect(() => {
+    const aoVoltar = (e: PageTransitionEvent) => { if (e.persisted) setGoogleLoading(false) }
+    window.addEventListener('pageshow', aoVoltar)
+    return () => window.removeEventListener('pageshow', aoVoltar)
+  }, [])
+
+  // Vai direto à tela do Google, na mesma aba. Antes tentava o seletor do navegador: quem não tinha
+  // conta ligada ao Chrome esperava de 5 a 10 s, e no iPhone sobrava uma aba em branco.
   const handleGoogle = async () => {
     setGoogleLoading(true)
     aoComecar?.()
     onSetAlert('', 'success')
-    const safeRedirect = getSafeRedirect(destinoDepoisDoLogin(searchParams) ?? null)
     try {
-      const { idToken, nonce } = await signInWithGooglePrompt()
-      await loginWithGoogleIdToken(idToken, nonce)
-      window.location.href = safeRedirect
+      await loginWithGoogle(getSafeRedirect(destinoDepoisDoLogin(searchParams) ?? null))
     } catch (err) {
-      // Usuário fechou o seletor de conta sem escolher nada — não é erro,
-      // só volta o botão ao normal em silêncio.
-      if (err instanceof GoogleSignInCancelled) {
-        setGoogleLoading(false)
-        return
-      }
-      if (err instanceof GoogleIdentityUnavailable) {
-        console.info('[Login Google] Seletor de conta indisponível neste navegador, caindo pro fluxo de redirect:', (err as Error).message)
-        try {
-          await loginWithGoogle(safeRedirect)
-          return // signInWithOAuth já navega sozinho — não chega no finally
-        } catch (fallbackErr) {
-          console.error('[Login Google] Fallback de redirect também falhou:', (fallbackErr as Error).message)
-          onSetAlert(tr.googleError, 'error')
-          setGoogleLoading(false)
-          return
-        }
-      }
       // err.message do Supabase vazava cru em inglês na UI.
       console.error('[Login Google] Erro:', (err as Error).message)
       onSetAlert(tr.googleError, 'error')

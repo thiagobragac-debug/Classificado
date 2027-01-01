@@ -11,9 +11,8 @@ const m = vi.hoisted(() => {
 vi.mock('@marsidev/react-turnstile', () => ({ Turnstile: (p: typeof m.props) => { m.props = p; return null } }))
 vi.mock('@/lib/idioma/lang-context', () => ({ useLang: () => ({ lang: 'pt', t: (k: string) => k }) }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }))
-vi.mock('@/lib/supabase', () => ({ loginWithEmail: m.login, resetPassword: m.reset, loginWithGoogleIdToken: vi.fn(), loginWithGoogle: vi.fn() }))
+vi.mock('@/lib/supabase', () => ({ loginWithEmail: m.login, resetPassword: m.reset, loginWithGoogle: m.google }))
 vi.mock('@/lib/supabase-panel', () => ({ resendVerificationEmail: vi.fn() }))
-vi.mock('@/lib/seguranca/google-identity', () => ({ signInWithGooglePrompt: m.google, GoogleSignInCancelled: class extends Error {}, GoogleIdentityUnavailable: class extends Error {} }))
 
 import { LoginForm } from './LoginForm'
 import { ForgotPasswordForm } from './ForgotPasswordForm'
@@ -75,6 +74,16 @@ it('entrar com o Google desiste do envio por e-mail que estava esperando', async
   act(() => m.props.onSuccess('tok'))
   await new Promise(r => setTimeout(r, 50))
   expect(m.login).not.toHaveBeenCalled()
+  expect(m.google).toHaveBeenCalledWith('/painel')
+})
+
+it('voltar do Google pelo botão do navegador libera o botão', () => {
+  abrirLogin()
+  const g = screen.getByText('auth_google').closest('button')!
+  fireEvent.click(g)
+  expect(g).toBeDisabled()
+  act(() => { window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })) })
+  expect(g).toBeEnabled()
 })
 
 it('recuperar senha: também envia sozinho', async () => {

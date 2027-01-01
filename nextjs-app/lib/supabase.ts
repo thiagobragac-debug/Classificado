@@ -7,7 +7,7 @@
 
 
 export { SUPABASE_URL, SUPABASE_ANON, flattenOne, getSupabase } from '@/lib/dados/cliente'
-export { getSession, getCurrentUser, loginWithEmail, type NovaConta, signupWithEmail, loginWithGoogleIdToken, NATIVE_GOOGLE_NEXT_KEY, loginWithGoogle, resetPassword, logout } from '@/lib/dados/conta'
+export { getSession, getCurrentUser, loginWithEmail, type NovaConta, signupWithEmail, NATIVE_GOOGLE_NEXT_KEY, loginWithGoogle, resetPassword, logout } from '@/lib/dados/conta'
 export { type AdPayload, createAd, RascunhoDeOutraConta, RascunhoJaEnviado, updateAd } from '@/lib/dados/anuncios'
 export { safeFileExt, uploadAdImage, deleteAdImages, uploadAdVideo, deleteAdVideo } from '@/lib/dados/arquivos'
 export { getMyMessages, SendMessageError, sendMessage, CHAVE_NAO_LIDAS, contarNaoLidas, marcarConversaLida } from '@/lib/dados/mensagens'

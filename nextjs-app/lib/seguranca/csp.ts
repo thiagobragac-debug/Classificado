@@ -48,7 +48,7 @@ const MP_CONNECT = ['https://api.mercadopago.com', 'https://api.mercadolibre.com
 const PAGARME_CONNECT = ['https://api.pagar.me'];
 
 // Login com Google via Google Identity Services (One Tap / botão
-// customizado, lib/seguranca/google-identity.ts) — troca o fluxo antigo de redirect
+// customizado; o login não o usa mais, vai direto à tela do Google) — trocava o fluxo antigo de redirect
 // (supabase.auth.signInWithOAuth) por signInWithIdToken: o script da
 // Google roda inteiramente na própria página (sem sair do domínio nem
 // mostrar a tela "Prosseguir para <projeto>.supabase.co" no meio do

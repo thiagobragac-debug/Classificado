@@ -12,17 +12,7 @@ import { resolveTrustedOrigin } from '@/lib/seguranca/csrf-origin'
 // fallback signInWithOAuth) terminava num redirect morto. Ver resolveTrustedOrigin em
 // lib/seguranca/csrf-origin.ts.
 
-// Restaurada (2026-09-02) como FALLBACK do login com Google — ver
-// lib/seguranca/google-identity.ts. O fluxo principal agora é signInWithIdToken
-// (sem redirect nenhum), mas o seletor de conta (FedCM) depende do
-// usuário estar "logado no próprio Chrome" — testado ao vivo e confirmado
-// que isso falha em aba anônima ("Provider's accounts list is empty",
-// Chrome desliga FedCM de propósito em modo anônimo) e em qualquer
-// Chrome sem login feito no navegador ("Not signed in with the identity
-// provider"), mesmo com uma sessão real do Gmail aberta numa aba — os
-// dois são cenários reais, não hipotéticos. app/(public)/login/components/
-// LoginForm.tsx cai de volta pro fluxo antigo (loginWithGoogle,
-// signInWithOAuth) automaticamente nesses casos, que termina aqui.
+// Volta do login com Google (loginWithGoogle, lib/dados/conta.ts).
 //
 // O parâmetro `next` é atacável — um redirect server-side (NextResponse.redirect) pra uma origem
 // externa é ainda mais perigoso que um client-side, já que nem precisa de JS no navegador da vítima.
@@ -43,7 +33,7 @@ async function podeTrocar(request: Request): Promise<boolean> {
   if (!/(?:^|; )sb-[^=;]+-code-verifier[^=;]*=[^;]{40,}/.test(request.headers.get('cookie') || '')) return false
   const ip = resolverIpConfiavel(request.headers)
   const cota = { windowSeconds: 300, logPrefix: 'auth-callback' }
-  if (ip && !(await dentroDoLimiteFallback({ bucket: `google_ip_${ipParaRateLimit(ip)}`, limit: 5, ...cota }))) return false
+  if (ip && !(await dentroDoLimiteFallback({ bucket: `google_ip_${ipParaRateLimit(ip)}`, limit: 15, ...cota }))) return false
   return dentroDoLimiteFallback({ bucket: 'google_todos', limit: 60, ...cota })
 }
 
