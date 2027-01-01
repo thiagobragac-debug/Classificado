@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
 import { getMyFavorites, rpcToggleFav } from '@/lib/supabase';
-import { definirFavorito } from '@/lib/hooks/useFavorites';
+import { definirFavorito, garantirCarga } from '@/lib/hooks/useFavorites';
 import { showToast } from '@/lib/toast';
 import { useLang } from '@/lib/idioma/lang-context';
 import { formatPrice } from '@/lib/currency';
@@ -41,6 +41,9 @@ const TRANSLATIONS = {
   },
 };
 
+// Sem esperar o envio, quem marcava corações e depois entrava via "Nenhum favorito salvo".
+const lerFavoritos = async () => { await garantirCarga(); return getMyFavorites(); };
+
 // Este componente mantinha seu próprio mapa de símbolos de moeda, duplicado do canônico em
 // lib/currency.ts — sem bug ativo hoje (os valores coincidiam), mas qualquer mudança futura no mapa
 // canônico não chegaria até aqui. Agora delega pra formatPrice/getCurrencySymbol.
@@ -67,7 +70,7 @@ export function FavoritesTab() {
   // `error` do useSWR não era lido — uma falha real de fetch (rede, RLS) renderizava a MESMA UI de
   // "nenhum favorito salvo", indistinguível de um usuário que realmente não tem favoritos.
   // MyAdsTab.tsx já tinha esse tratamento correto.
-  const { data, error, isLoading, mutate } = useSWR('myFavorites', getMyFavorites);
+  const { data, error, isLoading, mutate } = useSWR('myFavorites', lerFavoritos);
   const favs: Favorito[] = data?.ads ?? [];
   const foraDoAr = data?.foraDoAr ?? 0;
 

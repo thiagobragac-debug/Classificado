@@ -65,7 +65,9 @@ function mostrarConteudo(tab: Tab) {
     const topo = painel.getBoundingClientRect().top;
     if (topo > window.innerHeight * 0.5 || topo < 0) {
       const semAnimacao = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      painel.scrollIntoView({ behavior: semAnimacao ? 'auto' : 'smooth', block: 'start' });
+      // No celular as seções ficam acima do conteúdo: para nelas, com o conteúdo logo abaixo.
+      const alvo = window.matchMedia('(max-width: 860px)').matches ? document.getElementById('painel-secoes') ?? painel : painel;
+      alvo.scrollIntoView({ behavior: semAnimacao ? 'auto' : 'smooth', block: 'start' });
     }
   });
 }
@@ -366,7 +368,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
 
           <nav className={styles.sidebarNav}>
             {/* ARIA tablist on the nav button group */}
-            <div role="tablist" aria-label={t.sections}>
+            <div role="tablist" id="painel-secoes" className={styles.sidebarSecoes} aria-label={t.sections}>
               {sidebarBtns.map(btn => (
                 <button
                   key={btn.id}
@@ -380,7 +382,7 @@ export default function PainelClient({ initialUser, initialStats, initialPlanMet
                   {btn.icon}
                   <span>{btn.label}</span>
                   {btn.id === 'messages' && naoLidas > 0 && (
-                    <span data-testid="nao-lidas-aba" style={{ marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <span data-testid="nao-lidas-aba" className={styles.naoLidas} style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                       {naoLidas > 9 ? '9+' : naoLidas}
                     </span>
                   )}

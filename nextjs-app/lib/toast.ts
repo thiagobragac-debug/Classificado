@@ -1,6 +1,6 @@
 export type ToastType = 'info' | 'success' | 'warning' | 'error'
 
-export function showToast(message: string, type: ToastType = 'info', durationMs: number = 4000) {
+export function showToast(message: string, type: ToastType = 'info', durationMs: number = 4000, acao?: { texto: string; href: string }) {
   if (typeof window === 'undefined') return
 
   let container = document.getElementById('tc-toast-container')
@@ -8,6 +8,11 @@ export function showToast(message: string, type: ToastType = 'info', durationMs:
     container = document.createElement('div')
     container.id = 'tc-toast-container'
     document.body.appendChild(container)
+  }
+
+  // O mesmo aviso repetido troca de lugar com o anterior, em vez de empilhar e tapar a tela.
+  for (const aberto of Array.from(container.children)) {
+    if (aberto.querySelector('span')?.textContent === message) aberto.remove()
   }
 
   const toast = document.createElement('div')
@@ -33,6 +38,13 @@ export function showToast(message: string, type: ToastType = 'info', durationMs:
   const messageSpan = document.createElement('span')
   messageSpan.textContent = message
   toast.appendChild(messageSpan)
+  if (acao) {
+    const link = document.createElement('a')
+    link.className = 'tc-toast__acao'
+    link.href = acao.href
+    link.textContent = acao.texto
+    toast.appendChild(link)
+  }
 
   container.appendChild(toast)
 

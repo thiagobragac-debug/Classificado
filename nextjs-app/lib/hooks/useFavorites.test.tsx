@@ -45,6 +45,17 @@ describe('favoritos', () => {
     await montar();
     expect([[...h.conta].sort(), h.chamadas]).toEqual([['a', 'b'], ['b']]);
   });
+  it('quem lista os favoritos pode esperar o envio do que foi marcado antes de entrar', async () => {
+    await montar(); await alternar('a', 'b');
+    const { showToast } = await import('../toast');
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Entre na sua conta'), 'success', 8000, { texto: 'Entrar', href: expect.stringMatching(/^\/login\?redirectTo=%2F/) });
+    act(() => raiz.unmount());
+    h.dono = 'u'; vi.resetModules();
+    const { garantirCarga } = await import('./useFavorites');
+    await garantirCarga();
+    expect([...h.conta].sort()).toEqual(['a', 'b']);
+    await montar();
+  });
   it('falha da rede devolve o coração ao estado anterior', async () => {
     h.dono = 'u'; await montar(); h.falhar = true; await alternar('a');
     expect(!!api.favs['a']).toBe(false);

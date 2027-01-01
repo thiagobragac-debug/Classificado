@@ -4,6 +4,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { rpcToggleFav, getSession, getMyFavoriteIds } from '../supabase';
 import { showToast } from '../toast';
 import { useLang } from '../idioma/lang-context';
+import { localizedPath } from '../idioma/locale';
 
 const FAV_KEY = 'tc_favorites';
 // Marcados sem login: sobem para a conta no primeiro acesso logado.
@@ -15,9 +16,11 @@ const FAV_TOAST = {
 } as const;
 
 const FAV_TOAST_GUEST = {
-  pt: 'Adicionado aos favoritos neste dispositivo. Faça login para não perder esta oferta.',
-  es: 'Añadido a favoritos en este dispositivo. Inicia sesión para no perder esta oferta.',
+  pt: 'Salvo só neste aparelho. Entre na sua conta para guardar de vez.',
+  es: 'Guardado solo en este dispositivo. Entra en tu cuenta para conservarlo.',
 } as const;
+
+const ENTRAR = { pt: 'Entrar', es: 'Ingresar' } as const;
 
 const FAV_SYNC_ERROR = {
   pt: 'Não foi possível atualizar seus favoritos agora. Tente de novo.',
@@ -76,16 +79,17 @@ async function carregar() {
   const ids = new Set(await getMyFavoriteIds());
   // A função do banco alterna: só chama para o que ainda não está na conta.
   const pendentes: string[] = [];
-  for (const id of lerLista(FAV_KEY_VISITANTE)) {
-    if (ids.has(id)) continue;
+  // Todos juntos: um por vez fazia a pessoa esperar a cada coração marcado antes de entrar.
+  await Promise.all(lerLista(FAV_KEY_VISITANTE).filter(id => !ids.has(id)).map(async id => {
     try { if (await rpcToggleFav(id)) ids.add(id); } catch { pendentes.push(id); }
-  }
+  }));
   gravar(FAV_KEY_VISITANTE, pendentes);
   donoCarregado = dono;
   publicar(deLista([...ids]));
 }
 
-function garantirCarga() {
+/** Leva para a conta o que foi marcado antes de entrar. Quem lista os favoritos espera por isto. */
+export function garantirCarga() {
   carregando ??= carregar()
     .catch(err => console.warn('[favoritos] não foi possível carregar da conta:', err?.message))
     .finally(() => { carregando = null; });
@@ -118,7 +122,10 @@ export function useFavorites() {
         definirFavorito(adId, !antes);
         const visitante = lerLista(FAV_KEY_VISITANTE).filter(id => id !== adId);
         gravar(FAV_KEY_VISITANTE, antes ? visitante : [...visitante, adId]);
-        if (!antes) showToast(FAV_TOAST_GUEST[lang], 'success');
+        if (!antes) {
+          const voltar = encodeURIComponent(window.location.pathname + window.location.search);
+          showToast(FAV_TOAST_GUEST[lang], 'success', 8000, { texto: ENTRAR[lang], href: `${localizedPath('/login', lang)}?redirectTo=${voltar}` });
+        }
         return;
       }
       await garantirCarga();
