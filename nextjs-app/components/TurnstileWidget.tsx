@@ -121,7 +121,7 @@ export function TurnstileWidget({ onVerify, onExpire, onFalha, onTravou }: Turns
   }
 
   return (
-    <div style={{ margin: '0.5rem 0' }}>
+    <div style={{ margin: '0.5rem 0 1.5rem' }}>
       <Turnstile
         key={tentativa}
         siteKey={TURNSTILE_SITE_KEY}

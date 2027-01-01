@@ -308,7 +308,7 @@ export function RegisterForm({ onSetAlert, onSuccess, rascunho, aoDigitar }: Reg
 
       <TurnstileWidget key={verificacao.chave} {...verificacao.widget} />
 
-      <button type="submit" className="btn btn--primary btn--lg" style={{ width: '100%', justifyContent: 'center', marginTop: '1.5rem' }} disabled={loading || verificacao.verificando}>
+      <button type="submit" className="btn btn--primary btn--lg" style={{ width: '100%', justifyContent: 'center' }} disabled={loading || verificacao.verificando}>
         {loading ? t('auth_register_ing') : verificacao.verificando ? t('auth_verificando') : t('auth_register_btn')}
       </button>
     </form>
