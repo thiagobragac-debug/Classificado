@@ -192,7 +192,13 @@
 .mobile-menu.open { display: flex; }
 .mobile-menu a { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-weight: 500; color: var(--clr-text); transition: background var(--transition-fast); }
 .mobile-menu a:hover { background: var(--clr-bg-alt); }
-.mobile-menu-conta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); padding-bottom: var(--sp-3); margin-bottom: var(--sp-1); border-bottom: 1px solid var(--clr-border); }
-.mobile-menu .mobile-menu-conta a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 8px 10px; border: 2px solid #15803d; font-weight: 700; text-align: center; line-height: 1.2; }
-.mobile-menu .mobile-menu-conta .btn-login-mobile { background: #15803d; color: #fff; }
-.mobile-menu .mobile-menu-conta .btn-conta-secundario { background: #fff; color: #15803d; }
+/* Mesmas medidas dos blocos do painel no celular (painel.module.css, .sidebarBtn). */
+.menu-blocos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.mobile-menu .menu-bloco { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; min-height: 62px; padding: .5rem .25rem; border: 1px solid var(--clr-border-light); border-radius: .75rem; font-size: .8rem; font-weight: 600; line-height: 1.2; text-align: center; color: var(--clr-text-muted); }
+.mobile-menu .menu-bloco.active { background: var(--clr-primary-pale); border-color: var(--clr-primary-mid); color: var(--clr-primary-mid); }
+.mobile-menu .menu-bloco-ao-vivo { color: #b91c1c; }
+.menu-bloco-ao-vivo .live-indicator { position: absolute; top: 9px; right: 9px; margin: 0; }
+.mobile-menu-conta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-bottom: var(--sp-1); }
+.mobile-menu .mobile-menu-conta a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 8px 10px; border: 2px solid var(--clr-primary-mid); border-radius: var(--r-full); font-weight: 700; text-align: center; line-height: 1.2; }
+.mobile-menu .mobile-menu-conta .btn-login-mobile { background: var(--clr-primary-mid); color: #fff; }
+.mobile-menu .mobile-menu-conta .btn-conta-secundario { background: #fff; color: var(--clr-primary-mid); }

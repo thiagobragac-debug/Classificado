@@ -55,6 +55,8 @@ const TRANSLATIONS = {
     openMenu: 'Abrir menu',
     myAccountMobile: 'Minha Conta',
     createAccount: 'Criar conta',
+    favorites: 'Favoritos',
+    help: 'Ajuda',
   },
   es: {
     tagline: 'Clasificados Agro',
@@ -75,6 +77,8 @@ const TRANSLATIONS = {
     openMenu: 'Abrir menú',
     myAccountMobile: 'Mi Cuenta',
     createAccount: 'Crear cuenta',
+    favorites: 'Favoritos',
+    help: 'Ayuda',
   },
 } as const;
 
@@ -282,6 +286,17 @@ export default function Header({
 
   const isActive = (href: string) => effectivePathname === href || effectivePathname?.startsWith(href + '/');
 
+  const blocos: { href: string; rotulo: string; icone: React.ReactNode; ativo?: boolean; aoVivo?: boolean; aoTocar?: () => void }[] = [
+    { href: L('/'), rotulo: t('nav_home'), ativo: effectivePathname === '/', icone: <><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></> },
+    { href: L('/listagem'), rotulo: t('nav_ads'), ativo: isActive('/listagem'), icone: <><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M7.5 7.5h.01"/></> },
+    { href: L('/eventos'), rotulo: t('nav_events'), ativo: isActive('/eventos'), icone: <><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></> },
+    { href: L('/leiloes'), rotulo: t('nav_auctions'), ativo: isActive('/leiloes'), aoVivo: true, icone: <><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></> },
+    isLoggedIn
+      ? { href: '/painel#favorites', rotulo: tt.favorites, aoTocar: () => window.dispatchEvent(new CustomEvent('painel:switchtab', { detail: 'favorites' })), icone: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/> }
+      : { href: L('/planos'), rotulo: t('nav_plans'), ativo: isActive('/planos'), icone: <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2 2 9.3l6.9-1z"/> },
+    { href: L('/institucional') + '?page=ajuda', rotulo: tt.help, icone: <><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></> },
+  ];
+
   // ─── Estilo do logo-mark (imagem ou gradiente CSS) ───────────────────────
   const logoMarkStyle = logoUrl ? {
     backgroundImage: `url('${logoUrl}')`,
@@ -488,20 +503,20 @@ export default function Header({
             </>
           )}
         </div>
-        <Link href={L('/')}         className={effectivePathname === '/' ? 'active' : ''}>{t('nav_home')}</Link>
-        <Link href={L('/listagem')} className={isActive('/listagem') ? 'active' : ''}>{t('nav_ads')}</Link>
-        <Link href={L('/eventos')}  className={isActive('/eventos') ? 'active' : ''}>{t('nav_events')}</Link>
-        <Link href={L('/leiloes')}  className={`nav-live${isActive('/leiloes') ? ' active' : ''}`}>
-          <span className="live-indicator"></span>
-          <span>{t('nav_auctions')}</span>
-        </Link>
-        {!isLoggedIn && (
-          <Link href={L('/planos')} className={isActive('/planos') ? 'active' : ''}>{t('nav_plans')}</Link>
-        )}
+        {/* Mesmos blocos do menu do painel (painel.module.css, .sidebarBtn no celular). */}
+        <div className="menu-blocos">
+          {blocos.map(b => (
+            <Link key={b.href} href={b.href} className={`menu-bloco${b.ativo ? ' active' : ''}${b.aoVivo ? ' menu-bloco-ao-vivo' : ''}`} aria-current={b.ativo ? 'page' : undefined} onClick={b.aoTocar}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{b.icone}</svg>
+              <span>{b.rotulo}</span>
+              {b.aoVivo && <span className="live-indicator" aria-hidden="true"></span>}
+            </Link>
+          ))}
+        </div>
         {/* O toggle de idioma do header (.lang-toggle logo acima) some no mobile via CSS, sem
             nenhum substituto aqui dentro — usuário mobile ficava sem NENHUMA forma de trocar de
             idioma nas páginas que usam este Header. */}
-        <div className="lang-toggle" role="group" aria-label={tt.langGroupAria} style={{ alignSelf: 'flex-start', margin: 'var(--sp-2) 0' }}>
+        <div className="lang-toggle" role="group" aria-label={tt.langGroupAria} style={{ alignSelf: 'center', marginTop: 'var(--sp-1)' }}>
           {/* <a> puro de propósito, não <Link> — ver comentário no toggle
               do header acima (mesma navegação client-side "não fazia
               nada" quando o pathname final é igual ao atual). */}
