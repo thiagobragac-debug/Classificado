@@ -11,6 +11,7 @@ import { baixarCsv, montarCsv } from '../_lib/csv'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
 import Paginacao from '../_components/Paginacao'
 import LinhaVazia from '../_components/LinhaVazia'
+import Acao from '../_components/Acao'
 import { AcessosDoUsuario, dataEHora, resumoDeVisitas, type Acessos } from '../_components/AcessosDoUsuario'
 
 // Mapeia os rótulos exibidos na UI para os valores reais aceitos por
@@ -88,7 +89,10 @@ export default function AdminUsuarios() {
   const janelaDetalhes = useJanela(!!selectedUserForDetails, () => setSelectedUserForDetails(null))
   // Exclusão (LGPD): null = fechada; texto = o e-mail digitado para confirmar.
   const [emailExclusao, setEmailExclusao] = useState<string | null>(null)
-  useEffect(() => setEmailExclusao(null), [selectedUserForDetails])
+  const abrirDetalhes = (user: Usuario, excluir = false) => {
+    setEmailExclusao(excluir ? '' : null)
+    setSelectedUserForDetails(user)
+  }
   const emailConfere = !!emailExclusao?.trim() && emailExclusao.trim().toLowerCase() === (selectedUserForDetails?.email || '').toLowerCase()
 
   useEffect(() => {
@@ -372,7 +376,7 @@ export default function AdminUsuarios() {
         </div>
       </div>
 
-      <div className="adm-stats-grid" style={{ marginBottom: '20px' }}>
+      <div className="adm-stats-grid adm-stats-grid--dupla" style={{ marginBottom: '20px' }}>
         <div className="adm-stat-card">
           <div><div className="adm-stat-val">{total}</div><div className="adm-stat-lbl">Total</div></div>
         </div>
@@ -387,7 +391,7 @@ export default function AdminUsuarios() {
         </div>
       </div>
       {acessos && (
-        <div className="adm-stats-grid" role="group" aria-label="Pessoas que entraram no site" style={{ marginBottom: '20px' }}>
+        <div className="adm-stats-grid adm-stats-grid--dupla" role="group" aria-label="Pessoas que entraram no site" style={{ marginBottom: '20px' }}>
           {([['Acessou hoje', acessos.hoje, 'Acessaram hoje'], ['Acessou em 7 dias', acessos.sete, 'Acessaram em 7 dias'], ['Acessou em 30 dias', acessos.trinta, 'Acessaram em 30 dias'], ['Sem acesso há 30 dias', Math.max(0, total - acessos.trinta), 'Sem acesso há 30 dias']] as const).map(([filtro, n, rotulo]) => (
             <button key={filtro} type="button" className="adm-stat-card" aria-pressed={acessoFilter === filtro} title="Mostrar só estes na lista"
               onClick={() => setAcessoFilter(f => f === filtro ? QUALQUER_ACESSO : filtro)}
@@ -429,7 +433,7 @@ export default function AdminUsuarios() {
         </div>
 
         <div className="adm-table-wrap">
-          <table className="adm-table">
+          <table className="adm-table adm-table--densa">
             <thead>
               <tr>
                 <th style={{ width: '40px' }}>
@@ -440,22 +444,21 @@ export default function AdminUsuarios() {
                          aria-label="Selecionar todos nesta página" />
                 </th>
                 <th>Usuário</th>
-                <th>País</th>
+                <th className="adm-so-larga">País</th>
                 <th>Plano</th>
-                <th style={{ textAlign: 'center' }}>Selo</th>
                 <th style={{ textAlign: 'center' }}>Anúncios</th>
                 <th>Status</th>
-                <th>Cadastro</th>
+                <th className="adm-so-larga">Cadastro</th>
                 <th>Último acesso</th>
                 <th style={{ textAlign: 'center' }}>Ações</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={10} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
               ) : users.length === 0 ? (
                 <LinhaVazia
-                  colunas={10}
+                  colunas={9}
                   filtrado={!!search || statusFilter !== 'Todos os status' || countryFilter !== 'Todos os países' || planFilter !== 'Todos os planos' || acessoFilter !== QUALQUER_ACESSO}
                   onLimpar={() => { setSearch(''); setStatusFilter('Todos os status'); setCountryFilter('Todos os países'); setPlanFilter('Todos os planos'); setAcessoFilter(QUALQUER_ACESSO) }}
                 />
@@ -472,36 +475,23 @@ export default function AdminUsuarios() {
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         {user.avatar_url ? (
-                          <img src={user.avatar_url} alt="" style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} />
+                          <img src={user.avatar_url} alt="" style={{ width: '32px', height: '32px', flexShrink: 0, borderRadius: '50%', objectFit: 'cover' }} />
                         ) : (
-                          <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'var(--adm-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--adm-text-muted)', fontWeight: 'bold' }}>
+                          <div style={{ width: '32px', height: '32px', flexShrink: 0, borderRadius: '50%', background: 'var(--adm-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--adm-text-muted)', fontWeight: 'bold' }}>
                             {user.name ? user.name.charAt(0).toUpperCase() : '?'}
                           </div>
                         )}
-                        <div>
-                          <button type="button" title="Ver detalhes" style={{ font: 'inherit', fontWeight: 600, cursor: 'pointer', color: 'var(--adm-accent)', background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => setSelectedUserForDetails(user)}>{user.name || 'Sem nome'}</button>
+                        <div className="adm-usuario">
+                          <button type="button" title="Ver detalhes" style={{ font: 'inherit', fontWeight: 600, cursor: 'pointer', color: 'var(--adm-accent)', background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => abrirDetalhes(user)}>{user.name || 'Sem nome'}</button>
                           <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>{user.email || user.phone_whatsapp || 'Sem contato'}</div>
                         </div>
                       </div>
                     </td>
-                    <td>{normalizeCountry(user.country) || user.country || '-'}</td>
+                    <td className="adm-so-larga">{normalizeCountry(user.country) || user.country || '-'}</td>
                     <td>
                       {plan === 'Premium' && <span className="adm-badge adm-badge--featured">⭐ Premium</span>}
                       {plan === 'Pro' && <span className="adm-badge adm-badge--verified">🔷 Pro</span>}
                       {plan === 'Grátis' && <span className="adm-badge" style={{ background: 'var(--adm-surface-3)', color: 'var(--adm-text-muted)' }}>Grátis</span>}
-                    </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <button 
-                        onClick={() => handleVerifyToggle(user.id, !!user.verified)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', opacity: user.verified ? 1 : 0.3 }}
-                        aria-label={`${user.verified ? 'Remover selo de' : 'Dar selo de verificado a'} ${user.name || 'usuário sem nome'}`}
-                        title={user.verified ? "Remover Selo" : "Dar Selo de Verificado"}
-                      >
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="#22c55e" stroke="white" strokeWidth="2">
-                          <polygon points="12 2 15.09 5.09 19.5 5 19.5 9.41 22.59 12.5 19.5 15.59 19.5 20 15.09 19.91 12 23 8.91 19.91 4.5 20 4.5 15.59 1.41 12.5 4.5 9.41 4.5 5 8.91 5.09 12 2"></polygon>
-                          <polyline points="9 12.5 11 14.5 15.5 9" stroke="white" strokeWidth="3" fill="none"></polyline>
-                        </svg>
-                      </button>
                     </td>
                     <td style={{ textAlign: 'center' }}>{user.ads_count || 0}</td>
                     <td>
@@ -511,7 +501,7 @@ export default function AdminUsuarios() {
                         <span className="adm-badge adm-badge--green">Ativo</span>
                       )}
                     </td>
-                    <td>{new Date(user.created_at).toLocaleDateString()}</td>
+                    <td className="adm-so-larga">{new Date(user.created_at).toLocaleDateString()}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {!user.acessos ? '-' : !user.acessos.ultimo ? 'Nunca entrou' : <>
                         {dataEHora(user.acessos.ultimo)}
@@ -519,9 +509,14 @@ export default function AdminUsuarios() {
                       </>}
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      <button className="adm-btn adm-btn--outline adm-btn--sm" disabled={processingId === user.id} onClick={() => handleBlockToggle(user.id, !!user.is_blocked)}>
-                        {user.is_blocked ? 'Desbloquear' : 'Bloquear'}
-                      </button>
+                      <div className="adm-acoes">
+                        <Acao lugar={1} icone="ver" rotulo="Ver" dica="Ver dados e histórico de acessos" onClick={() => abrirDetalhes(user)} />
+                        <Acao lugar={2} icone="selo" rotulo={user.verified ? 'Com selo' : 'Dar selo'} cor={user.verified ? 'var(--adm-green)' : undefined}
+                          dica={user.verified ? 'Tem o selo de verificado. Toque para retirar' : 'Dar o selo de verificado'} desligado={processingId === user.id} onClick={() => handleVerifyToggle(user.id, !!user.verified)} />
+                        <Acao lugar={3} icone={user.is_blocked ? 'desbloquear' : 'bloquear'} rotulo={user.is_blocked ? 'Liberar' : 'Bloquear'} cor={user.is_blocked ? 'var(--adm-amber)' : undefined}
+                          dica={user.is_blocked ? 'Está bloqueado. Toque para desbloquear' : 'Bloquear o acesso à conta'} desligado={processingId === user.id} onClick={() => handleBlockToggle(user.id, !!user.is_blocked)} />
+                        <Acao lugar={4} icone="excluir" rotulo="Excluir" cor="var(--adm-red)" dica="Excluir a conta: pede o e-mail para confirmar" desligado={processingId === user.id} onClick={() => abrirDetalhes(user, true)} />
+                      </div>
                     </td>
                   </tr>
                 )
@@ -679,7 +674,7 @@ export default function AdminUsuarios() {
                 </p>
                 <div className="adm-field">
                   <label htmlFor="email-exclusao">Digite o e-mail da conta para confirmar</label>
-                  <input id="email-exclusao" type="email" className="adm-input" autoComplete="off" value={emailExclusao} onChange={e => setEmailExclusao(e.target.value)} />
+                  <input id="email-exclusao" type="email" autoFocus className="adm-input" autoComplete="off" value={emailExclusao} onChange={e => setEmailExclusao(e.target.value)} />
                 </div>
               </div>
             )}

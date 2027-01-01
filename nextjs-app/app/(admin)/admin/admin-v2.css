@@ -322,6 +322,16 @@ table.adm-table {
   font-family: var(--font-body); font-size: .75rem; font-weight: 600; line-height: 1.1; white-space: nowrap;
 }
 .adm-acao svg { width: 18px; height: 18px; }
+.adm-acao:disabled { opacity: .45; cursor: wait; }
+/* Nome e e-mail compridos quebram a linha em vez de empurrar as outras colunas. */
+.adm-usuario { width: max-content; max-width: 190px; overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 1600px) { .adm-table--densa th, .adm-table--densa td { padding-inline: 8px; } .adm-table--densa th { letter-spacing: .03em; } }
+@media (max-width: 1340px) {
+  .adm-table--densa .adm-acoes { grid-template-columns: repeat(2, 62px); gap: 2px; }
+  .adm-table--densa .adm-acao--3 { grid-column: 1; } .adm-table--densa .adm-acao--4 { grid-column: 2; }
+}
+/* País e cadastro saem da lista em tela menor; continuam em "Ver". */
+@media (max-width: 1480px) { .adm-so-larga { display: none; } }
 .adm-acao:hover, .adm-acao:focus-visible { background: var(--adm-surface-3); border-color: currentColor; }
 .adm-acao--1 { grid-column: 1; } .adm-acao--2 { grid-column: 2; } .adm-acao--3 { grid-column: 3; } .adm-acao--4 { grid-column: 4; }
 /* No celular, duas colunas: as quatro lado a lado cobriam o título do anúncio. */
