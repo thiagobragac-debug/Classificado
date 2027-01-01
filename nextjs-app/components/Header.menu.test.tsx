@@ -11,6 +11,7 @@ vi.mock('@/lib/supabase', async original => {
   return { ...(await original<object>()), getSession: async () => null, getSupabase: () => ({ from: () => q }) }
 })
 import Header from './Header'
+import { LangProvider } from '@/lib/idioma/lang-context'
 
 let menu: HTMLElement, botao: HTMLElement
 beforeEach(() => {
@@ -36,4 +37,11 @@ it('tocar no espaço vazio do próprio menu fecha', () => {
 it('tocar no link da página em que já se está fecha', () => {
   fireEvent.click(menu.querySelector('.btn-login-mobile')!)
   expect(menu).not.toHaveClass('open')
+})
+
+it('sem conta conectada, Entrar e Criar conta são os primeiros itens do menu', () => {
+  cleanup()
+  const { container } = render(<LangProvider initialLang="pt"><Header initialIsLoggedIn={false} initialUserInitials="" /></LangProvider>)
+  const links = [...container.querySelectorAll('#mobile-menu a')].slice(0, 2)
+  expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Entrar', '/login'], ['Criar conta', '/login?mode=register']])
 })

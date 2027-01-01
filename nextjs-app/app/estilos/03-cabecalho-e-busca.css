@@ -192,6 +192,7 @@
 .mobile-menu.open { display: flex; }
 .mobile-menu a { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-weight: 500; color: var(--clr-text); transition: background var(--transition-fast); }
 .mobile-menu a:hover { background: var(--clr-bg-alt); }
-.mobile-menu .auth-wrapper { justify-content: flex-start; margin-left: 0; }
-.mobile-menu .auth-wrapper::before { display: none; }
-.mobile-menu .auth-wrapper a { flex: 1; }
+.mobile-menu-conta { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); padding-bottom: var(--sp-3); margin-bottom: var(--sp-1); border-bottom: 1px solid var(--clr-border); }
+.mobile-menu .mobile-menu-conta a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 8px 10px; border: 2px solid #15803d; font-weight: 700; text-align: center; line-height: 1.2; }
+.mobile-menu .mobile-menu-conta .btn-login-mobile { background: #15803d; color: #fff; }
+.mobile-menu .mobile-menu-conta .btn-conta-secundario { background: #fff; color: #15803d; }

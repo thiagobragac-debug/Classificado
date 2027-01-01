@@ -54,7 +54,7 @@ const TRANSLATIONS = {
     closeMenu: 'Fechar menu',
     openMenu: 'Abrir menu',
     myAccountMobile: 'Minha Conta',
-    registerSuffix: 'Cadastrar',
+    createAccount: 'Criar conta',
   },
   es: {
     tagline: 'Clasificados Agro',
@@ -74,7 +74,7 @@ const TRANSLATIONS = {
     closeMenu: 'Cerrar menú',
     openMenu: 'Abrir menú',
     myAccountMobile: 'Mi Cuenta',
-    registerSuffix: 'Registrarse',
+    createAccount: 'Crear cuenta',
   },
 } as const;
 
@@ -469,6 +469,25 @@ export default function Header({
       {/* Fecha com qualquer toque aqui dentro: no espaço vazio e nos links da página em que já se está
           (o endereço não muda, e o efeito acima não rodava). */}
       <nav className={`mobile-menu${mobileOpen ? ' open' : ''}`} id="mobile-menu" aria-label={tt.mobileNavAria} onClick={() => setMobileOpen(false)}>
+        {/* A conta vem primeiro e em botão: no fim da lista, com a mesma cara dos outros itens, custava achar. */}
+        <div className="mobile-menu-conta">
+          {isLoggedIn ? (
+            <>
+              <Link href="/painel" className="btn-login-mobile">{tt.myAccountMobile}</Link>
+              <Link href="/painel#messages" className="btn-conta-secundario" onClick={() => window.dispatchEvent(new CustomEvent('painel:switchtab', { detail: 'messages' }))}>
+                {tt.myMessages}
+                {naoLidas > 0 && (
+                  <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: '#dc2626', color: '#fff', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{rotuloNaoLidas}</span>
+                )}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href={L('/login')} className="btn-login-mobile">{t('nav_login')}</Link>
+              <Link href={`${L('/login')}?mode=register`} className="btn-conta-secundario">{tt.createAccount}</Link>
+            </>
+          )}
+        </div>
         <Link href={L('/')}         className={effectivePathname === '/' ? 'active' : ''}>{t('nav_home')}</Link>
         <Link href={L('/listagem')} className={isActive('/listagem') ? 'active' : ''}>{t('nav_ads')}</Link>
         <Link href={L('/eventos')}  className={isActive('/eventos') ? 'active' : ''}>{t('nav_events')}</Link>
@@ -488,19 +507,6 @@ export default function Header({
               nada" quando o pathname final é igual ao atual). */}
           <a data-lang="pt" href={ptHref} className={lang === 'pt' ? 'active' : ''} aria-label="Português">PT</a>
           <a data-lang="es" href={esHref} className={lang === 'es' ? 'active' : ''} aria-label="Español">ES</a>
-        </div>
-        {isLoggedIn && (
-          <Link href="/painel#messages" onClick={() => window.dispatchEvent(new CustomEvent('painel:switchtab', { detail: 'messages' }))}>
-            {tt.myMessages}
-            {naoLidas > 0 && (
-              <span style={{ marginLeft: 8, minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: '#dc2626', color: '#fff', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{rotuloNaoLidas}</span>
-            )}
-          </Link>
-        )}
-        <div className="auth-wrapper" style={{ width: '100%' }}>
-          <Link href={isLoggedIn ? '/painel' : L('/login')} className="btn-login-mobile">
-            {isLoggedIn ? tt.myAccountMobile : `${t('nav_login')} / ${tt.registerSuffix}`}
-          </Link>
         </div>
       </nav>
     </>
