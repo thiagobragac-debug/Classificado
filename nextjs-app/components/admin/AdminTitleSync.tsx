@@ -15,6 +15,7 @@ const SECTION_LABELS: Record<string, string> = {
   '/admin/leiloes': 'Leilões',
   '/admin/eventos': 'Eventos',
   '/admin/usuarios': 'Usuários',
+  '/admin/acessos': 'Acessos',
   '/admin/denuncias': 'Denúncias',
   '/admin/avaliacoes': 'Avaliações',
   '/admin/registro': 'Registro de ações',

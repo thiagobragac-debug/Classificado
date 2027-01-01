@@ -474,7 +474,7 @@ export default function AdminLeiloes() {
               ) : auctions.length === 0 ? (
                 <LinhaVazia colunas={6} filtrado={!!search || !!statusFilter} onLimpar={() => { setSearch(''); setStatusFilter('') }} />
               ) : auctions.map(auc => (
-                <tr key={auc.id} style={{ background: selectedIds.includes(auc.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
+                <tr key={auc.id} className={selectedIds.includes(auc.id) ? 'adm-linha-marcada' : undefined}>
                   <td>
                     <input type="checkbox" aria-label={`Selecionar "${auc.title}"`} style={{ accentColor: 'var(--adm-accent)' }}
                            checked={selectedIds.includes(auc.id)}

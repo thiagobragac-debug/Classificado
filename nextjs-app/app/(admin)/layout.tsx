@@ -8,6 +8,7 @@ import { sessaoComDuasEtapas, ROTA_MFA_ADMIN } from '@/lib/seguranca/admin-mfa'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import AdminMobileMenuButton from '@/components/admin/AdminMobileMenuButton'
 import AdminTitleSync from '@/components/admin/AdminTitleSync'
+import { RegistraVisita } from '@/components/RegistraVisita'
 import './admin/admin-v2.css'
 
 export const metadata = {
@@ -128,6 +129,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span>Usuários</span>
               </Link>
+              <Link href="/admin/acessos" className="adm-nav-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="10"/></svg>
+                <span>Acessos</span>
+              </Link>
               <Link href="/admin/denuncias" className="adm-nav-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                 <span>Denúncias</span>
@@ -245,6 +250,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
             {/* Content */}
             <main className="adm-content">
+              <RegistraVisita />
               {children}
             </main>
           </div>

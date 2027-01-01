@@ -28,7 +28,7 @@ alter default privileges in schema public grant all on sequences to service_role
 alter default privileges in schema public grant all on functions to service_role;
 create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,encrypted_password text,raw_user_meta_data jsonb default '{}',raw_app_meta_data jsonb default '{"provider":"email"}',email_confirmed_at timestamptz,last_sign_in_at timestamptz,created_at timestamptz default now(),updated_at timestamptz default now(),banned_until timestamptz,phone text);
 create table auth.identities(id uuid default gen_random_uuid(),user_id uuid,provider text);
-create table auth.sessions(id uuid default gen_random_uuid(),user_id uuid);
+create table auth.sessions(id uuid default gen_random_uuid(),user_id uuid,updated_at timestamptz);
 create table auth.refresh_tokens(id bigserial,user_id text);
 create table auth.mfa_factors(id uuid default gen_random_uuid(),user_id uuid,status text,factor_type text);
 create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;

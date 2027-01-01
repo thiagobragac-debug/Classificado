@@ -471,7 +471,7 @@ export default function AdminDenuncias() {
                   onLimpar={() => { setSearch(''); setSeverityFilter(''); setStatusFilter('') }}
                 />
               ) : reports.map(rep => (
-                <tr key={rep.id} style={{ background: selectedIds.includes(rep.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
+                <tr key={rep.id} className={selectedIds.includes(rep.id) ? 'adm-linha-marcada' : undefined}>
                   <td>
                     <input type="checkbox" aria-label={`Selecionar "${rep.ads?.title_pt || 'denúncia'}"`} style={{ accentColor: 'var(--adm-accent)' }}
                            checked={selectedIds.includes(rep.id)}

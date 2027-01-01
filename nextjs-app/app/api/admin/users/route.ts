@@ -41,17 +41,27 @@ export async function GET(request: Request) {
   // atual — mesmo padrão já usado no dashboard e em /admin/denuncias.
   if (url.searchParams.get('counts') === 'true') {
     const admin = createAdminClient()
-    const [totalRes, blockedRes, proRes, premiumRes] = await Promise.all([
+    const [totalRes, blockedRes, proRes, premiumRes, acessosRes] = await Promise.all([
       admin.from('profiles').select('*', { count: 'exact', head: true }),
       admin.from('user_secrets').select('*', { count: 'exact', head: true }).eq('is_blocked', true),
       admin.from('user_secrets').select('*', { count: 'exact', head: true }).eq('plan', 'pro'),
       admin.from('user_secrets').select('*', { count: 'exact', head: true }).eq('plan', 'premium'),
+      admin.rpc('admin_acessos_resumo').maybeSingle(),
     ])
     const firstError = [totalRes, blockedRes, proRes, premiumRes].find(r => r.error)?.error
     if (firstError) return NextResponse.json({ error: firstError.message }, { status: 500 })
     const total = totalRes.count || 0
     const assinantes = (proRes.count || 0) + (premiumRes.count || 0)
-    return NextResponse.json({ total, assinantes, free: total - assinantes, blocked: blockedRes.count || 0 })
+    return NextResponse.json({ total, assinantes, free: total - assinantes, blocked: blockedRes.count || 0, acessos: acessosRes.error ? null : acessosRes.data })
+  }
+
+  // Histórico de visitas de uma pessoa (janela de detalhes).
+  const visitasDe = url.searchParams.get('visitas')
+  if (visitasDe) {
+    const { data, count, error } = await createAdminClient().from('visitas_usuario')
+      .select('inicio, aparelho', { count: 'exact' }).eq('user_id', visitasDe).order('inicio', { ascending: false }).limit(200)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ visitas: data, total: count || 0 })
   }
 
   const isExport = url.searchParams.get('export') === 'true'
@@ -61,6 +71,8 @@ export async function GET(request: Request) {
   const status = url.searchParams.get('status') || '' // 'blocked' | 'active'
   const country = url.searchParams.get('country')?.trim() || ''
   const plan = url.searchParams.get('plan') || '' // 'free' | 'pro' | 'premium'
+
+  const acesso = url.searchParams.get('acesso') || '' // 'hoje' | '7d' | '30d' | 'parados'
 
   const admin = createAdminClient()
 
@@ -79,17 +91,22 @@ export async function GET(request: Request) {
   const POR_LOTE = 200
   async function buscarLote(limite: number, inicio: number) {
     const { data: ids, error: idsErr } = await admin.rpc('admin_filtrar_usuarios', {
-      p_busca: search, p_status: status, p_pais: country, p_plano: plan, p_limite: limite, p_inicio: inicio,
+      p_busca: search, p_status: status, p_pais: country, p_plano: plan, p_limite: limite, p_inicio: inicio, ...(acesso ? { p_acesso: acesso } : {}),
     })
     if (idsErr) throw new Error(idsErr.message)
     const linhas = (ids || []) as Array<{ id: string; total: number }>
     if (linhas.length === 0) return { linhas: [] as LinhaPerfil[], total: 0 }
-    const { data: perfis, error: perfisErr } = await admin
-      .from('profiles')
-      .select('*, user_secrets(is_blocked, plan, email, phone_whatsapp), ads(count)')
-      .in('id', linhas.map(l => l.id))
+    const [{ data: perfis, error: perfisErr }, { data: acessos, error: acessosErr }] = await Promise.all([
+      admin.from('profiles')
+        .select('*, user_secrets(is_blocked, plan, email, phone_whatsapp), ads(count)')
+        .in('id', linhas.map(l => l.id)),
+      admin.rpc('admin_acessos', { p_ids: linhas.map(l => l.id) }),
+    ])
     if (perfisErr) throw new Error(perfisErr.message)
-    const porId = new Map((perfis || []).map((p: LinhaPerfil) => [p.id, p]))
+    // Sem os acessos a lista ainda serve: a coluna fica com um traço.
+    if (acessosErr) console.error('[admin/users] acessos:', acessosErr.message)
+    const acessoDe = new Map(((acessos || []) as Array<{ id: string; ultimo: string | null; visitas: number; dias: number }>).map(({ id, ...a }) => [id, a]))
+    const porId = new Map((perfis || []).map((p: LinhaPerfil) => [p.id, { ...p, acessos: acessoDe.get(p.id) ?? null }]))
     return { linhas: linhas.map(l => porId.get(l.id)).filter(Boolean) as LinhaPerfil[], total: Number(linhas[0].total) }
   }
 

@@ -15,6 +15,7 @@ import { COOKIE_CONSENTIMENTO, validarConsentimento } from '@/lib/seguranca/cook
 import { CapacitorAuthBridge } from '@/components/CapacitorAuthBridge';
 import { CommandPaletteLazy } from '@/components/CommandPaletteLazy';
 import { NavigationProgress } from '@/components/NavigationProgress';
+import { RegistraVisita } from '@/components/RegistraVisita';
 import { linhaDaEmpresa } from '@/lib/empresa';
 import { createClient, getServerCategories, getServerAdsenseClientId, getDadosDaEmpresa } from '@/lib/supabase-server';
 import { CategoriesProvider } from '@/lib/categories-context';
@@ -204,6 +205,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {lt.skipToContent}
                 </a>
                 <NavigationProgress />
+                <RegistraVisita />
                 <CommandPaletteLazy />
                 <Header initialIsLoggedIn={isLogged} initialUserInitials={userInitials} />
                 <main id="main-content">{children}</main>

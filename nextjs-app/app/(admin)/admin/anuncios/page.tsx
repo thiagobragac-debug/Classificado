@@ -16,6 +16,7 @@ import { usePagina, paginaAcabou } from '../_lib/usePagina'
 import { precoDoAnuncio } from '../_lib/preco'
 import Paginacao from '../_components/Paginacao'
 import LinhaVazia from '../_components/LinhaVazia'
+import { AcoesDoAnuncio } from '../_components/AcoesDoAnuncio'
 
 const STATUS_LABEL: Record<string, string> = {
   active: 'Ativo', pending: 'Pendente', rejected: 'Rejeitado', paused: 'Pausado', expired: 'Expirado', draft: 'Rascunho', deleted: 'Excluído',
@@ -519,7 +520,7 @@ export default function AdminAnuncios() {
                   onLimpar={() => { setSearch(''); setStatusFilter(''); setCategoryFilter(''); setCountryFilter('') }}
                 />
               ) : ads.map(ad => (
-                <tr key={ad.id} style={{ background: selectedIds.includes(ad.id) ? 'var(--adm-surface-2)' : 'transparent' }}>
+                <tr key={ad.id} className={selectedIds.includes(ad.id) ? 'adm-linha-marcada' : undefined}>
                   <td>
                     <input 
                       type="checkbox" 
@@ -552,28 +553,15 @@ export default function AdminAnuncios() {
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>{new Date(ad.created_at).toLocaleDateString()}</td>
                   <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'center' }}>
-                      {!['active', 'draft', 'deleted'].includes(ad.status) && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-green)', borderColor: 'var(--adm-green)' }} onClick={() => handleStatusUpdate(ad, 'active')} title="Aprovar">Aprovar</button>
-                      )}
-                      {!['rejected', 'deleted', 'draft'].includes(ad.status) && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setRecusaIds([ad.id])} title="Recusar com motivo">Rejeitar</button>
-                      )}
-                      {ad.status === 'active' && (
-                        <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => handleStatusUpdate(ad, 'paused')} title="Pausar: o vendedor só volta ao ar com nova aprovação">Pausar</button>
-                      )}
-                      {ad.status === 'active' && (
-                        <button
-                          className="adm-btn adm-btn--sm adm-btn--outline"
-                          style={ad.featured ? { color: 'var(--adm-amber)', borderColor: 'var(--adm-amber)' } : undefined}
-                          onClick={() => handleToggleFeatured(ad)}
-                          title={ad.featured ? 'Remover destaque' : 'Destacar (respeita o limite do plano do vendedor)'}
-                        >
-                          {ad.featured ? '★ Remover' : '☆ Destacar'}
-                        </button>
-                      )}
-                      <button className="adm-btn adm-btn--sm adm-btn--outline" onClick={() => setDetalhe(ad)} title="Ver detalhes do anúncio">Ver</button>
-                    </div>
+                    <AcoesDoAnuncio
+                      status={ad.status}
+                      destacado={!!ad.featured}
+                      onVer={() => setDetalhe(ad)}
+                      onAprovar={() => handleStatusUpdate(ad, 'active')}
+                      onPausar={() => handleStatusUpdate(ad, 'paused')}
+                      onDestacar={() => handleToggleFeatured(ad)}
+                      onRejeitar={() => setRecusaIds([ad.id])}
+                    />
                   </td>
                 </tr>
               ))}

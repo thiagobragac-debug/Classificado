@@ -297,8 +297,8 @@ table.adm-table {
   white-space: nowrap;
 }
 .adm-table tr:last-child td { border-bottom: none; }
-.adm-table tbody tr { transition: all var(--transition); }
-.adm-table tbody tr:hover { background: var(--adm-surface); transform: translateY(-1px); box-shadow: var(--adm-shadow); border-radius: var(--adm-r-md); }
+.adm-table tbody tr { background: var(--adm-surface); transition: all var(--transition); }
+.adm-table tbody tr:hover { transform: translateY(-1px); box-shadow: var(--adm-shadow); border-radius: var(--adm-r-md); }
 
 /* Notebook: o texto quebra em vez de empurrar os botões para fora, e a coluna de ações
    fica presa à direita quando ainda assim a tabela rola. */
@@ -309,6 +309,53 @@ table.adm-table {
   .adm-table img { flex-shrink: 0; }
 }
 .adm-table th:last-child:not(:first-child), .adm-table td:last-child:not(:first-child) { position: sticky; right: 0; background: var(--adm-surface); }
+/* Presa à direita, precisa de fundo próprio; herdando o da linha, a seleção pinta a linha inteira. */
+.adm-table tbody td:last-child:not(:first-child) { background: inherit; }
+.adm-table tbody tr.adm-linha-marcada { background: #E7F4EB; box-shadow: inset 3px 0 0 var(--adm-accent); }
+
+/* Ações em uma fileira, com lugar fixo para cada uma: ícone e nome embaixo, como os blocos do painel. */
+.adm-acoes { display: inline-grid; grid-template-columns: repeat(4, 62px); gap: 4px; }
+.adm-acao {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 48px; padding: 6px 2px; border: 1px solid transparent; border-radius: var(--adm-r-md);
+  background: none; color: var(--adm-text-muted); cursor: pointer;
+  font-family: var(--font-body); font-size: .75rem; font-weight: 600; line-height: 1.1; white-space: nowrap;
+}
+.adm-acao svg { width: 18px; height: 18px; }
+.adm-acao:hover, .adm-acao:focus-visible { background: var(--adm-surface-3); border-color: currentColor; }
+.adm-acao--1 { grid-column: 1; } .adm-acao--2 { grid-column: 2; } .adm-acao--3 { grid-column: 3; } .adm-acao--4 { grid-column: 4; }
+/* No celular, duas colunas: as quatro lado a lado cobriam o título do anúncio. */
+@media (max-width: 768px) {
+  .adm-acoes { grid-template-columns: repeat(2, 62px); gap: 2px; }
+  .adm-acao--3 { grid-column: 1; } .adm-acao--4 { grid-column: 2; }
+}
+
+/* Tabela sem botões de ação: a última coluna é dado comum e não fica presa. */
+.adm-table--solta th:last-child:not(:first-child), .adm-table--solta td:last-child:not(:first-child) { position: static; }
+
+/* ─── ACESSOS ────────────────────────────── */
+.adm-escolha { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--adm-r-md); background: var(--adm-surface-3); }
+.adm-escolha button { padding: 7px 12px; border: 0; border-radius: 9px; background: none; color: var(--adm-text); font-family: var(--font-body); font-size: .82rem; font-weight: 600; cursor: pointer; }
+.adm-escolha button[aria-pressed="true"] { background: var(--adm-surface); color: var(--adm-accent); box-shadow: var(--adm-shadow); }
+.adm-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; margin-bottom: 24px; }
+.adm-graficos .adm-card { overflow: visible; }
+.adm-grafico { margin: 0; padding: 20px 24px; }
+.adm-grafico figcaption { font-weight: 700; margin-bottom: 20px; }
+.adm-grafico-area { position: relative; height: 180px; margin: 0 0 30px 32px; }
+.adm-grafico-linha { position: absolute; left: 0; right: 0; border-top: 1px solid var(--adm-border); }
+.adm-grafico-linha span { position: absolute; right: 100%; top: -9px; padding-right: 8px; font-size: .75rem; color: var(--adm-text-muted); }
+.adm-grafico-barras { position: absolute; inset: 0; display: flex; }
+.adm-grafico-coluna { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; cursor: pointer; }
+.adm-grafico-coluna > div { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--adm-accent); }
+.adm-grafico-coluna[data-ativa] { background: var(--adm-surface-2); }
+.adm-grafico-coluna[data-ativa] > div { background: var(--adm-accent-dark); }
+.adm-grafico-coluna > span { position: absolute; top: calc(100% + 6px); font-size: .75rem; color: var(--adm-text-muted); white-space: nowrap; }
+.adm-grafico-dica { position: absolute; bottom: calc(100% - 24px); z-index: 2; padding: 8px 12px; border-radius: 8px; background: var(--adm-surface); border: 1px solid var(--adm-border); box-shadow: var(--adm-shadow-lg); font-size: .8rem; white-space: nowrap; pointer-events: none; }
+.adm-grafico-dica div { color: var(--adm-text-muted); }
+.adm-grafico summary { cursor: pointer; font-size: .82rem; color: var(--adm-accent); font-weight: 600; }
+.adm-grafico table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: .82rem; }
+.adm-grafico th, .adm-grafico td { text-align: left; padding: 6px 0; border-bottom: 1px solid var(--adm-border); }
+.adm-grafico th:last-child, .adm-grafico td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ─── BADGES ─────────────────────────────── */
 .adm-badge {
@@ -429,6 +476,8 @@ table.adm-table {
 }
 @media (max-width: 480px) {
   .adm-stats-grid { grid-template-columns: 1fr; }
+  .adm-stats-grid--dupla { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .adm-stats-grid--dupla .adm-stat-card { padding: 16px; }
   .adm-content { padding: 16px; }
 }
 

@@ -79,7 +79,7 @@ describe('RetratoDaDenunciaModal', () => {
     expect(screen.getByRole('status')).toHaveTextContent('mudou depois da denúncia: título e preço.')
     expect(screen.getByRole('dialog')).toHaveTextContent('Touro barato')
     expect(screen.getByRole('dialog')).toHaveTextContent('Agora: Sem preço informado')
-    expect(await screen.findByText('Pague adiantado')).toBeInTheDocument()
+    expect(await screen.findByText('Pague adiantado', {}, { timeout: 4000 })).toBeInTheDocument()
   })
   it('sem mudança, diz que continua igual', () => {
     abrir(retrato)

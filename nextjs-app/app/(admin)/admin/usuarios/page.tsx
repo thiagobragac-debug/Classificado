@@ -11,6 +11,7 @@ import { baixarCsv, montarCsv } from '../_lib/csv'
 import { usePagina, paginaAcabou } from '../_lib/usePagina'
 import Paginacao from '../_components/Paginacao'
 import LinhaVazia from '../_components/LinhaVazia'
+import { AcessosDoUsuario, dataEHora, resumoDeVisitas, type Acessos } from '../_components/AcessosDoUsuario'
 
 // Mapeia os rótulos exibidos na UI para os valores reais aceitos por
 // /api/admin/users (status/plan) — ver STATUS_MAP/PLAN_MAP abaixo.
@@ -41,7 +42,11 @@ type Usuario = {
   whatsapp_verified: boolean | null
   ads_count: number | null
   created_at: string
+  acessos?: Acessos | null
 }
+
+const ACESSO_MAP: Record<string, string> = { 'Acessou hoje': 'hoje', 'Acessou em 7 dias': '7d', 'Acessou em 30 dias': '30d', 'Sem acesso há 30 dias': 'parados' }
+const QUALQUER_ACESSO = 'Qualquer acesso'
 
 export default function AdminUsuarios() {
   const { confirm } = useConfirm()
@@ -66,10 +71,11 @@ export default function AdminUsuarios() {
   const [statusFilter, setStatusFilter] = useState('Todos os status')
   const [countryFilter, setCountryFilter] = useState('Todos os países')
   const [planFilter, setPlanFilter] = useState('Todos os planos')
-  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, statusFilter, countryFilter, planFilter].join('|'))
+  const [acessoFilter, setAcessoFilter] = useState(QUALQUER_ACESSO)
+  const [currentPage, setCurrentPage] = usePagina([debouncedSearch, statusFilter, countryFilter, planFilter, acessoFilter].join('|'))
 
   // KPIs: contagens reais e globais (não afetadas pelo filtro/busca atual)
-  const [counts, setCounts] = useState({ total: 0, assinantes: 0, free: 0, blocked: 0 })
+  const [counts, setCounts] = useState<{ total: number; assinantes: number; free: number; blocked: number; acessos?: { hoje: number; sete: number; trinta: number } | null }>({ total: 0, assinantes: 0, free: 0, blocked: 0 })
 
   // Modals state
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
@@ -95,7 +101,7 @@ export default function AdminUsuarios() {
     setSelectedIds([])
     loadUsers()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega só quando a página ou o filtro muda
-  }, [currentPage, debouncedSearch, statusFilter, countryFilter, planFilter])
+  }, [currentPage, debouncedSearch, statusFilter, countryFilter, planFilter, acessoFilter])
 
   function buildParams(extra: Record<string, string> = {}) {
     const params = new URLSearchParams(extra)
@@ -103,6 +109,7 @@ export default function AdminUsuarios() {
     if (statusFilter !== 'Todos os status') params.set('status', STATUS_MAP[statusFilter] || '')
     if (countryFilter !== 'Todos os países') params.set('country', countryFilter)
     if (planFilter !== 'Todos os planos') params.set('plan', PLAN_MAP[planFilter] || '')
+    if (acessoFilter !== QUALQUER_ACESSO) params.set('acesso', ACESSO_MAP[acessoFilter] || '')
     return params
   }
 
@@ -266,14 +273,17 @@ export default function AdminUsuarios() {
         return
       }
 
-      const headers = ['Nome', 'Email', 'País', 'Plano', 'Status', 'Data Cadastro']
+      const headers = ['Nome', 'Email', 'País', 'Plano', 'Status', 'Data Cadastro', 'Último acesso', 'Visitas em 30 dias', 'Dias com acesso em 30 dias']
       const rows = exportUsers.map(u => [
         u.name || '',
         u.email || '',
         normalizeCountry(u.country) || u.country || '',
         u.plan || 'Grátis',
         u.is_blocked ? 'Bloqueado' : 'Ativo',
-        new Date(u.created_at).toLocaleDateString('pt-BR')
+        new Date(u.created_at).toLocaleDateString('pt-BR'),
+        u.acessos?.ultimo ? dataEHora(u.acessos.ultimo) : '',
+        u.acessos ? String(u.acessos.visitas) : '',
+        u.acessos ? String(u.acessos.dias) : ''
       ])
 
       baixarCsv('usuarios_export.csv', montarCsv(headers, rows))
@@ -341,7 +351,7 @@ export default function AdminUsuarios() {
 
 
   // KPIs: globais, vindos de loadCounts() — não dependem do filtro/busca atual
-  const { total, assinantes, free, blocked } = counts
+  const { total, assinantes, free, blocked, acessos } = counts
 
   return (
     <>
@@ -376,6 +386,17 @@ export default function AdminUsuarios() {
           <div><div className="adm-stat-val" style={{ color: 'var(--adm-red)' }}>{blocked}</div><div className="adm-stat-lbl">Bloqueados</div></div>
         </div>
       </div>
+      {acessos && (
+        <div className="adm-stats-grid" role="group" aria-label="Pessoas que entraram no site" style={{ marginBottom: '20px' }}>
+          {([['Acessou hoje', acessos.hoje, 'Acessaram hoje'], ['Acessou em 7 dias', acessos.sete, 'Acessaram em 7 dias'], ['Acessou em 30 dias', acessos.trinta, 'Acessaram em 30 dias'], ['Sem acesso há 30 dias', Math.max(0, total - acessos.trinta), 'Sem acesso há 30 dias']] as const).map(([filtro, n, rotulo]) => (
+            <button key={filtro} type="button" className="adm-stat-card" aria-pressed={acessoFilter === filtro} title="Mostrar só estes na lista"
+              onClick={() => setAcessoFilter(f => f === filtro ? QUALQUER_ACESSO : filtro)}
+              style={{ font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', ...(acessoFilter === filtro ? { outline: '2px solid var(--adm-accent)' } : {}) }}>
+              <div><div className="adm-stat-val">{n}</div><div className="adm-stat-lbl">{rotulo}</div></div>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="adm-card">
         <div className="adm-filter-bar">
@@ -402,6 +423,9 @@ export default function AdminUsuarios() {
             <option>Pro</option>
             <option>Grátis</option>
           </select>
+          <select aria-label="Filtrar por último acesso" className="adm-select" value={acessoFilter} onChange={e => setAcessoFilter(e.target.value)}>
+            {[QUALQUER_ACESSO, ...Object.keys(ACESSO_MAP)].map(o => <option key={o}>{o}</option>)}
+          </select>
         </div>
 
         <div className="adm-table-wrap">
@@ -422,22 +446,23 @@ export default function AdminUsuarios() {
                 <th style={{ textAlign: 'center' }}>Anúncios</th>
                 <th>Status</th>
                 <th>Cadastro</th>
+                <th>Último acesso</th>
                 <th style={{ textAlign: 'center' }}>Ações</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
+                <tr><td colSpan={10} style={{ textAlign: 'center', padding: '20px' }}>Carregando...</td></tr>
               ) : users.length === 0 ? (
                 <LinhaVazia
-                  colunas={9}
-                  filtrado={!!search || statusFilter !== 'Todos os status' || countryFilter !== 'Todos os países' || planFilter !== 'Todos os planos'}
-                  onLimpar={() => { setSearch(''); setStatusFilter('Todos os status'); setCountryFilter('Todos os países'); setPlanFilter('Todos os planos') }}
+                  colunas={10}
+                  filtrado={!!search || statusFilter !== 'Todos os status' || countryFilter !== 'Todos os países' || planFilter !== 'Todos os planos' || acessoFilter !== QUALQUER_ACESSO}
+                  onLimpar={() => { setSearch(''); setStatusFilter('Todos os status'); setCountryFilter('Todos os países'); setPlanFilter('Todos os planos'); setAcessoFilter(QUALQUER_ACESSO) }}
                 />
               ) : users.map(user => {
                 const plan = user.plan || 'Grátis'
                 return (
-                  <tr key={user.id}>
+                  <tr key={user.id} className={selectedIds.includes(user.id) ? 'adm-linha-marcada' : undefined}>
                     <td>
                       <input type="checkbox" style={{ accentColor: 'var(--adm-accent)' }} 
                              aria-label={`Selecionar ${user.name || 'usuário sem nome'}`}
@@ -487,6 +512,12 @@ export default function AdminUsuarios() {
                       )}
                     </td>
                     <td>{new Date(user.created_at).toLocaleDateString()}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {!user.acessos ? '-' : !user.acessos.ultimo ? 'Nunca entrou' : <>
+                        {dataEHora(user.acessos.ultimo)}
+                        <div style={{ fontSize: '0.8rem', color: 'var(--adm-text-muted)' }}>{resumoDeVisitas(user.acessos)}</div>
+                      </>}
+                    </td>
                     <td style={{ textAlign: 'center' }}>
                       <button className="adm-btn adm-btn--outline adm-btn--sm" disabled={processingId === user.id} onClick={() => handleBlockToggle(user.id, !!user.is_blocked)}>
                         {user.is_blocked ? 'Desbloquear' : 'Bloquear'}
@@ -636,6 +667,8 @@ export default function AdminUsuarios() {
                   </div>
                 </div>
               </div>
+
+              <AcessosDoUsuario key={selectedUserForDetails.id} userId={selectedUserForDetails.id} acessos={selectedUserForDetails.acessos ?? null} />
             </div>
             
             {emailExclusao !== null && (
