@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest'
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+// A janela baixa esta peça pesada só quando abre; já carregada, o teste não depende da velocidade da máquina.
+import '@/lib/seguranca/sanitize'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import LinhaVazia from './LinhaVazia'
 import NovoTerminoModal from './NovoTerminoModal'
@@ -79,7 +81,7 @@ describe('RetratoDaDenunciaModal', () => {
     expect(screen.getByRole('status')).toHaveTextContent('mudou depois da denúncia: título e preço.')
     expect(screen.getByRole('dialog')).toHaveTextContent('Touro barato')
     expect(screen.getByRole('dialog')).toHaveTextContent('Agora: Sem preço informado')
-    expect(await screen.findByText('Pague adiantado', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText('Pague adiantado')).toBeInTheDocument()
   })
   it('sem mudança, diz que continua igual', () => {
     abrir(retrato)

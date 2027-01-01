@@ -49,6 +49,9 @@ type Usuario = {
 const ACESSO_MAP: Record<string, string> = { 'Acessou hoje': 'hoje', 'Acessou em 7 dias': '7d', 'Acessou em 30 dias': '30d', 'Sem acesso há 30 dias': 'parados' }
 const QUALQUER_ACESSO = 'Qualquer acesso'
 
+// O quadro de exclusão fica no fim da janela: aparece já com o botão à vista.
+const mostrarInteiro = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'end' })
+
 export default function AdminUsuarios() {
   const { confirm } = useConfirm()
   const [users, setUsers] = useState<Usuario[]>([])
@@ -210,6 +213,9 @@ export default function AdminUsuarios() {
 
   const handleDeleteAccount = async (userId: string) => {
     if (processingId || !emailExclusao) return
+    const nome = selectedUserForDetails?.name || emailExclusao.trim()
+    if (!(await confirm('A conta, os anúncios, as fotos e as mensagens serão apagados agora, e a assinatura será cancelada. Não tem volta.',
+      `Excluir a conta de ${nome}?`, { cancel: 'Não excluir', confirm: 'Sim, excluir', perigo: true }))) return
     setProcessingId(userId)
     try {
       const res = await fetch('/api/admin/delete-user', {
@@ -663,11 +669,11 @@ export default function AdminUsuarios() {
                 </div>
               </div>
 
-              <AcessosDoUsuario key={selectedUserForDetails.id} userId={selectedUserForDetails.id} acessos={selectedUserForDetails.acessos ?? null} />
+              {emailExclusao === null && <AcessosDoUsuario key={selectedUserForDetails.id} userId={selectedUserForDetails.id} acessos={selectedUserForDetails.acessos ?? null} />}
             </div>
             
             {emailExclusao !== null && (
-              <div style={{ marginTop: '20px', padding: '15px', border: '1px solid var(--adm-red)', borderRadius: '8px' }}>
+              <div ref={mostrarInteiro} style={{ marginTop: '20px', padding: '15px', border: '1px solid var(--adm-red)', borderRadius: '8px', scrollMarginBottom: '20px' }}>
                 <strong>Excluir esta conta</strong>
                 <p style={{ margin: '6px 0 12px', fontSize: '0.9rem' }}>
                   Apaga anúncios, fotos, documentos, mensagens enviadas e dados pessoais, e cancela a assinatura. Cobranças e lances ficam guardados sem nome. Não tem volta.
@@ -676,18 +682,17 @@ export default function AdminUsuarios() {
                   <label htmlFor="email-exclusao">Digite o e-mail da conta para confirmar</label>
                   <input id="email-exclusao" type="email" autoFocus className="adm-input" autoComplete="off" value={emailExclusao} onChange={e => setEmailExclusao(e.target.value)} />
                 </div>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginTop: '20px' }}>
-              {emailExclusao === null ? (
-                <button className="adm-btn adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setEmailExclusao('')}>Excluir conta</button>
-              ) : (
-                <button className="adm-btn adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)', ...(emailConfere ? {} : { opacity: 0.45, cursor: 'not-allowed', boxShadow: 'none' }) }}
+                <button className="adm-btn adm-btn--primary" style={{ background: 'var(--adm-red)', borderColor: 'var(--adm-red)', ...(emailConfere ? {} : { opacity: 0.45, cursor: 'not-allowed', boxShadow: 'none' }), marginTop: '12px' }}
                   disabled={!!processingId || !emailConfere}
                   onClick={() => handleDeleteAccount(selectedUserForDetails.id)}>
                   {processingId === selectedUserForDetails.id ? 'Excluindo...' : 'Excluir para sempre'}
                 </button>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginTop: '20px' }}>
+              {emailExclusao === null && (
+                <button className="adm-btn adm-btn--outline" style={{ color: 'var(--adm-red)', borderColor: 'var(--adm-red)' }} onClick={() => setEmailExclusao('')}>Excluir conta</button>
               )}
               <button className="adm-btn adm-btn--outline" onClick={() => setSelectedUserForDetails(null)}>Fechar Detalhes</button>
             </div>

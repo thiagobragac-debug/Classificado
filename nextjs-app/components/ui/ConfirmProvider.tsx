@@ -3,7 +3,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react'
 import { useLang } from '@/lib/idioma/lang-context'
 
-type Botoes = { cancel: string; confirm: string }
+/** `perigo` pinta o botão de confirmar de vermelho: para o que não tem volta. */
+type Botoes = { cancel: string; confirm: string; perigo: boolean }
 
 type ConfirmContextType = {
   /** `botoes` troca o texto dos botões quando a pergunta é sobre cancelar algo. */
@@ -124,7 +125,7 @@ export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
                 onClick={handleConfirm}
                 style={{
                   padding: '8px 16px', borderRadius: '8px', border: 'none',
-                  background: '#3B82F6', color: '#fff', fontWeight: 600, fontSize: '0.9rem',
+                  background: current.botoes?.perigo ? '#B91C1C' : '#3B82F6', color: '#fff', fontWeight: 600, fontSize: '0.9rem',
                   cursor: 'pointer'
                 }}
                 onMouseOver={(e) => e.currentTarget.style.filter = 'brightness(1.1)'}
