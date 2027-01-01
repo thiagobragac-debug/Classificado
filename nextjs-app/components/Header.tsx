@@ -464,7 +464,11 @@ export default function Header({
       </header>
 
       {/* ─── MOBILE MENU ─────────────────────────── */}
-      <nav className={`mobile-menu${mobileOpen ? ' open' : ''}`} id="mobile-menu" aria-label={tt.mobileNavAria}>
+      {/* Tocar fora fecha, sem acionar o que está por baixo. Esc e o próprio botão também fecham. */}
+      {mobileOpen && <div className="mobile-menu-fundo" aria-hidden="true" onClick={() => setMobileOpen(false)} />}
+      {/* Fecha com qualquer toque aqui dentro: no espaço vazio e nos links da página em que já se está
+          (o endereço não muda, e o efeito acima não rodava). */}
+      <nav className={`mobile-menu${mobileOpen ? ' open' : ''}`} id="mobile-menu" aria-label={tt.mobileNavAria} onClick={() => setMobileOpen(false)}>
         <Link href={L('/')}         className={effectivePathname === '/' ? 'active' : ''}>{t('nav_home')}</Link>
         <Link href={L('/listagem')} className={isActive('/listagem') ? 'active' : ''}>{t('nav_ads')}</Link>
         <Link href={L('/eventos')}  className={isActive('/eventos') ? 'active' : ''}>{t('nav_events')}</Link>
@@ -486,7 +490,7 @@ export default function Header({
           <a data-lang="es" href={esHref} className={lang === 'es' ? 'active' : ''} aria-label="Español">ES</a>
         </div>
         {isLoggedIn && (
-          <Link href="/painel#messages" onClick={() => { setMobileOpen(false); window.dispatchEvent(new CustomEvent('painel:switchtab', { detail: 'messages' })) }}>
+          <Link href="/painel#messages" onClick={() => window.dispatchEvent(new CustomEvent('painel:switchtab', { detail: 'messages' }))}>
             {tt.myMessages}
             {naoLidas > 0 && (
               <span style={{ marginLeft: 8, minWidth: 22, height: 22, padding: '0 6px', borderRadius: 11, background: '#dc2626', color: '#fff', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{rotuloNaoLidas}</span>
